@@ -101,14 +101,14 @@ final class MacUITests: XCTestCase {
                 if page == "settings" {
                     let automatic = app.checkBoxes["automatic-route"].exists ? app.checkBoxes["automatic-route"] : app.switches["automatic-route"]
                     XCTAssertTrue(automatic.waitForExistence(timeout: 5))
-                    XCTAssertEqual(automatic.value as? String, "1")
+                    XCTAssertEqual(String(describing: automatic.value ?? ""), "1")
                     automatic.click()
-                    expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: automatic)
+                    expectation(for: NSPredicate { _, _ in String(describing: automatic.value ?? "") == "0" }, evaluatedWith: automatic)
                     waitForExpectations(timeout: 5)
                     let automaticShot = XCTAttachment(screenshot: window.screenshot())
                     automaticShot.name = "macOS-\(theme)-automatic-route-off"; automaticShot.lifetime = .keepAlways; add(automaticShot)
                     automatic.click()
-                    expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: automatic)
+                    expectation(for: NSPredicate { _, _ in String(describing: automatic.value ?? "") == "1" }, evaluatedWith: automatic)
                     waitForExpectations(timeout: 5)
                     let randomize = app.buttons["randomize-methods"]
                     XCTAssertTrue(randomize.waitForExistence(timeout: 5)); randomize.click()

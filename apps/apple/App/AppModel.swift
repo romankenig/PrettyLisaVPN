@@ -263,7 +263,9 @@ import PrettyLisaCore
     func saveTraffic(_ selection: TrafficSelection) {
         perform {
             _ = try selection.policy()
-            await self.disconnect()
+            // Fixture accounts cannot start a real tunnel or authenticate cleanup.
+            // Simulator lifecycle tests still exercise their injected controller.
+            if !self.fixtures || self.simulation { await self.disconnect() }
             guard self.connection == .disconnected else { throw ClientError("CLEANUP_UNCONFIRMED") }
             let data = try JSONEncoder().encode(selection)
             UserDefaults.standard.set(data, forKey: "traffic:v1")
