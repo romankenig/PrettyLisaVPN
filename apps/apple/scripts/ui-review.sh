@@ -25,7 +25,8 @@ while IFS= read -r device; do
     -destination "platform=iOS Simulator,id=$device" -derivedDataPath DerivedData \
     -parallel-testing-enabled NO -maximum-concurrent-test-simulator-destinations 1 \
     -resultBundlePath "artifacts/iphone-$index.xcresult" CODE_SIGNING_ALLOWED=YES \
-    CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS=Config/Simulator.entitlements DEVELOPMENT_TEAM= test </dev/null
+    CODE_SIGN_IDENTITY=- CODE_SIGN_ENTITLEMENTS=Config/Simulator.entitlements DEVELOPMENT_TEAM= \
+    ARCHS='arm64 x86_64' ONLY_ACTIVE_ARCH=NO test </dev/null
   bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' DerivedData/Build/Products/Debug-iphonesimulator/PrettyLisaVPN.app/Info.plist)
   for theme in light dark; do
     xcrun simctl ui "$device" appearance "$theme"
