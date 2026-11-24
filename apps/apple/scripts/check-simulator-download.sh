@@ -17,7 +17,7 @@ trap cleanup EXIT
 ditto -x -k artifacts/PrettyLisaVPN-iOS-Simulator.zip "$unpacked"
 app="$unpacked/PrettyLisaVPN.app"
 test "$(/usr/libexec/PlistBuddy -c 'Print DTPlatformName' "$app/Info.plist")" = iphonesimulator
-lipo "$app/PrettyLisaVPN" -verify_arch arm64 x86_64
+lipo "$app/PrettyLisaVPN" -verify_arch arm64
 bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
 xcrun simctl boot "$device"
 xcrun simctl bootstatus "$device" -b

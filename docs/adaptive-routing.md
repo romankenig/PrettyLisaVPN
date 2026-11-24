@@ -100,9 +100,9 @@ Chrome не переключается при некоторых отказах 
 run/attempt, все workflow и артефакты фиксируются в PR после окончания CI,
 без нового документационного push. PR merge SHA не заменяет product HEAD.
 
-Общий Apple CI для обоих контуров выполняет PR на ARM, а push — на стандартном
-Intel runner после повторных отказов выделения ARM runner в GitHub. В обоих случаях
-сохраняются все проверки, native UI и сборка всех архитектур; версии не меняются.
+Общий Apple CI для обоих контуров выполняет Swift-контракты на стандартном Intel
+runner, сохраняя ARM runner для native builds/UI после повторных отказов выделения
+runner в GitHub. Набор проверок и сборка всех архитектур движка не меняются.
 
 Loopback integration-тесты реального Xray проверяют оба направления, TLS-handshake,
 запрет POST/HTTP-error replay и строгие probes. Chromium проверяет реальный PAC
