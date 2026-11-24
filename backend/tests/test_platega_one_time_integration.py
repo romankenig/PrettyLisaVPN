@@ -35,7 +35,8 @@ pytestmark = [
 
 
 class PaymentsAPI(ProviderAPI):
-    async def create_payment(self, operation, account, amount, email):
+    async def create_payment(self, operation, account, amount, email, *, website_origin=None):
+        self.payment_origin = website_origin
         self.creates += 1
         identity = uuid4()
         self.payments[identity] = PlategaPayment(
@@ -59,6 +60,7 @@ async def state(recurring_state):
     api = PaymentsAPI()
     provider = recurring_state[4]
     provider.one_time = True
+    provider.checkout_origin = "https://test.prettylisavpn.com"
     from prettylisavpn.billing.domain import RouteCapability
 
     provider.capabilities = (RouteCapability(id="SBP", currencies=("RUB",)),)
@@ -331,3 +333,53 @@ async def test_expired_period_link_renews_from_payment_and_does_not_authenticate
         record.paid_until = now - timedelta(days=8)
     with pytest.raises(BillingConflictError):
         await reminders.resolve(notice.token)
+
+
+async def test_shared_database_fences_old_workers_and_preserves_checkout_origin(state):
+    from unittest.mock import patch
+
+    from prettylisavpn.billing.model import BillingOperationRecord
+    from prettylisavpn.billing.platega import PlategaBillingProvider
+    from prettylisavpn.billing.platega_audit import report
+    from prettylisavpn.billing.worker import BillingWorker
+
+    with patch.object(state[5].worker, "process", new=AsyncMock(return_value=False)):
+        op = await state[5].start(state[2], await command(state))
+    async with state[0].session() as session:
+        row = await session.get(BillingOperationRecord, op.id)
+        assert row.provider_name == "platega_one_time"
+        # This is the exact predicate in the deployed pre-0.55 worker.
+        assert (
+            await session.scalar(
+                select(BillingOperationRecord.id).where(
+                    BillingOperationRecord.id == op.id,
+                    BillingOperationRecord.provider_name == "platega",
+                )
+            )
+            is None
+        )
+    assert any(item["operation_id"] == str(op.id) for item in (await report(state[0]))["pending"])
+    compatible = PlategaBillingProvider(
+        state[0], state[3], checkout_origin="https://prettylisavpn.com"
+    )
+    assert not compatible.one_time
+    assert await BillingWorker(state[0], compatible).process(op.id)
+    assert state[3].payment_origin == "https://test.prettylisavpn.com"
+    assert state[3].creates == 1
+    await confirm(state, op)
+    now = datetime.now(UTC)
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        subscription.current_period_end = now + timedelta(hours=23)
+    wrong_mailer = AsyncMock()
+    await BillingRenewals(
+        state[0], state[5], state[6], wrong_mailer, "https://prettylisavpn.com"
+    ).run_once(now)
+    wrong_mailer.send.assert_not_awaited()
+    right_mailer = AsyncMock()
+    await BillingRenewals(
+        state[0], state[5], state[6], right_mailer, "https://test.prettylisavpn.com"
+    ).run_once(now)
+    right_mailer.send.assert_awaited_once()

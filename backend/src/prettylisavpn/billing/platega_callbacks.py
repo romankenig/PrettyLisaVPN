@@ -114,7 +114,7 @@ class PlategaCallbacks:
             if operation is None or payment is None:
                 return
             if (
-                operation.provider_name != "platega"
+                operation.provider_name != "platega_one_time"
                 or operation.quote.get("recurring_supported") is not False
                 or operation.quote["amount_minor"] != amount
                 or payment.provider_id not in (None, identity)

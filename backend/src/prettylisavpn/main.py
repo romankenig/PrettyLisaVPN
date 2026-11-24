@@ -178,6 +178,7 @@ def create_app(
                         website_origin=config.public_website_origin,
                     ),
                     one_time=config.platega_checkout_mode == "one_time",
+                    checkout_origin=config.public_website_origin,
                 )
             cache = valkey if valkey is not None else Valkey(config)
             try:

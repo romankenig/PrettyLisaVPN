@@ -112,7 +112,13 @@ class CreatedSubscription(Evidence):
 
 class PlategaPort(Protocol):
     async def create_payment(
-        self, operation_id: UUID, account_id: UUID, amount_minor: int, email: str
+        self,
+        operation_id: UUID,
+        account_id: UUID,
+        amount_minor: int,
+        email: str,
+        *,
+        website_origin: str | None = None,
     ) -> CreatedSubscription: ...
     async def create(
         self, operation_id: UUID, amount_minor: int, email: str
@@ -288,8 +294,17 @@ class PlategaAPI:
             raise PlategaUnavailable from None
 
     async def create_payment(
-        self, operation_id: UUID, account_id: UUID, amount_minor: int, email: str
+        self,
+        operation_id: UUID,
+        account_id: UUID,
+        amount_minor: int,
+        email: str,
+        *,
+        website_origin: str | None = None,
     ) -> CreatedSubscription:
+        origin = website_origin or self.website_origin
+        if origin not in ("https://prettylisavpn.com", "https://test.prettylisavpn.com"):
+            raise ValueError("Platega return origin is not allowed")
         if not 0 < amount_minor <= 10**12 or amount_minor % 100:
             raise ValueError("Platega payment requires whole RUB")
         value = await self._call(
@@ -301,8 +316,8 @@ class PlategaAPI:
                 "description": description_for(operation_id),
                 "payload": str(operation_id),
                 "metadata": {"user_email": email, "userId": str(account_id)},
-                "return": f"{self.website_origin}/account/success/?operation={operation_id}",
-                "failedUrl": f"{self.website_origin}/account/failure/?operation={operation_id}",
+                "return": f"{origin}/account/success/?operation={operation_id}",
+                "failedUrl": f"{origin}/account/failure/?operation={operation_id}",
             },
         )
         try:

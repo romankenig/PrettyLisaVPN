@@ -82,6 +82,9 @@ class ProviderMandate(StrictModel):
 
 
 class ProviderRequest(StrictModel):
+    checkout_origin: (
+        Literal["https://prettylisavpn.com", "https://test.prettylisavpn.com"] | None
+    ) = None
     recurring_supported: StrictBool | None = None
     operation_id: UUID
     account_id: UUID

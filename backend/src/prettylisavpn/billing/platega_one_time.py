@@ -27,6 +27,7 @@ class PlategaOneTime:
             or request.amount_minor is None
             or request.previous_mandate_reference
             or request.recurring_supported is not False
+            or request.checkout_origin is None
         ):
             raise ValueError("Invalid one-time purchase")
         first_create = False
@@ -37,9 +38,10 @@ class PlategaOneTime:
             if (
                 operation is None
                 or operation.user_id != request.account_id
-                or operation.provider_name != "platega"
+                or operation.provider_name != "platega_one_time"
                 or operation.quote["amount_minor"] != request.amount_minor
                 or operation.quote.get("recurring_supported") is not False
+                or operation.quote.get("checkout_origin") != request.checkout_origin
             ):
                 raise ValueError("Invalid one-time operation binding")
             row = await session.get(PlategaPaymentRecord, request.operation_id)
@@ -63,7 +65,11 @@ class PlategaOneTime:
             if first_create:
                 try:
                     created = await self.api.create_payment(
-                        request.operation_id, request.account_id, request.amount_minor, email
+                        request.operation_id,
+                        request.account_id,
+                        request.amount_minor,
+                        email,
+                        website_origin=request.checkout_origin,
                     )
                 except PlategaCreateRejected:
                     async with self.postgres.session() as session, session.begin():

@@ -196,6 +196,8 @@ class BillingRenewals:
                         BillingAccountRecord.mandate_reference.is_(None),
                         BillingAccountRecord.renewal_canceled_at.is_(None),
                         BillingOperationRecord.status == "SUCCEEDED",
+                        BillingOperationRecord.quote["checkout_origin"].astext
+                        == self.website_origin,
                         PlategaPaymentRecord.review_required.is_(False),
                         UserRecord.status == UserStatus.ACTIVE,
                     )

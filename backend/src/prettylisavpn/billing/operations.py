@@ -192,7 +192,15 @@ class BillingOperationsService:
                         else None,
                     }
                     operation_id = uuid4()
-
+                    provider_name = self.provider.name
+                    if provider_name == "platega" and purchase and not quote["recurring_supported"]:
+                        provider_name = "platega_one_time"
+                        quote["checkout_origin"] = getattr(self.provider, "checkout_origin", None)
+                        if quote["checkout_origin"] not in (
+                            "https://prettylisavpn.com",
+                            "https://test.prettylisavpn.com",
+                        ):
+                            raise BillingUnavailableError
                     session.add(
                         BillingOperationRecord(
                             id=operation_id,
@@ -201,7 +209,7 @@ class BillingOperationsService:
                             fingerprint=command.fingerprint(),
                             command=command.model_dump(mode="json"),
                             quote=quote,
-                            provider_name=self.provider.name,
+                            provider_name=provider_name,
                             status="PENDING",
                             next_attempt_at=now,
                             created_at=now,

@@ -79,6 +79,19 @@ async def test_one_time_transport_has_no_subscription_or_charge_interval():
     created = await api.create_payment(operation, account, 39900, "payer@example.com")
     assert created.id == transaction
     assert "token=test" not in repr(created)
+    # A worker on the other host must still return to the persisted admission origin.
+    api.website_origin = "https://prettylisavpn.com"
+    await api.create_payment(
+        operation,
+        account,
+        39900,
+        "payer@example.com",
+        website_origin="https://test.prettylisavpn.com",
+    )
+    with pytest.raises(ValueError):
+        await api.create_payment(
+            operation, account, 39900, "payer@example.com", website_origin="https://evil.test"
+        )
 
 
 @pytest.mark.parametrize(

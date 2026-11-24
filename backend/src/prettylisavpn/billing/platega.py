@@ -43,8 +43,18 @@ class PlategaBillingProvider:
     )
     redirect_hosts: frozenset[str] = frozenset({"pay.platega.io"})
 
-    def __init__(self, postgres: Postgres, api: PlategaPort, *, one_time: bool = False) -> None:
+    def __init__(
+        self,
+        postgres: Postgres,
+        api: PlategaPort,
+        *,
+        one_time: bool = False,
+        checkout_origin: str = "https://prettylisavpn.com",
+    ) -> None:
         self.postgres, self.api = postgres, api
+        if checkout_origin not in ("https://prettylisavpn.com", "https://test.prettylisavpn.com"):
+            raise ValueError("Invalid checkout origin")
+        self.checkout_origin = checkout_origin
         self.one_time = one_time
         self.payments = PlategaOneTime(postgres, api)
         if one_time:
