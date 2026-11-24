@@ -519,17 +519,8 @@ async function main() {
   const automaticRoute = page.getByRole("checkbox", {
     name: "Автоподбор маршрута",
   });
-  if (!(await automaticRoute.isChecked()))
-    throw new Error("Automatic routing must default on");
-  await automaticRoute.uncheck();
-  await page.waitForFunction(
-    () =>
-      JSON.parse(
-        globalThis.localStorage.getItem("prettylisavpn:traffic:v1") || "null",
-      )?.automatic_route === false,
-  );
-  await screenshot("04-automatic-routing-off");
-  await automaticRoute.check();
+  if (await automaticRoute.count())
+    throw new Error("Automatic routing belongs only in advanced settings");
   async function authRecovery(mode) {
     const response = await fetch(
       "http://127.0.0.1:8000/ui-review/auth-recovery",
@@ -873,6 +864,23 @@ async function main() {
   await page
     .getByRole("heading", { name: /^расширенные настройки$/i })
     .waitFor();
+  if (!(await automaticRoute.isChecked()))
+    throw new Error("Automatic routing must default on");
+  await automaticRoute.uncheck();
+  await page.waitForFunction(
+    () =>
+      JSON.parse(
+        globalThis.localStorage.getItem("prettylisavpn:traffic:v1") || "null",
+      )?.automatic_route === false,
+  );
+  await screenshot("05a-automatic-routing-off");
+  await automaticRoute.check();
+  await page.waitForFunction(
+    () =>
+      JSON.parse(
+        globalThis.localStorage.getItem("prettylisavpn:traffic:v1") || "null",
+      )?.automatic_route === true,
+  );
   await page
     .getByRole("checkbox", { name: "WireGuard", exact: true })
     .uncheck();

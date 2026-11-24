@@ -1430,8 +1430,8 @@ input,
 .traffic-settings-panel > .traffic-mode {
   flex: 1 0 auto;
 }
-.traffic-settings-panel > .automatic-route {
-  flex: 0 0 auto;
+.advanced-settings > .automatic-route {
+  margin-bottom: 20px;
 }
 .automatic-route label {
   display: flex;

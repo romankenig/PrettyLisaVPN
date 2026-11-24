@@ -122,12 +122,15 @@ class AccountScreensTest {
         com.prettylisavpn.android.vpn.DeviceTrafficSelection.get(context).save(com.prettylisavpn.android.vpn.TrafficSelection())
     }
     @Test fun automaticRoutingDefaultsOnAndKeepsOptOutAfterRecreation() {
+        compose.onNodeWithTag("automatic-route").assertDoesNotExist()
+        click("tab_SETTINGS");click("settings-advanced");waitFor("advanced-settings")
         compose.onNodeWithTag("automatic-route").performScrollTo().assertIsOn()
         screenshot("automatic-route-default")
         compose.onNodeWithTag("automatic-route").performClick()
         val store = com.prettylisavpn.android.vpn.DeviceTrafficSelection.get(InstrumentationRegistry.getInstrumentation().targetContext)
         compose.waitUntil(5_000) { store.current().automatic_route == false }
         compose.activityRule.scenario.recreate();waitFor("live-account")
+        waitFor("advanced-settings")
         compose.onNodeWithTag("automatic-route").performScrollTo().assertIsOff()
         screenshot("automatic-route-off")
     }

@@ -43,11 +43,10 @@ export function TrafficRouting({ refreshKey = 0 }: { refreshKey?: number }) {
       ) : (
         <RegisteredTrafficRouting refreshKey={refreshKey} />
       )}
-      <AutomaticRouteSetting />
     </div>
   );
 }
-function AutomaticRouteSetting() {
+export function AutomaticRouteSetting() {
   useLanguage();
   const { vpnConnection, session } = useApplication();
   const store = getDeviceTrafficSelection();

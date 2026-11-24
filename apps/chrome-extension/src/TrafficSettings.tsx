@@ -82,18 +82,6 @@ export function TrafficSettings({
           {t("trafficServices")}
         </button>
       )}
-      <label>
-        <input
-          type="checkbox"
-          checked={selection.automatic_route !== false}
-          disabled={disabled || busy}
-          onChange={(event) =>
-            void commit({ ...selection, automatic_route: event.target.checked })
-          }
-        />
-        {t("automaticRoute")}
-      </label>
-      <p className="muted">{t("automaticRouteHelp")}</p>
       {draft && list && (
         <div>
           {services
@@ -178,6 +166,49 @@ export function TrafficSettings({
           </button>
         </div>
       )}
+      {failed && <p role="alert">{t("trafficError")}</p>}
+    </section>
+  );
+}
+
+export function AutomaticRouteSetting({
+  value,
+  language,
+  disabled,
+  save,
+}: {
+  value?: TrafficSelection;
+  language: Language;
+  disabled: boolean;
+  save(value: TrafficSelection): Promise<void>;
+}) {
+  const selection = value ?? emptyTraffic();
+  const t = (key: Parameters<typeof translate>[0]) => translate(key, language);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function change(automatic_route: boolean) {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await save({ ...selection, automatic_route });
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="card traffic-settings">
+      <label>
+        <input
+          type="checkbox"
+          checked={selection.automatic_route !== false}
+          disabled={disabled || busy}
+          onChange={(event) => void change(event.target.checked)}
+        />
+        {t("automaticRoute")}
+      </label>
+      <p className="muted">{t("automaticRouteHelp")}</p>
       {failed && <p role="alert">{t("trafficError")}</p>}
     </section>
   );

@@ -4,7 +4,7 @@ import { createRoot } from "react-dom/client";
 import { NavigationIcon } from "./NavigationIcon";
 import { CountryLabel, CountryPicker } from "./CountryPicker";
 import { PlanName } from "./PlanName";
-import { TrafficSettings } from "./TrafficSettings";
+import { AutomaticRouteSetting, TrafficSettings } from "./TrafficSettings";
 import type { Device, Snapshot } from "./model";
 import type { Billing, Money } from "./billing";
 import "./style.css";
@@ -466,6 +466,15 @@ function App() {
             {page === "advanced" && (
               <>
                 <h1 className="white">{t("advanced")}</h1>
+                <AutomaticRouteSetting
+                  value={state.traffic}
+                  language={language}
+                  disabled={busy || limited}
+                  save={async (traffic) => {
+                    await send("saveTraffic", { traffic });
+                    await refresh();
+                  }}
+                />
                 <section className="card">
                   <h2>{t("connectionMethods")}</h2>
                   <div className="connection-method">

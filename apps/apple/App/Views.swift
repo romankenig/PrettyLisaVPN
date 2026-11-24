@@ -362,6 +362,9 @@ struct SettingsView: View {
                     Text("Español").tag("es"); Text("Français").tag("fr"); Text("简体中文").tag("zh-Hans")
                 }
             }
+            Section(L("advanced_settings")) {
+                AutomaticRouteSettingView(model: model)
+            }
             Section(L("apple_methods")) {
                 HStack {
                     Text(L("apple_methods_detail")).font(.footnote).foregroundStyle(.secondary)
@@ -381,7 +384,7 @@ struct SettingsView: View {
                         var selected = model.methods
                         if enabled { selected.append(method) } else if selected.count > 1 { selected.removeAll { $0 == method } }
                         model.saveMethods(selected)
-                    }))
+                    })).accessibilityIdentifier("method-" + method)
                 }
             }.disabled(model.connection != .disconnected)
             #if DEBUG && targetEnvironment(simulator)

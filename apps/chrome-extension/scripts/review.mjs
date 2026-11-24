@@ -460,6 +460,17 @@ try {
   assert.equal(await page.getByRole("listbox").count(), 0);
 
   const automatic = page.getByRole("checkbox", { name: "Автоподбор маршрута" });
+  assert.equal(await automatic.count(), 0);
+  async function openAutomaticSettings() {
+    await page.getByRole("button", { name: "настройки", exact: true }).click();
+    await page
+      .getByRole("button", {
+        name: "расширенные настройки способы подключения",
+      })
+      .click();
+    await automatic.waitFor();
+  }
+  await openAutomaticSettings();
   assert.equal(await automatic.isChecked(), true);
   await automatic.click();
   await page.waitForFunction(
@@ -469,7 +480,11 @@ try {
   );
   await page.reload();
   await page.getByText("preview@example.com", { exact: true }).waitFor();
+  assert.equal(await automatic.count(), 0);
+  await openAutomaticSettings();
   assert.equal(await automatic.isChecked(), false);
+  await page.screenshot({ path: path.join(output, "automatic-routing.png") });
+  await page.getByRole("button", { name: "главная", exact: true }).click();
   await page.getByLabel("Что защищаем").selectOption("include");
   await page.waitForFunction(
     async () =>
@@ -485,15 +500,15 @@ try {
       (await chrome.storage.local.get("traffic")).traffic?.include.services
         .length === 1,
   );
-  await automatic.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: path.join(output, "automatic-routing.png") });
   await page.getByLabel("Что защищаем").selectOption("all");
+  await openAutomaticSettings();
   await automatic.click();
   await page.waitForFunction(
     async () =>
       (await chrome.storage.local.get("traffic")).traffic?.automatic_route ===
       true,
   );
+  await page.getByRole("button", { name: "главная", exact: true }).click();
 
   // Presentation-only snapshots exercise the connected row and every plan.
   // They never claim a real proxy route or change the worker's lease state.

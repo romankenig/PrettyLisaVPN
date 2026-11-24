@@ -185,7 +185,6 @@ internal fun LiveHome(model: ScreenModel, register: () -> Unit = {}, upgrade: ()
             }
         }
         if (demo) DemoTraffic(register) else TrafficRouting(model, refreshKey)
-        AutomaticRouteSetting(model)
     }
 }
 

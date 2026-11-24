@@ -18,12 +18,18 @@ struct TrafficRoutingView: View {
                 let list = model.traffic.mode == .include ? model.traffic.include : model.traffic.exclude
                 Text((list.services.map(\.name) + list.masks).joined(separator: ", ")).font(.caption)
             }
-            Toggle(L("automatic_route"), isOn: Binding(get: { model.traffic.automatic_route }, set: { enabled in
-                var next = model.traffic; next.automatic_route = enabled; model.saveTraffic(next)
-            })).accessibilityIdentifier("automatic-route")
-            Text(L("automatic_route_description")).font(.caption).foregroundStyle(.secondary)
         }.disabled(model.busy || model.deviceLimited)
             .sheet(isPresented: $editing) { TrafficEditor(model: model, draft: model.traffic) }
+    }
+}
+
+struct AutomaticRouteSettingView: View {
+    @ObservedObject var model: AppModel
+    var body: some View {
+        Toggle(L("automatic_route"), isOn: Binding(get: { model.traffic.automatic_route }, set: { enabled in
+            var next = model.traffic; next.automatic_route = enabled; model.saveTraffic(next)
+        })).accessibilityIdentifier("automatic-route").disabled(model.busy || model.deviceLimited)
+        Text(L("automatic_route_description")).font(.caption).foregroundStyle(.secondary)
     }
 }
 

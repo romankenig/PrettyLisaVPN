@@ -5,6 +5,14 @@ final class AppleUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-fixtures", "YES", "-simulate-vpn", "YES", "-language", "ru"]
         app.launch()
+        func openAdvanced() {
+            XCTAssertTrue(app.buttons["nav-settings"].waitForExistence(timeout: 15))
+            XCTAssertFalse(app.switches["automatic-route"].exists)
+            app.buttons["nav-settings"].tap()
+            XCTAssertTrue(app.buttons["settings-advanced"].waitForExistence(timeout: 5))
+            app.buttons["settings-advanced"].tap()
+        }
+        openAdvanced()
         let setting = app.switches["automatic-route"]
         XCTAssertTrue(setting.waitForExistence(timeout: 15))
         for _ in 0..<4 { if !setting.isHittable { app.swipeUp() } }
@@ -14,6 +22,7 @@ final class AppleUITests: XCTestCase {
         expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: setting)
         waitForExpectations(timeout: 5)
         app.terminate(); app.launch()
+        openAdvanced()
         XCTAssertTrue(setting.waitForExistence(timeout: 15))
         for _ in 0..<4 { if !setting.isHittable { app.swipeUp() } }
         XCTAssertEqual(setting.value as? String, "0")
