@@ -92,15 +92,17 @@ class ScreenModel(private val source: ScreenSource) : ViewModel() {
             }
         }
     }
-    fun openBillingPortal(open: (String) -> Unit) {
+    fun openBillingPortal(language: String = "en", initialCountry: String? = null, open: (String) -> Unit) {
         if (fixture || mutable.value.busy) return
         val owner = epoch
         mutable.value = mutable.value.copy(busy = true, error = null)
         scope.launch {
             try {
                 val demo = mutable.value.data.plan.equals("DEMO", ignoreCase = true)
-                val url = if (demo) "${BuildConfig.WEBSITE_BASE_URL}/account/" else source.billingPortal()
-                require(if (demo) url == "${BuildConfig.WEBSITE_BASE_URL}/account/" else validBillingPortal(url))
+                require(language in setOf("ru", "en", "de", "fr", "es", "zh"))
+                val publicEntry = "${BuildConfig.WEBSITE_BASE_URL}/account/#language=$language" + (initialCountry?.takeIf { it.matches(Regex("[A-Z]{2}")) }?.let { "&initial_country=$it" } ?: "")
+                val url = if (demo) publicEntry else source.billingPortal(language, initialCountry)
+                require(if (demo) url == publicEntry else validBillingPortal(url))
                 if (owner == epoch) open(url)
             } catch (failure: Exception) {
                 if (failure is CancellationException) throw failure

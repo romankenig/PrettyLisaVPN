@@ -1,3 +1,5 @@
+import { getLanguage } from "../i18n/language";
+import { initialBillingCountry } from "./preferences";
 import { ApiError } from "../api/client";
 import type { HttpTransport } from "../native/http";
 import {
@@ -62,14 +64,21 @@ export function createBillingClient(
       return parseOffers(value?.offers);
     },
     portal: async (token, signal) => {
-      const value = await request("/billing/portal", token, signal, {});
+      const value = await request("/billing/portal", token, signal, {
+        language: getLanguage(),
+        initial_country: initialBillingCountry(),
+      });
       const raw =
         value && typeof value === "object" && "url" in value ? value.url : null;
       if (
         typeof raw !== "string" ||
-        !/^https:\/\/prettylisavpn\.com\/account\/#handoff=[A-Za-z0-9_-]{43}$/.test(
-          raw,
-        )
+        !new RegExp(
+          "^" +
+            (new URL(base).hostname === "api.test.prettylisavpn.com"
+              ? "https://test\\.prettylisavpn\\.com"
+              : "https://prettylisavpn\\.com") +
+            "/account/#handoff=[A-Za-z0-9_-]{43}$",
+        ).test(raw)
       )
         throw new Error("PAYMENT_URL_NOT_ALLOWED");
       return raw;

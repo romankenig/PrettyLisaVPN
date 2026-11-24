@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PrettyLisaVPN",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "Защищённое подключение сайтов в Chrome через PrettyLisaVPN. Трафик других приложений не изменяется.",
   "minimum_chrome_version": "120",
   "permissions": [
@@ -22,6 +22,6 @@
   "icons": { "128": "icon.png" },
   "incognito": "not_allowed",
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://api.prettylisavpn.com https://prettylisavpn.com; base-uri 'none'"
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://api.prettylisavpn.com https://prettylisavpn.com https://ipwho.is; base-uri 'none'"
   }
 }

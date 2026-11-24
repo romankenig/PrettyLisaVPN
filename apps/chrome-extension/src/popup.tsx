@@ -593,7 +593,7 @@ function App() {
                     disabled={busy}
                     onClick={() =>
                       void action(async () => {
-                        await send("billingPortal");
+                        await send("billingPortal", { language });
                       })
                     }
                   >

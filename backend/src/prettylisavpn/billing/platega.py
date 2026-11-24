@@ -27,6 +27,7 @@ from prettylisavpn.billing.platega_api import (
     subscription_url,
 )
 from prettylisavpn.billing.platega_model import PlategaAgreementRecord, PlategaChargeRecord
+from prettylisavpn.billing.platega_one_time import PlategaOneTime
 from prettylisavpn.connections import Postgres
 from prettylisavpn.subscriptions.domain import SubscriptionPlan, SubscriptionStatus
 from prettylisavpn.subscriptions.model import SubscriptionRecord
@@ -42,18 +43,27 @@ class PlategaBillingProvider:
     )
     redirect_hosts: frozenset[str] = frozenset({"pay.platega.io"})
 
-    def __init__(self, postgres: Postgres, api: PlategaPort) -> None:
+    def __init__(self, postgres: Postgres, api: PlategaPort, *, one_time: bool = False) -> None:
         self.postgres, self.api = postgres, api
+        self.one_time = one_time
+        self.payments = PlategaOneTime(postgres, api)
+        if one_time:
+            self.capabilities = (RouteCapability(id="SBP", currencies=("RUB",)),)
 
     def supports(self, action: Action, route: PaymentRoute | None, currency: Currency) -> bool:
         return currency == "RUB" and (
-            (action == "SUBSCRIBE" and route == "SBP") or (action == "CANCEL" and route is None)
+            (action == "SUBSCRIBE" and route == "SBP")
+            or (self.one_time and action == "RENEW" and route == "SBP")
+            or (action == "CANCEL" and route is None)
         )
 
     def supports_amount(self, route: PaymentRoute, currency: Currency, amount_minor: int) -> bool:
         return route == "SBP" and currency == "RUB" and amount_minor > 0 and amount_minor % 100 == 0
 
     async def reconcile(self, request: ProviderRequest) -> ProviderResult:
+        # Persisted accepted terms, not today's mode, select recovery for old operations.
+        if request.recurring_supported is False and request.action in ("SUBSCRIBE", "RENEW"):
+            return await self.payments.reconcile(request)
         if request.action == "CANCEL":
             return await self._cancel(request)
         if (

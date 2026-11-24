@@ -15,7 +15,8 @@ pub fn open_payment_url(url: String) -> Result<(), &'static str> {
     let portal = parsed.host_str() == Some(env!("PRETTYLISA_WEBSITE_HOST"))
         && parsed.path() == "/account/"
         && parsed.query().is_none()
-        && (parsed.fragment().is_none()
+        && (parsed.fragment().is_some_and(valid_public_context)
+            || parsed.fragment().is_none()
             || parsed
                 .fragment()
                 .and_then(|value| value.strip_prefix("handoff="))
@@ -55,4 +56,39 @@ pub(super) fn open_browser(url: &str) -> Result<(), &'static str> {
         return Err("PAYMENT_BROWSER_UNAVAILABLE");
     }
     Ok(())
+}
+
+fn valid_public_context(value: &str) -> bool {
+    let mut parts = value.split('&');
+    let language = parts.next().and_then(|part| part.strip_prefix("language="));
+    if !matches!(language, Some("ru" | "en" | "de" | "fr" | "es" | "zh")) {
+        return false;
+    }
+    match parts.next() {
+        None => true,
+        Some(country) => {
+            country
+                .strip_prefix("initial_country=")
+                .is_some_and(|code| code.len() == 2 && code.bytes().all(|c| c.is_ascii_uppercase()))
+                && parts.next().is_none()
+        }
+    }
+}
+
+#[cfg(test)]
+mod checkout_tests {
+    use super::valid_public_context;
+    #[test]
+    fn public_context_never_accepts_redirects_or_tokens() {
+        assert!(valid_public_context("language=en&initial_country=RU"));
+        assert!(valid_public_context("language=ru"));
+        for value in [
+            "language=xx",
+            "language=ru&next=https://evil.test",
+            "language=en&initial_country=RU&token=x",
+            "language=en&initial_country=ru",
+        ] {
+            assert!(!valid_public_context(value));
+        }
+    }
 }

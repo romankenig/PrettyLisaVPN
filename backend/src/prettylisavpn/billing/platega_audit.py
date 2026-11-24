@@ -11,7 +11,11 @@ import json
 from sqlalchemy import select
 
 from prettylisavpn.billing.model import BillingOperationRecord
-from prettylisavpn.billing.platega_model import PlategaAgreementRecord, PlategaChargeRecord
+from prettylisavpn.billing.platega_model import (
+    PlategaAgreementRecord,
+    PlategaChargeRecord,
+    PlategaPaymentRecord,
+)
 from prettylisavpn.config import Settings
 from prettylisavpn.connections import Postgres
 
@@ -32,7 +36,18 @@ async def report(postgres: Postgres) -> dict[str, list[dict[str, str | None]]]:
                 BillingOperationRecord.status == "PENDING",
             )
         )
+        one_time = await session.scalars(
+            select(PlategaPaymentRecord).where(PlategaPaymentRecord.review_required.is_(True))
+        )
         return {
+            "one_time_review_required": [
+                {
+                    "operation_id": str(row.operation_id),
+                    "payment_id": str(row.provider_id) if row.provider_id else None,
+                    "status": row.state,
+                }
+                for row in one_time
+            ],
             "review_required": [
                 {
                     "payment_id": str(row.id),

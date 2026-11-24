@@ -1,5 +1,10 @@
 # Platega: ежемесячная СБП-подписка и кабинет оплаты
 
+Текущая задача: [разовая оплата месяца и письмо о продлении](platega-monthly-payments.md)
+(backend 0.55.0 / сайт 0.8.0). Владелец сообщил, что recurring для merchant пока
+недоступен, и разрешил промежуточный one_time режим в тестовом контуре. Разделы
+ниже сохраняют историю recurring-интеграции и её совместимый обработчик.
+
 ## Website price correction — 0.4.1
 
 Owner-requested follow-up: website 0.4.0 → 0.4.1 (PATCH for the acquisition button).

@@ -30,9 +30,12 @@ let providerMode = "LIVE",
   offersAvailable = true;
 const commands = [];
 const errors = [];
+let oneTime = false;
+let checkoutContext = null;
 const overview = () => ({
   account_id: account,
   email: "subscriber@example.test",
+  checkout_context: checkoutContext,
   billing: {
     revision: "fixture-revision",
     provider_mode: providerMode,
@@ -42,7 +45,7 @@ const overview = () => ({
     status:
       state === "FREE" ? "FREE" : state === "CANCELED" ? "CANCELED" : "ACTIVE",
     paid_until: state === "FREE" ? null : "2026-12-06T10:00:00Z",
-    auto_renew: state === "ACTIVE",
+    auto_renew: state === "ACTIVE" && !oneTime,
     current_price:
       state === "FREE" || state === "PLATINUM"
         ? null
@@ -58,7 +61,11 @@ const overview = () => ({
     pending_operation_id:
       operation && status === "PENDING" ? operation.id : null,
     payment_routes: [
-      { id: "SBP", currencies: ["RUB"], recurring_currencies: ["RUB"] },
+      {
+        id: "SBP",
+        currencies: ["RUB"],
+        recurring_currencies: oneTime ? [] : ["RUB"],
+      },
     ],
     offers: !offersAvailable
       ? []
@@ -85,6 +92,9 @@ try {
     locale: "ru-RU",
   });
   page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("https://ipinfo.io/json", (route) =>
+    route.fulfill({ json: { country: "DE" } }),
+  );
   let catalogAvailable = true;
   await page.route("**/api/billing/catalog", (route) =>
     route.fulfill({
@@ -580,6 +590,105 @@ try {
   overviewAvailable = true;
   await page.getByRole("button", { name: "обновить", exact: true }).click();
   await page.getByRole("checkbox").waitFor();
+  // One-time checkout has explicit payment terms, no bank-account mandate or method selector.
+  oneTime = true;
+  checkoutContext = { language: "ru", initial_country: "DE" };
+  state = "FREE";
+  status = "PENDING";
+  operation = null;
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(origin + "/account/");
+  await page.getByText(portalCopy.ru.oneTimeTerms, { exact: true }).waitFor();
+  assert.equal(await page.getByRole("checkbox").count(), 0);
+  assert.equal(
+    await page
+      .getByRole("button", { name: "оплатить", exact: true })
+      .isEnabled(),
+    true,
+  );
+  await page.screenshot({
+    path: `${output}/one-time-russian.png`,
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "оплатить", exact: true }).click();
+  await page.waitForURL(checkoutURL);
+  assert.deepEqual(commands.at(-1).checkout_context, checkoutContext);
+  status = "SUCCEEDED";
+  await page.goto(`${origin}/account/success/?operation=${operationID}`);
+  await page
+    .getByRole("heading", { name: portalCopy.ru.success, exact: true })
+    .waitFor();
+  state = "FREE";
+  status = "PENDING";
+  operation = null;
+  checkoutContext = { language: "en", initial_country: "DE" };
+  await page.goto(origin + "/en/account/");
+  await page.locator("[data-payment-unavailable]").waitFor();
+  assert.equal(
+    await page
+      .getByRole("button", { name: portalCopy.en.pay, exact: true })
+      .isDisabled(),
+    true,
+  );
+  checkoutContext = { language: "en", initial_country: "RU" };
+  await page.reload();
+  await page.getByText(portalCopy.en.oneTimeTerms, { exact: true }).waitFor();
+  assert.equal(
+    await page
+      .getByRole("button", { name: portalCopy.en.pay, exact: true })
+      .isEnabled(),
+    true,
+  );
+  await page.screenshot({
+    path: `${output}/one-time-initial-russia.png`,
+    fullPage: true,
+  });
+
+  // Reminder token opens only this renewal; no OTP or account session is minted.
+  authenticated = false;
+  const renewalToken = "r".repeat(43);
+  let renewalOperation = null;
+  let renewalCalls = 0;
+  await page.route("**/api/web/billing/renewals/**", (route) => {
+    const body = route.request().postDataJSON();
+    assert.equal(body.token, renewalToken);
+    if (route.request().url().endsWith("/pay")) {
+      renewalCalls++;
+      renewalOperation = {
+        id: operationID,
+        status: "PENDING",
+        redirect_url: checkoutURL,
+      };
+      return route.fulfill({ json: renewalOperation });
+    }
+    return route.fulfill({
+      json: {
+        amount_minor: 19900,
+        currency: "RUB",
+        paid_until: "2026-12-06T10:00:00Z",
+        available: renewalOperation?.status !== "SUCCEEDED",
+        operation: renewalOperation,
+      },
+    });
+  });
+  await page.goto(`${origin}/account/#renewal=${renewalToken}`);
+  await page.getByText(portalCopy.ru.oneTimeTerms, { exact: true }).waitFor();
+  assert.equal(new URL(page.url()).hash, "");
+  assert.equal(await page.getByRole("textbox").count(), 0);
+  await page.screenshot({
+    path: `${output}/one-time-renewal-email.png`,
+    fullPage: true,
+  });
+  await page.getByRole("button", { name: "оплатить", exact: true }).click();
+  await page.waitForURL(checkoutURL);
+  renewalOperation.status = "SUCCEEDED";
+  renewalOperation.redirect_url = null;
+  await page.goto(`${origin}/account/success/?operation=${operationID}`);
+  await page
+    .getByRole("heading", { name: portalCopy.ru.success, exact: true })
+    .waitFor();
+  assert.equal(renewalCalls, 1);
+  assert.equal(authenticated, false);
   // Public Chrome downloads share the publisher's verified metadata, across locales.
   await page.route("**/downloads/index.json", (route) =>
     route.fulfill({

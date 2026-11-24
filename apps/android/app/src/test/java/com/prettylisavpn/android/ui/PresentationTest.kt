@@ -8,6 +8,12 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PresentationTest {
+    @Test fun billingRetainsFirstDirectCountry() {
+        assertNull(firstBillingCountry(null, "Russia"))
+        assertEquals("RU", firstBillingCountry(null, "RU"))
+        assertEquals("RU", firstBillingCountry("RU", "DE"))
+        assertEquals("DE", firstBillingCountry("DE", "RU"))
+    }
     @Test fun runtimeVersionDisplaysOnlyValidatedReleaseCore() {
         for (version in listOf("0.10.0", "0.10.0-dev.39206276137+g69ab8d1d3d3c5680fc72bb23980776242606a104", "0.10.0-rc.1", "0.10.0+build.002")) {
             assertEquals("0.10.0", releaseVersion(version))

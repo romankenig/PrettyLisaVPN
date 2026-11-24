@@ -5,6 +5,41 @@ import {
   purchasePresentation,
 } from "./pricing.mjs";
 
+async function browserCheckoutContext() {
+  let country = null;
+  try {
+    country = localStorage.getItem("prettylisa.initial-country");
+  } catch {
+    /* Optional. */
+  }
+  if (!/^[A-Z]{2}$/.test(country ?? "")) {
+    country = null;
+    try {
+      const response = await fetch("https://ipinfo.io/json", {
+        credentials: "omit",
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(4000),
+      });
+      const value = response.ok ? await response.json() : null;
+      if (
+        typeof value?.country === "string" &&
+        /^[A-Z]{2}$/.test(value.country)
+      ) {
+        country = value.country;
+        try {
+          localStorage.setItem("prettylisa.initial-country", country);
+        } catch {
+          /* Optional. */
+        }
+      }
+    } catch {
+      /* An unknown location never grants a Russian route. */
+    }
+  }
+  return { language: document.documentElement.lang, initial_country: country };
+}
+
 const planEmoji = { DEMO: "⏳", FREE: "🕊️", PREMIUM: "⭐", PLATINUM: "💎" };
 
 export function providerURL(raw) {
@@ -23,6 +58,27 @@ export function providerURL(raw) {
 export async function mountPortal(root) {
   const t = portalCopy[document.documentElement.lang] ?? portalCopy.en;
   const api = "/api/web/billing";
+  let checkoutContext = {
+    language: document.documentElement.lang,
+    initial_country: null,
+  };
+  let countryChecked = false;
+  try {
+    const entry = JSON.parse(
+      sessionStorage.getItem("prettylisa.entry-context") ?? "null",
+    );
+    if (
+      entry &&
+      ["ru", "en", "de", "fr", "es", "zh"].includes(entry.language) &&
+      (entry.initial_country === null ||
+        /^[A-Z]{2}$/.test(entry.initial_country))
+    ) {
+      checkoutContext = entry;
+      countryChecked = true;
+    }
+  } catch {
+    /* Optional public hints. */
+  }
   let account,
     accountEmail,
     overview,
@@ -143,12 +199,22 @@ export async function mountPortal(root) {
       root.append(el("p", accountEmail, "portal-account"));
   }
   function purchaseCard({ signedIn = false, stale = false } = {}) {
-    const p = purchasePresentation(overview, currency, savedPrices(), stale);
+    const p = purchasePresentation(
+      overview,
+      currency,
+      savedPrices(),
+      stale,
+      checkoutContext,
+    );
     const card = el("section", null, "portal-offer portal-purchase");
     card.dataset.purchaseOffer = "";
     if (p.reference) card.dataset.referencePrices = "";
     card.append(
-      el("p", p.contract ? t.fixedPrice : t.selected, "portal-product-label"),
+      el(
+        "p",
+        p.contract ? t.fixedPrice : p.recurring ? t.selected : t.monthAccess,
+        "portal-product-label",
+      ),
       el("h2", "premium ⭐"),
       el("p", t.productSummary),
     );
@@ -178,7 +244,7 @@ export async function mountPortal(root) {
     );
     price.append(amount, el("p", t.monthly, "portal-price-period"));
     row.append(price);
-    if (!p.contract) {
+    if (!p.contract && !p.oneTime) {
       const picker = el("fieldset", null, "portal-currency");
       picker.append(el("legend", t.currency, "sr-only"));
       for (const code of ["RUB", "USD"]) {
@@ -204,7 +270,10 @@ export async function mountPortal(root) {
     if (signedIn) {
       const pay = button(t.pay, () => begin(p.action, p.offer.id, "SBP"), true);
       pay.disabled = true;
-      if (p.canPay) {
+      if (p.canPay && !p.recurring) {
+        pay.disabled = false;
+        card.append(el("p", t.oneTimeTerms, "portal-price-note"));
+      } else if (p.canPay) {
         const label = el("label", null, "portal-consent"),
           check = el("input");
         check.type = "checkbox";
@@ -296,6 +365,11 @@ export async function mountPortal(root) {
     account = value.account_id;
     accountEmail = value.email;
     overview = value.billing;
+    if (value.checkout_context) checkoutContext = value.checkout_context;
+    else if (!countryChecked) {
+      checkoutContext = await browserCheckoutContext();
+      countryChecked = true;
+    }
     let saved;
     try {
       saved = localStorage.getItem(journalKey());
@@ -416,6 +490,7 @@ export async function mountPortal(root) {
       currency: "RUB",
       request_id: crypto.randomUUID(),
       expected_revision: overview.revision,
+      checkout_context: checkoutContext,
     };
     localStorage.setItem(journalKey(), JSON.stringify({ command })); // Before POST; a lost response reuses this exact key.
     await send(command);
@@ -436,6 +511,7 @@ export async function mountPortal(root) {
           "BILLING_ACTION_UNAVAILABLE",
           "BILLING_ROUTE_UNAVAILABLE",
           "BILLING_PRICE_UNSUPPORTED",
+          "BILLING_REGION_UNAVAILABLE",
         ].includes(error.code)
       ) {
         localStorage.removeItem(journalKey());
@@ -538,11 +614,139 @@ export async function mountPortal(root) {
       }
     }
   }
+  async function renewalFlow(journal) {
+    const save = () =>
+      sessionStorage.setItem("prettylisa.renewal", JSON.stringify(journal));
+    const show = async () => {
+      const value = await request("/renewals/resolve", {
+        token: journal.token,
+      });
+      const operation = value.operation;
+      if (operation?.status === "SUCCEEDED") {
+        screen(t.success, t.successText);
+        root.append(el("p", t.returnApp));
+        sessionStorage.removeItem("prettylisa.renewal");
+        return;
+      }
+      if (operation?.status === "PENDING") {
+        journal.operation_id = operation.id;
+        save();
+        if (operation.redirect_url && !journal.redirected && !returning) {
+          journal.redirected = true;
+          save();
+          location.assign(providerURL(operation.redirect_url));
+          return;
+        }
+        screen(
+          t.pending,
+          operation.redirect_url ? t.pendingText : t.pendingError,
+        );
+        if (operation.redirect_url) {
+          const link = el("a", t.openBank, "button");
+          link.href = providerURL(operation.redirect_url);
+          link.rel = "noreferrer";
+          root.append(link);
+        }
+        root.append(button(t.check, show));
+        timer = setTimeout(() => {
+          if (!document.hidden && !locked) void guard(show);
+        }, 4000);
+        return;
+      }
+      screen(
+        t.monthAccess,
+        value.available ? t.oneTimeTerms : t.paymentUnavailableTitle,
+      );
+      root.append(
+        el("h2", money(value)),
+        el("p", t.paidUntil + " " + date(value.paid_until)),
+      );
+      if (value.available)
+        root.append(
+          button(
+            operation ? t.retry : t.pay,
+            async () => {
+              if (operation) journal.request_id = crypto.randomUUID();
+              journal.redirected = false;
+              returning = false;
+              save(); // A lost HTTP response reuses this request and the server-owned notice.
+              const result = await request("/renewals/pay", {
+                token: journal.token,
+                request_id: journal.request_id,
+              });
+              journal.operation_id = result.id;
+              save();
+              await show();
+            },
+            true,
+          ),
+        );
+    };
+    save();
+    await show();
+  }
   const fragment = new URLSearchParams(location.hash.slice(1));
+  const entryLanguage = fragment.get("language");
+  if (["ru", "en", "de", "fr", "es", "zh"].includes(entryLanguage)) {
+    const country = fragment.get("initial_country");
+    checkoutContext = {
+      language: entryLanguage,
+      initial_country: /^[A-Z]{2}$/.test(country ?? "") ? country : null,
+    };
+    countryChecked = true;
+    try {
+      sessionStorage.setItem(
+        "prettylisa.entry-context",
+        JSON.stringify(checkoutContext),
+      );
+    } catch {
+      /* Optional. */
+    }
+    if (entryLanguage !== document.documentElement.lang.split("-")[0]) {
+      location.replace(
+        (entryLanguage === "ru" ? "" : "/" + entryLanguage) + "/account/",
+      );
+      return;
+    }
+  }
   const handoff = fragment.get("handoff");
+  const renewal = fragment.get("renewal");
+  let renewalJournal;
+  try {
+    renewalJournal = JSON.parse(
+      sessionStorage.getItem("prettylisa.renewal") ?? "null",
+    );
+  } catch {
+    /* Optional recovery. */
+  }
+  if (renewal && /^[A-Za-z0-9_-]{43}$/.test(renewal)) {
+    if (renewalJournal?.token !== renewal)
+      renewalJournal = { token: renewal, request_id: crypto.randomUUID() };
+  } else if (!(
+    new URLSearchParams(location.search).get("renewal") === "1" ||
+    (returnedOperation && returnedOperation === renewalJournal?.operation_id)
+  ))
+    renewalJournal = null;
+  if (renewalJournal) {
+    history.replaceState(null, "", accountPath + "?renewal=1");
+    await guard(() => renewalFlow(renewalJournal));
+    return;
+  }
   history.replaceState(null, "", pagePath());
   await guard(async () => {
-    if (handoff) await request("/exchange", { token: handoff });
+    if (handoff) {
+      const exchanged = await request("/exchange", { token: handoff });
+      if (exchanged.checkout_context) {
+        const language = exchanged.checkout_context.language.split("-")[0];
+        const chosen = ["ru", "en", "de", "fr", "es", "zh"].includes(language)
+          ? language
+          : "en";
+        if (chosen !== document.documentElement.lang.split("-")[0]) {
+          location.replace((chosen === "ru" ? "" : "/" + chosen) + "/account/");
+          return;
+        }
+      }
+    }
     await load();
   });
 }

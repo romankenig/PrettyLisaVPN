@@ -159,12 +159,24 @@ internal class PublicMetadata(
     }
 }
 
+internal fun firstBillingCountry(saved: String?, observed: String?): String? =
+    saved?.takeIf { it.matches(Regex("[A-Z]{2}")) } ?: observed?.takeIf { it.matches(Regex("[A-Z]{2}")) }
+
 internal class PresentationState(context: Context, private val network: Boolean) {
     private val metadata = PublicMetadata()
     private val app = context.applicationContext as android.app.Application
     private val preferences = app.getSharedPreferences("presentation", Context.MODE_PRIVATE)
     val preference = LanguagePreference(runCatching { preferences.getString("language", null) }.getOrNull()) {
         preferences.edit { putString("language", it) }
+    }
+    var initialBillingCountry: String? = preferences.getString("billing_initial_country", null)
+        private set
+    private fun rememberBillingCountry(country: String?) {
+        val next = firstBillingCountry(initialBillingCountry, country)
+        if (next != initialBillingCountry) {
+            initialBillingCountry = next
+            preferences.edit { putString("billing_initial_country", next) }
+        }
     }
     private val mutableVersion = MutableStateFlow<String?>(null)
     val version = mutableVersion.asStateFlow()
@@ -176,7 +188,7 @@ internal class PresentationState(context: Context, private val network: Boolean)
             currentCoroutineContext().ensureActive()
             // Remember only direct observations, in memory. A VPN lookup must
             // never replace the fallback for services excluded from the VPN.
-            if (direct && !vpnActive()) lastDirectLocation.value = it
+            if (direct && !vpnActive()) { lastDirectLocation.value = it; rememberBillingCountry(it.country) }
         }
     }
     val location = locationRefresh.value
@@ -216,9 +228,9 @@ internal class PresentationState(context: Context, private val network: Boolean)
         if (network) {
             val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
             scope.launch { mutableVersion.value = metadata.version() }
-            if (preference.automatic && !vpnActive()) scope.launch {
+            if (!vpnActive()) scope.launch {
                 val country = metadata.country()
-                if (!vpnActive()) preference.suggest(country)
+                if (!vpnActive()) { preference.suggest(country); rememberBillingCountry(country) }
             }
         }
     }

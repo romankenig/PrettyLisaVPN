@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     )
 
     application_name: str = Field(default="PrettyLisaVPN", min_length=1)
-    application_version: str = Field(default="0.54.6", min_length=1)
+    application_version: str = Field(default="0.55.0", min_length=1)
     demo_enabled: bool = False
     demo_identity_secret: SecretStr | None = Field(default=None, min_length=32)
     public_website_origin: Literal[
@@ -23,6 +23,7 @@ class Settings(BaseSettings):
     ] = "https://prettylisavpn.com"
     environment: str = Field(default="development", min_length=1)
     billing_provider: Literal["disabled", "sandbox", "platega"] = "disabled"
+    platega_checkout_mode: Literal["recurring", "one_time"] = "recurring"
     platega_merchant_id: UUID = UUID(int=0)
     platega_secret: SecretStr | None = Field(default=None, min_length=16)
     cardlink_api_token: SecretStr | None = Field(default=None, min_length=16)

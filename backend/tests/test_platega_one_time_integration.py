@@ -1,0 +1,333 @@
+import asyncio
+import json
+import os
+from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
+from uuid import uuid4
+
+import pytest
+from sqlalchemy import select
+from test_billing_operations_integration import due
+from test_platega_integration import ProviderAPI, projection
+from test_platega_integration import state as _recurring_state
+from test_subscription_access_integration import access_state as _access_state
+
+from prettylisavpn.billing.checkout_context import CheckoutContext
+from prettylisavpn.billing.operations import BillingConflictError
+from prettylisavpn.billing.operations_domain import BillingCommand, next_month
+from prettylisavpn.billing.platega_api import (
+    CreatedSubscription,
+    PlategaPayment,
+    PlategaUnavailable,
+    description_for,
+)
+from prettylisavpn.billing.platega_model import BillingRenewalNoticeRecord, PlategaPaymentRecord
+from prettylisavpn.billing.renewals import BillingRenewals
+from prettylisavpn.subscriptions.model import SubscriptionRecord
+
+recurring_state = _recurring_state
+access_state = _access_state
+
+pytestmark = [
+    pytest.mark.integration,
+    pytest.mark.skipif(os.getenv("RUN_INTEGRATION_TESTS") != "1", reason="Requires PostgreSQL"),
+]
+
+
+class PaymentsAPI(ProviderAPI):
+    async def create_payment(self, operation, account, amount, email):
+        self.creates += 1
+        identity = uuid4()
+        self.payments[identity] = PlategaPayment(
+            id=identity,
+            status="PENDING",
+            amount_minor=amount,
+            currency="RUB",
+            description=description_for(operation),
+            payload=str(operation),
+            payment_method="SBPQR",
+        )
+        if self.lose_create_response:
+            raise PlategaUnavailable
+        return CreatedSubscription(
+            id=identity, redirect="https://pay.platega.io/?id=" + str(identity)
+        )
+
+
+@pytest.fixture
+async def state(recurring_state):
+    api = PaymentsAPI()
+    provider = recurring_state[4]
+    provider.one_time = True
+    from prettylisavpn.billing.domain import RouteCapability
+
+    provider.capabilities = (RouteCapability(id="SBP", currencies=("RUB",)),)
+    provider.api = provider.payments.api = api
+    return (*recurring_state[:3], api, *recurring_state[4:])
+
+
+async def command(state, language="ru", country=None):
+    view = await state[6].overview(state[2])
+    return BillingCommand(
+        action="SUBSCRIBE" if view.new_contract_required else "RENEW",
+        payment_route="SBP",
+        request_id=uuid4(),
+        expected_revision=view.revision,
+        offer_id=view.offers[0].id,
+        currency="RUB",
+        checkout_context=CheckoutContext(language=language, initial_country=country),
+    )
+
+
+async def confirm(state, operation):
+    async with state[0].session() as session:
+        payment = await session.get(PlategaPaymentRecord, operation.id)
+    receipt = state[3].payments[payment.provider_id]
+    state[3].payments[receipt.id] = receipt.model_copy(update={"status": "CONFIRMED"})
+    body = json.dumps(
+        {
+            "id": str(receipt.id),
+            "payload": str(operation.id),
+            "amount": receipt.amount_minor // 100,
+            "currency": "RUB",
+            "status": "CONFIRMED",
+            "paymentMethod": 2,
+        }
+    ).encode()
+    await state[7].accept(body)
+    await state[7].accept(body)
+    await due(state[0], operation.id)
+    assert (await state[5].get(state[2], operation.id)).status == "SUCCEEDED"
+    return body
+
+
+async def test_payment_and_duplicate_callback_grant_one_month_then_renew_preserves_time(state):
+    original = await command(state)
+    op = await state[5].start(state[2], original)
+    assert op.status == "PENDING" and op.redirect_url
+    assert (await state[6].overview(state[2])).plan.value == "FREE"
+    body = await confirm(state, op)
+    end, automatic, contract = await projection(state)
+    assert automatic is False and end > datetime.now(UTC) + timedelta(days=27)
+    await state[7].accept(body)
+    assert (await state[5].start(state[2], original)).id == op.id
+    assert await projection(state) == (end, automatic, contract)
+    renewal = await state[5].start(state[2], await command(state, "en", "RU"))
+    await confirm(state, renewal)
+    assert await projection(state) == (next_month(end), False, contract)
+    assert state[3].creates == 2
+
+
+async def test_lost_post_recovers_same_payment_without_creating_again(state):
+    state[3].lose_create_response = True
+    original = await command(state)
+    op = await state[5].start(state[2], original)
+    assert op.status == "PENDING" and op.redirect_url is None
+    await due(state[0], op.id)
+    await state[5].get(state[2], op.id)
+    await confirm(state, op)
+    assert state[3].creates == 1
+
+
+@pytest.mark.parametrize("language,country", [("en", None), ("de", "DE")])
+async def test_other_regions_do_not_admit_payments(state, language, country):
+    with pytest.raises(BillingConflictError) as error:
+        await state[5].start(state[2], await command(state, language, country))
+    assert error.value.code == "BILLING_REGION_UNAVAILABLE" and state[3].creates == 0
+
+
+async def test_mismatch_never_grants_access_and_canceled_payment_can_retry(state):
+    op = await state[5].start(state[2], await command(state))
+    identity = next(iter(state[3].payments))
+    correct = state[3].payments[identity]
+    state[3].payments[identity] = correct.model_copy(
+        update={"status": "CONFIRMED", "amount_minor": correct.amount_minor + 100}
+    )
+    await due(state[0], op.id)
+    assert (await state[5].get(state[2], op.id)).status == "PENDING"
+    assert (await state[6].overview(state[2])).plan.value == "FREE"
+    state[3].payments[identity] = correct.model_copy(update={"status": "CANCELED"})
+    await due(state[0], op.id)
+    assert (await state[5].get(state[2], op.id)).status == "CANCELED"
+    assert (await state[5].start(state[2], await command(state))).id != op.id
+
+
+async def test_reminder_once_retry_expiry_scoped_payment_and_stale_link(state):
+    op = await state[5].start(state[2], await command(state))
+    await confirm(state, op)
+    now = datetime.now(UTC)
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        subscription.current_period_end = now + timedelta(hours=25)
+    email = AsyncMock()
+    reminders = BillingRenewals(
+        state[0], state[5], state[6], email, "https://test.prettylisavpn.com"
+    )
+    await reminders.run_once(now)
+    email.send.assert_not_awaited()
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        subscription.current_period_end = now + timedelta(hours=23)
+    await asyncio.gather(reminders.run_once(now), reminders.run_once(now))
+    email.send.assert_awaited_once()
+    await reminders.run_once(now + timedelta(minutes=5))
+    email.send.assert_awaited_once()
+    async with state[0].session() as session:
+        notice = await session.scalar(
+            select(BillingRenewalNoticeRecord).where(BillingRenewalNoticeRecord.user_id == state[1])
+        )
+    assert notice.sent_at and (await reminders.resolve(notice.token))["available"]
+    request = uuid4()
+    renewal = await reminders.pay(notice.token, request)
+    assert (await reminders.pay(notice.token, request)).id == renewal.id
+    await confirm(state, renewal)
+    assert (await reminders.resolve(notice.token))["available"] is False
+    assert (await reminders.pay(notice.token, uuid4())).id == renewal.id
+    assert state[3].creates == 2
+
+
+async def test_unpaid_expiry_is_free_and_keeps_locked_price(state):
+    op = await state[5].start(state[2], await command(state))
+    await confirm(state, op)
+    old = await state[6].overview(state[2])
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        subscription.current_period_start = datetime.now(UTC) - timedelta(days=31)
+        subscription.current_period_end = datetime.now(UTC) - timedelta(seconds=1)
+    current = await state[6].overview(state[2])
+    assert current.plan.value == "FREE" and current.current_price == old.current_price
+    assert "RENEW" in current.actions and not current.auto_renew
+
+
+async def test_failed_email_retries_same_notice_and_stale_notice_cannot_purchase(state):
+    from prettylisavpn.emailing.domain import EmailProviderUnavailableError
+
+    op = await state[5].start(state[2], await command(state))
+    await confirm(state, op)
+    now = datetime.now(UTC)
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        subscription.current_period_end = now + timedelta(hours=23)
+    email = AsyncMock()
+    email.send.side_effect = EmailProviderUnavailableError()
+    reminders = BillingRenewals(
+        state[0], state[5], state[6], email, "https://test.prettylisavpn.com"
+    )
+    await reminders.run_once(now)
+    first = email.send.call_args.args[0].text_body
+    async with state[0].session() as session:
+        notice = await session.scalar(
+            select(BillingRenewalNoticeRecord).where(BillingRenewalNoticeRecord.user_id == state[1])
+        )
+        assert notice.sent_at is None
+    email.send.side_effect = None
+    await reminders.run_once(now + timedelta(minutes=3))
+    assert email.send.call_args.args[0].text_body == first
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        subscription.current_period_end += timedelta(days=5)
+    assert not (await reminders.resolve(notice.token))["available"]
+    with pytest.raises(BillingConflictError):
+        await reminders.pay(notice.token, uuid4())
+    assert state[3].creates == 1
+
+
+async def test_existing_recurring_authority_can_cancel_but_cannot_buy_one_time(recurring_state):
+    from test_platega_integration import subscribe
+
+    from prettylisavpn.billing.domain import RouteCapability
+
+    await subscribe(recurring_state)
+    recurring_state[4].one_time = True
+    recurring_state[4].capabilities = (RouteCapability(id="SBP", currencies=("RUB",)),)
+    overview = await recurring_state[6].overview(recurring_state[2])
+    assert overview.actions == ["CANCEL"]
+
+
+async def test_late_confirmed_after_cancellation_is_audited_without_double_access(state):
+    from prettylisavpn.billing.platega_audit import report
+
+    op = await state[5].start(state[2], await command(state))
+    identity = next(iter(state[3].payments))
+    receipt = state[3].payments[identity]
+    state[3].payments[identity] = receipt.model_copy(update={"status": "CANCELED"})
+    await due(state[0], op.id)
+    assert (await state[5].get(state[2], op.id)).status == "CANCELED"
+    await state[7].accept(
+        json.dumps(
+            {
+                "id": str(identity),
+                "payload": str(op.id),
+                "amount": receipt.amount_minor // 100,
+                "currency": "RUB",
+                "status": "CONFIRMED",
+                "paymentMethod": 2,
+            }
+        ).encode()
+    )
+    assert (await state[6].overview(state[2])).plan.value == "FREE"
+    assert any(
+        row["operation_id"] == str(op.id)
+        for row in (await report(state[0]))["one_time_review_required"]
+    )
+
+
+async def test_expired_period_link_renews_from_payment_and_does_not_authenticate(state):
+    from prettylisavpn.users.domain import UserStatus
+    from prettylisavpn.users.model import UserRecord
+
+    op = await state[5].start(state[2], await command(state))
+    await confirm(state, op)
+    now = datetime.now(UTC)
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        subscription.current_period_start = now - timedelta(days=31)
+        subscription.current_period_end = now + timedelta(hours=23)
+    reminders = BillingRenewals(
+        state[0], state[5], state[6], AsyncMock(), "https://test.prettylisavpn.com"
+    )
+    await reminders.run_once(now)
+    async with state[0].session() as session, session.begin():
+        notice = await session.scalar(
+            select(BillingRenewalNoticeRecord).where(BillingRenewalNoticeRecord.user_id == state[1])
+        )
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        notice.paid_until = subscription.current_period_end = now - timedelta(hours=1)
+    wrong_origin = BillingRenewals(
+        state[0], state[5], state[6], AsyncMock(), "https://prettylisavpn.com"
+    )
+    with pytest.raises(BillingConflictError):
+        await wrong_origin.resolve(notice.token)
+    resolved = await reminders.resolve(notice.token)
+    assert resolved["available"] and "email" not in resolved and "account_id" not in resolved
+    async with state[0].session() as session, session.begin():
+        user = await session.get(UserRecord, state[1])
+        user.status = UserStatus.BLOCKED
+    with pytest.raises(BillingConflictError):
+        await reminders.pay(notice.token, uuid4())
+    async with state[0].session() as session, session.begin():
+        user = await session.get(UserRecord, state[1])
+        user.status = UserStatus.ACTIVE
+    renewal = await reminders.pay(notice.token, uuid4())
+    await confirm(state, renewal)
+    end, automatic, contract = await projection(state)
+    assert end >= next_month(now) and not automatic and contract == op.id
+    async with state[0].session() as session, session.begin():
+        record = await session.get(BillingRenewalNoticeRecord, notice.id)
+        record.paid_until = now - timedelta(days=8)
+    with pytest.raises(BillingConflictError):
+        await reminders.resolve(notice.token)

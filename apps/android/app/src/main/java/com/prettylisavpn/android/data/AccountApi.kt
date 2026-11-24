@@ -51,7 +51,7 @@ interface AccountApi {
     suspend fun revoke(token: String, id: String): Device
     suspend fun messages(token: String): List<AccountMessage>
     suspend fun acknowledge(token: String, id: String, revision: Int)
-    suspend fun billingPortal(token: String): String = throw AuthFailure("BILLING_UNAVAILABLE")
+    suspend fun billingPortal(token: String, language: String = "en", initialCountry: String? = null): String = throw AuthFailure("BILLING_UNAVAILABLE")
     suspend fun overview(token: String): BillingOverview
     suspend fun start(token: String, intent: BillingIntent): OperationReceipt
     suspend fun operation(token: String, id: String): OperationReceipt
@@ -161,8 +161,8 @@ class HttpAccountApi(private val http: HttpAuthApi, private val version: String)
         uuid(id); val raw = json("messages/$id/acknowledgements", token, mapOf("revision" to revision))
         parse { val v = raw.asJsonObject; require(v.text("id") == id && v.get("revision").asBigDecimal.intValueExact() == revision && v.flag("acknowledged")) }
     }
-    override suspend fun billingPortal(token: String): String {
-        val raw = json("billing/portal", token, emptyMap<String, String>())
+    override suspend fun billingPortal(token: String, language: String, initialCountry: String?): String {
+        val raw = json("billing/portal", token, mapOf("language" to language, "initial_country" to initialCountry))
         return parse { raw.asJsonObject.text("url").also { require(validBillingPortal(it)) } }
     }
     override suspend fun overview(token: String): BillingOverview {

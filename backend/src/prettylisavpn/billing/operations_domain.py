@@ -10,6 +10,7 @@ from uuid import UUID
 
 from pydantic import AwareDatetime, Field, StrictBool, StrictInt, model_validator
 
+from prettylisavpn.billing.checkout_context import CheckoutContext
 from prettylisavpn.billing.domain import Currency as Currency
 from prettylisavpn.billing.domain import PaymentRoute as PaymentRoute
 from prettylisavpn.billing.domain import StrictModel
@@ -19,6 +20,8 @@ OperationStatus = Literal["PENDING", "SUCCEEDED", "FAILED", "CANCELED"]
 
 
 class BillingCommand(StrictModel):
+    checkout_context: CheckoutContext | None = None
+    renewal_notice_id: UUID | None = None
     action: Action
     payment_route: PaymentRoute | None
     request_id: UUID
@@ -35,7 +38,18 @@ class BillingCommand(StrictModel):
 
     def fingerprint(self) -> str:
         return hashlib.sha256(
-            json.dumps(self.model_dump(mode="json"), sort_keys=True, separators=(",", ":")).encode()
+            json.dumps(
+                self.model_dump(
+                    mode="json",
+                    exclude={
+                        key
+                        for key in ("checkout_context", "renewal_notice_id")
+                        if getattr(self, key) is None
+                    },
+                ),
+                sort_keys=True,
+                separators=(",", ":"),
+            ).encode()
         ).hexdigest()
 
 

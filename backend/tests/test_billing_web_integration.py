@@ -74,3 +74,17 @@ async def test_web_otp_does_not_register_a_vpn_device(access_state):
             )
             == before
         )
+
+
+async def test_native_handoff_retains_pre_vpn_context_in_server_session(access_state):
+    from prettylisavpn.billing.checkout_context import CheckoutContext
+
+    _, pg, user, *_ = access_state
+    async with Redis.from_url(os.environ["VALKEY_URL"], decode_responses=True) as redis:
+        service = BillingWebSessions(pg, AsyncMock(), RedisWebTokens(redis))
+        context = CheckoutContext(language="en", initial_country="RU")
+        handoff = (await service.handoff(user, context)).split("#handoff=")[1]
+        token = await service.exchange(handoff)
+        assert await service.context(token) == context
+        await service.tokens.revoke(token)
+        assert await service.context(token) is None

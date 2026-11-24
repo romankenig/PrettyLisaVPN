@@ -141,6 +141,7 @@ import PrettyLisaCore
         do {
             backendVersion = try? WireJSON.decode(BackendVersion.self, from: await session.api.data("version")).application_version
             if try await session.hasCredentials() { try await refresh(); await reconcileIfAllowed() }
+            await rememberInitialBillingCountry()
         } catch { handle(error) }
     }
     func requestOTP(_ email: String) {
@@ -223,11 +224,35 @@ import PrettyLisaCore
         } catch let failure as ClientError where failure.code == "device_limit_reached" { }
         try await refresh()
     }
+    private func rememberInitialBillingCountry() async {
+        guard !fixtures, !simulation, vpn.localTunnelDown,
+              UserDefaults.standard.string(forKey: "billingInitialCountry") == nil else { return }
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.timeoutIntervalForRequest = 5
+        configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
+        let client = URLSession(configuration: configuration)
+        defer { client.invalidateAndCancel() }
+        do {
+            let (data, response) = try await client.data(from: URL(string: "https://ipwho.is/")!)
+            guard vpn.localTunnelDown, (response as? HTTPURLResponse)?.statusCode == 200,
+                  data.count <= 16_384,
+                  let value = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  value["success"] as? Bool == true,
+                  let country = CheckoutContext.validCountry(value["country_code"] as? String),
+                  UserDefaults.standard.string(forKey: "billingInitialCountry") == nil else { return }
+            UserDefaults.standard.set(country, forKey: "billingInitialCountry")
+        } catch { /* Unknown country does not prevent the Russian-language route. */ }
+    }
     func openBillingPortal(_ open: @escaping (URL) -> Void) {
         guard !deviceLimited else { return }
         guard !fixtures else { error = "FIXTURE_NO_PAYMENT"; return }
         perform {
-            let portal = try WireJSON.decode(BillingPortal.self, from: await self.session.request("billing/portal", method: "POST", body: Data("{}".utf8)))
+            await self.rememberInitialBillingCountry()
+            let chosen = UserDefaults.standard.string(forKey: "language") ?? "system"
+            let language = chosen == "system" ? (Locale.preferredLanguages.first ?? "en") : chosen
+            let context = CheckoutContext(language: language, initialCountry: UserDefaults.standard.string(forKey: "billingInitialCountry"))
+            let portal = try WireJSON.decode(BillingPortal.self, from: await self.session.request("billing/portal", method: "POST", body: WireJSON.encode(context)))
             open(try portal.validatedURL(websiteOrigin: self.websiteOrigin))
         }
     }

@@ -1,3 +1,5 @@
+import { rememberInitialCountry } from "./checkout";
+import { languageCode } from "./i18n";
 import { Controller } from "./controller";
 import { applyProxy, clearProxy, verifyProxy } from "./browser";
 import { UUID, errorCode, proxyAuth } from "./model";
@@ -44,6 +46,14 @@ const ready = (async () => {
     accessLevel: "TRUSTED_CONTEXTS",
   });
   await controller.init();
+  await rememberInitialCountry(
+    chrome.storage.local,
+    fetch,
+    () =>
+      controller.state.phase === "DISCONNECTED" &&
+      !controller.state.wanted &&
+      !controller.state.lease,
+  );
   await chrome.alarms.create("connection", { periodInMinutes: 0.5 });
 })();
 let queue: Promise<unknown> = ready;
@@ -136,6 +146,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
     email?: string;
     code?: string;
     country?: string;
+    language?: string;
     id?: string;
     subject?: string;
     description?: string;
@@ -180,11 +191,20 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
               return controller.devices();
             case "revokeDevice":
               return controller.revokeDevice(text(data.id, 36));
-            case "billingPortal":
+            case "billingPortal": {
+              const initial = (
+                await chrome.storage.local.get("billingInitialCountry")
+              ).billingInitialCountry;
               await chrome.tabs.create({
-                url: await controller.billingPortal(),
+                url: await controller.billingPortal(
+                  languageCode(data.language),
+                  typeof initial === "string" && /^[A-Z]{2}$/.test(initial)
+                    ? initial
+                    : null,
+                ),
               });
               return { opened: true };
+            }
             case "billing":
               return controller.billing();
             case "support":
