@@ -17,7 +17,8 @@ concurrency:
 jobs:
   core:
     name: Swift contracts and lifecycle
-    runs-on: macos-15
+    # Keep ARM coverage in PRs; push builds use the independent Intel runner pool.
+    runs-on: ${{ github.event_name == 'push' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5
@@ -34,7 +35,7 @@ jobs:
 
   build:
     name: Apple SDK builds and native UI
-    runs-on: macos-15
+    runs-on: ${{ github.event_name == 'push' && 'macos-15-intel' || 'macos-15' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
