@@ -129,13 +129,13 @@
       {
         "id": "premium",
         "q": "¿qué incluye ⭐ PREMIUM?",
-        "a": "♾️ VPN sin límites de tiempo ni de datos durante el período pagado.\n\n🌍 acceso a todos los países disponibles y servidores PREMIUM.\n\n📱 hasta cinco dispositivos por cuenta.\n\n🔀 todo el tráfico o solo los servicios elegidos en Windows y Android — también en FREE.\n\n🛡️ sin anuncios.\n\nla suscripción dura un mes natural. se renueva manualmente en la web; el plan y la fecha de vencimiento aparecen en la aplicación. FREE también incluye el mismo límite de dispositivos y no tiene anuncios.",
+        "a": "♾️ VPN sin límites de tiempo ni de datos durante el período pagado.\n\n🌍 acceso a todos los países disponibles y servidores PREMIUM.\n\n📱 hasta cinco dispositivos por cuenta.\n\n🔀 todo el tráfico o solo los servicios elegidos en Windows, Android, iOS, macOS, Chrome — también en FREE.\n\n🛡️ sin anuncios.\n\nla suscripción dura un mes natural. se renueva manualmente en la web; el plan y la fecha de vencimiento aparecen en la aplicación. FREE también incluye el mismo límite de dispositivos y no tiene anuncios.",
         "links": []
       },
       {
         "id": "protect",
         "q": "¿qué protege una vpn?",
-        "a": "la vpn cifra el tráfico entre tu dispositivo y el servidor del servicio, incluso en redes wi-fi públicas.\n\nusa también https, actualizaciones y métodos de acceso seguros para proteger tus cuentas.\n\nla vpn no sustituye la seguridad del dispositivo.\n\nla extensión de Chrome solo protege el tráfico web habitual del navegador. no protege otras aplicaciones ni el modo incógnito.",
+        "a": "la vpn cifra el tráfico entre tu dispositivo y el servidor del servicio, incluso en redes wi-fi públicas.\n\nusa también https, actualizaciones y métodos de acceso seguros para proteger tus cuentas.\n\nla vpn no sustituye la seguridad del dispositivo.\n\nla extensión de Chrome solo protege el tráfico web habitual del navegador. no protege otras aplicaciones ni el modo incógnito.\n\ncon la selección automática de ruta, una conexión puede ir directamente tras un fallo de red. ese tráfico no está protegido por el VPN y el sitio ve tu IP habitual. puedes desactivar el ajuste.",
         "links": []
       },
       {
@@ -166,7 +166,7 @@
       {
         "id": "split",
         "q": "¿cómo elijo sitios para el VPN?",
-        "a": "en Windows y Android puedes elegir qué usa el VPN y qué usa tu conexión habitual.\n\n1. en la pantalla de inicio, busca «qué proteger» y elige «seleccionados».\n\n2. pulsa «elegir servicios» y marca los que necesites, por ejemplo YouTube y Telegram. los demás sitios y aplicaciones usarán la conexión habitual.\n\n3. guarda la lista y vuelve a conectar el VPN: al guardar se corta la conexión actual.\n\npara hacer lo contrario — dejar algunos servicios fuera del VPN y proteger todo lo demás — elige «excepto seleccionados». los dos modos tienen listas separadas. «todo» protege todo el tráfico.\n\nsi falta un sitio, añade su dirección: example.com para el sitio, *.example.com para sus subdominios. un servicio puede usar varias direcciones, por lo que suele ser más fácil elegir uno predefinido.\n\nDEMO solo permite proteger todo el tráfico. iOS y macOS aún no permiten elegir servicios individuales. la extensión de Chrome solo protege el navegador.",
+        "a": "las nuevas versiones de Windows, Android, iOS, macOS y Chrome ofrecen tres modos principales en Inicio:\n\n• «todo»: el tráfico pasa por el VPN.\n• «seleccionado»: los servicios seleccionados usan el VPN; el resto va directamente.\n• «excepto seleccionado»: los servicios seleccionados van directamente; el resto usa el VPN.\n\nlos dos modos selectivos guardan listas independientes. elige servicios o añade una máscara: example.com corresponde al sitio; *.example.com solo a sus subdominios. guardar desconecta el VPN; vuelve a conectarlo después.\n\nla selección automática de ruta está activada por defecto. un fallo de red al inicio de una conexión puede provocar un intento por la ruta contraria. el acceso directo revela tu IP habitual al sitio. desactiva esta opción para respetar estrictamente el modo principal. no se repiten formularios enviados ni respuestas ya iniciadas; los errores del sitio no son fallos de ruta. no se garantiza el acceso a todos los sitios y Chrome puede no cambiar de ruta ante ciertos errores del proxy.\n\nDEMO solo permite el modo principal «todo». la extensión Chrome funciona solo en el navegador. las versiones anteriores pueden tener ajustes distintos.",
         "links": []
       },
       {

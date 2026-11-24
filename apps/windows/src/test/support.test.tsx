@@ -122,10 +122,11 @@ describe("about and support", () => {
     ).toBeInTheDocument();
     expect(faq.getByRole("button", { name: "поддержку" })).toBeInTheDocument();
     fireEvent.change(faq.getByRole("combobox"), { target: { value: "7" } });
-    expect(faq.getByText(/^1\. на главном/)).toBeInTheDocument();
+    expect(faq.getByText(/три основных режима/)).toBeInTheDocument();
     expect(
-      faq.getByText(/у этих двух режимов отдельные списки/),
+      faq.getByText(/для двух выборочных режимов сохраняются отдельные списки/),
     ).toBeInTheDocument();
+    expect(faq.getByText(/сайт видит ваш обычный IP/)).toBeInTheDocument();
     expect(faq.getByText(/example.com/)).toBeInTheDocument();
     fireEvent.change(faq.getByRole("combobox"), { target: { value: "8" } });
     fireEvent.click(faq.getByRole("button", { name: "форму поддержки" }));

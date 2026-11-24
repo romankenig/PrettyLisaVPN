@@ -129,13 +129,13 @@
       {
         "id": "premium",
         "q": "what does ⭐ PREMIUM include?",
-        "a": "♾️ VPN with no time or data limits during your paid period.\n\n🌍 access to all available countries and PREMIUM servers.\n\n📱 up to five devices on one account.\n\n🔀 all or selected traffic on Windows and Android — also available in FREE.\n\n🛡️ no ads.\n\nyour subscription lasts one calendar month. renew manually on the website; your plan and expiry date are shown in the app. FREE also includes the same device limit and no ads.",
+        "a": "♾️ VPN with no time or data limits during your paid period.\n\n🌍 access to all available countries and PREMIUM servers.\n\n📱 up to five devices on one account.\n\n🔀 all or selected traffic on Windows, Android, iOS, macOS, Chrome — also available in FREE.\n\n🛡️ no ads.\n\nyour subscription lasts one calendar month. renew manually on the website; your plan and expiry date are shown in the app. FREE also includes the same device limit and no ads.",
         "links": []
       },
       {
         "id": "protect",
         "q": "what does a vpn protect?",
-        "a": "vpn encrypts traffic between your device and the service server, including on public wi-fi.\n\nalso use https, app updates and secure sign-in methods to protect your accounts.\n\nvpn does not replace device security.\n\nthe Chrome extension protects only ordinary browser web traffic. other apps and incognito traffic are not protected by the extension.",
+        "a": "vpn encrypts traffic between your device and the service server, including on public wi-fi.\n\nalso use https, app updates and secure sign-in methods to protect your accounts.\n\nvpn does not replace device security.\n\nthe Chrome extension protects only ordinary browser web traffic. other apps and incognito traffic are not protected by the extension.\n\nwith automatic routing enabled, a connection may go directly after a network failure. that traffic is not protected by the VPN and the site sees your regular IP. you can turn the setting off.",
         "links": []
       },
       {
@@ -166,7 +166,7 @@
       {
         "id": "split",
         "q": "how do I choose sites for the VPN?",
-        "a": "in Windows and Android, you can choose what uses the VPN and what uses your regular internet connection.\n\n1. on the home screen, find “what to protect” and choose “selected”.\n\n2. tap “choose services” and select what you need, such as YouTube and Telegram. other sites and apps will use your regular connection.\n\n3. save the list and reconnect the VPN — saving disconnects the current connection.\n\nto do the opposite — leave some services outside the VPN and protect everything else — choose “except selected”. these two modes keep separate lists. “all” protects all traffic.\n\nif a site is missing, add its address: example.com for the site itself, *.example.com for its subdomains. a service can use several addresses, so a preset is usually easier.\n\nDEMO supports all traffic only. choosing individual services is not yet available on iOS or macOS. the Chrome extension protects only the browser.",
+        "a": "new Windows, Android, iOS, macOS and Chrome versions offer three primary modes on Home:\n\n• “all”: traffic uses the VPN.\n• “selected”: selected services use the VPN; everything else goes directly.\n• “except selected”: selected services go directly; everything else uses the VPN.\n\nthe two selective modes keep separate lists. choose services or add a mask: example.com matches the site itself; *.example.com matches only its subdomains. saving disconnects the VPN; reconnect afterwards.\n\nautomatic routing is on by default. a network failure at the start of a connection may trigger one attempt through the opposite route. direct access reveals your regular IP to the site. turn this setting off to follow the primary mode strictly. submitted forms and responses already in progress are not replayed; website errors are not route failures. not every site can be made available, and Chrome may not switch for some proxy errors.\n\nDEMO supports only the “all” primary mode. the Chrome extension works only in the browser. older versions may have different settings.",
         "links": []
       },
       {

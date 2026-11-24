@@ -711,7 +711,7 @@ try {
   await splitFAQ.locator("summary").click();
   assert.match(
     await splitFAQ.innerText(),
-    /сохраните список и заново подключите VPN/,
+    /сохранение отключает VPN; после этого подключитесь снова/,
   );
   await page.screenshot({ path: path.join(output, "faq-split.png") });
   await splitFAQ.locator("summary").click();

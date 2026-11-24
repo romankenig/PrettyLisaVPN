@@ -15,13 +15,13 @@
     {
       "id": "premium",
       "q": "что даёт ⭐ PREMIUM?",
-      "a": "♾️ VPN без ограничений по времени и объёму трафика в течение оплаченного периода.\n\n🌍 доступ ко всем доступным странам и серверам PREMIUM.\n\n📱 до пяти устройств в одном аккаунте.\n\n🔀 весь или выбранный трафик в Windows и Android — как и в FREE.\n\n🛡️ без рекламы.\n\nподписка действует календарный месяц. продление — вручную на сайте; тариф и срок доступа видны в приложении. лимит устройств и отсутствие рекламы есть и в FREE.",
+      "a": "♾️ VPN без ограничений по времени и объёму трафика в течение оплаченного периода.\n\n🌍 доступ ко всем доступным странам и серверам PREMIUM.\n\n📱 до пяти устройств в одном аккаунте.\n\n🔀 весь или выбранный трафик в Windows, Android, iOS, macOS, Chrome — как и в FREE.\n\n🛡️ без рекламы.\n\nподписка действует календарный месяц. продление — вручную на сайте; тариф и срок доступа видны в приложении. лимит устройств и отсутствие рекламы есть и в FREE.",
       "links": []
     },
     {
       "id": "protect",
       "q": "что защищает vpn?",
-      "a": "vpn шифрует трафик между устройством и сервером сервиса, в том числе при использовании общественного wi-fi.\n\nдля защиты аккаунтов также используйте https, обновления приложений и безопасные способы входа.\n\nvpn не заменяет защиту устройства.\n\nрасширение Chrome защищает только обычный веб-трафик браузера. другие приложения и режим инкогнито не защищены расширением.",
+      "a": "vpn шифрует трафик между устройством и сервером сервиса, в том числе при использовании общественного wi-fi.\n\nдля защиты аккаунтов также используйте https, обновления приложений и безопасные способы входа.\n\nvpn не заменяет защиту устройства.\n\nрасширение Chrome защищает только обычный веб-трафик браузера. другие приложения и режим инкогнито не защищены расширением.\n\nпри включённом автоподборе отдельное соединение может пойти напрямую после сетевого отказа. такой трафик не защищён VPN, и сайт видит обычный IP. настройку можно выключить.",
       "links": []
     },
     {
@@ -45,7 +45,7 @@
     {
       "id": "split",
       "q": "как выбрать сайты для VPN?",
-      "a": "в Windows и Android можно выбрать, что идёт через VPN, а что — через обычный интернет.\n\n1. на главном экране найдите блок «что защищаем» и выберите «выбранное».\n\n2. нажмите «выбрать сервисы» и отметьте нужные, например YouTube и Telegram. остальные сайты и приложения будут работать через обычный интернет.\n\n3. сохраните список и заново подключите VPN — сохранение отключает текущее соединение.\n\nесли хотите наоборот — оставить отдельные сервисы без VPN, а всё остальное защитить — выберите «кроме выбранного». у этих двух режимов отдельные списки. режим «всё» защищает весь трафик.\n\nесли нужного сайта нет в списке, добавьте его адрес: example.com — сам сайт, *.example.com — его поддомены. у сервиса может быть несколько адресов, поэтому готовый вариант обычно удобнее.\n\nв DEMO доступен только весь трафик. в iOS и macOS выбор отдельных сервисов пока недоступен. расширение Chrome защищает только браузер.",
+      "a": "в новых версиях Windows, Android, iOS, macOS и Chrome на главном экране есть три основных режима:\n\n• «всё»: трафик идёт через VPN.\n• «выбранное»: выбранные сервисы идут через VPN, остальное — напрямую.\n• «кроме выбранного»: выбранные сервисы идут напрямую, остальное — через VPN.\n\nдля двух выборочных режимов сохраняются отдельные списки. нажмите «выбрать сервисы», отметьте нужные или добавьте маску: example.com — сам сайт, *.example.com — только его поддомены. сохранение отключает VPN; после этого подключитесь снова.\n\n«автоподбор маршрута» включён по умолчанию. при сетевой ошибке в начале соединения он позволяет попробовать противоположный путь. при прямом подключении сайт видит ваш обычный IP. выключите настройку для строгого соблюдения режима. отправленные формы и начавшиеся ответы повторно не отправляются; ошибки самого сайта не означают отказ маршрута. доступность всех сайтов не гарантируется, а Chrome может не переключиться при некоторых ошибках прокси.\n\nв DEMO доступен только основной режим «всё». расширение Chrome работает только в браузере. в старых версиях набор настроек может отличаться.",
       "links": []
     },
     {
@@ -71,13 +71,13 @@
     {
       "id": "premium",
       "q": "what does ⭐ PREMIUM include?",
-      "a": "♾️ VPN with no time or data limits during your paid period.\n\n🌍 access to all available countries and PREMIUM servers.\n\n📱 up to five devices on one account.\n\n🔀 all or selected traffic on Windows and Android — also available in FREE.\n\n🛡️ no ads.\n\nyour subscription lasts one calendar month. renew manually on the website; your plan and expiry date are shown in the app. FREE also includes the same device limit and no ads.",
+      "a": "♾️ VPN with no time or data limits during your paid period.\n\n🌍 access to all available countries and PREMIUM servers.\n\n📱 up to five devices on one account.\n\n🔀 all or selected traffic on Windows, Android, iOS, macOS, Chrome — also available in FREE.\n\n🛡️ no ads.\n\nyour subscription lasts one calendar month. renew manually on the website; your plan and expiry date are shown in the app. FREE also includes the same device limit and no ads.",
       "links": []
     },
     {
       "id": "protect",
       "q": "what does a vpn protect?",
-      "a": "vpn encrypts traffic between your device and the service server, including on public wi-fi.\n\nalso use https, app updates and secure sign-in methods to protect your accounts.\n\nvpn does not replace device security.\n\nthe Chrome extension protects only ordinary browser web traffic. other apps and incognito traffic are not protected by the extension.",
+      "a": "vpn encrypts traffic between your device and the service server, including on public wi-fi.\n\nalso use https, app updates and secure sign-in methods to protect your accounts.\n\nvpn does not replace device security.\n\nthe Chrome extension protects only ordinary browser web traffic. other apps and incognito traffic are not protected by the extension.\n\nwith automatic routing enabled, a connection may go directly after a network failure. that traffic is not protected by the VPN and the site sees your regular IP. you can turn the setting off.",
       "links": []
     },
     {
@@ -101,7 +101,7 @@
     {
       "id": "split",
       "q": "how do I choose sites for the VPN?",
-      "a": "in Windows and Android, you can choose what uses the VPN and what uses your regular internet connection.\n\n1. on the home screen, find “what to protect” and choose “selected”.\n\n2. tap “choose services” and select what you need, such as YouTube and Telegram. other sites and apps will use your regular connection.\n\n3. save the list and reconnect the VPN — saving disconnects the current connection.\n\nto do the opposite — leave some services outside the VPN and protect everything else — choose “except selected”. these two modes keep separate lists. “all” protects all traffic.\n\nif a site is missing, add its address: example.com for the site itself, *.example.com for its subdomains. a service can use several addresses, so a preset is usually easier.\n\nDEMO supports all traffic only. choosing individual services is not yet available on iOS or macOS. the Chrome extension protects only the browser.",
+      "a": "new Windows, Android, iOS, macOS and Chrome versions offer three primary modes on Home:\n\n• “all”: traffic uses the VPN.\n• “selected”: selected services use the VPN; everything else goes directly.\n• “except selected”: selected services go directly; everything else uses the VPN.\n\nthe two selective modes keep separate lists. choose services or add a mask: example.com matches the site itself; *.example.com matches only its subdomains. saving disconnects the VPN; reconnect afterwards.\n\nautomatic routing is on by default. a network failure at the start of a connection may trigger one attempt through the opposite route. direct access reveals your regular IP to the site. turn this setting off to follow the primary mode strictly. submitted forms and responses already in progress are not replayed; website errors are not route failures. not every site can be made available, and Chrome may not switch for some proxy errors.\n\nDEMO supports only the “all” primary mode. the Chrome extension works only in the browser. older versions may have different settings.",
       "links": []
     },
     {
@@ -127,13 +127,13 @@
     {
       "id": "premium",
       "q": "was bietet ⭐ PREMIUM?",
-      "a": "♾️ VPN ohne Zeit- oder Datenlimit während des bezahlten Zeitraums.\n\n🌍 Zugang zu allen verfügbaren Ländern und PREMIUM-Servern.\n\n📱 bis zu fünf Geräte pro Konto.\n\n🔀 gesamter oder ausgewählter Verkehr unter Windows und Android — auch in FREE.\n\n🛡️ keine Werbung.\n\ndas Abo gilt einen Kalendermonat. du verlängerst es manuell auf der Website; Tarif und Ablaufdatum stehen in der App. dasselbe Gerätelimit und Werbefreiheit gelten auch für FREE.",
+      "a": "♾️ VPN ohne Zeit- oder Datenlimit während des bezahlten Zeitraums.\n\n🌍 Zugang zu allen verfügbaren Ländern und PREMIUM-Servern.\n\n📱 bis zu fünf Geräte pro Konto.\n\n🔀 gesamter oder ausgewählter Verkehr unter Windows, Android, iOS, macOS, Chrome — auch in FREE.\n\n🛡️ keine Werbung.\n\ndas Abo gilt einen Kalendermonat. du verlängerst es manuell auf der Website; Tarif und Ablaufdatum stehen in der App. dasselbe Gerätelimit und Werbefreiheit gelten auch für FREE.",
       "links": []
     },
     {
       "id": "protect",
       "q": "was schützt ein vpn?",
-      "a": "vpn verschlüsselt den datenverkehr zwischen ihrem gerät und dem server des dienstes, auch in öffentlichen wlan-netzen.\n\nnutzen sie außerdem https, app-updates und sichere anmeldeverfahren zum schutz ihrer konten.\n\nvpn ersetzt keinen geräteschutz.\n\ndie Chrome-Erweiterung schützt nur den normalen Webverkehr im Browser. andere Apps und der Inkognitomodus werden nicht geschützt.",
+      "a": "vpn verschlüsselt den datenverkehr zwischen ihrem gerät und dem server des dienstes, auch in öffentlichen wlan-netzen.\n\nnutzen sie außerdem https, app-updates und sichere anmeldeverfahren zum schutz ihrer konten.\n\nvpn ersetzt keinen geräteschutz.\n\ndie Chrome-Erweiterung schützt nur den normalen Webverkehr im Browser. andere Apps und der Inkognitomodus werden nicht geschützt.\n\nbei aktiver automatischer Routenwahl kann eine Verbindung nach einem Netzwerkfehler direkt erfolgen. dieser Verkehr ist nicht durch das VPN geschützt und die Website sieht deine normale IP-Adresse. du kannst die Option ausschalten.",
       "links": []
     },
     {
@@ -157,7 +157,7 @@
     {
       "id": "split",
       "q": "wie wähle ich Websites für das VPN?",
-      "a": "in Windows und Android kannst du wählen, was das VPN und was deine normale Internetverbindung nutzt.\n\n1. öffne auf der Startseite „Was schützen“ und wähle „Ausgewählte“.\n\n2. tippe auf „Dienste auswählen“ und markiere zum Beispiel YouTube und Telegram. andere Websites und Apps nutzen die normale Verbindung.\n\n3. speichere die Liste und verbinde das VPN erneut — beim Speichern wird die aktuelle Verbindung getrennt.\n\nfür das Gegenteil — einzelne Dienste ohne VPN, alles andere geschützt — wähle „Außer ausgewählten“. die beiden Modi haben getrennte Listen. „Alles“ schützt den gesamten Verkehr.\n\nfehlt eine Website, füge ihre Adresse hinzu: example.com für die Website, *.example.com für ihre Subdomains. ein Dienst kann mehrere Adressen nutzen, deshalb ist eine Vorlage meist einfacher.\n\nDEMO unterstützt nur den gesamten Verkehr. unter iOS und macOS lassen sich noch keine einzelnen Dienste auswählen. die Chrome-Erweiterung schützt nur den Browser.",
+      "a": "neue Versionen für Windows, Android, iOS, macOS und Chrome bieten auf der Startseite drei primäre Modi:\n\n• „Alles“: der Verkehr nutzt das VPN.\n• „Ausgewählte“: ausgewählte Dienste nutzen das VPN, der Rest die direkte Verbindung.\n• „Außer ausgewählten“: ausgewählte Dienste gehen direkt ins Internet, der Rest nutzt das VPN.\n\ndie beiden Auswahlmodi haben getrennte Listen. wähle Dienste oder füge ein Muster hinzu: example.com gilt nur für die Website selbst, *.example.com nur für ihre Subdomains. das Speichern trennt das VPN; verbinde es danach erneut.\n\ndie automatische Routenwahl ist standardmäßig aktiv. bei einem Netzwerkfehler zu Beginn einer Verbindung ist ein Versuch über den anderen Weg möglich. dabei sieht die Website bei direktem Zugriff deine normale IP-Adresse. schalte die Option aus, um den primären Modus strikt einzuhalten. gesendete Formulare und bereits begonnene Antworten werden nicht wiederholt; Website-Fehler gelten nicht als Routenfehler. die Erreichbarkeit aller Websites ist nicht garantiert. der Chrome-Browser wechselt bei manchen Proxy-Fehlern nicht.\n\nDEMO bietet nur den primären Modus „Alles“. die Chrome-Erweiterung wirkt nur im Browser. ältere Versionen können andere Einstellungen haben.",
       "links": []
     },
     {
@@ -183,13 +183,13 @@
     {
       "id": "premium",
       "q": "que comprend ⭐ PREMIUM ?",
-      "a": "♾️ VPN sans limite de temps ni de volume de données pendant la période payée.\n\n🌍 accès à tous les pays disponibles et aux serveurs PREMIUM.\n\n📱 jusqu’à cinq appareils par compte.\n\n🔀 tout le trafic ou seulement certains services sur Windows et Android — aussi dans FREE.\n\n🛡️ sans publicité.\n\nl’abonnement dure un mois calendaire. renouvelez-le manuellement sur le site ; le forfait et la date de fin sont indiqués dans l’application. FREE offre aussi cette limite d’appareils et l’absence de publicité.",
+      "a": "♾️ VPN sans limite de temps ni de volume de données pendant la période payée.\n\n🌍 accès à tous les pays disponibles et aux serveurs PREMIUM.\n\n📱 jusqu’à cinq appareils par compte.\n\n🔀 tout le trafic ou seulement certains services sur Windows, Android, iOS, macOS, Chrome — aussi dans FREE.\n\n🛡️ sans publicité.\n\nl’abonnement dure un mois calendaire. renouvelez-le manuellement sur le site ; le forfait et la date de fin sont indiqués dans l’application. FREE offre aussi cette limite d’appareils et l’absence de publicité.",
       "links": []
     },
     {
       "id": "protect",
       "q": "que protège un vpn ?",
-      "a": "le vpn chiffre le trafic entre votre appareil et le serveur du service, y compris sur un réseau wi-fi public.\n\nutilisez aussi https, les mises à jour et des méthodes de connexion sécurisées pour protéger vos comptes.\n\nun vpn ne remplace pas la protection de l’appareil.\n\nl’extension Chrome protège uniquement le trafic web habituel du navigateur. les autres applications et le mode navigation privée ne sont pas protégés par l’extension.",
+      "a": "le vpn chiffre le trafic entre votre appareil et le serveur du service, y compris sur un réseau wi-fi public.\n\nutilisez aussi https, les mises à jour et des méthodes de connexion sécurisées pour protéger vos comptes.\n\nun vpn ne remplace pas la protection de l’appareil.\n\nl’extension Chrome protège uniquement le trafic web habituel du navigateur. les autres applications et le mode navigation privée ne sont pas protégés par l’extension.\n\navec le routage automatique, une connexion peut passer directement après une erreur réseau. ce trafic n’est pas protégé par le VPN et le site voit votre IP habituelle. vous pouvez désactiver ce réglage.",
       "links": []
     },
     {
@@ -213,7 +213,7 @@
     {
       "id": "split",
       "q": "comment choisir les sites pour le VPN ?",
-      "a": "sur Windows et Android, vous pouvez choisir ce qui passe par le VPN et ce qui utilise votre connexion habituelle.\n\n1. sur l’écran d’accueil, ouvrez « que protéger » et choisissez « sélectionnés ».\n\n2. appuyez sur « choisir les services » et sélectionnez, par exemple, YouTube et Telegram. les autres sites et applications utiliseront la connexion habituelle.\n\n3. enregistrez la liste et reconnectez le VPN : l’enregistrement coupe la connexion en cours.\n\npour faire l’inverse — laisser certains services sans VPN et protéger le reste — choisissez « sauf sélectionnés ». les deux modes ont des listes séparées. « tout » protège tout le trafic.\n\nsi un site manque, ajoutez son adresse : example.com pour le site, *.example.com pour ses sous-domaines. un service peut utiliser plusieurs adresses ; un choix prédéfini est souvent plus simple.\n\nDEMO protège uniquement tout le trafic. la sélection de services n’est pas encore disponible sur iOS et macOS. l’extension Chrome protège uniquement le navigateur.",
+      "a": "les nouvelles versions Windows, Android, iOS, macOS et Chrome proposent trois modes principaux sur l’accueil :\n\n• « tout » : le trafic passe par le VPN.\n• « sélectionnés » : les services sélectionnés passent par le VPN, le reste directement.\n• « sauf sélectionnés » : les services sélectionnés passent directement, le reste par le VPN.\n\nles deux modes sélectifs conservent des listes séparées. choisissez des services ou ajoutez un masque : example.com désigne le site lui-même, *.example.com uniquement ses sous-domaines. l’enregistrement déconnecte le VPN ; reconnectez-le ensuite.\n\nle routage automatique est activé par défaut. une erreur réseau au début d’une connexion peut déclencher un essai par l’autre route. une connexion directe révèle votre adresse IP habituelle au site. désactivez cette option pour respecter strictement le mode principal. les formulaires envoyés et les réponses déjà commencées ne sont pas rejoués ; une erreur du site n’est pas un échec de route. tous les sites ne peuvent pas être rendus accessibles et Chrome ne change pas de route pour certaines erreurs de proxy.\n\nDEMO ne propose que le mode principal « tout ». l’extension Chrome agit uniquement dans le navigateur. les anciennes versions peuvent proposer d’autres réglages.",
       "links": []
     },
     {
@@ -239,13 +239,13 @@
     {
       "id": "premium",
       "q": "¿qué incluye ⭐ PREMIUM?",
-      "a": "♾️ VPN sin límites de tiempo ni de datos durante el período pagado.\n\n🌍 acceso a todos los países disponibles y servidores PREMIUM.\n\n📱 hasta cinco dispositivos por cuenta.\n\n🔀 todo el tráfico o solo los servicios elegidos en Windows y Android — también en FREE.\n\n🛡️ sin anuncios.\n\nla suscripción dura un mes natural. se renueva manualmente en la web; el plan y la fecha de vencimiento aparecen en la aplicación. FREE también incluye el mismo límite de dispositivos y no tiene anuncios.",
+      "a": "♾️ VPN sin límites de tiempo ni de datos durante el período pagado.\n\n🌍 acceso a todos los países disponibles y servidores PREMIUM.\n\n📱 hasta cinco dispositivos por cuenta.\n\n🔀 todo el tráfico o solo los servicios elegidos en Windows, Android, iOS, macOS, Chrome — también en FREE.\n\n🛡️ sin anuncios.\n\nla suscripción dura un mes natural. se renueva manualmente en la web; el plan y la fecha de vencimiento aparecen en la aplicación. FREE también incluye el mismo límite de dispositivos y no tiene anuncios.",
       "links": []
     },
     {
       "id": "protect",
       "q": "¿qué protege una vpn?",
-      "a": "la vpn cifra el tráfico entre tu dispositivo y el servidor del servicio, incluso en redes wi-fi públicas.\n\nusa también https, actualizaciones y métodos de acceso seguros para proteger tus cuentas.\n\nla vpn no sustituye la seguridad del dispositivo.\n\nla extensión de Chrome solo protege el tráfico web habitual del navegador. no protege otras aplicaciones ni el modo incógnito.",
+      "a": "la vpn cifra el tráfico entre tu dispositivo y el servidor del servicio, incluso en redes wi-fi públicas.\n\nusa también https, actualizaciones y métodos de acceso seguros para proteger tus cuentas.\n\nla vpn no sustituye la seguridad del dispositivo.\n\nla extensión de Chrome solo protege el tráfico web habitual del navegador. no protege otras aplicaciones ni el modo incógnito.\n\ncon la selección automática de ruta, una conexión puede ir directamente tras un fallo de red. ese tráfico no está protegido por el VPN y el sitio ve tu IP habitual. puedes desactivar el ajuste.",
       "links": []
     },
     {
@@ -269,7 +269,7 @@
     {
       "id": "split",
       "q": "¿cómo elijo sitios para el VPN?",
-      "a": "en Windows y Android puedes elegir qué usa el VPN y qué usa tu conexión habitual.\n\n1. en la pantalla de inicio, busca «qué proteger» y elige «seleccionados».\n\n2. pulsa «elegir servicios» y marca los que necesites, por ejemplo YouTube y Telegram. los demás sitios y aplicaciones usarán la conexión habitual.\n\n3. guarda la lista y vuelve a conectar el VPN: al guardar se corta la conexión actual.\n\npara hacer lo contrario — dejar algunos servicios fuera del VPN y proteger todo lo demás — elige «excepto seleccionados». los dos modos tienen listas separadas. «todo» protege todo el tráfico.\n\nsi falta un sitio, añade su dirección: example.com para el sitio, *.example.com para sus subdominios. un servicio puede usar varias direcciones, por lo que suele ser más fácil elegir uno predefinido.\n\nDEMO solo permite proteger todo el tráfico. iOS y macOS aún no permiten elegir servicios individuales. la extensión de Chrome solo protege el navegador.",
+      "a": "las nuevas versiones de Windows, Android, iOS, macOS y Chrome ofrecen tres modos principales en Inicio:\n\n• «todo»: el tráfico pasa por el VPN.\n• «seleccionado»: los servicios seleccionados usan el VPN; el resto va directamente.\n• «excepto seleccionado»: los servicios seleccionados van directamente; el resto usa el VPN.\n\nlos dos modos selectivos guardan listas independientes. elige servicios o añade una máscara: example.com corresponde al sitio; *.example.com solo a sus subdominios. guardar desconecta el VPN; vuelve a conectarlo después.\n\nla selección automática de ruta está activada por defecto. un fallo de red al inicio de una conexión puede provocar un intento por la ruta contraria. el acceso directo revela tu IP habitual al sitio. desactiva esta opción para respetar estrictamente el modo principal. no se repiten formularios enviados ni respuestas ya iniciadas; los errores del sitio no son fallos de ruta. no se garantiza el acceso a todos los sitios y Chrome puede no cambiar de ruta ante ciertos errores del proxy.\n\nDEMO solo permite el modo principal «todo». la extensión Chrome funciona solo en el navegador. las versiones anteriores pueden tener ajustes distintos.",
       "links": []
     },
     {
@@ -295,13 +295,13 @@
     {
       "id": "premium",
       "q": "⭐ PREMIUM 包含什么？",
-      "a": "♾️ 在已付费期间使用 VPN，没有时长或流量限制。\n\n🌍 可以使用所有可用国家和 PREMIUM 服务器。\n\n📱 一个账号最多添加五台设备。\n\n🔀 在 Windows 和 Android 中保护全部流量或所选服务，FREE 也支持此功能。\n\n🛡️ 无广告。\n\n订阅有效期为一个日历月，需要在网站上手动续订；套餐和到期时间可在应用中查看。FREE 同样无广告，设备数量上限也相同。",
+      "a": "♾️ 在已付费期间使用 VPN，没有时长或流量限制。\n\n🌍 可以使用所有可用国家和 PREMIUM 服务器。\n\n📱 一个账号最多添加五台设备。\n\n🔀 在 Windows, Android, iOS, macOS, Chrome 中保护全部流量或所选服务，FREE 也支持此功能。\n\n🛡️ 无广告。\n\n订阅有效期为一个日历月，需要在网站上手动续订；套餐和到期时间可在应用中查看。FREE 同样无广告，设备数量上限也相同。",
       "links": []
     },
     {
       "id": "protect",
       "q": "vpn 保护什么？",
-      "a": "vpn 对设备与服务服务器之间的流量进行加密，也适用于公共 wi-fi。\n\n请同时使用 https、及时更新应用并采用安全的登录方式来保护账号。\n\nvpn 不能替代设备安全防护。\n\nChrome 扩展仅保护浏览器中的普通网页流量，不保护其他应用或无痕模式的流量。",
+      "a": "vpn 对设备与服务服务器之间的流量进行加密，也适用于公共 wi-fi。\n\n请同时使用 https、及时更新应用并采用安全的登录方式来保护账号。\n\nvpn 不能替代设备安全防护。\n\nChrome 扩展仅保护浏览器中的普通网页流量，不保护其他应用或无痕模式的流量。\n\n开启自动路由选择后，连接可能在网络故障后改为直连。此流量不受 VPN 保护，网站会看到您的普通 IP。您可以关闭此设置。",
       "links": []
     },
     {
@@ -325,7 +325,7 @@
     {
       "id": "split",
       "q": "如何选择使用 VPN 的网站？",
-      "a": "在 Windows 和 Android 中，可以选择哪些内容走 VPN，哪些使用普通网络。\n\n1. 在主页找到“保护哪些流量”，选择“所选”。\n\n2. 点击“选择服务”，勾选需要的服务，例如 YouTube 和 Telegram。其他网站和应用将使用普通网络。\n\n3. 保存列表，然后重新连接 VPN。保存时会断开当前连接。\n\n如果想反过来，让少数服务不走 VPN、其他内容都受保护，请选择“除所选外”。这两种模式分别保存列表。“全部”会保护全部流量。\n\n如果列表中没有需要的网站，可以添加地址：example.com 代表网站本身，*.example.com 代表其子域名。一个服务可能使用多个地址，因此通常选用预设服务更方便。\n\nDEMO 只支持保护全部流量。iOS 和 macOS 暂不支持选择单个服务。Chrome 扩展只保护浏览器。",
+      "a": "新版 Windows、Android、iOS、macOS 和 Chrome 在首页提供三种主要模式：\n\n• “全部”：流量通过 VPN。\n• “已选择”：所选服务通过 VPN，其余流量直接连接。\n• “排除所选”：所选服务直接连接，其余流量通过 VPN。\n\n两种选择模式分别保存列表。选择服务或添加规则：example.com 仅匹配网站本身，*.example.com 仅匹配其子域名。保存会断开 VPN，之后请重新连接。\n\n自动路由选择默认开启。连接开始时出现网络故障，可尝试一次相反的路径。直接连接会向网站显示您的普通 IP。关闭此设置即可严格遵守主要模式。已发送的表单和已经开始的响应不会重放；网站自身的错误不等于路由故障。无法保证所有网站都能打开，Chrome 遇到某些代理错误时也可能不会切换。\n\nDEMO 仅支持“全部”主要模式。Chrome 扩展仅作用于浏览器。旧版本提供的设置可能不同。",
       "links": []
     },
     {

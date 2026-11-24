@@ -37,14 +37,14 @@ export function TrafficRouting({ refreshKey = 0 }: { refreshKey?: number }) {
     session.current,
   );
   return (
-    <>
+    <div className="traffic-settings-panel">
       {active?.plan === "DEMO" ? (
         <DemoTraffic />
       ) : (
         <RegisteredTrafficRouting refreshKey={refreshKey} />
       )}
       <AutomaticRouteSetting />
-    </>
+    </div>
   );
 }
 function AutomaticRouteSetting() {
@@ -76,7 +76,7 @@ function AutomaticRouteSetting() {
     }
   }
   return (
-    <section className="traffic-mode">
+    <section className="traffic-mode automatic-route">
       <label>
         <input
           type="checkbox"

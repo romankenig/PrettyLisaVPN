@@ -516,6 +516,20 @@ async function main() {
   if ((await page.locator(".account-summary").innerText()).includes("статус"))
     throw new Error("Account status must be removed");
   await screenshot("04-home");
+  const automaticRoute = page.getByRole("checkbox", {
+    name: "Автоподбор маршрута",
+  });
+  if (!(await automaticRoute.isChecked()))
+    throw new Error("Automatic routing must default on");
+  await automaticRoute.uncheck();
+  await page.waitForFunction(
+    () =>
+      JSON.parse(
+        globalThis.localStorage.getItem("prettylisavpn:traffic:v1") || "null",
+      )?.automatic_route === false,
+  );
+  await screenshot("04-automatic-routing-off");
+  await automaticRoute.check();
   async function authRecovery(mode) {
     const response = await fetch(
       "http://127.0.0.1:8000/ui-review/auth-recovery",
@@ -1224,7 +1238,9 @@ async function main() {
   await screenshot("08-about-faq-free");
   await faq.getByRole("combobox", { name: "вопрос" }).selectOption("7");
   await faq.getByText(/^1\. на главном/).waitFor();
-  await faq.getByText(/у этих двух режимов отдельные списки/).waitFor();
+  await faq
+    .getByText(/для двух выборочных режимов сохраняются отдельные списки/)
+    .waitFor();
   await screenshot("08-about-faq-split");
   await faq.locator(".faq-answer").evaluate((node) => {
     if (getComputedStyle(node).overflowY !== "auto")

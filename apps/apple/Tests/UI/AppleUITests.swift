@@ -1,6 +1,28 @@
 import XCTest
 
 final class AppleUITests: XCTestCase {
+    func testAutomaticRouteOptOutSurvivesRestart() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-fixtures", "YES", "-simulate-vpn", "YES", "-language", "ru"]
+        app.launch()
+        let setting = app.switches["automatic-route"]
+        XCTAssertTrue(setting.waitForExistence(timeout: 15))
+        for _ in 0..<4 { if !setting.isHittable { app.swipeUp() } }
+        XCTAssertEqual(setting.value as? String, "1")
+        capture(app, "automatic-route-default")
+        setting.tap()
+        expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: setting)
+        waitForExpectations(timeout: 5)
+        app.terminate(); app.launch()
+        XCTAssertTrue(setting.waitForExistence(timeout: 15))
+        for _ in 0..<4 { if !setting.isHittable { app.swipeUp() } }
+        XCTAssertEqual(setting.value as? String, "0")
+        capture(app, "automatic-route-off")
+        setting.tap()
+        expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: setting)
+        waitForExpectations(timeout: 5)
+        app.terminate()
+    }
     func testAccountMessagePopups() {
         for mode in ["once", "repeat", "mandatory"] {
             let app = XCUIApplication()
