@@ -86,6 +86,8 @@ final class MacUITests: XCTestCase {
                 return
             }
             XCTAssertTrue(app.staticTexts["vpn-status"].waitForExistence(timeout: 15))
+            XCTAssertFalse(app.checkBoxes["automatic-route"].exists)
+            XCTAssertFalse(app.switches["automatic-route"].exists)
             let attachment = XCTAttachment(screenshot: window.screenshot())
             attachment.name = "macOS-\(theme)-fixture-not-vpn-proof"
             attachment.lifetime = .keepAlways; add(attachment)
@@ -97,11 +99,24 @@ final class MacUITests: XCTestCase {
                 let item = app.descendants(matching: .any)["nav-" + page].firstMatch
                 XCTAssertTrue(item.exists); item.click()
                 if page == "settings" {
+                    let automatic = app.checkBoxes["automatic-route"].exists ? app.checkBoxes["automatic-route"] : app.switches["automatic-route"]
+                    XCTAssertTrue(automatic.waitForExistence(timeout: 5))
+                    XCTAssertEqual(String(describing: automatic.value ?? ""), "1")
+                    automatic.click()
+                    expectation(for: NSPredicate { _, _ in String(describing: automatic.value ?? "") == "0" }, evaluatedWith: automatic)
+                    waitForExpectations(timeout: 5)
+                    let automaticShot = XCTAttachment(screenshot: window.screenshot())
+                    automaticShot.name = "macOS-\(theme)-automatic-route-off"; automaticShot.lifetime = .keepAlways; add(automaticShot)
+                    automatic.click()
+                    expectation(for: NSPredicate { _, _ in String(describing: automatic.value ?? "") == "1" }, evaluatedWith: automatic)
+                    waitForExpectations(timeout: 5)
                     let randomize = app.buttons["randomize-methods"]
                     XCTAssertTrue(randomize.waitForExistence(timeout: 5)); randomize.click()
                     // AppKit can reorder the rows before the switch animations finish.
                     // Capture only once the visible selected rows form the leading group.
-                    let toggles = app.switches.count > 0 ? app.switches : app.checkBoxes
+                    let methods = NSPredicate(format: "identifier BEGINSWITH %@", "method-")
+                    let switches = app.switches.matching(methods)
+                    let toggles = switches.count > 0 ? switches : app.checkBoxes.matching(methods)
                     let settled = NSPredicate { _, _ in
                         let values = toggles.allElementsBoundByIndex.map { String(describing: $0.value ?? "") }
                         guard !values.isEmpty, values.contains("1"), values.allSatisfy({ $0 == "0" || $0 == "1" }) else { return false }

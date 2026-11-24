@@ -68,3 +68,18 @@ func TestMalformedProfileCannotCreateEngine(t *testing.T) {
 		t.Fatal("invalid profile affected native state")
 	}
 }
+
+func TestAutomaticInstallFailureRetainsUnconfirmedCore(t *testing.T) {
+	fake := &fakeCore{stopError: errors.New("cleanup failed")}
+	r, _ := fixtureRuntime(fake)
+	profile := sample("TROJAN_TLS")
+	profile.Routing = &Routing{Mode: "all", Automatic: true}
+	data, _ := json.Marshal(profile)
+	if r.Start(string(data)) != ErrStart || !r.Running() || fake.starts != 0 {
+		t.Fatal("failed automatic setup lost native ownership")
+	}
+	fake.stopError = nil
+	if r.Stop() != nil || r.Running() {
+		t.Fatal("cleanup retry failed")
+	}
+}

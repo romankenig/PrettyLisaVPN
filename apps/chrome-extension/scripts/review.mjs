@@ -184,6 +184,18 @@ async function mockAPI() {
         url: `${website}/account/#handoff=` + "a".repeat(43),
       };
     else if (p === "/support/requests") value = { status: "ACCEPTED" };
+    else if (p === "/vpn/traffic/services")
+      value = {
+        services: [
+          {
+            id,
+            slug: "youtube",
+            name: "YouTube",
+            icon: "youtube",
+            domains: ["youtube.com", "*.youtube.com"],
+          },
+        ],
+      };
     else if (p === "/vpn/sessions/current") value = null;
     else if (p === "/vpn/sessions") {
       status = 503;
@@ -260,7 +272,12 @@ try {
     .click();
   await page.getByText("гость", { exact: true }).waitFor();
   assert.equal(await page.getByLabel("куда подключаемся").isDisabled(), true);
-  assert.match(await page.getByRole("combobox").textContent(), /автопилот/);
+  assert.match(
+    await page
+      .getByRole("combobox", { name: "куда подключаемся" })
+      .textContent(),
+    /автопилот/,
+  );
   await page.getByText("DEMO ⏳", { exact: true }).waitFor();
   assert.equal(
     await page
@@ -410,7 +427,7 @@ try {
       .refresh_token,
     "fixture-refresh",
   );
-  const picker = page.getByRole("combobox");
+  const picker = page.locator("button.country[role=combobox]");
   await picker.click();
   await page.getByRole("option", { name: "Нидерланды", exact: true }).waitFor();
   assert.equal(
@@ -441,6 +458,57 @@ try {
   await picker.click();
   await page.getByText("preview@example.com", { exact: true }).click();
   assert.equal(await page.getByRole("listbox").count(), 0);
+
+  const automatic = page.getByRole("checkbox", { name: "Автоподбор маршрута" });
+  assert.equal(await automatic.count(), 0);
+  async function openAutomaticSettings() {
+    await page.getByRole("button", { name: "настройки", exact: true }).click();
+    await page
+      .getByRole("button", {
+        name: "расширенные настройки способы подключения",
+      })
+      .click();
+    await automatic.waitFor();
+  }
+  await openAutomaticSettings();
+  assert.equal(await automatic.isChecked(), true);
+  await automatic.click();
+  await page.waitForFunction(
+    async () =>
+      (await chrome.storage.local.get("traffic")).traffic?.automatic_route ===
+      false,
+  );
+  await page.reload();
+  await page.getByText("preview@example.com", { exact: true }).waitFor();
+  assert.equal(await automatic.count(), 0);
+  await openAutomaticSettings();
+  assert.equal(await automatic.isChecked(), false);
+  await page.screenshot({ path: path.join(output, "automatic-routing.png") });
+  await page.getByRole("button", { name: "главная", exact: true }).click();
+  await page.getByLabel("Что защищаем").selectOption("include");
+  await page.waitForFunction(
+    async () =>
+      (await chrome.storage.local.get("traffic")).traffic?.mode === "include",
+  );
+  await page.getByRole("button", { name: /^выбрать сервисы$/i }).click();
+  await page.getByRole("checkbox", { name: /^youtube$/i }).check();
+  await page.getByLabel("Маска сайта").fill("*.example.com");
+  await page.getByRole("button", { name: /^добавить$/i }).click();
+  await page.getByRole("button", { name: /^сохранить$/i }).click();
+  await page.waitForFunction(
+    async () =>
+      (await chrome.storage.local.get("traffic")).traffic?.include.services
+        .length === 1,
+  );
+  await page.getByLabel("Что защищаем").selectOption("all");
+  await openAutomaticSettings();
+  await automatic.click();
+  await page.waitForFunction(
+    async () =>
+      (await chrome.storage.local.get("traffic")).traffic?.automatic_route ===
+      true,
+  );
+  await page.getByRole("button", { name: "главная", exact: true }).click();
 
   // Presentation-only snapshots exercise the connected row and every plan.
   // They never claim a real proxy route or change the worker's lease state.
@@ -658,7 +726,7 @@ try {
   await splitFAQ.locator("summary").click();
   assert.match(
     await splitFAQ.innerText(),
-    /сохраните список и заново подключите VPN/,
+    /сохранение отключает VPN; после этого подключитесь снова/,
   );
   await page.screenshot({ path: path.join(output, "faq-split.png") });
   await splitFAQ.locator("summary").click();

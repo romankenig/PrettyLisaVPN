@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { Controller, type Ports, type PrivateState } from "./controller";
+import { emptyTraffic } from "../../../packages/client-routing/traffic";
 import {
   controlsProxy,
   proxyAuth,
@@ -63,6 +64,39 @@ function fixture() {
   return { controller, io, calls, saved: () => saved };
 }
 describe("browser lease lifecycle", () => {
+  it("saves route preferences only after cleanup and keeps DEMO's primary full mode", async () => {
+    const { controller, io } = fixture();
+    await controller.connect("NL");
+    const traffic = {
+      ...emptyTraffic(),
+      mode: "exclude" as const,
+      automatic_route: false,
+    };
+    traffic.exclude.masks = ["example.com"];
+    await controller.saveTraffic(traffic);
+    expect(controller.snapshot().phase).toBe("DISCONNECTED");
+    expect(controller.snapshot().traffic).toEqual(traffic);
+    expect(io.clear).toHaveBeenCalled();
+    controller.state.account = {
+      id,
+      email: null,
+      plan: "DEMO",
+      active_device_count: 1,
+    };
+    expect(controller.routing()).toEqual({
+      mode: "all",
+      domains: [],
+      automatic_route: false,
+    });
+    io.fetch = async () => {
+      throw new Error("offline");
+    };
+    controller.state.lease = ready();
+    await expect(controller.saveTraffic(emptyTraffic())).rejects.toThrow(
+      "VPN_CLEANUP_PENDING",
+    );
+    expect(controller.snapshot().traffic).toEqual(traffic);
+  });
   it("admits a pending device, blocks private features and activates a freed slot without OTP", async () => {
     const { controller, io } = fixture();
     io.appVersion = "0.5.0";
@@ -328,7 +362,11 @@ describe("browser lease lifecycle", () => {
     const { controller, io, calls } = fixture();
     await controller.connect("NL");
     expect(controller.snapshot().phase).toBe("CONNECTED");
-    expect(io.apply).toHaveBeenCalledWith(ready().configuration!.proxy);
+    expect(io.apply).toHaveBeenCalledWith(ready().configuration!.proxy, {
+      mode: "all",
+      domains: [],
+      automatic_route: true,
+    });
     expect(io.verify).toHaveBeenCalledTimes(2);
     expect(calls.some((c) => c.path.endsWith("/probe"))).toBe(true);
     expect(

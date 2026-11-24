@@ -1,4 +1,5 @@
 import { controlsProxy, proxySettings, type ProxyConfig } from "./model";
+import type { RoutingPolicy } from "../../../packages/client-routing/traffic";
 
 const privacy = () =>
   [
@@ -14,7 +15,7 @@ function available(level: string) {
     "controlled_by_this_extension",
   ].includes(level);
 }
-export async function applyProxy(proxy: ProxyConfig) {
+export async function applyProxy(proxy: ProxyConfig, routing?: RoutingPolicy) {
   const details = await chrome.proxy.settings.get({ incognito: false });
   if (!available(details.levelOfControl)) throw new Error("PROXY_CONTROL_LOST");
   for (const { setting, value } of privacy()) {
@@ -33,10 +34,10 @@ export async function applyProxy(proxy: ProxyConfig) {
       });
   }
   await chrome.proxy.settings.set({
-    value: proxySettings(proxy),
+    value: proxySettings(proxy, routing),
     scope: "regular_only",
   });
-  await verifyProxy(proxy);
+  await verifyProxy(proxy, routing);
 }
 export async function clearProxy() {
   await chrome.proxy.settings.clear({ scope: "regular_only" });
@@ -46,9 +47,13 @@ export async function clearProxy() {
   if (result.levelOfControl === "controlled_by_this_extension")
     throw new Error("PROXY_RESTORE_FAILED");
 }
-export async function verifyProxy(proxy: ProxyConfig) {
+export async function verifyProxy(proxy: ProxyConfig, routing?: RoutingPolicy) {
   if (
-    !controlsProxy(await chrome.proxy.settings.get({ incognito: false }), proxy)
+    !controlsProxy(
+      await chrome.proxy.settings.get({ incognito: false }),
+      proxy,
+      routing,
+    )
   )
     throw new Error("PROXY_CONTROL_LOST");
   for (const { setting, value } of privacy()) {

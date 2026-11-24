@@ -8,6 +8,16 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.flow.MutableStateFlow
 
 class TrafficPolicyTest {
+    @Test fun automaticRouteDefaultsOnAndPersistsExplicitOptOut() {
+        var disk: String? = """{"mode":"all","include":{"services":[],"masks":[]},"exclude":{"services":[],"masks":[]}}"""
+        val store = TrafficPreference({ disk }, { disk = it })
+        assertTrue(store.current().policy().automatic_route)
+        store.save(store.current().copy(automatic_route = false))
+        assertFalse(TrafficPreference({ disk }).current().policy().automatic_route)
+        assertFalse(routingForPlan(true, store.current().copy(mode = "include")).automatic_route)
+        assertEquals("all", routingForPlan(true, store.current().copy(mode = "include")).mode)
+        assertTrue(TrafficSelection().policy().automatic_route)
+    }
     @Test fun selectionAnalyticsContainsConfiguredRulesOnly() {
         val selection = TrafficSelection("include", TrafficList(masks = listOf("*.Example.com", "*.example.com")), TrafficList(masks = listOf("private.example.org")))
         assertEquals(mapOf("service_ids" to emptyList<String>(), "custom_rules" to listOf("*.example.com")), selection.analytics("include"))

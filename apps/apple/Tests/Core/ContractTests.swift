@@ -43,8 +43,10 @@ final class ContractTests: XCTestCase {
         object["method"] = "vless"
         let lease = try WireJSON.decode(Lease.self, from: JSONSerialization.data(withJSONObject: object))
         let payload = try TunnelPayload.make(lease: lease, privateKey: testKey, apiBase: URL(string: "https://api.example.com")!)
-        let forwarded = try JSONSerialization.jsonObject(with: WireJSON.encode(payload.profile)) as! NSDictionary
-        XCTAssertEqual(forwarded, profile as NSDictionary)
+        var forwarded = try JSONSerialization.jsonObject(with: WireJSON.encode(payload.profile)) as! [String: Any]
+        let routing = forwarded.removeValue(forKey: "routing") as! NSDictionary
+        XCTAssertEqual(routing, ["mode": "all", "domains": [], "ipv4_cidrs": [], "automatic_route": true] as NSDictionary)
+        XCTAssertEqual(forwarded as NSDictionary, profile as NSDictionary)
     }
     func testWireGuardPreservesAuthorizedPeerAndDNS() throws {
         let lease = try WireJSON.decode(Lease.self, from: leaseData())
@@ -55,6 +57,7 @@ final class ContractTests: XCTestCase {
         XCTAssertEqual(payload.dns, ["1.1.1.1", "9.9.9.9"])
         XCTAssertEqual(payload.expectedEgress, ["8.8.4.4"])
         XCTAssertEqual(payload.profile.method, "WIREGUARD")
+        XCTAssertEqual(payload.profile.routing, RoutingPolicy())
     }
     func testMalformedRoutesKeysEndpointsAndDNSFailClosed() throws {
         let cases: [[String: Any]] = [

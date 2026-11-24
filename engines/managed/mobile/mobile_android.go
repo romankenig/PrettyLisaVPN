@@ -86,11 +86,12 @@ func (e *Engine) Start(profile string, host Platform) error {
 			controllerError = internet.RegisterListenerController(protect)
 		}
 		dns.SetAndroidDirectDNSResolver(lookupPhysicalIPv4)
+		managed.SetPhysicalDNSResolver(lookupPhysicalIPv4)
 	})
 	if controllerError != nil || host == nil {
 		return managed.ErrStart
 	}
-	fd, err := host.OpenTun(parsed.Routing != nil && parsed.Routing.Mode != "all")
+	fd, err := host.OpenTun(parsed.Routing != nil && (parsed.Routing.Mode != "all" || parsed.Routing.Automatic))
 	if err != nil || fd <= 0 {
 		return managed.ErrStart
 	}

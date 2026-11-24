@@ -1,6 +1,13 @@
 import { parseBilling, portalURL } from "./billing";
 import { parseDevices } from "./devices";
 import {
+  emptyTraffic,
+  routingPolicy,
+  parseTrafficCatalog,
+  type TrafficSelection,
+  type RoutingPolicy,
+} from "../../../packages/client-routing/traffic";
+import {
   API,
   PROBE,
   UUID,
@@ -16,6 +23,7 @@ import {
 } from "./model";
 
 export interface PrivateState {
+  traffic?: TrafficSelection;
   session?: Session;
   otpEmail?: string;
   lease?: Lease;
@@ -33,9 +41,9 @@ export interface Ports {
   load(): Promise<Partial<PrivateState> | undefined>;
   save(value: PrivateState): Promise<void>;
   installation(): Promise<string>;
-  apply(proxy: ProxyConfig): Promise<void>;
+  apply(proxy: ProxyConfig, routing?: RoutingPolicy): Promise<void>;
   clear(): Promise<void>;
-  verify(proxy: ProxyConfig): Promise<void>;
+  verify(proxy: ProxyConfig, routing?: RoutingPolicy): Promise<void>;
   fetch: typeof fetch;
   sleep(ms: number): Promise<void>;
 }
@@ -54,6 +62,12 @@ export class Controller {
   constructor(private readonly io: Ports) {}
   async init() {
     this.state = { ...this.state, ...(await this.io.load()) };
+    try {
+      for (const mode of ["all", "include", "exclude"] as const)
+        routingPolicy({ ...(this.state.traffic ?? emptyTraffic()), mode });
+    } catch {
+      this.state.traffic = emptyTraffic();
+    }
     if (!this.state.session) {
       this.state.wanted = false;
     }
@@ -69,6 +83,7 @@ export class Controller {
   }
   snapshot(): Snapshot {
     return {
+      traffic: this.state.traffic ?? emptyTraffic(),
       phase: this.state.phase,
       error: this.state.error,
       signedIn: Boolean(this.state.session),
@@ -93,6 +108,27 @@ export class Controller {
   cancel() {
     this.cancelled = true;
     this.state.wanted = false;
+  }
+  routing(): RoutingPolicy {
+    return routingPolicy(
+      this.state.traffic ?? emptyTraffic(),
+      this.state.account?.plan === "DEMO",
+    );
+  }
+  async saveTraffic(selection: TrafficSelection) {
+    this.requireActiveDevice();
+    for (const mode of ["all", "include", "exclude"] as const)
+      routingPolicy({ ...selection, mode });
+    routingPolicy(selection);
+    await this.disconnect();
+    if (this.state.lease || this.state.pending || this.state.error)
+      throw new Error("VPN_CLEANUP_PENDING");
+    this.state.traffic = structuredClone(selection);
+    await this.persist();
+  }
+  async trafficCatalog() {
+    this.requireActiveDevice();
+    return parseTrafficCatalog(await this.request("/vpn/traffic/services"));
   }
   private async request(
     path: string,
@@ -387,13 +423,13 @@ export class Controller {
     const config = lease.configuration!;
     this.state.phase = "VERIFYING";
     await this.persist();
-    await this.io.apply(config.proxy);
-    await this.io.verify(config.proxy);
+    await this.io.apply(config.proxy, this.routing());
+    await this.io.verify(config.proxy, this.routing());
     await this.verifyTraffic();
   }
   private async verifyTraffic() {
     const lease = this.state.lease!;
-    await this.io.verify(lease.configuration!.proxy);
+    await this.io.verify(lease.configuration!.proxy, this.routing());
     const proof = (await this.request(
       "/vpn/sessions/" + lease.id + "/probe?nonce=" + crypto.randomUUID(),
       {},

@@ -17,7 +17,8 @@ concurrency:
 jobs:
   core:
     name: Swift contracts and lifecycle
-    runs-on: macos-15
+    # Reserve ARM runner capacity for native builds and Simulator UI.
+    runs-on: macos-15-intel
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v5

@@ -34,9 +34,10 @@ export interface ManagedConfiguration {
 let routing: RoutingPolicy = { mode: "all", domains: [] };
 export const managedNative: SessionEngine<ManagedConfiguration> = {
   async prepare(fullTrafficOnly = false) {
-    routing = fullTrafficOnly
-      ? { mode: "all", domains: [] }
-      : routingPolicy(getDeviceTrafficSelection().current());
+    routing = routingPolicy(
+      getDeviceTrafficSelection().current(),
+      fullTrafficOnly,
+    );
     // Request binding only: these transports do not use a WireGuard private key.
     return btoa(
       String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))),

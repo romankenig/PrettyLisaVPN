@@ -22,7 +22,7 @@ import (
 	"github.com/xtls/xray-core/core"
 )
 
-const Version = "0.8.4"
+const Version = "0.9.0"
 const CoreVersion = "26.10.21"
 const MaxProfileBytes = 64 * 1024
 
@@ -264,7 +264,7 @@ func (p Profile) coreConfig(mobile, splitDNS bool) ([]byte, error) {
 		"outbounds": []any{out, obj{"tag": "blocked", "protocol": "blackhole"}},
 		"routing":   obj{"domainStrategy": "AsIs", "rules": []any{obj{"type": "field", "ip": []string{"::/0"}, "outboundTag": "blocked"}, obj{"type": "field", "inboundTag": []string{"tun"}, "outboundTag": "vpn"}}},
 	}
-	if !mobile && (p.Routing == nil || p.Routing.Mode == "all") {
+	if !mobile && (p.Routing == nil || (p.Routing.Mode == "all" && !p.Routing.Automatic)) {
 		// Desktop transports intentionally block IPv6. Do not advertise unusable
 		// AAAA answers; DNS resolution and all traffic still go through the VPN.
 		config["dns"] = obj{"tag": "resolver", "queryStrategy": "UseIPv4", "servers": []any{"1.1.1.1"}}
