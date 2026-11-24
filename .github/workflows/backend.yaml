@@ -135,7 +135,9 @@ jobs:
     timeout-minutes: 20
     environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'testing' }}
     env:
-      RUNTIME_ENVIRONMENT: ${{ github.ref == 'refs/heads/main' && 'production' || 'development' }}
+      # Test and production use the same live service behavior and safeguards.
+      # RUNTIME_CHANNEL below records which source/build is being deployed.
+      RUNTIME_ENVIRONMENT: production
       RUNTIME_CHANNEL: ${{ github.ref == 'refs/heads/main' && 'release' || 'development' }}
       SSH_DIRECTORY: /tmp/prettylisavpn-${{ github.run_id }}-ssh
       TRANSFER_DIRECTORY: /tmp/prettylisavpn-${{ github.run_id }}-transfer

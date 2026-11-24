@@ -45,6 +45,19 @@ def test_release_readiness_requires_the_correct_runtime_environment():
     assert not gate.matches(version, ready, "0.54.1", "production")
 
 
+def test_shared_service_runtime_preserves_the_test_build_channel():
+    gate = load("wait_backend")
+    version = {
+        "application_name": "PrettyLisaVPN",
+        "application_version": "0.54.6-dev.123+g" + "a" * 40,
+        "environment": "production",
+    }
+    ready = {"status": "ready", "dependencies": {"postgresql": True, "valkey": True}}
+    assert gate.matches(version, ready, "0.54.6", "development")
+    assert not gate.matches(version, ready, "0.54.6", "production")
+    assert not gate.matches(version, ready, "0.54.5", "development")
+
+
 def test_private_downloads_keep_local_store_and_both_channels_behind_owner_auth():
     source = Path(__file__).resolve().parents[2] / "sites/fleet-dashboard"
     functions = runpy.run_path(str(source / "install.py"))

@@ -3,7 +3,8 @@
 Owner decision, 2026-11-24: **Продакшен** and **Тестовый контур** use the same
 PostgreSQL, Valkey, account data, OTP/DEMO/VPN identities, mailboxes, payment
 provider, fleet credentials and business settings. Only the application host and
-its API/website origins differ. Source version/build/channel metadata still
+its API/website origins differ. Both use `ENVIRONMENT=production`, including the
+same live-service safeguards. Source version/build/channel metadata still
 identify the code actually running on each host. This supersedes the separate
 database and disabled support/payment policy in [test environment](test-environment.md)
 and the isolated consumer policy in [shared real fleet](shared-real-fleet.md).
