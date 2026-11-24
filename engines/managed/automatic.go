@@ -43,6 +43,8 @@ type automaticRoutes struct {
 	mu    sync.Mutex
 	hints map[string]routeHint
 	slots chan struct{}
+	ctx   context.Context
+	stop  context.CancelFunc
 }
 
 func (s *automaticRoutes) preferred(key, fallback string) string {
@@ -63,6 +65,9 @@ func (s *automaticRoutes) preferred(key, fallback string) string {
 func (s *automaticRoutes) remember(key, tag string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if s.ctx != nil && s.ctx.Err() != nil {
+		return
+	}
 	if len(s.hints) >= 512 {
 		// No unbounded destination history or background probing.
 		clear(s.hints)
@@ -91,7 +96,8 @@ func installAutomaticRouting(instance *core.Instance) error {
 		}
 		handlers[tag] = handler
 	}
-	routes := &automaticRoutes{hints: make(map[string]routeHint), slots: make(chan struct{}, 128)}
+	ctx, stop := context.WithCancel(context.Background())
+	routes := &automaticRoutes{hints: make(map[string]routeHint), slots: make(chan struct{}, 128), ctx: ctx, stop: stop}
 	for _, tag := range []string{"vpn", "direct"} {
 		handler := &automaticHandler{tag: "automatic-" + tag, preferred: tag,
 			routes: routes, handlers: handlers, resolve: resolveAutomaticDirect, timeout: automaticTimeout}
@@ -107,6 +113,7 @@ func (h *automaticHandler) Start() error                         { return nil }
 func (h *automaticHandler) SenderSettings() *serial.TypedMessage { return nil }
 func (h *automaticHandler) ProxySettings() *serial.TypedMessage  { return nil }
 func (h *automaticHandler) Close() error {
+	h.routes.stop()
 	h.routes.mu.Lock()
 	clear(h.routes.hints)
 	h.routes.mu.Unlock()
@@ -114,6 +121,10 @@ func (h *automaticHandler) Close() error {
 }
 
 func (h *automaticHandler) Dispatch(ctx context.Context, link *transport.Link) {
+	ctx, cancel := context.WithCancel(ctx)
+	stop := context.AfterFunc(h.routes.ctx, cancel)
+	defer stop()
+	defer cancel()
 	stack := session.OutboundsFromContext(ctx)
 	if len(stack) == 0 {
 		common.Interrupt(link.Reader)

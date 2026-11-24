@@ -267,3 +267,38 @@ func TestAutomaticAttemptContextAndHintExpiry(t *testing.T) {
 		t.Fatal("expired route retained")
 	}
 }
+
+func TestAutomaticCoreCloseCancelsPendingConnection(t *testing.T) {
+	started, stopped := make(chan struct{}), make(chan struct{})
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		close(started)
+		<-r.Context().Done()
+		close(stopped)
+	}))
+	defer server.Close()
+	defer server.CloseClientConnections()
+	address := strings.TrimPrefix(server.URL, "http://")
+	instance := automaticTestCore(t, "all", address, address)
+	manager := instance.GetFeature(outbound.ManagerType()).(outbound.Manager)
+	manager.GetHandler("automatic-vpn").(*automaticHandler).timeout = time.Hour
+	ctx := session.ContextWithInbound(context.Background(), &session.Inbound{Tag: "tun"})
+	conn, err := core.Dial(ctx, instance, xnet.TCPDestination(xnet.DomainAddress("site.example"), 443))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	_, _ = io.WriteString(conn, "GET / HTTP/1.1\r\nHost: site.example\r\n\r\n")
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("request did not start")
+	}
+	if err := instance.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-stopped:
+	case <-time.After(3 * time.Second):
+		t.Fatal("core close retained an outbound socket")
+	}
+}

@@ -1237,7 +1237,7 @@ async function main() {
   await faq.getByText(/00:00 UTC/).waitFor();
   await screenshot("08-about-faq-free");
   await faq.getByRole("combobox", { name: "вопрос" }).selectOption("7");
-  await faq.getByText(/^1\. на главном/).waitFor();
+  await faq.getByText(/три основных режима/).waitFor();
   await faq
     .getByText(/для двух выборочных режимов сохраняются отдельные списки/)
     .waitFor();
