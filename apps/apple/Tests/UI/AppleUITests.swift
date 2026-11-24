@@ -18,7 +18,8 @@ final class AppleUITests: XCTestCase {
         for _ in 0..<4 { if !setting.isHittable { app.swipeUp() } }
         XCTAssertEqual(setting.value as? String, "1")
         capture(app, "automatic-route-default")
-        setting.tap()
+        // Form exposes the whole row as a Switch; its trailing control handles taps.
+        setting.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         expectation(for: NSPredicate(format: "value == '0'"), evaluatedWith: setting)
         waitForExpectations(timeout: 5)
         app.terminate(); app.launch()
@@ -27,7 +28,7 @@ final class AppleUITests: XCTestCase {
         for _ in 0..<4 { if !setting.isHittable { app.swipeUp() } }
         XCTAssertEqual(setting.value as? String, "0")
         capture(app, "automatic-route-off")
-        setting.tap()
+        setting.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         expectation(for: NSPredicate(format: "value == '1'"), evaluatedWith: setting)
         waitForExpectations(timeout: 5)
         app.terminate()
