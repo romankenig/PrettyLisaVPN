@@ -36,6 +36,21 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME > evidence/launcher-preflight.txt
 adb shell uiautomator dump /sdcard/prettylisa-launcher-ready.xml >> evidence/launcher-preflight.txt
+# The emulator action sends MENU immediately after boot_completed. On API 35,
+# the first Nexus Launcher window can ANR before this script (and APK install).
+# Recover that specific boot failure once; retain it and never dismiss app ANRs.
+adb shell dumpsys window windows > evidence/launcher-windows.txt
+if grep -q 'Application Not Responding: com.google.android.apps.nexuslauncher' evidence/launcher-windows.txt; then
+  adb shell dumpsys activity lastanr > evidence/launcher-boot-anr.txt
+  adb shell am force-stop com.google.android.apps.nexuslauncher
+  adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME >> evidence/launcher-preflight.txt
+  adb shell uiautomator dump /sdcard/prettylisa-launcher-ready.xml >> evidence/launcher-preflight.txt
+  adb shell dumpsys window windows > evidence/launcher-restarted-windows.txt
+  if grep -q 'Application Not Responding:' evidence/launcher-restarted-windows.txt; then
+    echo 'Emulator launcher remained unresponsive before APK installation' >&2
+    exit 1
+  fi
+fi
 adb install -r apk/app-debug.apk
 adb install -r test-apk/app-debug-androidTest.apk
 adb shell settings put secure show_ime_with_hard_keyboard 1
