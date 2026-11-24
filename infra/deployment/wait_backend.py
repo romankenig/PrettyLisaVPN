@@ -20,7 +20,11 @@ def matches(version: object, ready: object, base: str, environment: str = "devel
     )
     return (
         version.get("application_name") == "PrettyLisaVPN"
-        and version.get("environment") == environment
+        # The deployment selector also identifies the build suffix. Shared test
+        # hosts now use production service settings, while retaining -dev builds.
+        # Accept historical isolated development runtimes for CLI compatibility.
+        and version.get("environment")
+        in ({"development", "production"} if environment == "development" else {"production"})
         and isinstance(runtime, str)
         and re.fullmatch(re.escape(base) + suffix, runtime) is not None
         and ready.get("status") == "ready"

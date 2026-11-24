@@ -45,13 +45,33 @@ def test_release_readiness_requires_the_correct_runtime_environment():
     assert not gate.matches(version, ready, "0.54.1", "production")
 
 
-def test_private_downloads_use_local_store_behind_owner_auth():
+def test_shared_service_runtime_preserves_the_test_build_channel():
+    gate = load("wait_backend")
+    version = {
+        "application_name": "PrettyLisaVPN",
+        "application_version": "0.54.6-dev.123+g" + "a" * 40,
+        "environment": "production",
+    }
+    ready = {"status": "ready", "dependencies": {"postgresql": True, "valkey": True}}
+    assert gate.matches(version, ready, "0.54.6", "development")
+    assert not gate.matches(version, ready, "0.54.6", "production")
+    assert not gate.matches(version, ready, "0.54.5", "development")
+
+
+def test_private_downloads_keep_local_store_and_both_channels_behind_owner_auth():
     source = Path(__file__).resolve().parents[2] / "sites/fleet-dashboard"
     functions = runpy.run_path(str(source / "install.py"))
     template = (source / "dashboard.caddy.template").read_text()
     config = functions["render"](template, "admin", "$2b$12$" + "a" * 53, "t" * 32)
     assert config.index("basic_auth") < config.index("handle_path /dashboard/downloads/*")
-    assert "api.test.prettylisavpn.com" not in config
+    for channel, host in (
+        ("production", "api.prettylisavpn.com"),
+        ("testing", "api.test.prettylisavpn.com"),
+    ):
+        assert config.index("basic_auth") < config.index(
+            f"handle_path /dashboard/downloads/{channel}/*"
+        )
+        assert f"reverse_proxy https://{host}" in config
     assert "reverse_proxy backend:8000" in config
     assert "root * /etc/caddy/dashboard/downloads/current" in config
     assert "root * /etc/caddy/dashboard/site" in config

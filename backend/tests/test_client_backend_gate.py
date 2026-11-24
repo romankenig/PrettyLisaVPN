@@ -33,7 +33,7 @@ def test_exact_ready_backend():
     "change",
     [
         {"application_name": "other"},
-        {"environment": "production"},
+        {"environment": "sandbox"},
         {"application_version": "0.54.0"},
         {"application_version": "0.54.0-dev.123+gshort"},
         {"application_version": None},

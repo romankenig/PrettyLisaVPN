@@ -450,6 +450,7 @@ async def main() -> None:
     if (
         settings.public_website_origin == "https://test.prettylisavpn.com"
         and not settings.fleet_shared_nodes
+        and not settings.shared_control_plane
     ):
         raise SystemExit("The test environment cannot run an owner fleet worker")
     configure_logging(settings.log_level)

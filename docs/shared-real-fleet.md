@@ -1,5 +1,9 @@
 # Test clients on the existing real VPN fleet
 
+Superseded for the deployed application hosts by the owner's 2026-11-24
+[shared control-plane decision](shared-control-plane.md). The isolated consumer
+below is retained for its historical database and safe cleanup, not for the common DB.
+
 Owner decision, 2026-11-19: test clients must connect to the real VPN servers,
 not a separate test exit. This explicitly supersedes the original prohibition on
 all test access to production nodes. Scope: **Тестовый контур**, plus restricted

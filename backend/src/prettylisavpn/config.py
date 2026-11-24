@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     )
 
     application_name: str = Field(default="PrettyLisaVPN", min_length=1)
-    application_version: str = Field(default="0.54.5", min_length=1)
+    application_version: str = Field(default="0.54.6", min_length=1)
     demo_enabled: bool = False
     demo_identity_secret: SecretStr | None = Field(default=None, min_length=32)
     public_website_origin: Literal[
@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     cardlink_api_token: SecretStr | None = Field(default=None, min_length=16)
     fleet_enabled: bool = False
     fleet_shared_nodes: bool = False
+    # Both API hosts use the same PostgreSQL, Valkey and owner credentials.
+    shared_control_plane: bool = False
     client_vpn_enabled: bool = False
     managed_vpn_enabled: bool = False
     managed_vpn_secret: SecretStr | None = Field(default=None, min_length=32)
@@ -86,12 +88,15 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def validate_production_otp_secret(self) -> Self:
+        if self.shared_control_plane and self.fleet_shared_nodes:
+            raise ValueError("A shared control plane cannot use an isolated fleet consumer")
         if self.fleet_shared_nodes and self.environment not in ("development", "test"):
             raise ValueError("Shared fleet consumer requires development or test environment")
         if (
             self.client_vpn_enabled
             and self.public_website_origin == "https://test.prettylisavpn.com"
             and not self.fleet_shared_nodes
+            and not self.shared_control_plane
         ):
             raise ValueError("Test VPN requires the restricted shared fleet controller")
         if self.demo_enabled and self.demo_identity_secret is None:

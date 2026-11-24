@@ -69,6 +69,23 @@ def test_shared_mode_cannot_become_production_owner():
     assert not owns_lease(UUID(int=0))
 
 
+@pytest.mark.parametrize("origin", ["https://prettylisavpn.com", "https://test.prettylisavpn.com"])
+def test_shared_control_plane_hosts_use_the_same_owner_role(origin):
+    settings = Settings(
+        environment="test",
+        public_website_origin=origin,
+        client_vpn_enabled=True,
+        shared_control_plane=True,
+        fleet_enabled=True,
+        fleet_admin_token="admin-test-only-credential-32-characters",
+        fleet_monitor_token="monitor-test-only-credential-32-characters",
+    )
+    FleetService(Mock(), settings).require_owner()
+    assert not settings.fleet_shared_nodes
+    with pytest.raises(ValidationError, match="isolated fleet consumer"):
+        Settings(environment="test", shared_control_plane=True, fleet_shared_nodes=True)
+
+
 @pytest.fixture
 def node_guard(tmp_path, monkeypatch):
     root, run = tmp_path / "etc", tmp_path / "run"

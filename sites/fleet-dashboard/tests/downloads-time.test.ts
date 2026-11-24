@@ -1,7 +1,43 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { clock, date, TIME_ZONE_LABEL } from "../src/time.ts";
-import { readClients, downloadUrls, sourceUrls, simulatorUrl, installNotes } from "../src/downloads.ts";
+import { readClients, downloadUrls, sourceUrls, simulatorUrl, installNotes, channelBackends, channelUrl, loadCatalogs } from "../src/downloads.ts";
+
+test("production and test downloads keep independent versions and fixed channel paths", async () => {
+  const calls: string[] = [];
+  const fetcher: typeof fetch = async input => {
+    const url = String(input); calls.push(url);
+    const testing = url.includes("/testing/");
+    return new Response(JSON.stringify({ schema: 1, clients: { android: {
+      version: testing ? "0.30.9" : "0.30.3", published_at: "2026-11-24T10:00:00Z", bytes: 100,
+      backend: channelBackends[testing ? "testing" : "production"],
+    } } }));
+  };
+  const catalogs = await loadCatalogs(fetcher);
+  assert.equal(catalogs.production.clients.android?.version, "0.30.3");
+  assert.equal(catalogs.testing.clients.android?.version, "0.30.9");
+  assert.deepEqual(calls, ["/dashboard/downloads/production/index.json", "/dashboard/downloads/testing/index.json"]);
+  assert.equal(channelUrl("testing", sourceUrls.android!), "/dashboard/downloads/testing/android-sources.tar.gz");
+  assert.equal(channelUrl("production", simulatorUrl), "/dashboard/downloads/production/ios-simulator.zip");
+  assert.throws(() => channelUrl("testing", "https://untrusted.invalid/app.apk"));
+});
+
+test("a failed channel never replaces its files with the other channel", async () => {
+  const client = { version: "0.30.3", published_at: "2026-11-24T10:00:00Z", bytes: 100 };
+  const fetcher: typeof fetch = async input => {
+    if (String(input).includes("/testing/")) throw new Error("offline");
+    return new Response(JSON.stringify({ schema: 1, clients: { android: client } }));
+  };
+  const catalogs = await loadCatalogs(fetcher);
+  assert.equal(catalogs.production.clients.android?.version, "0.30.3");
+  assert.equal(catalogs.testing.unavailable, true);
+  assert.deepEqual(catalogs.testing.clients, {});
+  for (const channel of ["production", "testing"] as const) {
+    const other = channel === "production" ? "testing" : "production";
+    assert.deepEqual(readClients({ schema: 1, clients: { android: { ...client, backend: channelBackends[other] } } }, channel), {});
+  }
+  assert.deepEqual(readClients({ schema: 1, clients: { android: client } }, "testing"), {});
+});
 
 test("GMT+3 remains fixed, including midnight rollover and summer/winter", () => {
   assert.equal(TIME_ZONE_LABEL, "GMT+3");
