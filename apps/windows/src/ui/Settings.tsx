@@ -7,6 +7,7 @@ import { Devices } from "./Devices";
 import { Subscription } from "./Subscription";
 import { NavigationIcon } from "./NavigationIcon";
 import { AdvancedSettings } from "./AdvancedSettings";
+import { AutomaticRouteSetting } from "./TrafficRouting";
 
 export function Settings() {
   useLanguage();
@@ -14,7 +15,14 @@ export function Settings() {
     <Routes>
       <Route index element={<SettingsOverview />} />
       <Route path="subscription" element={<Subscription />} />
-      <Route path="advanced" element={<AdvancedSettings />} />
+      <Route
+        path="advanced"
+        element={
+          <AdvancedSettings>
+            <AutomaticRouteSetting />
+          </AdvancedSettings>
+        }
+      />
       <Route
         path="devices"
         element={

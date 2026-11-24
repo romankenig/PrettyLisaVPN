@@ -93,7 +93,7 @@ class WireGuardAdapter(private val context: Context, private val sessions: Sessi
     private suspend fun connectTunnel(country: String): ConnectionResult {
         val selection = DeviceTrafficSelection.get(context).current()
         val routing = routingForPlan(sessions.profile?.isDemo == true, selection)
-        routed = routing.mode != "all"
+        routed = routing.mode != "all" || routing.automatic_route
         if (!VpnPermission.request(context)) return ConnectionResult.Failed
         stage = "RECOVERY"
         // Recover an abandoned reservation from a previous process before creating a fresh key.

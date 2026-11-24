@@ -4,6 +4,7 @@ import { Controller } from "./controller";
 import { applyProxy, clearProxy, verifyProxy } from "./browser";
 import { UUID, errorCode, proxyAuth } from "./model";
 import { stateStorage } from "./storage";
+import type { TrafficSelection } from "../../../packages/client-routing/traffic";
 
 const storage = stateStorage(chrome.storage.local, chrome.storage.session);
 
@@ -119,7 +120,12 @@ chrome.proxy.settings.onChange.addListener(() => {
     controller.state.phase === "CONNECTED" &&
     controller.state.lease?.configuration
   )
-    background(() => verifyProxy(controller.state.lease!.configuration!.proxy));
+    background(() =>
+      verifyProxy(
+        controller.state.lease!.configuration!.proxy,
+        controller.routing(),
+      ),
+    );
 });
 let proxyCheckPending = false;
 chrome.proxy.onProxyError.addListener(() => {
@@ -150,6 +156,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
     id?: string;
     subject?: string;
     description?: string;
+    traffic?: TrafficSelection;
   };
   if (!data || typeof data.type !== "string") return;
   const text = (value: unknown, max: number) =>
@@ -160,6 +167,12 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
       ? ready.then(() => controller.snapshot())
       : enqueue(async () => {
           switch (data.type) {
+            case "trafficCatalog":
+              return controller.trafficCatalog();
+            case "saveTraffic":
+              if (!data.traffic) throw new Error("INVALID_REQUEST");
+              await controller.saveTraffic(data.traffic);
+              break;
             case "demo":
               await controller.demo();
               break;

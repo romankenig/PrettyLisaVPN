@@ -1,4 +1,4 @@
-# PrettyLisaVPN website · 0.7.3
+# PrettyLisaVPN website · 0.7.4
 
 Test restoration: monthly recurring SBP opens directly in the same tab after
 inline consent. Return pages recover the authenticated operation after refresh/login

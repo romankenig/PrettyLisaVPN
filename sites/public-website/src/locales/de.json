@@ -129,13 +129,13 @@
       {
         "id": "premium",
         "q": "was bietet ⭐ PREMIUM?",
-        "a": "♾️ VPN ohne Zeit- oder Datenlimit während des bezahlten Zeitraums.\n\n🌍 Zugang zu allen verfügbaren Ländern und PREMIUM-Servern.\n\n📱 bis zu fünf Geräte pro Konto.\n\n🔀 gesamter oder ausgewählter Verkehr unter Windows und Android — auch in FREE.\n\n🛡️ keine Werbung.\n\ndas Abo gilt einen Kalendermonat. du verlängerst es manuell auf der Website; Tarif und Ablaufdatum stehen in der App. dasselbe Gerätelimit und Werbefreiheit gelten auch für FREE.",
+        "a": "♾️ VPN ohne Zeit- oder Datenlimit während des bezahlten Zeitraums.\n\n🌍 Zugang zu allen verfügbaren Ländern und PREMIUM-Servern.\n\n📱 bis zu fünf Geräte pro Konto.\n\n🔀 gesamter oder ausgewählter Verkehr unter Windows, Android, iOS, macOS, Chrome — auch in FREE.\n\n🛡️ keine Werbung.\n\ndas Abo gilt einen Kalendermonat. du verlängerst es manuell auf der Website; Tarif und Ablaufdatum stehen in der App. dasselbe Gerätelimit und Werbefreiheit gelten auch für FREE.",
         "links": []
       },
       {
         "id": "protect",
         "q": "was schützt ein vpn?",
-        "a": "vpn verschlüsselt den datenverkehr zwischen ihrem gerät und dem server des dienstes, auch in öffentlichen wlan-netzen.\n\nnutzen sie außerdem https, app-updates und sichere anmeldeverfahren zum schutz ihrer konten.\n\nvpn ersetzt keinen geräteschutz.\n\ndie Chrome-Erweiterung schützt nur den normalen Webverkehr im Browser. andere Apps und der Inkognitomodus werden nicht geschützt.",
+        "a": "vpn verschlüsselt den datenverkehr zwischen ihrem gerät und dem server des dienstes, auch in öffentlichen wlan-netzen.\n\nnutzen sie außerdem https, app-updates und sichere anmeldeverfahren zum schutz ihrer konten.\n\nvpn ersetzt keinen geräteschutz.\n\ndie Chrome-Erweiterung schützt nur den normalen Webverkehr im Browser. andere Apps und der Inkognitomodus werden nicht geschützt.\n\nbei aktiver automatischer Routenwahl kann eine Verbindung nach einem Netzwerkfehler direkt erfolgen. dieser Verkehr ist nicht durch das VPN geschützt und die Website sieht deine normale IP-Adresse. du kannst die Option ausschalten.",
         "links": []
       },
       {
@@ -166,7 +166,7 @@
       {
         "id": "split",
         "q": "wie wähle ich Websites für das VPN?",
-        "a": "in Windows und Android kannst du wählen, was das VPN und was deine normale Internetverbindung nutzt.\n\n1. öffne auf der Startseite „Was schützen“ und wähle „Ausgewählte“.\n\n2. tippe auf „Dienste auswählen“ und markiere zum Beispiel YouTube und Telegram. andere Websites und Apps nutzen die normale Verbindung.\n\n3. speichere die Liste und verbinde das VPN erneut — beim Speichern wird die aktuelle Verbindung getrennt.\n\nfür das Gegenteil — einzelne Dienste ohne VPN, alles andere geschützt — wähle „Außer ausgewählten“. die beiden Modi haben getrennte Listen. „Alles“ schützt den gesamten Verkehr.\n\nfehlt eine Website, füge ihre Adresse hinzu: example.com für die Website, *.example.com für ihre Subdomains. ein Dienst kann mehrere Adressen nutzen, deshalb ist eine Vorlage meist einfacher.\n\nDEMO unterstützt nur den gesamten Verkehr. unter iOS und macOS lassen sich noch keine einzelnen Dienste auswählen. die Chrome-Erweiterung schützt nur den Browser.",
+        "a": "neue Versionen für Windows, Android, iOS, macOS und Chrome bieten auf der Startseite drei primäre Modi:\n\n• „Alles“: der Verkehr nutzt das VPN.\n• „Ausgewählte“: ausgewählte Dienste nutzen das VPN, der Rest die direkte Verbindung.\n• „Außer ausgewählten“: ausgewählte Dienste gehen direkt ins Internet, der Rest nutzt das VPN.\n\ndie beiden Auswahlmodi haben getrennte Listen. wähle Dienste oder füge ein Muster hinzu: example.com gilt nur für die Website selbst, *.example.com nur für ihre Subdomains. das Speichern trennt das VPN; verbinde es danach erneut.\n\ndie automatische Routenwahl ist standardmäßig aktiv. bei einem Netzwerkfehler zu Beginn einer Verbindung ist ein Versuch über den anderen Weg möglich. dabei sieht die Website bei direktem Zugriff deine normale IP-Adresse. schalte die Option aus, um den primären Modus strikt einzuhalten. gesendete Formulare und bereits begonnene Antworten werden nicht wiederholt; Website-Fehler gelten nicht als Routenfehler. die Erreichbarkeit aller Websites ist nicht garantiert. der Chrome-Browser wechselt bei manchen Proxy-Fehlern nicht.\n\nDEMO bietet nur den primären Modus „Alles“. die Chrome-Erweiterung wirkt nur im Browser. ältere Versionen können andere Einstellungen haben.\n\ndie automatische Routenauswahl und ihre Erklärung finden Sie in den erweiterten Einstellungen. auf der Startseite wählen Sie den primären Schutzmodus.",
         "links": []
       },
       {

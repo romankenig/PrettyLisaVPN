@@ -5,6 +5,7 @@ on:
     branches: [develop]
     paths:
       - "apps/windows/**"
+      - "packages/client-routing/**"
       - "engines/**"
       - ".github/workflows/windows-ui-review.yml"
   workflow_dispatch:

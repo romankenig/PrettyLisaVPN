@@ -13,6 +13,7 @@ type Routing struct {
 	Mode      string   `json:"mode"`
 	Domains   []string `json:"domains"`
 	IPv4CIDRs []string `json:"ipv4_cidrs,omitempty"`
+	Automatic bool     `json:"automatic_route,omitempty"`
 }
 
 func (r *Routing) validate() error {
@@ -49,7 +50,7 @@ func (r *Routing) validate() error {
 }
 
 func (r *Routing) apply(config map[string]any, splitDNS bool) {
-	if r == nil || r.Mode == "all" {
+	if r == nil || (r.Mode == "all" && !r.Automatic) {
 		return
 	}
 	type obj = map[string]any
@@ -82,6 +83,9 @@ func (r *Routing) apply(config map[string]any, splitDNS bool) {
 	if r.Mode == "exclude" {
 		selected, fallback = "direct", "vpn"
 	}
+	if r.Mode == "all" {
+		fallback = "vpn"
+	}
 	domains := make([]string, 0, len(r.Domains))
 	for _, mask := range r.Domains {
 		if strings.HasPrefix(mask, "*.") {
@@ -93,6 +97,11 @@ func (r *Routing) apply(config map[string]any, splitDNS bool) {
 	}
 	if splitDNS {
 		config["dns"].(obj)["servers"] = splitDNSServers(forcedVPN, domains, selected, fallback)
+	}
+	if r.Automatic {
+		// Keep DNS, verification and unknown FakeDNS addresses on their explicit
+		// routes. Only ordinary application flows may try the other outbound.
+		selected, fallback = "automatic-"+selected, "automatic-"+fallback
 	}
 	if len(domains) > 0 {
 		rules = append(rules, obj{"type": "field", "domain": domains, "outboundTag": selected})

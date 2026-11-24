@@ -58,6 +58,15 @@ func (r *Runtime) start(profile string, mobile bool) error {
 		return ErrStart
 	}
 	r.instance = instance
+	if p.Routing != nil && p.Routing.Automatic {
+		actual, ok := instance.(*core.Instance)
+		if !ok || installAutomaticRouting(actual) != nil {
+			if instance.Close() == nil {
+				r.instance = nil
+			}
+			return ErrStart
+		}
+	}
 	r.direct = p.Routing != nil && p.Routing.Mode != "all"
 	if instance.Start() != nil {
 		if instance.Close() == nil {

@@ -133,6 +133,7 @@ public struct EngineProfile: Codable, Sendable {
     public var path: String?
     public var address: String?
     public var certificate_pin: String?
+    public var routing: RoutingPolicy?
 }
 public struct TunnelPayload: Codable, Sendable {
     public let leaseID: UUID
@@ -142,13 +143,13 @@ public struct TunnelPayload: Codable, Sendable {
     public let expectedEgress: [String]
     public let apiBase: URL
 
-    public static func make(lease: Lease, privateKey: String, apiBase: URL, now: Date = Date()) throws -> Self {
+    public static func make(lease: Lease, privateKey: String, apiBase: URL, now: Date = Date(), routing: RoutingPolicy = RoutingPolicy()) throws -> Self {
         guard lease.status == .READY, let deadline = lease.deadline, deadline > now,
               let config = lease.configuration, !config.expected_egress_ips.isEmpty,
               config.expected_egress_ips.allSatisfy(isIPv4),
               lease.heartbeat_required == false
         else { throw ClientError("UNSUPPORTED_CONFIGURATION") }
-        let profile: EngineProfile
+        var profile: EngineProfile
         let dns: [String]
         if let managed = config.engine_profile {
             guard managed.version == 1, managed.session == lease.id.uuidString.lowercased(),
@@ -174,6 +175,7 @@ public struct TunnelPayload: Codable, Sendable {
                                     secret: privateKey, public_key: key, address: address)
             dns = servers
         }
+        profile.routing = routing
         return Self(leaseID: lease.id, expiresAt: deadline, profile: profile, dns: dns,
                     expectedEgress: config.expected_egress_ips, apiBase: apiBase)
     }

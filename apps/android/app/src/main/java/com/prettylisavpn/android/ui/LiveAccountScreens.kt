@@ -69,7 +69,7 @@ internal fun LiveAccountScreens(model: ScreenModel, messageBlocked: Boolean = fa
                 OperationError(state.error)
             } }
             composable("ABOUT") { AboutScreen("live-about", { go("SUPPORT") }, navigate = { go(it) }) }
-            composable("ADVANCED") { AdvancedSettings(methodSelection) { nav.popBackStack() } }
+            composable("ADVANCED") { AdvancedSettings(methodSelection, routing = { AutomaticRouteSetting(model) }) { nav.popBackStack() } }
             composable("DEVICES") { LiveDevices(model) { nav.popBackStack() } }
             composable("SUBSCRIPTION") { LiveSubscription(model, ::register) { nav.popBackStack() } }
             composable("SUPPORT") { support -> LiveSupport(model, support.savedStateHandle) { nav.popBackStack() } }

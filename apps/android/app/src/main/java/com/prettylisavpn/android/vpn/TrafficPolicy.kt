@@ -10,8 +10,8 @@ import kotlinx.coroutines.withTimeout
 
 data class TrafficService(val id: String, val slug: String, val name: String, val icon: String, val domains: List<String>, val category: String? = null, val ipv4_cidrs: List<String>? = null, val popularity_rank: Int? = null)
 data class TrafficList(val services: List<TrafficService> = emptyList(), val masks: List<String> = emptyList())
-data class TrafficSelection(val mode: String = "all", val include: TrafficList = TrafficList(), val exclude: TrafficList = TrafficList(), val preset_defaults: Boolean = false)
-data class RoutingPolicy(val mode: String, val domains: List<String>, val ipv4_cidrs: List<String> = emptyList())
+data class TrafficSelection(val mode: String = "all", val include: TrafficList = TrafficList(), val exclude: TrafficList = TrafficList(), val preset_defaults: Boolean = false, val automatic_route: Boolean? = null)
+data class RoutingPolicy(val mode: String, val domains: List<String>, val ipv4_cidrs: List<String> = emptyList(), val automatic_route: Boolean = true)
 
 fun TrafficSelection.analytics(mode: String): Map<String, Any> = if (mode == "include") mapOf(
     "service_ids" to include.services.map { it.id }.distinct(),
@@ -74,18 +74,18 @@ fun validateTrafficServices(values: List<TrafficService>): List<TrafficService> 
     }
 }
 fun routingForPlan(demo: Boolean, selection: TrafficSelection): RoutingPolicy =
-    if (demo) RoutingPolicy("all", emptyList()) else selection.policy()
+    if (demo) RoutingPolicy("all", emptyList(), automatic_route = selection.automatic_route != false) else selection.policy()
 
 fun TrafficSelection.policy(): RoutingPolicy {
     require(mode in setOf("all", "include", "exclude"))
-    if (mode == "all") return RoutingPolicy(mode, emptyList())
+    if (mode == "all") return RoutingPolicy(mode, emptyList(), automatic_route = automatic_route != false)
     val list = if (mode == "include") include else exclude
     require(list.masks.size <= 256)
     val domains = (list.masks.map(::normalizeTrafficMask) + validateTrafficServices(list.services).flatMap { it.domains }).distinct()
     require(domains.size <= 1024)
     val networks = validateTrafficServices(list.services).flatMap { it.ipv4_cidrs ?: emptyList() }.distinct()
     require(networks.size <= 256)
-    return RoutingPolicy(mode, domains, networks)
+    return RoutingPolicy(mode, domains, networks, automatic_route != false)
 }
 class TrafficPreference(read: () -> String? = { null }, private val write: (String) -> Unit = {}) {
     private val gson = Gson()

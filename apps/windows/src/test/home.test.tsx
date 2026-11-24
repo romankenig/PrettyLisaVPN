@@ -119,6 +119,44 @@ beforeEach(() => {
 });
 
 describe("authenticated Home", () => {
+  it("keeps automatic routing enabled until active tunnel cleanup succeeds", async () => {
+    const connecting = {
+      phase: "CONNECTING",
+      backend: "UNKNOWN",
+      tunnel: "UNKNOWN",
+    } as const;
+    const vpn = { ...createTestVpnConnection(), current: () => connecting };
+    const disconnect = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("CLEANUP_PENDING"))
+      .mockResolvedValue(undefined);
+    vpn.disconnect = disconnect;
+    renderRestored(mockApi(), createTestCredentialStorage(), vpn);
+    await screen.findByRole("heading", { name: "что защищаем" });
+    expect(
+      screen.queryByRole("checkbox", { name: "Автоподбор маршрута" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("link", { name: "настройки" }));
+    fireEvent.click(
+      await screen.findByRole("link", { name: /расширенные настройки/i }),
+    );
+    const toggle = await screen.findByRole("checkbox", {
+      name: "Автоподбор маршрута",
+    });
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    await screen.findByText("Не удалось сохранить правила. Повторите попытку.");
+    expect(toggle).toBeChecked();
+    expect(getDeviceTrafficSelection().current().automatic_route).toBe(true);
+    fireEvent.click(toggle);
+    await waitFor(() => expect(toggle).not.toBeChecked());
+    expect(disconnect).toHaveBeenCalledTimes(2);
+    expect(getDeviceTrafficSelection().current().automatic_route).toBe(false);
+    fireEvent.click(screen.getByRole("link", { name: "главная" }));
+    expect(
+      screen.queryByRole("checkbox", { name: "Автоподбор маршрута" }),
+    ).not.toBeInTheDocument();
+  });
   it("opens PREMIUM without starting a tunnel when the fresh FREE hour is exhausted", async () => {
     const api = mockApi(),
       storage = createTestCredentialStorage(),

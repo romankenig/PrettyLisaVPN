@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { t, useLanguage } from "../i18n";
 import { connectionMethods } from "../vpn/catalog";
@@ -6,8 +6,10 @@ import { getDeviceMethodSelection } from "../vpn/methodSelection";
 
 export function AdvancedSettings({
   preference = getDeviceMethodSelection(),
+  children,
 }: {
   preference?: ReturnType<typeof getDeviceMethodSelection>;
+  children?: ReactNode;
 }) {
   useLanguage();
   const selected = useSyncExternalStore(
@@ -33,6 +35,7 @@ export function AdvancedSettings({
         {t("← настройки")}
       </Link>
       <h1 id="advanced-title">{t("Расширенные настройки")}</h1>
+      {children}
       <div
         className="method-options"
         role="group"

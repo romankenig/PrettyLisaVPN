@@ -36,10 +36,66 @@ export function TrafficRouting({ refreshKey = 0 }: { refreshKey?: number }) {
     session.current,
     session.current,
   );
-  return active?.plan === "DEMO" ? (
-    <DemoTraffic />
-  ) : (
-    <RegisteredTrafficRouting refreshKey={refreshKey} />
+  return (
+    <div className="traffic-settings-panel">
+      {active?.plan === "DEMO" ? (
+        <DemoTraffic />
+      ) : (
+        <RegisteredTrafficRouting refreshKey={refreshKey} />
+      )}
+    </div>
+  );
+}
+export function AutomaticRouteSetting() {
+  useLanguage();
+  const { vpnConnection, session } = useApplication();
+  const store = getDeviceTrafficSelection();
+  const selected = useSyncExternalStore(
+    store.subscribe,
+    store.current,
+    store.current,
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  async function change(automatic_route: boolean) {
+    setBusy(true);
+    setError(false);
+    try {
+      const token = session.current()?.accessToken;
+      if (!token) throw new Error("AUTH_REQUIRED");
+      if (
+        !["DISCONNECTED", "UNAVAILABLE"].includes(vpnConnection.current().phase)
+      )
+        await vpnConnection.disconnect(token);
+      store.save({ ...store.current(), automatic_route });
+    } catch {
+      setError(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <section className="automatic-route">
+      <label>
+        <input
+          type="checkbox"
+          checked={selected.automatic_route !== false}
+          disabled={busy}
+          onChange={(event) => void change(event.target.checked)}
+        />{" "}
+        {t("Автоподбор маршрута")}
+      </label>
+      <p className="traffic-mode__hint">
+        {t(
+          "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN.",
+        )}
+      </p>
+      {error && (
+        <p role="alert">
+          {t("Не удалось сохранить правила. Повторите попытку.")}
+        </p>
+      )}
+    </section>
   );
 }
 function DemoTraffic() {

@@ -121,6 +121,18 @@ class AccountScreensTest {
         compose.runOnUiThread { com.prettylisavpn.android.ui.PresentationStore.get(context).preference.choose(com.prettylisavpn.android.ui.AppLanguage.ENGLISH) }
         com.prettylisavpn.android.vpn.DeviceTrafficSelection.get(context).save(com.prettylisavpn.android.vpn.TrafficSelection())
     }
+    @Test fun automaticRoutingDefaultsOnAndKeepsOptOutAfterRecreation() {
+        compose.onNodeWithTag("automatic-route").assertDoesNotExist()
+        click("tab_SETTINGS");click("settings-advanced");waitFor("advanced-settings")
+        compose.onNodeWithTag("automatic-route").performScrollTo().assertIsOn()
+        screenshot("automatic-route-default")
+        compose.onNodeWithTag("automatic-route").performClick()
+        val store = com.prettylisavpn.android.vpn.DeviceTrafficSelection.get(InstrumentationRegistry.getInstrumentation().targetContext)
+        compose.waitUntil(5_000) { store.current().automatic_route == false }
+        compose.activityRule.scenario.recreate();waitFor("advanced-settings")
+        compose.onNodeWithTag("automatic-route").performScrollTo().assertIsOff()
+        screenshot("automatic-route-off")
+    }
     private fun openWebsite(tag:String, demo:Boolean=false) {
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         val filter=android.content.IntentFilter(android.content.Intent.ACTION_VIEW).apply {

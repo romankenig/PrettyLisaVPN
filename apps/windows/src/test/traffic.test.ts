@@ -12,6 +12,27 @@ import {
 } from "../vpn/traffic";
 
 describe("device traffic rules", () => {
+  it("enables automatic routing on upgrade and preserves opt-out including DEMO", () => {
+    const legacy = {
+      mode: "include" as const,
+      include: { services: [], masks: ["example.com"] },
+      exclude: { services: [], masks: [] },
+    };
+    let saved = JSON.stringify(legacy);
+    const storage = {
+      getItem: () => saved,
+      setItem: (_key: string, value: string) => {
+        saved = value;
+      },
+    };
+    const store = createTrafficSelection(storage);
+    expect(routingPolicy(store.current()).automatic_route).toBe(true);
+    store.save({ ...store.current(), automatic_route: false });
+    expect(
+      routingPolicy(createTrafficSelection(storage).current(), true),
+    ).toEqual({ mode: "all", domains: [], automatic_route: false });
+    expect(routingPolicy(emptyTraffic()).automatic_route).toBe(true);
+  });
   it("seeds new devices once from the catalog and preserves old or intentionally empty lists", () => {
     const memory = new Map<string, string>();
     const storage = {
@@ -124,6 +145,7 @@ describe("device traffic rules", () => {
     };
     expect(routingPolicy(value)).toEqual({
       mode: "include",
+      automatic_route: true,
       domains: ["example.com", "telegram.org"],
       ipv4_cidrs: ["91.108.4.0/22"],
     });

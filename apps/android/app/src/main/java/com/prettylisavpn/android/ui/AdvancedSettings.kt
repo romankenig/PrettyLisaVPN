@@ -22,7 +22,7 @@ import com.prettylisavpn.android.vpn.connectionMethods
 import java.util.Locale
 
 @Composable
-internal fun AdvancedSettings(selection: MethodSelection, back: () -> Unit) {
+internal fun AdvancedSettings(selection: MethodSelection, routing: @Composable () -> Unit = {}, back: () -> Unit) {
     val tr = strings()
     val selected by selection.selected.collectAsState()
     val active = selected ?: connectionMethods.map { it.id }
@@ -39,6 +39,7 @@ internal fun AdvancedSettings(selection: MethodSelection, back: () -> Unit) {
     }
     PhoneScreen("advanced-settings") {
         ScreenHeading(tr(R.string.advanced_settings), back)
+        routing()
         BrandCard {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text(tr(R.string.connection_methods), Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)

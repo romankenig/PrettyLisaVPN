@@ -34,6 +34,12 @@ import PrettyLisaCore
     @Published var needsSignIn = false
     @Published var country = "AUTO"
     @Published var methods = Methods.all
+    @Published private(set) var traffic: TrafficSelection = {
+        guard let data = UserDefaults.standard.data(forKey: "traffic:v1"),
+              let saved = try? JSONDecoder().decode(TrafficSelection.self, from: data),
+              (try? saved.policy()) != nil else { return TrafficSelection() }
+        return saved
+    }()
     @Published var supportReceipt: SupportReceipt?
     @Published var supportFrozen = false
     #if DEBUG && targetEnvironment(simulator)
@@ -272,11 +278,30 @@ import PrettyLisaCore
         #if targetEnvironment(simulator)
         error = "PHYSICAL_DEVICE_REQUIRED"
         #else
-        vpn.connect(country: country, methods: methods)
+        do { vpn.connect(country: country, methods: methods, routing: try traffic.policy()) }
+        catch { self.error = "INVALID_TRAFFIC_RULES" }
         #endif
     }
     func disconnect() async {
         await controller.disconnect()
+    }
+    func saveTraffic(_ selection: TrafficSelection) {
+        perform {
+            _ = try selection.policy()
+            // Fixture accounts cannot start a real tunnel or authenticate cleanup.
+            // Simulator lifecycle tests still exercise their injected controller.
+            if !self.fixtures || self.simulation { await self.disconnect() }
+            guard self.connection == .disconnected else { throw ClientError("CLEANUP_UNCONFIRMED") }
+            let data = try JSONEncoder().encode(selection)
+            UserDefaults.standard.set(data, forKey: "traffic:v1")
+            self.traffic = selection
+        }
+    }
+    func trafficCatalog() async throws -> [TrafficService] {
+        let catalog = try WireJSON.decode(TrafficCatalog.self, from: await session.request("vpn/traffic/services"))
+        var selection = TrafficSelection(); selection.include.services = catalog.services
+        _ = try selection.policy()
+        return catalog.services
     }
     func logout() {
         perform {
