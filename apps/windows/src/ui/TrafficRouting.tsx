@@ -76,7 +76,7 @@ function AutomaticRouteSetting() {
     }
   }
   return (
-    <section className="traffic-mode automatic-route">
+    <section className="automatic-route">
       <label>
         <input
           type="checkbox"

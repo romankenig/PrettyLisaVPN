@@ -1451,7 +1451,8 @@ input,
   margin: 10px 0 0;
   opacity: 1;
 }
-.traffic-mode {
+.traffic-mode,
+.automatic-route {
   display: flex;
   flex-direction: column;
   min-width: 0;
