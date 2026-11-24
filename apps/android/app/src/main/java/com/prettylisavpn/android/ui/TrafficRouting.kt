@@ -28,6 +28,35 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 
+@Composable
+internal fun AutomaticRouteSetting(model: ScreenModel) {
+    val tr = strings()
+    val context = LocalContext.current
+    val store = remember { DeviceTrafficSelection.get(context) }
+    val selected by store.selected.collectAsState()
+    var busy by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    BrandCard {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(tr(R.string.automatic_route), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Switch(checked = selected.automatic_route != false, enabled = !busy,
+                modifier = Modifier.testTag("automatic-route"), onCheckedChange = { enabled ->
+                    busy = true; failed = false
+                    scope.launch {
+                        try { applyTrafficSelection(store.current().copy(automatic_route = enabled), store, model.vpn) }
+                        catch (_: TimeoutCancellationException) { failed = true }
+                        catch (e: CancellationException) { throw e }
+                        catch (_: Exception) { failed = true }
+                        finally { busy = false }
+                    }
+                })
+        }
+        Text(tr(R.string.automatic_route_description), style = MaterialTheme.typography.bodySmall, color = Brand.Scorpion)
+        if (failed) Text(tr(R.string.traffic_save_failed), color = Brand.PersianRed)
+    }
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun TrafficRouting(model: ScreenModel, refreshKey: Int = 0) {

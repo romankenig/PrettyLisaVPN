@@ -2,9 +2,9 @@ name: Chrome extension
 on:
   workflow_dispatch:
   push:
-    paths: ["apps/chrome-extension/**", ".github/workflows/chrome-extension.yml", ".github/workflows/client-download-publish.yml", "infra/deployment/prepare_client_download.py", "infra/deployment/publish_client.py", "infra/deployment/publish_client_container.sh"]
+    paths: ["packages/client-routing/**", "apps/chrome-extension/**", ".github/workflows/chrome-extension.yml", ".github/workflows/client-download-publish.yml", "infra/deployment/prepare_client_download.py", "infra/deployment/publish_client.py", "infra/deployment/publish_client_container.sh"]
   pull_request:
-    paths: ["apps/chrome-extension/**", ".github/workflows/chrome-extension.yml", ".github/workflows/client-download-publish.yml", "infra/deployment/prepare_client_download.py", "infra/deployment/publish_client.py", "infra/deployment/publish_client_container.sh"]
+    paths: ["packages/client-routing/**", "apps/chrome-extension/**", ".github/workflows/chrome-extension.yml", ".github/workflows/client-download-publish.yml", "infra/deployment/prepare_client_download.py", "infra/deployment/publish_client.py", "infra/deployment/publish_client_container.sh"]
 permissions:
   contents: read
 concurrency:
@@ -24,7 +24,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.before }}
         run: |
-          if git diff --quiet "$BASE_SHA" "$GITHUB_SHA" -- apps/chrome-extension infra/deployment/prepare_client_download.py infra/deployment/publish_client.py infra/deployment/publish_client_container.sh .github/workflows/client-download-publish.yml; then
+          if git diff --quiet "$BASE_SHA" "$GITHUB_SHA" -- packages/client-routing apps/chrome-extension infra/deployment/prepare_client_download.py infra/deployment/publish_client.py infra/deployment/publish_client_container.sh .github/workflows/client-download-publish.yml; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             result=$?
@@ -56,6 +56,7 @@ jobs:
           VITE_BACKEND_BASE_URL: ${{ github.ref == 'refs/heads/main' && 'https://api.prettylisavpn.com' || 'https://api.test.prettylisavpn.com' }}
       - run: pnpm exec playwright install --with-deps chromium
       - run: node scripts/review.mjs
+      - run: node scripts/routing-browser.mjs
       - name: Package installable extension directory
         run: >-
           python ../../infra/deployment/prepare_client_download.py --platform chrome

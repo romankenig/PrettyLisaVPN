@@ -18,7 +18,7 @@
 "apple_configuration_error" = "Check the HTTPS API URL, team and Keychain group in Config/Local.xcconfig.";
 "apple_contract_price" = "Contract price";
 "apple_dark" = "Dark";
-"apple_full_tunnel" = "All traffic uses the VPN. IPv6 is blocked because the current servers provide IPv4 only. Apple may exempt system traffic. Domain and per-app split routing are unavailable in this Apple version.";
+"apple_full_tunnel" = "The selected mode sets the primary route. Automatic routing can try the opposite route after a connection failure. Direct connections reveal your normal IP. IPv6 remains blocked; Apple may exempt system traffic.";
 "apple_language" = "Language";
 "apple_licenses" = "Managed engine: MIT. Xray: MPL-2.0. Corresponding sources and dependency notices accompany the build artifact.";
 "apple_light" = "Light";
@@ -34,6 +34,8 @@
 "apple_system" = "System";
 "apple_theme" = "Theme";
 "apple_verifying" = "Verifying internet access…";
+"automatic_route" = "Automatic routing";
+"automatic_route_description" = "If a connection fails, try VPN or direct internet. Direct connections reveal your normal IP to the site. Changing this disconnects VPN.";
 "back" = "back";
 "billing_cancel_detail" = "canceling renewal unlinks the payment method. access remains until the paid period ends.";
 "billing_days_left" = "days remaining: %1$d";

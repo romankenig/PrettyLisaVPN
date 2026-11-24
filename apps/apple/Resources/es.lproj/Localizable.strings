@@ -13,7 +13,7 @@
 "apple_configuration_error" = "Comprueba la URL HTTPS, el equipo y el grupo Keychain en Config/Local.xcconfig.";
 "apple_contract_price" = "Precio contratado";
 "apple_dark" = "Oscuro";
-"apple_full_tunnel" = "Todo el tráfico usa la VPN. IPv6 se bloquea porque los servidores solo ofrecen IPv4. Apple puede excluir tráfico del sistema. Esta versión no permite rutas por dominio o app.";
+"apple_full_tunnel" = "El modo elegido define la ruta principal. La selección automática puede probar la ruta opuesta si falla la conexión. La conexión directa revela tu IP habitual. IPv6 sigue bloqueado; Apple puede excluir tráfico del sistema.";
 "apple_language" = "Idioma";
 "apple_licenses" = "Motor: MIT. Xray: MPL-2.0. El código fuente y los avisos de licencia acompañan la compilación.";
 "apple_light" = "Claro";
@@ -29,6 +29,8 @@
 "apple_system" = "Sistema";
 "apple_theme" = "Tema";
 "apple_verifying" = "Verificando acceso a internet…";
+"automatic_route" = "Selección automática de ruta";
+"automatic_route_description" = "Si falla la conexión, probar VPN o internet directo. La conexión directa revela tu IP habitual al sitio. El cambio desconecta la VPN.";
 "back" = "atrás";
 "billing_cancel_detail" = "cancelar la renovación desvincula el método de pago. el acceso continúa hasta el fin del periodo pagado.";
 "billing_days_left" = "días restantes: %1$d";

@@ -13,7 +13,7 @@
 "apple_configuration_error" = "HTTPS-API-URL, Team und Keychain-Gruppe in Config/Local.xcconfig prüfen.";
 "apple_contract_price" = "Vertragspreis";
 "apple_dark" = "Dunkel";
-"apple_full_tunnel" = "Der gesamte Datenverkehr nutzt das VPN. IPv6 wird blockiert, da die Server nur IPv4 bereitstellen. Apple kann Systemverkehr ausnehmen. Domain- und App-Split-Tunneling ist hier nicht verfügbar.";
+"apple_full_tunnel" = "Der gewählte Modus legt die primäre Route fest. Bei Verbindungsfehlern kann die automatische Auswahl die andere Route versuchen. Direkt wird Ihre normale IP sichtbar. IPv6 bleibt blockiert; Apple kann Systemverkehr ausnehmen.";
 "apple_language" = "Sprache";
 "apple_licenses" = "Engine: MIT. Xray: MPL-2.0. Quellcode und Lizenzhinweise liegen dem Build bei.";
 "apple_light" = "Hell";
@@ -29,6 +29,8 @@
 "apple_system" = "System";
 "apple_theme" = "Design";
 "apple_verifying" = "Internetzugang wird geprüft…";
+"automatic_route" = "Automatische Routenwahl";
+"automatic_route_description" = "Bei Verbindungsfehlern VPN oder direktes Internet versuchen. Direkt sieht die Website Ihre normale IP. Eine Änderung trennt das VPN.";
 "back" = "zurück";
 "billing_cancel_detail" = "die Kündigung entfernt die Zahlungsart. der Zugang bleibt bis zum Ende der bezahlten Laufzeit.";
 "billing_days_left" = "verbleibende Tage: %1$d";

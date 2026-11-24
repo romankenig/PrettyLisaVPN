@@ -287,14 +287,9 @@ private struct IOSHomeView: View {
                 }
             }
             PhoneCard {
-                HStack(alignment: .firstTextBaseline) {
-                    Text(L("ui_what_to_protect")).font(PhoneStyle.font(18, .bold))
-                    Text(L("traffic_all_short")).font(PhoneStyle.font(18, .bold)).foregroundStyle(PhoneStyle.purple)
-                    Spacer(minLength: 0)
-                    Button { policy = true } label: { Image(systemName: "info.circle").frame(width: 28, height: 44) }
-                        .accessibilityLabel(L("apple_network_policy")).accessibilityIdentifier("routing-policy")
-                }
-                Text(L("traffic_description_all")).font(PhoneStyle.font(12)).foregroundStyle(PhoneStyle.secondary)
+                TrafficRoutingView(model: model)
+                Button { policy = true } label: { Label(L("apple_network_policy"), systemImage: "info.circle") }
+                    .accessibilityIdentifier("routing-policy")
             }
             if !model.messages.isEmpty {
                 Button(L("ui_account_messages") + " (\(model.messages.count))") { model.page = .messages }

@@ -29,9 +29,10 @@ export interface WireGuardNative {
 let routing: RoutingPolicy = { mode: "all", domains: [] };
 export const wireGuardNative: WireGuardNative = {
   prepare: (fullTrafficOnly = false) => {
-    routing = fullTrafficOnly
-      ? { mode: "all", domains: [] }
-      : routingPolicy(getDeviceTrafficSelection().current());
+    routing = routingPolicy(
+      getDeviceTrafficSelection().current(),
+      fullTrafficOnly,
+    );
     return invoke("wg_prepare");
   },
   start: ({ address, server_public_key, endpoint, mtu }, context) =>

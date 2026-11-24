@@ -180,6 +180,7 @@ struct HomeView: View {
                     }.disabled(model.connection != .disconnected && !isFailed).padding(8)
                     if model.countries?.autopilot.available == false { Text(L("dash_no_countries")).foregroundStyle(.secondary) }
                 }
+                GroupBox(L("ui_what_to_protect")) { TrafficRoutingView(model: model).padding(8) }
                 GroupBox(L("dash_account")) {
                     VStack(alignment: .leading, spacing: 10) {
                         Text(model.profile?.email ?? "").textSelection(.enabled)

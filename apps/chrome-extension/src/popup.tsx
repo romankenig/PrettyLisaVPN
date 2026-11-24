@@ -4,6 +4,7 @@ import { createRoot } from "react-dom/client";
 import { NavigationIcon } from "./NavigationIcon";
 import { CountryLabel, CountryPicker } from "./CountryPicker";
 import { PlanName } from "./PlanName";
+import { TrafficSettings } from "./TrafficSettings";
 import type { Device, Snapshot } from "./model";
 import type { Billing, Money } from "./billing";
 import "./style.css";
@@ -407,6 +408,17 @@ function App() {
                   <strong className="purple">{t("browser")}</strong>
                   <p className="muted">{t("scopeDetail")}</p>
                 </section>
+                <TrafficSettings
+                  value={state.traffic}
+                  language={language}
+                  disabled={busy || limited}
+                  demo={demo}
+                  catalog={() => send("trafficCatalog")}
+                  save={async (traffic) => {
+                    await send("saveTraffic", { traffic });
+                    await refresh();
+                  }}
+                />
               </>
             )}
             {page === "settings" && (

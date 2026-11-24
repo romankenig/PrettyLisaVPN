@@ -487,6 +487,39 @@ code,
 .faq-entry summary {
   text-transform: none;
 }
+
+.traffic-settings label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0;
+  font-size: 13px;
+}
+.traffic-settings input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin: 0;
+  padding: 0;
+  accent-color: #5f22d9;
+}
+.traffic-settings select {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #ac73ff;
+  border-radius: 9px;
+  background: #fff;
+  color: #5f22d9;
+}
+.traffic-settings button {
+  margin: 4px 6px 4px 0;
+  padding: 8px 12px;
+  border: 1px solid #ac73ff;
+  border-radius: 9px;
+  background: #fff;
+  color: #5f22d9;
+  font-size: 13px;
+}
 .faq-inline-link {
   display: inline;
   padding: 0;

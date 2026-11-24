@@ -53,6 +53,7 @@ jobs:
         run: |
           go test -race ./hysteria1 ./node
           go test -race . -run TestGRPCClose
+          go test -race . -run TestAutomatic
           go test -race ./sstp/... ./softether/...
           go test ./hysteria1 -run '^$' -fuzz FuzzDatagram -fuzztime=10s
       - name: Verify compatibility with official Hysteria 1

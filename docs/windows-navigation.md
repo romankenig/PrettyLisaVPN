@@ -1212,3 +1212,16 @@ Refresh and repeated login preserve the operation; Retry returns to the offer wi
 creating a payment. Callback remains `https://prettylisavpn.com/api/payments/platega/callback`.
 These flows are implemented/tested with a mock provider; test live billing remains
 disabled. See [restoration handoff](website-recurring-restore.md).
+
+## Автоподбор маршрута — Тестовый контур
+
+Windows 0.32.0: на главной отдельная настройка «Автоподбор маршрута», по умолчанию
+включена, доступна также DEMO. Сначала отключение и подтверждение cleanup, затем
+сохранение выбора без переподключения. При ошибке прежняя настройка сохраняется.
+В интерфейсе объясняется раскрытие обычного IP при прямом подключении.
+
+Три основных режима и два независимых списка сохранены. Android 0.31.0 использует
+тот же переход. iOS 0.7.0 / macOS 0.6.0 добавляют выбор режима, окно сервисов/масок
+и переключатель на главной. Chrome 0.6.0 добавляет их в popup и сохраняет браузерную
+область действия. UI и локальный профиль связаны с действующим движком/PAC;
+новая backend-интеграция не ожидается. [Алгоритм и handoff](adaptive-routing.md).

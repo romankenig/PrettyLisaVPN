@@ -13,7 +13,7 @@
 "apple_configuration_error" = "请检查 Config/Local.xcconfig 中的 HTTPS API 地址、团队和钥匙串组。";
 "apple_contract_price" = "合同价格";
 "apple_dark" = "深色";
-"apple_full_tunnel" = "所有流量通过 VPN。当前服务器仅提供 IPv4，因此 IPv6 被阻止。Apple 可能排除系统流量。此 Apple 版本不支持按域名或应用分流。";
+"apple_full_tunnel" = "所选模式决定主要路由。连接失败后，自动路由可尝试相反的路由。直连会显示常用 IP。IPv6 仍被阻止；Apple 可能排除系统流量。";
 "apple_language" = "语言";
 "apple_licenses" = "引擎：MIT。Xray：MPL-2.0。构建产物附带对应源代码及依赖许可证。";
 "apple_light" = "浅色";
@@ -29,6 +29,8 @@
 "apple_system" = "系统";
 "apple_theme" = "主题";
 "apple_verifying" = "正在验证互联网连接…";
+"automatic_route" = "自动选择路由";
+"automatic_route_description" = "连接失败时尝试 VPN 或直连。直连会向网站显示您的常用 IP。更改将断开 VPN。";
 "back" = "返回";
 "billing_cancel_detail" = "取消续订将解绑付款方式。访问权限保留至已付款期限结束。";
 "billing_days_left" = "剩余天数：%1$d";

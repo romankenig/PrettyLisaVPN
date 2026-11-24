@@ -51,6 +51,9 @@ public enum ConnectionState: Equatable, Sendable {
         }
     }
     public func connect(country: String, methods: [String]) {
+        connect(country: country, methods: methods, routing: RoutingPolicy())
+    }
+    public func connect(country: String, methods: [String], routing: RoutingPolicy) {
         guard !busy else { return }
         guard !methods.isEmpty, methods.allSatisfy(Methods.all.contains),
               country.range(of: "^(AUTO|[A-Z]{2})$", options: .regularExpression) != nil else {
@@ -65,7 +68,7 @@ public enum ConnectionState: Equatable, Sendable {
                     try Task.checkCancellation()
                     state = .connecting(method)
                     do {
-                        try await attempt(country: country, method: method)
+                        try await attempt(country: country, method: method, routing: routing)
                         return
                     } catch {
                         lastCode = (error as? ClientError)?.code ?? "CONNECTION_FAILED"
@@ -85,10 +88,10 @@ public enum ConnectionState: Equatable, Sendable {
             catch { state = .failed((error as? ClientError)?.code ?? "CONNECTION_FAILED") }
         }
     }
-    private func attempt(country: String, method: String) async throws {
+    private func attempt(country: String, method: String, routing: RoutingPolicy) async throws {
         let keys = keyPair()
         let data = try await session.request("vpn/sessions", method: "POST", body: WireJSON.encode([
-            "country": country, "method": method, "public_key": keys.publicKey
+            "country": country, "method": method, "public_key": keys.publicKey, "traffic_mode": routing.mode.rawValue
         ]), headers: ["Idempotency-Key": UUID().uuidString.lowercased()])
         lease = try WireJSON.decode(Lease.self, from: data)
         guard let identifier = lease?.id else { throw ClientError("INVALID_RESPONSE") }
@@ -99,7 +102,7 @@ public enum ConnectionState: Equatable, Sendable {
         }
         guard let ready = lease, ready.id == identifier, ready.method == method else { throw ClientError("VPN_SETUP_FAILED") }
         guard ready.status == .READY else { throw ClientError(ready.code ?? "VPN_SETUP_FAILED") }
-        let payload = try TunnelPayload.make(lease: ready, privateKey: keys.privateKey, apiBase: session.api.base)
+        let payload = try TunnelPayload.make(lease: ready, privateKey: keys.privateKey, apiBase: session.api.base, routing: routing)
         try Task.checkCancellation()
         try await driver.start(payload)
         state = .verifying

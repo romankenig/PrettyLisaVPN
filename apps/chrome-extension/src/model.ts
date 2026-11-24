@@ -1,4 +1,8 @@
 import { target } from "./deployment";
+import type {
+  RoutingPolicy,
+  TrafficSelection,
+} from "../../../packages/client-routing/traffic";
 export const API = target.api;
 export const PROBE = target.website;
 export const UUID =
@@ -64,6 +68,7 @@ export type Phase =
   | "DISCONNECTING"
   | "FAILED";
 export interface Snapshot {
+  traffic?: TrafficSelection;
   phase: Phase;
   error: string | null;
   signedIn: boolean;
@@ -139,7 +144,40 @@ export function validateLease(value: unknown): Lease {
   }
   return row;
 }
-export function proxySettings(proxy: ProxyConfig): chrome.proxy.ProxyConfig {
+export function proxySettings(
+  proxy: ProxyConfig,
+  routing?: RoutingPolicy,
+): chrome.proxy.ProxyConfig {
+  if (routing) {
+    const encrypted = `HTTPS ${proxy.host}:${proxy.port}`;
+    const vpn = encrypted + (routing.automatic_route ? "; DIRECT" : "");
+    const direct = "DIRECT" + (routing.automatic_route ? `; ${encrypted}` : "");
+    // The browser owns retry eligibility and timeouts. Never reload a tab,
+    // replay a POST or record requests through webRequest/content scripts.
+    const data = `function FindProxyForURL(url, host) {
+      host = host.toLowerCase();
+      if (host === ${JSON.stringify(new URL(API).hostname)}) return "DIRECT";
+      if (host === ${JSON.stringify(new URL(PROBE).hostname)} || host === "ifconfig.me" || dnsDomainIs(host, ".ifconfig.me")) return ${JSON.stringify(encrypted)};
+      var domains = ${JSON.stringify(routing.domains)};
+      var networks = ${JSON.stringify(routing.ipv4_cidrs ?? [])};
+      var selected = false;
+      for (var i = 0; i < domains.length; i++) {
+        var mask = domains[i];
+        if (mask.indexOf("*.") === 0 ? host.length > mask.length - 1 && dnsDomainIs(host, mask.substring(1)) : host === mask) selected = true;
+      }
+      if (/^[0-9]+\\.[0-9]+\\.[0-9]+\\.[0-9]+$/.test(host)) {
+        for (var j = 0; j < networks.length; j++) {
+          var range = networks[j].split("/"), bits = Number(range[1]);
+          var maskValue = (0xffffffff << (32 - bits)) >>> 0;
+          var maskText = [(maskValue >>> 24), (maskValue >>> 16) & 255, (maskValue >>> 8) & 255, maskValue & 255].join(".");
+          if (isInNet(host, range[0], maskText)) selected = true;
+        }
+      }
+      var mode = ${JSON.stringify(routing.mode)};
+      return mode === "all" || (mode === "include" ? selected : !selected) ? ${JSON.stringify(vpn)} : ${JSON.stringify(direct)};
+    }`;
+    return { mode: "pac_script", pacScript: { data, mandatory: true } };
+  }
   return {
     mode: "fixed_servers",
     rules: {
@@ -151,8 +189,18 @@ export function proxySettings(proxy: ProxyConfig): chrome.proxy.ProxyConfig {
 export function controlsProxy(
   details: chrome.types.ChromeSettingGetResult<chrome.proxy.ProxyConfig>,
   proxy: ProxyConfig,
+  routing?: RoutingPolicy,
 ): boolean {
   const value = details.value as chrome.proxy.ProxyConfig;
+  if (routing) {
+    const expected = proxySettings(proxy, routing);
+    return (
+      details.levelOfControl === "controlled_by_this_extension" &&
+      value.mode === "pac_script" &&
+      value.pacScript?.mandatory === true &&
+      value.pacScript.data === expected.pacScript?.data
+    );
+  }
   const actual = value?.rules?.singleProxy;
   return (
     details.levelOfControl === "controlled_by_this_extension" &&
