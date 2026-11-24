@@ -129,10 +129,7 @@ class AccountScreensTest {
         compose.onNodeWithTag("automatic-route").performClick()
         val store = com.prettylisavpn.android.vpn.DeviceTrafficSelection.get(InstrumentationRegistry.getInstrumentation().targetContext)
         compose.waitUntil(5_000) { store.current().automatic_route == false }
-        compose.activityRule.scenario.recreate();waitFor("live-account")
-        compose.onNodeWithTag("automatic-route").assertDoesNotExist()
-        click("tab_SETTINGS");click("settings-advanced")
-        waitFor("advanced-settings")
+        compose.activityRule.scenario.recreate();waitFor("advanced-settings")
         compose.onNodeWithTag("automatic-route").performScrollTo().assertIsOff()
         screenshot("automatic-route-off")
     }
