@@ -76,6 +76,18 @@ handle /dashboard/* {
             root * /etc/caddy/dashboard/site
             file_server
         }
+        handle_path /dashboard/downloads/production/* {
+            rewrite * /dashboard/downloads{uri}
+            reverse_proxy https://api.prettylisavpn.com {
+                header_up Host api.prettylisavpn.com
+            }
+        }
+        handle_path /dashboard/downloads/testing/* {
+            rewrite * /dashboard/downloads{uri}
+            reverse_proxy https://api.test.prettylisavpn.com {
+                header_up Host api.test.prettylisavpn.com
+            }
+        }
         handle_path /dashboard/downloads/* {
             root * /etc/caddy/dashboard/downloads/current
             @binary path /android.apk /windows.exe /chrome-extension.zip /ios-unsigned.zip /ios-simulator.zip /macos-unsigned.zip /android-sources.tar.gz /windows-sources.tar.gz /ios-sources.tar.gz /macos-sources.tar.gz /windows-licenses.txt

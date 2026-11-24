@@ -1,0 +1,23 @@
+[Unit]
+Description=PrettyLisaVPN encrypted access to shared PostgreSQL and Valkey
+After=network-online.target
+Wants=network-online.target
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+ExecStartPre=/usr/sbin/ip address replace 192.168.0.4/32 dev lo
+ExecStartPre=/usr/sbin/ip address replace 192.168.0.5/32 dev lo
+ExecStart=/usr/bin/ssh -NT -F /etc/prettylisavpn/shared-data/ssh_config shared-data
+ExecStopPost=-/usr/sbin/ip address del 192.168.0.4/32 dev lo
+ExecStopPost=-/usr/sbin/ip address del 192.168.0.5/32 dev lo
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

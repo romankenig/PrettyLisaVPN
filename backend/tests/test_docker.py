@@ -39,6 +39,11 @@ def test_dashboard_assets_and_metrics_require_password(tmp_path):
     token = "dashboard-monitor-test-only-token-32-characters"
     route = render((source / "dashboard.caddy.template").read_text(), "admin", digest, token)
     route = route.replace("backend:8000", "127.0.0.1:8000")
+    for port, host in (
+        (8081, "api.prettylisavpn.com"),
+        (8082, "api.test.prettylisavpn.com"),
+    ):
+        route = route.replace(f"https://{host}", f"http://127.0.0.1:{port}")
     (tmp_path / "site").mkdir()
     (tmp_path / "site/index.html").write_text("PrettyLisaVPN private dashboard")
     downloads = tmp_path / "downloads"
@@ -70,6 +75,16 @@ def test_dashboard_assets_and_metrics_require_password(tmp_path):
         f'header Authorization "Bearer {token}"\n}}\n'
         'respond @speed "{http.request.uri}" 200\nrespond 403\n}\n'
     )
+    authorization = base64.b64encode(f"admin:{password}".encode()).decode()
+    with (tmp_path / "Caddyfile").open("a") as config:
+        for channel, port in (("production", 8081), ("testing", 8082)):
+            config.write(
+                f":{port} {{\n@authorized {{\n"
+                f'header Authorization "Basic {authorization}"\n'
+                "path /dashboard/downloads/index.json /dashboard/downloads/android.apk\n}\n"
+                'handle @authorized {\nheader Cache-Control "private, no-store"\n'
+                f'respond "{channel}:{{http.request.uri}}" 200\n}}\nrespond 401\n}}\n'
+            )
     name = "prettylisa-dashboard-test-" + uuid4().hex[:10]
     docker(
         "run",
@@ -113,6 +128,8 @@ def test_dashboard_assets_and_metrics_require_password(tmp_path):
             "/dashboard/downloads/index.json",
             "/dashboard/downloads/android.apk",
             "/dashboard/downloads/windows.exe",
+            "/dashboard/downloads/production/index.json",
+            "/dashboard/downloads/testing/android.apk",
             *("/dashboard/downloads/" + file for file in new_downloads),
         ):
             assert "401 Unauthorized" in request(path).stderr
@@ -147,6 +164,14 @@ def test_dashboard_assets_and_metrics_require_password(tmp_path):
             assert "private, no-store" in binary.stderr
         catalog = request("/dashboard/downloads/index.json", "admin:" + password)
         assert catalog.returncode == 0 and json.loads(catalog.stdout)["schema"] == 1
+        for channel in ("production", "testing"):
+            for filename in ("index.json", "android.apk"):
+                response = request(
+                    f"/dashboard/downloads/{channel}/{filename}", "admin:" + password
+                )
+                assert response.returncode == 0
+                assert response.stdout == f"{channel}:/dashboard/downloads/{filename}"
+                assert "private, no-store" in response.stderr
         missing = request("/dashboard/downloads/missing.apk", "admin:" + password)
         assert "404 Not Found" in missing.stderr
         assert request("/dashboard/downloads/", "admin:" + password).returncode != 0

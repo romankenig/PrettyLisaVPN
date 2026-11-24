@@ -1,0 +1,75 @@
+---
+# Inventory groups: data_gateway (existing production SSH deployment user),
+# data_consumer (test application host, root). No new database or public DB port.
+- name: Prepare a restricted connection to the existing shared data services
+  hosts: data_consumer
+  gather_facts: false
+  tasks:
+    - name: Validate the existing application hosts and pinned identity
+      ansible.builtin.assert:
+        that:
+          - ansible_host == '5.129.211.150'
+          - shared_data_gateway == '95.140.152.42'
+          - shared_data_user == 'prettylisa-deploy'
+          - shared_data_known_hosts | length > 40
+    - name: Create private network configuration directory
+      ansible.builtin.file:
+        path: /etc/prettylisavpn/shared-data
+        state: directory
+        mode: '0700'
+    - name: Generate an independent forwarding identity
+      ansible.builtin.command:
+        argv: [ssh-keygen, -q, -t, ed25519, -N, '', -f, /etc/prettylisavpn/shared-data/key]
+        creates: /etc/prettylisavpn/shared-data/key
+    - name: Read public forwarding identity
+      ansible.builtin.slurp:
+        src: /etc/prettylisavpn/shared-data/key.pub
+      register: shared_data_public_key
+    - name: Persist verified gateway host keys
+      ansible.builtin.copy:
+        content: '{{ shared_data_known_hosts }}'
+        dest: /etc/prettylisavpn/shared-data/known_hosts
+        mode: '0600'
+    - name: Configure the two permitted private forwards
+      ansible.builtin.template:
+        src: templates/shared-data-ssh.conf.j2
+        dest: /etc/prettylisavpn/shared-data/ssh_config
+        mode: '0600'
+    - name: Install persistent forwarding unit
+      ansible.builtin.copy:
+        src: ../testing/prettylisavpn-shared-data.service
+        dest: /etc/systemd/system/prettylisavpn-shared-data.service
+        mode: '0644'
+
+- name: Permit only the two existing private data endpoints
+  hosts: data_gateway
+  gather_facts: false
+  tasks:
+    - name: Authorize the test host without shell access
+      ansible.builtin.lineinfile:
+        path: /home/prettylisa-deploy/.ssh/authorized_keys
+        line: >-
+          from="5.129.211.150",restrict,port-forwarding,permitopen="192.168.0.4:5432",permitopen="192.168.0.5:6379",command="/bin/false"
+          {{ hostvars[groups['data_consumer'][0]].shared_data_public_key.content | b64decode | trim }}
+        mode: '0600'
+
+- name: Start and verify the encrypted shared data connection
+  hosts: data_consumer
+  gather_facts: false
+  tasks:
+    - name: Activate the network-only service
+      ansible.builtin.systemd_service:
+        name: prettylisavpn-shared-data
+        enabled: true
+        state: restarted
+        daemon_reload: true
+    - name: Wait for the private PostgreSQL forwarding listener
+      ansible.builtin.wait_for:
+        host: 192.168.0.4
+        port: 5432
+        timeout: 30
+    - name: Wait for the private Valkey forwarding listener
+      ansible.builtin.wait_for:
+        host: 192.168.0.5
+        port: 6379
+        timeout: 30

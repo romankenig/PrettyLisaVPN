@@ -1,5 +1,9 @@
 # Test environment and publication workflow
 
+Owner update, 2026-11-24: use [the shared control plane](shared-control-plane.md).
+The separate business databases and disabled support/payments described below
+are historical. Both download channels remain available on the private dashboard.
+
 Updated owner instruction, 2026-11-19: test clients use the existing real VPN fleet
 through the restricted secondary-controller mode in [shared real fleet](shared-real-fleet.md).
 This supersedes the initial separate-node requirement below. The historical clone

@@ -26,13 +26,41 @@ export const simulatorUrl = "/dashboard/downloads/ios-simulator.zip";
 export type Client = { version: string; published_at: string; bytes: number; has_sources?: true; has_simulator?: true; abi?: "arm64-v8a" };
 export type Clients = Partial<Record<Platform, Client>>;
 
-export function readClients(value: unknown): Clients {
+export const CHANNELS = ["production", "testing"] as const;
+export type Channel = typeof CHANNELS[number];
+export const channelNames: Record<Channel, string> = { production: "Продакшен", testing: "Тестовый контур" };
+export const channelBackends: Record<Channel, string> = {
+  production: "https://api.prettylisavpn.com",
+  testing: "https://api.test.prettylisavpn.com",
+};
+export type DownloadCatalog = { clients: Clients; unavailable: boolean };
+export type DownloadCatalogs = Record<Channel, DownloadCatalog>;
+export function channelUrl(channel: Channel, url: string): string {
+  if (!/^\/dashboard\/downloads\/[a-z0-9.-]+$/.test(url)) throw new Error("Invalid download path");
+  return url.replace("/dashboard/downloads/", `/dashboard/downloads/${channel}/`);
+}
+
+export async function loadCatalogs(fetcher: typeof fetch = fetch): Promise<DownloadCatalogs> {
+  const result = await Promise.all(CHANNELS.map(async channel => {
+    try {
+      const response = await fetcher(channelUrl(channel, "/dashboard/downloads/index.json"), { cache: "no-store" });
+      if (!response.ok) throw new Error("Download catalog unavailable");
+      return { clients: readClients(await response.json(), channel), unavailable: false };
+    } catch { return { clients: {}, unavailable: true }; }
+  }));
+  return { production: result[0], testing: result[1] };
+}
+
+export function readClients(value: unknown, channel?: Channel): Clients {
   if (!value || typeof value !== "object" || !("schema" in value) || value.schema !== 1 || !("clients" in value) || !value.clients || typeof value.clients !== "object") throw new Error("Invalid download catalog");
   const result: Clients = {};
   for (const platform of PLATFORMS) {
     const item = (value.clients as Record<string, unknown>)[platform];
     if (!item || typeof item !== "object") continue;
     const client = item as Record<string, unknown>;
+    // Older production publications predate the backend field. Test builds must
+    // positively identify their API; never offer the other channel as a fallback.
+    if (channel && client.backend !== channelBackends[channel] && !(channel === "production" && client.backend === undefined)) continue;
     if (typeof client.version !== "string" || !/^\d+\.\d+\.\d+$/.test(client.version) || typeof client.published_at !== "string" || !Number.isFinite(Date.parse(client.published_at)) || typeof client.bytes !== "number" || client.bytes <= 0) continue;
     if ((platform === "ios" || platform === "macos") && client.package_kind !== "unsigned-app") continue;
     if (platform === "chrome" && client.package_kind !== "unpacked-extension") continue;

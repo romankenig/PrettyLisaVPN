@@ -1,0 +1,15 @@
+Host shared-data
+    HostName {{ shared_data_gateway }}
+    User {{ shared_data_user }}
+    IdentityFile /etc/prettylisavpn/shared-data/key
+    UserKnownHostsFile /etc/prettylisavpn/shared-data/known_hosts
+    StrictHostKeyChecking yes
+    IdentitiesOnly yes
+    BatchMode yes
+    ExitOnForwardFailure yes
+    ServerAliveInterval 15
+    ServerAliveCountMax 3
+    ConnectTimeout 10
+    GatewayPorts yes
+    LocalForward 192.168.0.4:5432 192.168.0.4:5432
+    LocalForward 192.168.0.5:6379 192.168.0.5:6379

@@ -1,5 +1,9 @@
 # Dashboard downloads and GMT+3 — 2026-10-28
 
+Dashboard 0.18.1 separates [production and test downloads](shared-control-plane.md#dashboard-downloads)
+on the same private dashboard. Existing local/public publisher URLs and provenance
+are preserved; neither channel substitutes its files for the other.
+
 Current environment policy (2026-11-19): `develop` builds target the isolated test API
 and publish on `5.129.211.150` through GitHub Environment `testing`. The dashboard
 installer serves authenticated downloads from the local store. On the main server

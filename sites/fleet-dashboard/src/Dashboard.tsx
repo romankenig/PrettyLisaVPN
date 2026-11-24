@@ -8,7 +8,7 @@ import ReportNavigation from "./ReportNavigation";
 import HourDetails from "./HourDetails";
 import type { Measurement, FocusedHour } from "./history";
 import ClientDownloads from "./ClientDownloads";
-import { readClients, type Clients } from "./downloads";
+import { loadCatalogs, type DownloadCatalogs } from "./downloads";
 import { clock, date, TIME_ZONE_LABEL } from "./time";
 import { selectionSummary } from "./summary";
 import { availabilityDescription, availabilityFill, availabilityNames as names, availabilityStates, combineAvailability, type AvailabilityStatus as Status, type CombinedHour } from "./availability";
@@ -35,14 +35,9 @@ export default function Dashboard() {
   const [focused, setFocused] = useState<FocusedHour | null>(null);
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState(false);
-  const [clients, setClients] = useState<Clients>({});
-  const [downloadsUnavailable, setDownloadsUnavailable] = useState(false);
+  const [catalogs, setCatalogs] = useState<DownloadCatalogs>({ production: { clients: {}, unavailable: false }, testing: { clients: {}, unavailable: false } });
   const refreshClients = useCallback(async () => {
-    try {
-      const response = await fetch("/dashboard/downloads/index.json", { cache: "no-store" });
-      if (!response.ok) throw new Error("unavailable");
-      setClients(readClients(await response.json())); setDownloadsUnavailable(false);
-    } catch { setDownloadsUnavailable(true); }
+    setCatalogs(await loadCatalogs());
   }, []);
   const refresh = useCallback(async () => {
     void refreshClients();
@@ -99,7 +94,7 @@ export default function Dashboard() {
           {focused?.nodeId === node.id && <HourDetails focus={focused} nodes={[node]} />}
         </article>)}
       </section>
-      <ClientDownloads clients={clients} unavailable={downloadsUnavailable} />
+      <ClientDownloads catalogs={catalogs} />
       <footer><span><LockKeyhole size={13} />Только технические метрики. История посещений не собирается.</span><span>Данные: {date(snapshot?.generated_at ?? null)} {TIME_ZONE_LABEL}</span></footer>
     </main>
   </>;
