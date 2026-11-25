@@ -1,6 +1,6 @@
 # PrettyLisaVPN managed engine (in development)
 
-Isolated engine, version 0.9.0. Xray-core 26.10.21 is pinned to source commit
+Isolated engine, version 0.9.1. Xray-core 26.10.21 is pinned to source commit
 `1b1647cd9ddf0abc34b981d4611fc03bcac1ca74` in go.mod/go.sum. The adapter is MIT;
 Xray is MPL-2.0. The unpublished sing-box implementation was removed following
 the owner's decision. No sing-box, sing-openvpn or sing-openconnect is linked.
@@ -16,6 +16,10 @@ Version 0.4.0 adds optional device-owned domain routing for WireGuard and every
 managed family; full tunnel remains the default. See the separate
 [split-routing handoff](../../docs/split-routing.md) for behavior, limitations and
 the current task's acceptance evidence.
+Version 0.9.1 preserves real IP destinations when TLS names are used only for
+routing and restores the original UDP reply endpoint after WireGuard/FakeDNS
+resolution. The matching Amnezia adapter retains the same behavior. See the
+[Android routing diagnosis](../../docs/android-routing-diagnostics.md).
 Version 0.5.0 adds catalog-owned IPv4 network rules for native Telegram traffic
 and reserves ifconfig.me for VPN egress in both split modes. See
 [Telegram routing and locations](../../docs/telegram-service-routing.md).
@@ -65,7 +69,8 @@ replace redistribution obligations: ship the exact dependency notices and
 corresponding MPL source with a binary release, including any modified files.
 The current workflow builds and tests; it does not publish a release.
 `prepare_core.py` verifies the pinned upstream checksum and makes a private
-generated copy, fixing two unsynchronized Hysteria 2 shutdown flags with atomics.
+generated copy, fixing two unsynchronized Hysteria 2 shutdown flags with atomics,
+bounded gRPC shutdown, Android physical DNS and WireGuard UDP reply addresses.
 It leaves the shared module cache untouched. Builds fail if this copy is absent;
 race tests remain required. Exact modified MPL sources and the reproducible patch
 are included in every corresponding-source archive.

@@ -21,6 +21,9 @@ class PreparationTest(unittest.TestCase):
             dns = cache / prepare_core.DNS_NAMESERVER
             dns.parent.mkdir(parents=True)
             dns.write_bytes(b"original DNS")
+            wireguard = cache / prepare_core.WIREGUARD_CLIENT
+            wireguard.parent.mkdir(parents=True)
+            wireguard.write_bytes(b"original WireGuard")
             for directory in [cache, *original.parents]:
                 if directory == root:
                     break
@@ -37,6 +40,7 @@ class PreparationTest(unittest.TestCase):
                     patch.object(prepare_core.subprocess, "run"),
                     patch.object(prepare_core, "patched", return_value=b"patched"),
                     patch.object(prepare_core, "android_dns_patched", return_value=b"patched DNS"),
+                    patch.object(prepare_core, "wireguard_udp_patched", return_value=b"patched WireGuard"),
                     patch.object(prepare_core, "GRPC_FILES", {}),
                 ):
                     prepare_core.prepare("go")
@@ -46,6 +50,8 @@ class PreparationTest(unittest.TestCase):
                 self.assertEqual(original.read_bytes(), b"original")
                 self.assertEqual((target / prepare_core.DNS_NAMESERVER).read_bytes(), b"patched DNS")
                 self.assertEqual(dns.read_bytes(), b"original DNS")
+                self.assertEqual((target / prepare_core.WIREGUARD_CLIENT).read_bytes(), b"patched WireGuard")
+                self.assertEqual(wireguard.read_bytes(), b"original WireGuard")
                 self.assertTrue((target / prepare_core.MARKER).is_file())
                 # Windows does not implement Unix directory write permissions.
                 import os

@@ -16,6 +16,8 @@ ORIGINAL = "d14c8699bc3c749ee0d186faebc0c8ae1fe56813854bfefc2c4d777fb6258c72"
 MARKER = ".prettylisa-patch.json"
 DNS_NAMESERVER = Path("app/dns/nameserver.go")
 DNS_ORIGINAL = "ed7a8438714e9e3a2f84e164aa5719e6ab948afe01a49ce71e8767b71ed2ee68"
+WIREGUARD_CLIENT = Path("proxy/wireguard/client.go")
+WIREGUARD_ORIGINAL = "6bfc69dce281f51d414087efda741f4f7079fa7129798852e14bc84f9bad63e0"
 GRPC_FILES = {
     "transport/internet/grpc/encoding/hunkconn.go": (
         "819e20f5d2ba14e3636adcf81f4fa78ccce702f298c3c785b803fce803aa3d3f"
@@ -165,6 +167,30 @@ func (androidDirectNameServer) QueryIP(ctx context.Context, host string, option 
     ).encode()
 
 
+def wireguard_udp_patched(source: bytes) -> bytes:
+    if hashlib.sha256(source).hexdigest() != WIREGUARD_ORIGINAL:
+        raise ValueError("Pinned WireGuard source changed; review the patch")
+    text = source.decode("utf-8")
+    text = text.replace(
+        "Dest:       conn.RemoteAddr().(*net.UDPAddr),",
+        "Dest:       conn.RemoteAddr().(*net.UDPAddr),\n\t\t\tOriginalDest: ob.OriginalTarget,",
+    )
+    text = text.replace("Dest *net.UDPAddr", "Dest *net.UDPAddr\n\tOriginalDest net.Destination")
+    text = text.replace(
+        "\n\treturn buf.MultiBuffer{b}, nil\n}",
+        "\n\t// Restore only this flow's resolved peer, preserving unrelated UDP sources.\n"
+        "\tif c.OriginalDest.IsValid() && c.OriginalDest.Address.Family().IsIP() &&\n"
+        "\t\taddr.(*net.UDPAddr).IP.Equal(c.Dest.IP) && addr.(*net.UDPAddr).Port == c.Dest.Port {\n"
+        "\t\toriginal := c.OriginalDest\n\t\tb.UDP = &original\n\t}\n"
+        "\n\treturn buf.MultiBuffer{b}, nil\n}",
+    )
+    return (
+        "// SPDX-License-Identifier: MPL-2.0\n"
+        "// PrettyLisaVPN modification: restore the application's UDP endpoint after FakeDNS.\n"
+        + text
+    ).encode()
+
+
 def prepare(go: str) -> None:
     root = Path(__file__).resolve().parent
     info = json.loads(
@@ -178,6 +204,7 @@ def prepare(go: str) -> None:
         {Path(path): grpc_patched(path, (origin / path).read_bytes()) for path in GRPC_FILES}
     )
     changes[DNS_NAMESERVER] = android_dns_patched((origin / DNS_NAMESERVER).read_bytes())
+    changes[WIREGUARD_CLIENT] = wireguard_udp_patched((origin / WIREGUARD_CLIENT).read_bytes())
     target = root / "patched" / "xray-core"
     if target.resolve().parent != (root / "patched").resolve() or target.is_symlink():
         raise ValueError("Unexpected generated source location")
@@ -220,7 +247,7 @@ def prepare(go: str) -> None:
         ),
         encoding="utf-8",
     )
-    print("Pinned MPL core prepared with Hysteria, gRPC and Android DNS fixes")
+    print("Pinned MPL core prepared with Hysteria, gRPC, Android DNS and WireGuard UDP fixes")
 
 
 if __name__ == "__main__":

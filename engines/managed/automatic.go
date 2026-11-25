@@ -175,9 +175,9 @@ func (h *automaticHandler) Dispatch(ctx context.Context, link *transport.Link) {
 			operation = session.ContextWithFullHandler(operation, handler)
 			if tag == "direct" {
 				destination := ob.Target
-				if ob.RouteTarget.IsValid() && ob.RouteTarget.Address.Family().IsDomain() {
-					destination = ob.RouteTarget
-				}
+				// RouteTarget is a routing-only sniffed name. Keep a real target
+				// IP: an ECH cover name or CDN alias need not resolve back to it.
+				// FakeDNS has already replaced Target with its authoritative name.
 				if destination.Address.Family().IsDomain() {
 					ips, err := h.resolve(operation, handler, destination.Address.Domain())
 					if err != nil || len(ips) == 0 {
