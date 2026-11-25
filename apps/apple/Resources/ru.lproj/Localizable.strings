@@ -189,7 +189,6 @@
 "subscription_auto_renew" = "автопродление";
 "subscription_buy" = "купить";
 "subscription_cancel" = "отменить подписку";
-"subscription_change" = "изменить подписку";
 "subscription_days_left_label" = "осталось дней";
 "subscription_delete" = "удалить подписку";
 "subscription_next_charge" = "следующее списание";

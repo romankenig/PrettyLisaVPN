@@ -294,7 +294,6 @@
     <string name="subscription_auto_renew">automatische Verlängerung</string>
     <string name="subscription_payment_method">zahlungsmethode</string>
     <string name="subscription_next_charge">nächste Abbuchung</string>
-    <string name="subscription_change">abonnement ändern</string>
     <string name="vpn_checking">verbindung wird geprüft…</string>
     <string name="vpn_waiting_network">warten auf das netzwerk…</string>
     <string name="vpn_reconnecting">verbindung wird wiederhergestellt…</string>

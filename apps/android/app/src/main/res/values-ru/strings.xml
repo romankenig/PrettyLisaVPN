@@ -294,7 +294,6 @@
     <string name="subscription_auto_renew">автопродление</string>
     <string name="subscription_payment_method">способ оплаты</string>
     <string name="subscription_next_charge">следующее списание</string>
-    <string name="subscription_change">изменить подписку</string>
     <string name="vpn_checking">проверяем соединение…</string>
     <string name="vpn_waiting_network">ожидаем сеть…</string>
     <string name="vpn_reconnecting">восстанавливаем соединение…</string>

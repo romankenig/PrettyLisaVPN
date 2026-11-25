@@ -189,7 +189,6 @@
 "subscription_auto_renew" = "renovación automática";
 "subscription_buy" = "comprar";
 "subscription_cancel" = "cancelar suscripción";
-"subscription_change" = "cambiar suscripción";
 "subscription_days_left_label" = "días restantes";
 "subscription_delete" = "eliminar suscripción";
 "subscription_next_charge" = "próximo cobro";

@@ -301,7 +301,6 @@
     <string name="subscription_auto_renew">auto-renewal</string>
     <string name="subscription_payment_method">payment method</string>
     <string name="subscription_next_charge">next charge</string>
-    <string name="subscription_change">change subscription</string>
     <string name="vpn_checking">checking connection…</string>
     <string name="vpn_waiting_network">waiting for network…</string>
     <string name="vpn_reconnecting">restoring connection…</string>

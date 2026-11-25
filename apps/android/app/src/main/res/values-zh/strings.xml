@@ -294,7 +294,6 @@
     <string name="subscription_auto_renew">自动续订</string>
     <string name="subscription_payment_method">付款方式</string>
     <string name="subscription_next_charge">下次扣款</string>
-    <string name="subscription_change">更改订阅</string>
     <string name="vpn_checking">正在检查连接…</string>
     <string name="vpn_waiting_network">等待网络…</string>
     <string name="vpn_reconnecting">正在恢复连接…</string>

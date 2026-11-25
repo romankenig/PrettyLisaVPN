@@ -189,7 +189,6 @@
 "subscription_auto_renew" = "自动续订";
 "subscription_buy" = "购买";
 "subscription_cancel" = "取消订阅";
-"subscription_change" = "更改订阅";
 "subscription_days_left_label" = "剩余天数";
 "subscription_delete" = "删除订阅";
 "subscription_next_charge" = "下次扣款";

@@ -194,7 +194,6 @@
 "subscription_auto_renew" = "auto-renewal";
 "subscription_buy" = "buy";
 "subscription_cancel" = "cancel subscription";
-"subscription_change" = "change subscription";
 "subscription_days_left_label" = "days remaining";
 "subscription_delete" = "delete subscription";
 "subscription_next_charge" = "next charge";
