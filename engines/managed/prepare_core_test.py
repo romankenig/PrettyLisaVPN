@@ -40,17 +40,24 @@ class PreparationTest(unittest.TestCase):
                     patch.object(prepare_core.subprocess, "run"),
                     patch.object(prepare_core, "patched", return_value=b"patched"),
                     patch.object(prepare_core, "android_dns_patched", return_value=b"patched DNS"),
-                    patch.object(prepare_core, "wireguard_udp_patched", return_value=b"patched WireGuard"),
+                    patch.object(
+                        prepare_core, "wireguard_udp_patched", return_value=b"patched WireGuard"
+                    ),
                     patch.object(prepare_core, "GRPC_FILES", {}),
+                    patch.object(prepare_core, "TUN_FILES", {}),
                 ):
                     prepare_core.prepare("go")
                     prepare_core.prepare("go")
                 target = script.parent / "patched" / "xray-core"
                 self.assertEqual((target / prepare_core.FILE).read_bytes(), b"patched")
                 self.assertEqual(original.read_bytes(), b"original")
-                self.assertEqual((target / prepare_core.DNS_NAMESERVER).read_bytes(), b"patched DNS")
+                self.assertEqual(
+                    (target / prepare_core.DNS_NAMESERVER).read_bytes(), b"patched DNS"
+                )
                 self.assertEqual(dns.read_bytes(), b"original DNS")
-                self.assertEqual((target / prepare_core.WIREGUARD_CLIENT).read_bytes(), b"patched WireGuard")
+                self.assertEqual(
+                    (target / prepare_core.WIREGUARD_CLIENT).read_bytes(), b"patched WireGuard"
+                )
                 self.assertEqual(wireguard.read_bytes(), b"original WireGuard")
                 self.assertTrue((target / prepare_core.MARKER).is_file())
                 # Windows does not implement Unix directory write permissions.

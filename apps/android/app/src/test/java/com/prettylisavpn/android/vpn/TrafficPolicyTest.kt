@@ -28,17 +28,22 @@ class TrafficPolicyTest {
     @Test fun newDeviceDefaultsWaitForCatalogAndNeverReplaceSavedChoices() {
         var disk: String? = null
         val store = TrafficPreference({ disk }, { disk = it })
-        val catalog = listOf("youtube", "telegram", "gosuslugi", "max").mapIndexed { index, slug -> TrafficService("00000000-0000-4000-8000-00000000000$index", slug, slug, slug, listOf("$slug.example.com")) }
+        val exclusions = listOf("vk", "gosuslugi", "dzen", "ok", "mail", "yandex", "max", "ozon", "rutube", "wildberries")
+        val catalog = (listOf("youtube", "telegram") + exclusions).mapIndexed { index, slug -> TrafficService("00000000-0000-4000-8000-${index.toString().padStart(12, '0')}", slug, slug, slug, listOf("$slug.example.com")) }
         assertTrue(store.current().preset_defaults)
         assertEquals(store.current(), store.current().seedDefaults(catalog.take(2)))
+        assertEquals(store.current(), store.current().seedDefaults(catalog.dropLast(1)))
         val seeded = store.current().copy(mode = "include").seedDefaults(catalog)
         assertEquals(listOf("youtube", "telegram"), seeded.include.services.map { it.slug })
-        assertEquals(listOf("gosuslugi", "max"), seeded.exclude.services.map { it.slug })
+        assertEquals(exclusions, seeded.exclude.services.map { it.slug })
         store.save(seeded)
         assertEquals(seeded, TrafficPreference({ disk }).current())
-        val cleared = seeded.copy(include = TrafficList())
+        val cleared = seeded.copy(include = TrafficList(), exclude = TrafficList())
         store.save(cleared)
         assertEquals(cleared, TrafficPreference({ disk }).current().seedDefaults(catalog))
+        val customized = seeded.copy(exclude = TrafficList(seeded.exclude.services.take(1), listOf("custom.example.com")))
+        store.save(customized)
+        assertEquals(customized, TrafficPreference({ disk }).current().seedDefaults(catalog.reversed()))
         disk = """{"mode":"all","include":{"services":[],"masks":[]},"exclude":{"services":[],"masks":[]}}"""
         assertEquals(TrafficSelection(), TrafficPreference({ disk }).current().seedDefaults(catalog))
     }

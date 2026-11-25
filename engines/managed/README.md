@@ -1,6 +1,6 @@
 # PrettyLisaVPN managed engine (in development)
 
-Isolated engine, version 0.9.1. Xray-core 26.10.21 is pinned to source commit
+Isolated engine, version 0.9.2. Xray-core 26.10.21 is pinned to source commit
 `1b1647cd9ddf0abc34b981d4611fc03bcac1ca74` in go.mod/go.sum. The adapter is MIT;
 Xray is MPL-2.0. The unpublished sing-box implementation was removed following
 the owner's decision. No sing-box, sing-openvpn or sing-openconnect is linked.
@@ -16,6 +16,11 @@ Version 0.4.0 adds optional device-owned domain routing for WireGuard and every
 managed family; full tunnel remains the default. See the separate
 [split-routing handoff](../../docs/split-routing.md) for behavior, limitations and
 the current task's acceptance evidence.
+Version 0.9.2 rejects unsupported IPv6 TCP at the TUN SYN instead of accepting a
+connection that the IPv6 routing block will immediately close. The shared packet
+stack keeps IPv6 support for other handlers. Android also blocks the unsupported
+family at VpnService configuration time. See the
+[selected-mode DNS diagnosis](../../docs/android-selected-direct.md).
 Version 0.9.1 preserves real IP destinations when TLS names are used only for
 routing and restores the original UDP reply endpoint after WireGuard/FakeDNS
 resolution. The matching Amnezia adapter retains the same behavior. See the

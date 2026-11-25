@@ -79,6 +79,17 @@ DEMO_REINSTALL
 adb shell run-as "$package" rm files/demo-reinstall-key
 rm -r -- "$demo_keys"
 
+# Exercise the real packaged TUN's address-family policy without a live account.
+adb shell appops set "$package" ACTIVATE_VPN allow
+adb shell am instrument -w -r -e class com.prettylisavpn.android.ManagedAddressFamilyTest \
+  "$package.test/com.prettylisavpn.android.AcceptanceRunner" | tee evidence/address-family-instrumentation.txt
+python3 - <<'FAMILY_CHECK'
+import pathlib, re
+result = pathlib.Path('evidence/address-family-instrumentation.txt').read_text()
+assert re.search(r'OK \(1 test\)', result), result
+assert not any(marker in result for marker in ('FAILURES!!!', 'INSTRUMENTATION_FAILED', 'shortMsg=')), result
+FAMILY_CHECK
+
 # The UI fixture replaces WireGuard; exercise all 14 three-second adapters and cancellation.
 # Real shipping WireGuard requires the separate, opt-in live-wireguard acceptance job.
 adb shell am instrument -w -r -e class com.prettylisavpn.android.PlaceholderConnectionTest \

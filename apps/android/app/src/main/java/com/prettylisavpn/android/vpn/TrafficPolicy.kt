@@ -46,7 +46,8 @@ fun TrafficSelection.seedDefaults(catalog: List<TrafficService>): TrafficSelecti
     if (!preset_defaults) return this
     val available = validateTrafficServices(catalog)
     val includeServices = listOf("youtube", "telegram").map { slug -> available.find { it.slug == slug } }
-    val excludeServices = listOf("gosuslugi", "max").map { slug -> available.find { it.slug == slug } }
+    val excludeServices = listOf("vk", "gosuslugi", "dzen", "ok", "mail", "yandex", "max", "ozon", "rutube", "wildberries")
+        .map { slug -> available.find { it.slug == slug } }
     if ((includeServices + excludeServices).any { it == null }) return this
     return copy(include = TrafficList(includeServices.filterNotNull()), exclude = TrafficList(excludeServices.filterNotNull()), preset_defaults = false)
 }
