@@ -251,7 +251,7 @@ async def test_rejection_survives_lost_projection_without_reposting(state, monke
     assert state[3].creates == 1 and not state[3].subscriptions
 
 
-async def test_confirmed_purchase_preserves_manual_platinum_and_existing_access(state):
+async def test_confirmed_purchase_replaces_manual_platinum_and_preserves_existing_access(state):
     before = datetime.now(UTC) + timedelta(days=36500)
     async with state[0].session() as session, session.begin():
         subscription = await session.scalar(
@@ -261,7 +261,7 @@ async def test_confirmed_purchase_preserves_manual_platinum_and_existing_access(
         subscription.current_period_end = before
     await subscribe(state)
     view = await state[6].overview(state[2])
-    assert view.plan.value == "PLATINUM" and view.paid_until > before
+    assert view.plan.value == "PREMIUM" and view.paid_until == next_month(before)
     assert view.auto_renew and view.current_price.amount_minor == 19900
 
 
@@ -363,8 +363,15 @@ async def test_pending_receipt_is_rechecked_without_another_callback(state):
     assert state[3].creates == 1
 
 
-async def test_each_recurring_charge_extends_once_without_repricing_contract(state):
+@pytest.mark.parametrize("plan", [SubscriptionPlan.PREMIUM, SubscriptionPlan.PLATINUM])
+async def test_each_recurring_charge_activates_premium_once_without_repricing_contract(state, plan):
     operation, first, identity = await subscribe(state)
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        subscription.plan = plan
+        period_start = subscription.current_period_start
     before = await projection(state)
     second, _ = await paid(state, operation)
     await asyncio.gather(*(state[4].apply_recurring(second) for _ in range(4)))
@@ -375,6 +382,11 @@ async def test_each_recurring_charge_extends_once_without_repricing_contract(sta
     await state[4].run_once()
     assert await projection(state) == after
     async with state[0].session() as session:
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        assert subscription.plan is SubscriptionPlan.PREMIUM
+        assert subscription.current_period_start == period_start
         contract = await session.get(BillingContractRecord, after[2])
         assert contract.amount_minor == 19900
         assert (await session.get(PlategaChargeRecord, first)).applied_at

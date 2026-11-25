@@ -23,6 +23,7 @@ from prettylisavpn.billing.platega_api import (
 )
 from prettylisavpn.billing.platega_model import BillingRenewalNoticeRecord, PlategaPaymentRecord
 from prettylisavpn.billing.renewals import BillingRenewals
+from prettylisavpn.subscriptions.domain import SubscriptionPlan, SubscriptionStatus
 from prettylisavpn.subscriptions.model import SubscriptionRecord
 
 recurring_state = _recurring_state
@@ -117,6 +118,51 @@ async def test_payment_and_duplicate_callback_grant_one_month_then_renew_preserv
     await confirm(state, renewal)
     assert await projection(state) == (next_month(end), False, contract)
     assert state[3].creates == 2
+
+
+@pytest.mark.parametrize("action", ["SUBSCRIBE", "RENEW"])
+@pytest.mark.parametrize("outcome", ["CONFIRMED", "CANCELED"])
+async def test_platinum_becomes_premium_only_after_verified_purchase(state, action, outcome):
+    if action == "RENEW":
+        previous = await state[5].start(state[2], await command(state))
+        await confirm(state, previous)
+    start, end = datetime.now(UTC) - timedelta(days=5), datetime(2126, 11, 16, tzinfo=UTC)
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        subscription.plan = SubscriptionPlan.PLATINUM
+        subscription.status = SubscriptionStatus.ACTIVE
+        subscription.current_period_start, subscription.current_period_end = start, end
+    purchase = await command(state)
+    assert purchase.action == action
+    op = await state[5].start(state[2], purchase)
+    assert (await state[6].overview(state[2])).plan is SubscriptionPlan.PLATINUM
+    assert (await projection(state))[0] == end
+    if outcome == "CONFIRMED":
+        body = await confirm(state, op)
+        view = await state[6].overview(state[2])
+        assert view.plan is SubscriptionPlan.PREMIUM and view.paid_until == next_month(end)
+        assert (await state[6].authenticated_sessions.me(state[2])).plan is SubscriptionPlan.PREMIUM
+        saved = await projection(state)
+        await state[7].accept(body)
+        assert (await state[5].start(state[2], purchase)).id == op.id
+        assert await projection(state) == saved
+    else:
+        async with state[0].session() as session:
+            payment = await session.get(PlategaPaymentRecord, op.id)
+        receipt = state[3].payments[payment.provider_id]
+        state[3].payments[receipt.id] = receipt.model_copy(update={"status": "CANCELED"})
+        await due(state[0], op.id)
+        assert (await state[5].get(state[2], op.id)).status == "CANCELED"
+        assert (await state[6].overview(state[2])).plan is SubscriptionPlan.PLATINUM
+        assert (await projection(state))[0] == end
+    async with state[0].session() as session:
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        assert subscription.current_period_start == start
+    assert state[3].creates == (2 if action == "RENEW" else 1)
 
 
 async def test_lost_post_recovers_same_payment_without_creating_again(state):
