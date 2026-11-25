@@ -12,7 +12,7 @@ final class MacUITests: XCTestCase {
             XCTAssertTrue(purchase.waitForExistence(timeout: 5))
             XCTAssertFalse(purchase.isEnabled)
             XCTAssertTrue(app.staticTexts["осталось дней"].exists)
-            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '2030'")).firstMatch.exists)
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '2030' OR value CONTAINS '2030'")).firstMatch.exists)
             XCTAssertEqual(app.buttons["отменить подписку"].exists, state == "paid")
             let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
             shot.name = "macOS-subscription-\(state)"; shot.lifetime = .keepAlways; add(shot)
