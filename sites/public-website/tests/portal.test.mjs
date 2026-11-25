@@ -21,12 +21,20 @@ test("checkout links require the exact provider origin without credentials", () 
     providerURL("https://pay.platega.io/subscription/abc"),
     "https://pay.platega.io/subscription/abc",
   );
+  assert.equal(
+    providerURL("https://payplatega.com/p/abc?mh=merchant"),
+    "https://payplatega.com/p/abc?mh=merchant",
+  );
   for (const value of [
     "http://pay.platega.io/pay",
     "https://pay.platega.io.evil.test/pay",
     "https://secret@pay.platega.io/pay",
     "javascript:alert(1)",
     "https://pay.platega.io/pay#token",
+    "https://payplatega.com.evil.test/pay",
+    "http://payplatega.com/pay",
+    "https://secret@payplatega.com/pay",
+    "https://payplatega.com:444/pay",
   ])
     assert.throws(() => providerURL(value));
 });

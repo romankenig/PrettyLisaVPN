@@ -45,7 +45,9 @@ const planEmoji = { DEMO: "⏳", FREE: "🕊️", PREMIUM: "⭐", PLATINUM: "�
 export function providerURL(raw) {
   const url = new URL(raw);
   if (
-    url.origin !== "https://pay.platega.io" ||
+    !["https://pay.platega.io", "https://payplatega.com"].includes(
+      url.origin,
+    ) ||
     url.username ||
     url.password ||
     url.hash ||
@@ -272,7 +274,6 @@ export async function mountPortal(root) {
       pay.disabled = true;
       if (p.canPay && !p.recurring) {
         pay.disabled = false;
-        card.append(el("p", t.oneTimeTerms, "portal-price-note"));
       } else if (p.canPay) {
         const label = el("label", null, "portal-consent"),
           check = el("input");
@@ -445,7 +446,11 @@ export async function mountPortal(root) {
             money(overview.next_charge_price),
         ),
       );
-    else if (!overview.auto_renew && overview.paid_until)
+    else if (
+      !overview.auto_renew &&
+      overview.paid_until &&
+      !purchasePresentation(overview, currency, null).oneTime
+    )
       card.append(el("p", t.noRenewal));
     if (showPurchase) {
       const current = el("p", null, "portal-current-summary");
@@ -582,7 +587,13 @@ export async function mountPortal(root) {
       location.assign(destination);
       return;
     }
-    screen(t.pending, operation.redirect_url ? t.pendingText : t.pendingError);
+    const visitedProvider = returning || redirectedOperation === operation.id;
+    // Canceling an existing recurring agreement requires no checkout navigation.
+    const awaitingConfirmation = visitedProvider || overview.auto_renew;
+    screen(
+      awaitingConfirmation ? t.pending : t.preparing,
+      awaitingConfirmation ? t.pendingText : t.preparingText,
+    );
     if (operation.redirect_url) {
       const link = el("a", t.openBank, "button");
       link.href = providerURL(operation.redirect_url);
@@ -637,14 +648,19 @@ export async function mountPortal(root) {
           location.assign(providerURL(operation.redirect_url));
           return;
         }
+        const visitedProvider = returning || journal.redirected;
         screen(
-          t.pending,
-          operation.redirect_url ? t.pendingText : t.pendingError,
+          visitedProvider ? t.pending : t.preparing,
+          visitedProvider ? t.pendingText : t.preparingText,
         );
         if (operation.redirect_url) {
           const link = el("a", t.openBank, "button");
           link.href = providerURL(operation.redirect_url);
           link.rel = "noreferrer";
+          link.addEventListener("click", () => {
+            journal.redirected = true;
+            save();
+          });
           root.append(link);
         }
         root.append(button(t.check, show));
@@ -653,10 +669,7 @@ export async function mountPortal(root) {
         }, 4000);
         return;
       }
-      screen(
-        t.monthAccess,
-        value.available ? t.oneTimeTerms : t.paymentUnavailableTitle,
-      );
+      screen(t.monthAccess, value.available ? null : t.paymentUnavailableTitle);
       root.append(
         el("h2", money(value)),
         el("p", t.paidUntil + " " + date(value.paid_until)),

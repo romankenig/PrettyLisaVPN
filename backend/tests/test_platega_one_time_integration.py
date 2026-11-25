@@ -47,12 +47,11 @@ class PaymentsAPI(ProviderAPI):
             description=description_for(operation),
             payload=str(operation),
             payment_method="SBPQR",
+            redirect_url="https://payplatega.com/p/" + str(identity) + "?mh=" + str(account),
         )
         if self.lose_create_response:
             raise PlategaUnavailable
-        return CreatedSubscription(
-            id=identity, redirect="https://pay.platega.io/?id=" + str(identity)
-        )
+        return CreatedSubscription(id=identity, redirect=self.payments[identity].redirect_url)
 
 
 @pytest.fixture
@@ -126,9 +125,29 @@ async def test_lost_post_recovers_same_payment_without_creating_again(state):
     op = await state[5].start(state[2], original)
     assert op.status == "PENDING" and op.redirect_url is None
     await due(state[0], op.id)
-    await state[5].get(state[2], op.id)
+    recovered = await state[5].get(state[2], op.id)
+    assert recovered.redirect_url == next(iter(state[3].payments.values())).redirect_url
+    assert recovered.status == "PENDING"
+    assert (await state[6].overview(state[2])).plan.value == "FREE"
     await confirm(state, op)
     assert state[3].creates == 1
+
+
+async def test_existing_pending_payment_with_missing_redirect_is_repaired(state):
+    from prettylisavpn.billing.model import BillingOperationRecord
+
+    op = await state[5].start(state[2], await command(state))
+    expected = op.redirect_url
+    async with state[0].session() as session, session.begin():
+        payment = await session.get(PlategaPaymentRecord, op.id)
+        operation = await session.get(BillingOperationRecord, op.id)
+        payment.redirect_url = operation.redirect_url = None
+    await due(state[0], op.id)
+    restored = await state[5].get(state[2], op.id)
+    assert restored.redirect_url == expected and restored.status == "PENDING"
+    assert state[3].creates == 1
+    async with state[0].session() as session:
+        assert (await session.get(PlategaPaymentRecord, op.id)).redirect_url == expected
 
 
 @pytest.mark.parametrize("language,country", [("en", None), ("de", "DE")])
