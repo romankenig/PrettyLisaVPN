@@ -13,6 +13,7 @@ import org.junit.Test
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.SocketException
 
 /** Isolated emulator only: real packaged TUN, reserved endpoint, no account/API. */
@@ -44,9 +45,15 @@ class ManagedAddressFamilyTest {
                 val link = requireNotNull(connectivity.getLinkProperties(requireNotNull(vpn)))
                 assertTrue("TUN must expose only usable IPv4 addresses", link.linkAddresses.isNotEmpty() &&
                     link.linkAddresses.all { address -> address.address is Inet4Address })
+                while (connectivity.activeNetwork != vpn && SystemClock.elapsedRealtime() < deadline) {
+                    SystemClock.sleep(100)
+                }
+                assertEquals("Ordinary app sockets must use the VPN", vpn, connectivity.activeNetwork)
                 // A literal AAAA result also covers Private DNS/browser DoH,
                 // which bypass the engine's FakeDNS answer filter.
-                requireNotNull(vpn).socketFactory.createSocket().use { socket ->
+                // Do not explicitly bind to a VPN Network: Android restricts
+                // that operation. Exercise the default app route, like a browser.
+                Socket().use { socket ->
                     val started = SystemClock.elapsedRealtime()
                     try {
                         socket.connect(InetSocketAddress(InetAddress.getByName("2001:db8::2"), 443), 3_000)
