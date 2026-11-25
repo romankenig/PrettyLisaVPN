@@ -1082,7 +1082,45 @@ async function main() {
         .getByRole("button", { name: /^(купить|продлить подписку)$/ })
         .waitFor();
       const offer = overview.offers[0];
-      if (offer) {
+      const paid = ["ACTIVE", "CANCELED"].includes(overview.status);
+      if (paid) {
+        const summary = page.getByRole("region", { name: "тариф и стоимость" });
+        if (
+          (await summary.locator("time").getAttribute("datetime")) !==
+          overview.paid_until
+        )
+          throw new Error("Native paid deadline differs from recorded backend");
+        if (
+          await page.getByRole("button", { name: "RUB", exact: true }).count()
+        )
+          throw new Error(
+            "Paid overview still renders the separate offer card",
+          );
+        const code = overview.current_price?.currency ?? "USD";
+        const price = overview.new_contract_required
+          ? offer?.prices[code]
+          : overview.current_price;
+        const actual = await summary
+          .locator(".subscription-facts dd")
+          .first()
+          .innerText();
+        if (price) {
+          const formatted = new Intl.NumberFormat("ru-RU", {
+            style: "currency",
+            currency: code,
+            minimumFractionDigits: price.amount_minor % 100 === 0 ? 0 : 2,
+            maximumFractionDigits: 2,
+          }).format(price.amount_minor / 100);
+          if (
+            !actual.replace(/\s/g, "").startsWith(formatted.replace(/\s/g, ""))
+          )
+            throw new Error(
+              "Native contract price differs from recorded backend",
+            );
+        } else if (actual !== "сведения недоступны") {
+          throw new Error("Native overview invented an unknown contract price");
+        }
+      } else if (offer) {
         for (const [code, label] of [
           ["RUB", "цена в рублях"],
           ["USD", "цена в долларах"],
