@@ -1011,7 +1011,13 @@ async function main() {
       .getByRole("button", { name: "продлить подписку", exact: true })
       .waitFor();
     await openWebsitePayment("продлить подписку");
-    await openWebsitePayment("изменить подписку");
+    if (
+      await page
+        .getByRole("button", { name: "изменить подписку", exact: true })
+        .count()
+    )
+      throw new Error("Obsolete subscription management button remains");
+    if (scenario === "active") await openWebsitePayment("отменить подписку");
     await screenshot(`05c-subscription-${scenario}-website`);
   }
   await billingScenario("error");
@@ -1057,7 +1063,7 @@ async function main() {
     () => delete document.documentElement.dataset.paymentReviewUrl,
   );
   await page
-    .getByRole("button", { name: "изменить подписку", exact: true })
+    .getByRole("button", { name: "отменить подписку", exact: true })
     .click();
   await page.waitForFunction(
     () => document.documentElement.dataset.paymentReviewUrl === "opened",

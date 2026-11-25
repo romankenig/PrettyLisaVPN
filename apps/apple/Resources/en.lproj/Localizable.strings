@@ -407,3 +407,8 @@
 "vpn_unstable" = "the connection is unstable. automatic recovery has stopped; try connecting again";
 "vpn_waiting_network" = "waiting for network…";
 "vpn_wireguard_relay" = "WireGuard+";
+
+"subscription_cancel" = "cancel subscription";
+"subscription_buy" = "buy";
+"subscription_renew" = "renew";
+"subscription_days_left_label" = "days remaining";

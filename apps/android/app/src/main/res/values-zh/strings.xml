@@ -369,4 +369,5 @@
     <string name="faq_split_a">新版 Windows、Android、iOS、macOS 和 Chrome 在首页提供三种主要模式：\n\n• “全部”：流量通过 VPN。\n• “已选择”：所选服务通过 VPN，其余流量直接连接。\n• “排除所选”：所选服务直接连接，其余流量通过 VPN。\n\n两种选择模式分别保存列表。选择服务或添加规则：example.com 仅匹配网站本身，*.example.com 仅匹配其子域名。保存会断开 VPN，之后请重新连接。\n\n自动路由选择默认开启。连接开始时出现网络故障，可尝试一次相反的路径。直接连接会向网站显示您的普通 IP。关闭此设置即可严格遵守主要模式。已发送的表单和已经开始的响应不会重放；网站自身的错误不等于路由故障。无法保证所有网站都能打开，Chrome 遇到某些代理错误时也可能不会切换。\n\nDEMO 仅支持“全部”主要模式。Chrome 扩展仅作用于浏览器。旧版本提供的设置可能不同。\n\n自动路由及其说明位于高级设置中。主页用于选择主要保护模式。</string>
     <string name="faq_support_q">如何联系支持？</string>
     <string name="faq_support_a">打开应用内的[支持表单]，或发送邮件至 help@prettylisavpn.com。请说明问题及发生时间。</string>
+    <string name="subscription_cancel">取消订阅</string>
 </resources>

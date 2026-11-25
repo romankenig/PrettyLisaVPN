@@ -88,6 +88,7 @@ export async function mountPortal(root) {
     redirectedOperation,
     generation = 0,
     locked = false;
+  let cancelRequested = new URLSearchParams(location.hash.slice(1)).get("action") === "cancel" || new URLSearchParams(location.search).get("action") === "cancel";
   let currency =
     new URLSearchParams(location.search).get("currency") === "USD"
       ? "USD"
@@ -200,7 +201,7 @@ export async function mountPortal(root) {
     if (account && accountEmail)
       root.append(el("p", accountEmail, "portal-account"));
   }
-  function purchaseCard({ signedIn = false, stale = false } = {}) {
+  function purchaseCard({ signedIn = false, stale = false, compact = false } = {}) {
     const p = purchasePresentation(
       overview,
       currency,
@@ -208,10 +209,10 @@ export async function mountPortal(root) {
       stale,
       checkoutContext,
     );
-    const card = el("section", null, "portal-offer portal-purchase");
+    const card = el("section", null, "portal-offer portal-purchase" + (compact ? " portal-purchase-compact" : ""));
     card.dataset.purchaseOffer = "";
     if (p.reference) card.dataset.referencePrices = "";
-    card.append(
+    if (!compact) card.append(
       el(
         "p",
         p.contract ? t.fixedPrice : p.recurring ? t.selected : t.monthAccess,
@@ -223,7 +224,7 @@ export async function mountPortal(root) {
     const features = el("ul", null, "portal-benefits");
     for (const feature of [t.unlimited, t.premiumServers, t.devices, t.traffic])
       features.append(el("li", feature));
-    card.append(features);
+    if (!compact) card.append(features);
     const row = el("div", null, "portal-price-row"),
       price = el("div");
     const amount = el("p", null, "portal-price");
@@ -259,7 +260,7 @@ export async function mountPortal(root) {
         input.addEventListener("change", () => {
           currency = code;
           history.replaceState(null, "", pagePath());
-          const next = purchaseCard({ signedIn, stale });
+          const next = purchaseCard({ signedIn, stale, compact });
           card.replaceWith(next);
           next.querySelector(`input[value="${code}"]`).focus();
         });
@@ -270,7 +271,7 @@ export async function mountPortal(root) {
     }
     card.append(row);
     if (signedIn) {
-      const pay = button(t.pay, () => begin(p.action, p.offer.id, "SBP"), true);
+      const pay = button(compact ? (p.action === "RENEW" ? t.renew : t.buy) : t.pay, () => begin(p.action, p.offer.id, "SBP"), true);
       pay.disabled = true;
       if (p.canPay && !p.recurring) {
         pay.disabled = false;
@@ -406,6 +407,11 @@ export async function mountPortal(root) {
         );
       if (journal.command) return send(journal.command);
     }
+    if (cancelRequested && overview.actions.includes("CANCEL")) {
+      cancelRequested = false;
+      return cancel();
+    }
+    cancelRequested = false;
     summary();
   }
   function summary() {
@@ -418,10 +424,12 @@ export async function mountPortal(root) {
     screen(t.title, showPurchase ? null : t.fixedPrice);
     const card = el("section", null, "portal-plan");
     card.append(el("p", t.yourPlan), el("span", planLabel, "portal-badge"));
-    if (overview.current_price)
+    if (overview.current_price && !showPurchase)
       card.append(el("h2", money(overview.current_price) + " / " + t.month));
-    if (overview.paid_until)
+    if (overview.paid_until) {
       card.append(el("p", t.paidUntil + " " + date(overview.paid_until)));
+      card.append(el("p", t.daysLeft + ": " + Math.max(0, Math.ceil((Date.parse(overview.paid_until) - Date.now()) / 86400000)), "portal-days-left"));
+    }
     if (overview.payment_method)
       card.append(
         el(
@@ -452,21 +460,16 @@ export async function mountPortal(root) {
       !purchasePresentation(overview, currency, null).oneTime
     )
       card.append(el("p", t.noRenewal));
-    if (showPurchase) {
-      const current = el("p", null, "portal-current-summary");
-      current.append(
-        document.createTextNode(t.yourPlan + ": "),
-        el("strong", planLabel),
-      );
-      root.append(current, purchaseCard({ signedIn: true }));
+    const paid = ["PREMIUM", "PLATINUM"].includes(overview.plan) && overview.paid_until;
+    if (showPurchase && paid) card.append(purchaseCard({ signedIn: true, compact: true }));
+    root.append(card);
+    if (showPurchase && !paid) root.append(purchaseCard({ signedIn: true }));
+    const live = overview.provider_mode === "LIVE" && overview.payment_operations_available;
+    if (live && overview.actions.includes("CANCEL")) {
+      const stop = button(t.cancelSubscription, cancel);
+      stop.classList.add("portal-danger");
+      card.append(stop);
     }
-    if (!showPurchase || overview.current_price || overview.paid_until)
-      root.append(card);
-    const live =
-      overview.provider_mode === "LIVE" &&
-      overview.payment_operations_available;
-    if (live && overview.actions.includes("CANCEL"))
-      root.append(button(t.cancel, cancel));
     root.append(
       button(t.refresh, load),
       button(t.logout, async () => {
@@ -476,11 +479,13 @@ export async function mountPortal(root) {
     );
   }
   function cancel() {
-    screen(t.cancel, t.cancelText);
-    root.append(el("p", t.changeMethod), el("p", t.newPrice));
+    screen(t.cancelSubscription, overview.auto_renew ? t.cancelText : t.stopReminders);
+    if (overview.auto_renew) root.append(el("p", t.stopReminders));
+    if (overview.paid_until) root.append(el("p", t.paidUntil + " " + date(overview.paid_until)));
+    root.append(el("p", t.newPrice));
     root.append(
       button(t.keep, summary, true),
-      button(t.cancelConfirm, () => begin("CANCEL", null, null)),
+      button(t.cancelSubscription, () => begin("CANCEL", null, null)),
     );
   }
   async function begin(action, offer_id, payment_route) {
@@ -755,7 +760,7 @@ export async function mountPortal(root) {
           ? language
           : "en";
         if (chosen !== document.documentElement.lang.split("-")[0]) {
-          location.replace((chosen === "ru" ? "" : "/" + chosen) + "/account/");
+          location.replace((chosen === "ru" ? "" : "/" + chosen) + "/account/" + (cancelRequested ? "?action=cancel" : ""));
           return;
         }
       }

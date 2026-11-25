@@ -402,3 +402,8 @@
 "vpn_unstable" = "die verbindung ist instabil. die automatische wiederherstellung wurde gestoppt; versuchen sie erneut, eine verbindung herzustellen";
 "vpn_waiting_network" = "warten auf das netzwerk…";
 "vpn_wireguard_relay" = "WireGuard+";
+
+"subscription_cancel" = "Abonnement kündigen";
+"subscription_buy" = "kaufen";
+"subscription_renew" = "verlängern";
+"subscription_days_left_label" = "verbleibende Tage";

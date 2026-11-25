@@ -1,5 +1,5 @@
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import httpx
@@ -7,10 +7,45 @@ import pytest
 from pydantic import SecretStr
 
 from prettylisavpn.billing.checkout_context import CheckoutContext
+from prettylisavpn.billing.model import BillingAccountRecord
 from prettylisavpn.billing.operations_domain import BillingCommand
 from prettylisavpn.billing.platega_api import PlategaAPI, PlategaUnavailable, description_for
 from prettylisavpn.billing.platega_model import BillingRenewalNoticeRecord
-from prettylisavpn.billing.renewals import reminder_email
+from prettylisavpn.billing.renewals import reminder_email, renewal_notice_current
+from prettylisavpn.subscriptions.domain import SubscriptionPlan, SubscriptionStatus
+from prettylisavpn.subscriptions.model import SubscriptionRecord
+
+
+@pytest.mark.parametrize(
+    "change", [None, "canceled", "mandate", "contract", "period", "expired", "free", "automatic"]
+)
+def test_reminder_delivery_requires_current_uncanceled_purchase(change):
+    end, contract = datetime.now(UTC) + timedelta(hours=23), uuid4()
+    notice = BillingRenewalNoticeRecord(contract_id=contract, paid_until=end)
+    account = BillingAccountRecord(contract_id=contract)
+    subscription = SubscriptionRecord(
+        plan=SubscriptionPlan.PREMIUM,
+        status=SubscriptionStatus.CANCELED,
+        current_period_end=end,
+        auto_renew=False,
+    )
+    if change == "canceled":
+        account.renewal_canceled_at = datetime.now(UTC)
+    if change == "mandate":
+        account.mandate_reference = "existing"
+    if change == "contract":
+        account.contract_id = uuid4()
+    if change == "period":
+        subscription.current_period_end += timedelta(days=1)
+    if change == "expired":
+        subscription.current_period_end = notice.paid_until = datetime.now(UTC) - timedelta(
+            seconds=1
+        )
+    if change == "free":
+        subscription.plan = SubscriptionPlan.FREE
+    if change == "automatic":
+        subscription.auto_renew = True
+    assert renewal_notice_current(notice, subscription, account) is (change is None)
 
 
 @pytest.mark.parametrize(

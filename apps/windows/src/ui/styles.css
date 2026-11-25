@@ -1769,6 +1769,12 @@ input,
   background: transparent;
   color: var(--color-persian-red);
 }
+.subscription-details > .billing-primary {
+  margin-top: 16px;
+}
+.subscription-details > .billing-danger {
+  margin-top: 10px;
+}
 .billing-footnote {
   margin: 8px 0 0;
   color: var(--color-scorpion);

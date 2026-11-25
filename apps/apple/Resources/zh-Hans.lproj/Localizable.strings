@@ -402,3 +402,8 @@
 "vpn_unstable" = "连接不稳定。自动恢复已停止，请尝试重新连接";
 "vpn_waiting_network" = "等待网络…";
 "vpn_wireguard_relay" = "WireGuard+";
+
+"subscription_cancel" = "取消订阅";
+"subscription_buy" = "购买";
+"subscription_renew" = "续订";
+"subscription_days_left_label" = "剩余天数";

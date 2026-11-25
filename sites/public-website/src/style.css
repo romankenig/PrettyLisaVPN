@@ -1516,3 +1516,9 @@ a:hover {
 .demo-plan li::marker { color:var(--purple); }
 .demo-plan > .text-link { flex-shrink:0; font-size:14px; padding-block:12px; }
 @media(max-width:700px) { .demo-plan { flex-direction:column; align-items:flex-start; gap:8px; } }
+
+.portal-plan .portal-purchase-compact { margin: 16px 0; padding: 0; border: 0; background: transparent; color: #2c016d; box-shadow: none; }
+.portal-purchase-compact p, .portal-purchase-compact label { color: inherit; }
+.portal-days-left { font-weight: 700; }
+.portal .portal-danger { color: #c82b28; border-color: #c82b28; background: #fff; }
+.portal-purchase-compact .portal-price-note, .portal-purchase-compact .portal-price s { color: #5b5b5b; }

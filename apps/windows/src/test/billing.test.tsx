@@ -298,6 +298,18 @@ describe("billing display and legacy wire contracts", () => {
       expect(() => validatePaymentUrl(raw, hosts)).toThrow();
     expect(() => validatePaymentUrl(pending.redirect_url!, [])).toThrow();
   });
+  it("allows the fixed cancellation intent only on a valid account handoff", () => {
+    expect(validatePaymentUrl(portalUrl + "&action=cancel", [])).toBe(
+      portalUrl + "&action=cancel",
+    );
+    for (const suffix of [
+      "&action=buy",
+      "&action=cancel&next=x",
+      "&action=cancel&action=cancel",
+    ]) {
+      expect(() => validatePaymentUrl(portalUrl + suffix, [])).toThrow();
+    }
+  });
   it("uses an authenticated backend request and sends only command IDs and currency", async () => {
     const transport = vi
       .fn()
@@ -412,6 +424,42 @@ describe("billing display and legacy wire contracts", () => {
 });
 
 describe("website-owned payment flow", () => {
+  it("groups paid access and renewal first and opens cancellation confirmation before switching to buy", async () => {
+    const { billing, open, container } = setup("active");
+    const card = await screen.findByRole("region", {
+      name: "тариф и стоимость",
+    });
+    expect(card.querySelector("time")).toHaveAttribute(
+      "datetime",
+      fixtures.active.paid_until,
+    );
+    expect(card).toHaveTextContent("осталось дней:");
+    expect(container.querySelector(".plan-comparison")).toBeNull();
+    const cancel = screen.getByRole("button", { name: "отменить подписку" });
+    expect(cancel).toHaveClass("billing-danger");
+    fireEvent.click(cancel);
+    await waitFor(() =>
+      expect(open).toHaveBeenCalledWith(portalUrl + "&action=cancel"),
+    );
+    expect(billing.start).not.toHaveBeenCalled();
+    vi.mocked(billing.overview).mockResolvedValue(
+      parseOverview({
+        ...fixtures.canceled,
+        new_contract_required: true,
+        actions: ["SUBSCRIBE"],
+      }),
+    );
+    fireEvent.focus(window);
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "купить" })).toBeEnabled(),
+    );
+    expect(
+      screen.queryByRole("button", { name: "отменить подписку" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "изменить подписку" }),
+    ).not.toBeInTheDocument();
+  });
   it.each(["LIVE", "SANDBOX", "DISABLED"])(
     "opens the website for %s without a native charge or method selector",
     async (mode) => {
@@ -453,8 +501,9 @@ describe("website-owned payment flow", () => {
       await screen.findByRole("button", { name: "продлить подписку" }),
     );
     await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
-    fireEvent.click(screen.getByRole("button", { name: "изменить подписку" }));
-    await waitFor(() => expect(open).toHaveBeenCalledTimes(2));
+    expect(
+      screen.queryByRole("button", { name: "изменить подписку" }),
+    ).not.toBeInTheDocument();
     expect(open).toHaveBeenLastCalledWith(portalUrl);
     expect(billing.start).not.toHaveBeenCalled();
     expect(

@@ -250,7 +250,7 @@ import PrettyLisaCore
             UserDefaults.standard.set(country, forKey: "billingInitialCountry")
         } catch { /* Unknown country does not prevent the Russian-language route. */ }
     }
-    func openBillingPortal(_ open: @escaping (URL) -> Void) {
+    func openBillingPortal(cancel: Bool = false, _ open: @escaping (URL) -> Void) {
         guard !deviceLimited else { return }
         guard !fixtures else { error = "FIXTURE_NO_PAYMENT"; return }
         perform {
@@ -259,7 +259,9 @@ import PrettyLisaCore
             let language = chosen == "system" ? (Locale.preferredLanguages.first ?? "en") : chosen
             let context = CheckoutContext(language: language, initialCountry: UserDefaults.standard.string(forKey: "billingInitialCountry"))
             let portal = try WireJSON.decode(BillingPortal.self, from: await self.session.request("billing/portal", method: "POST", body: WireJSON.encode(context)))
-            open(try portal.validatedURL(websiteOrigin: self.websiteOrigin))
+            let validated = try portal.validatedURL(websiteOrigin: self.websiteOrigin)
+            guard let destination = URL(string: validated.absoluteString + (cancel ? "&action=cancel" : "")) else { throw ClientError("INVALID_RESPONSE") }
+            open(destination)
         }
     }
     func saveMethods(_ selected: [String]) {

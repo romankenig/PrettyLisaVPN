@@ -9,9 +9,10 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from prettylisavpn.auth.session_service import AuthenticatedSessionHandler
 from prettylisavpn.billing.model import BillingOperationRecord
-from prettylisavpn.billing.operations_domain import BillingCommand, BillingOperation
+from prettylisavpn.billing.operations_domain import BillingCommand, BillingOperation, ProviderResult
 from prettylisavpn.billing.platega_model import BillingRenewalNoticeRecord
 from prettylisavpn.billing.provider import BillingProvider, validate_provider
+from prettylisavpn.billing.renewal_lock import lock_renewal_delivery
 from prettylisavpn.billing.service import BillingUnavailableError, read_context
 from prettylisavpn.billing.worker import BillingWorker
 from prettylisavpn.connections import Postgres
@@ -63,6 +64,10 @@ class BillingOperationsService:
         """Internal entry point after native or billing-only web authentication."""
         try:
             async with self.postgres.session() as session, session.begin():
+                if command.action == "CANCEL":
+                    # Acquire before the catalogue/subscription locks: a slow SMTP send
+                    # must not hold up unrelated accounts' billing admission.
+                    await lock_renewal_delivery(session, user_id)
                 # Same lock order as catalogue publication/legacy price confirmation.
                 await session.execute(text("SELECT pg_advisory_xact_lock(903115991)"))
                 subscription = await session.scalar(
@@ -193,6 +198,7 @@ class BillingOperationsService:
                     }
                     operation_id = uuid4()
                     provider_name = self.provider.name
+                    local_cancel = command.action == "CANCEL" and context.one_time_contract
                     if provider_name == "platega" and purchase and not quote["recurring_supported"]:
                         provider_name = "platega_one_time"
                         quote["checkout_origin"] = getattr(self.provider, "checkout_origin", None)
@@ -201,21 +207,34 @@ class BillingOperationsService:
                             "https://test.prettylisavpn.com",
                         ):
                             raise BillingUnavailableError
-                    session.add(
-                        BillingOperationRecord(
-                            id=operation_id,
-                            user_id=user_id,
-                            request_id=command.request_id,
-                            fingerprint=command.fingerprint(),
-                            command=command.model_dump(mode="json"),
-                            quote=quote,
-                            provider_name=provider_name,
-                            status="PENDING",
-                            next_attempt_at=now,
-                            created_at=now,
-                            attempts=0,
-                        )
+                    row = BillingOperationRecord(
+                        id=operation_id,
+                        user_id=user_id,
+                        request_id=command.request_id,
+                        fingerprint=command.fingerprint(),
+                        command=command.model_dump(mode="json"),
+                        quote=quote,
+                        provider_name="platega_one_time" if local_cancel else provider_name,
+                        status="PENDING",
+                        next_attempt_at=now,
+                        created_at=now,
+                        attempts=0,
                     )
+                    session.add(row)
+                    if local_cancel:
+                        # No external authority exists for a one-time purchase. Persist
+                        # cancellation and its idempotent receipt atomically, never as
+                        # a PENDING row that an older provider worker might process.
+                        await self.worker._apply(
+                            session,
+                            subscription,
+                            row,
+                            command,
+                            ProviderResult(
+                                operation_id=row.id, status="SUCCEEDED", renewal_canceled=True
+                            ),
+                        )
+                        row.status, row.completed_at = "SUCCEEDED", now
                     if notice is not None:
                         await session.flush()
                         notice.operation_id = operation_id

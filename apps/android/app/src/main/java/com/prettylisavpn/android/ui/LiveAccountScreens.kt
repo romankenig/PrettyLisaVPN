@@ -184,6 +184,7 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
     val locale = java.util.Locale.forLanguageTag(language.code)
     val billing = state.data.billing
     val currentPlan = billing?.plan ?: state.data.plan.uppercase(java.util.Locale.ROOT)
+    val hasPaidAccess = currentPlan in setOf("PREMIUM", "PLATINUM") && billing?.paidUntil != null
     val demo = currentPlan == "DEMO"
     val contract = subscriptionContractPrice(billing?.currentPrice)?.takeIf { billing?.plan == "PREMIUM" && !billing.newContractRequired }
     LaunchedEffect(billing?.revision, currency) {
@@ -194,8 +195,8 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
     var now by remember { mutableStateOf(java.time.Instant.now()) }
     LaunchedEffect(Unit) { while (true) { now = java.time.Instant.now(); kotlinx.coroutines.delay(60_000) } }
     val presentation = LocalPresentation.current
-    fun openPortal() {
-        model.openBillingPortal(language.code, presentation.initialBillingCountry) { url ->
+    fun openPortal(cancel: Boolean = false) {
+        model.openBillingPortal(language.code, presentation.initialBillingCountry, cancel) { url ->
             context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
         }
     }
@@ -208,13 +209,30 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
             val offer = billing?.offers?.firstOrNull()
             val showOffer = currentPlan != "PREMIUM" || billing?.newContractRequired == true
             val prices = if (showOffer) offer?.prices ?: referenceOffers().first().prices else contract?.let { mapOf(it) }.orEmpty()
-            SubscriptionPriceCard(planLabel("PREMIUM"), prices, contract?.first ?: currency, locale,
+            if (hasPaidAccess && billing != null && billing.paidUntil != null) BrandCard(Modifier.testTag("billing-access")) {
+                Text(planLabel(billing.plan), style = MaterialTheme.typography.titleLarge)
+                if (billing.plan == "PLATINUM") Text(tr(R.string.subscription_platinum), style = MaterialTheme.typography.bodyMedium, color = Brand.Scorpion)
+                val paid = billing.paidUntil
+                SubscriptionDetail(tr(R.string.subscription_active_until), readableDate(paid, locale, java.time.ZoneId.systemDefault()) ?: paid, "live-paid-until")
+                if (billing.status in setOf("ACTIVE", "CANCELED")) remainingPaidDays(paid, now)?.let {
+                    Text(tr(R.string.billing_days_left, it), Modifier.testTag("billing-days-left"), color = Brand.Christalle, style = MaterialTheme.typography.labelLarge)
+                }
+                val price = if (showOffer) prices[currency]?.let { currency to it } else contract
+                price?.let { (code, amount) ->
+                    SubscriptionDetail(tr(R.string.subscription_per_month), subscriptionMoney(amount.amount, code, locale), "billing-summary-price")
+                }
+                BrandActionButton(tr(if (showOffer) R.string.plan_buy else R.string.ui_renew), { openPortal() },
+                    Modifier.testTag("plan-buy"), enabled = !state.busy && !state.data.paymentPending && !model.fixture)
+                if (billing.permits("CANCEL")) SubscriptionManageButton(tr(R.string.subscription_cancel), { openPortal(true) },
+                    "billing-cancel", !state.busy && !state.data.paymentPending && !model.fixture, danger = true)
+            }
+            if (!hasPaidAccess) SubscriptionPriceCard(planLabel("PREMIUM"), prices, contract?.first ?: currency, locale,
                 if (showOffer) { value -> currency = value } else null, !state.busy && !state.data.paymentPending,
                 Modifier.testTag(if (billing == null && showOffer) "billing-reference-prices" else if (showOffer) "billing-offer" else "billing-contract-price"),
                 note = if (!showOffer) (if (contract != null) tr(R.string.billing_fixed_price) else tr(R.string.subscription_price_unconfirmed))
                     else if (billing == null) tr(R.string.billing_reference_prices) else if (currentPlan == "PREMIUM") tr(R.string.billing_resubscribe) else null,
                 featured = true, current = currentPlan == "PREMIUM") {
-                    BrandActionButton(tr(if (showOffer) R.string.plan_buy else R.string.ui_renew), ::openPortal,
+                    BrandActionButton(tr(if (showOffer) R.string.plan_buy else R.string.ui_renew), { openPortal() },
                         Modifier.testTag("plan-buy"), enabled = !state.busy && !model.fixture)
                 }
             if (currentPlan != "PREMIUM") {
@@ -222,16 +240,7 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
                 PlanTierCard("DEMO", demo)
             }
             if (billing != null) {
-                if (billing.paidUntil != null) BrandCard(Modifier.testTag("billing-access")) {
-                    Text(planLabel(billing.plan), style = MaterialTheme.typography.titleLarge)
-                    if (billing.plan == "PLATINUM") Text(tr(R.string.subscription_platinum), style = MaterialTheme.typography.bodyMedium, color = Brand.Scorpion)
-                    val paid = billing.paidUntil
-                    SubscriptionDetail(tr(R.string.subscription_active_until), readableDate(paid, locale, java.time.ZoneId.systemDefault()) ?: paid, "live-paid-until")
-                    if (billing.status in setOf("ACTIVE", "CANCELED")) remainingPaidDays(paid, now)?.let {
-                        Text(tr(R.string.billing_days_left, it), Modifier.testTag("billing-days-left"), color = Brand.Christalle, style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-                if (billing.plan == "PREMIUM" || billing.method != null || billing.autoRenew) BrandCard(Modifier.testTag("billing-payment-details")) {
+                if (billing.method != null || billing.autoRenew) BrandCard(Modifier.testTag("billing-payment-details")) {
                     Text(tr(R.string.subscription_payment_details), style = MaterialTheme.typography.titleLarge)
                     SubscriptionDetail(tr(R.string.subscription_auto_renew), tr(if (billing.autoRenew) R.string.ui_on else R.string.ui_off))
                     SubscriptionDetail(tr(R.string.subscription_payment_method), if (billing.methodKind == "SBP") tr(R.string.billing_sbp_account) else billing.method ?: tr(R.string.ui_none))
@@ -244,11 +253,8 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
                 Spacer(Modifier.testTag("provider-mode"))
                 if (state.data.paymentPending) BrandCard {
                     Text(tr(R.string.ui_an_operation_needs_confirmation_refresh_its_status_before_startin))
-                    BrandActionButton(tr(R.string.ui_check_operation), ::openPortal,
+                    BrandActionButton(tr(R.string.ui_check_operation), { openPortal() },
                         Modifier.testTag("live-check-payment"), enabled = !state.busy && !model.fixture)
-                }
-                if (billing.plan == "PREMIUM" || billing.method != null || billing.autoRenew) BrandCard(Modifier.testTag("billing-management")) {
-                    SubscriptionManageButton(tr(R.string.subscription_change), ::openPortal, "billing-portal", !state.busy && !model.fixture)
                 }
             }
         }

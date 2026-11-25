@@ -153,6 +153,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
     code?: string;
     country?: string;
     language?: string;
+    action?: string;
     id?: string;
     subject?: string;
     description?: string;
@@ -209,12 +210,13 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
                 await chrome.storage.local.get("billingInitialCountry")
               ).billingInitialCountry;
               await chrome.tabs.create({
-                url: await controller.billingPortal(
-                  languageCode(data.language),
-                  typeof initial === "string" && /^[A-Z]{2}$/.test(initial)
-                    ? initial
-                    : null,
-                ),
+                url:
+                  (await controller.billingPortal(
+                    languageCode(data.language),
+                    typeof initial === "string" && /^[A-Z]{2}$/.test(initial)
+                      ? initial
+                      : null,
+                  )) + (data.action === "cancel" ? "&action=cancel" : ""),
               });
               return { opened: true };
             }

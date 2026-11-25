@@ -17,6 +17,7 @@ export function portalURL(value: unknown): string {
   return raw;
 }
 export interface Billing {
+  canCancel: boolean;
   plan: string;
   status: string;
   paid_until: string | null;
@@ -129,6 +130,12 @@ export function parseBilling(value: unknown): Billing {
   )
     throw new Error("INVALID_BILLING_RESPONSE");
   return {
+    canCancel:
+      v.provider_mode === "LIVE" &&
+      v.payment_operations_available === true &&
+      Array.isArray(v.actions) &&
+      v.actions.includes("CANCEL") &&
+      !v.pending_operation_id,
     plan: String(v.plan),
     status: String(v.status),
     paid_until: paid,

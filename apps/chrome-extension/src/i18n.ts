@@ -8,6 +8,32 @@ export const languages = [
 ] as const;
 export type Language = (typeof languages)[number]["code"];
 export const labels = {
+  cancelSubscription: [
+    "отменить подписку",
+    "cancel subscription",
+    "Abonnement kündigen",
+    "résilier l’abonnement",
+    "cancelar suscripción",
+    "取消订阅",
+  ],
+  buySubscription: ["купить", "buy", "kaufen", "acheter", "comprar", "购买"],
+  renewSubscription: [
+    "продлить",
+    "renew",
+    "verlängern",
+    "renouveler",
+    "renovar",
+    "续订",
+  ],
+  subscriptionDaysLeft: [
+    "осталось дней",
+    "days remaining",
+    "verbleibende Tage",
+    "jours restants",
+    "días restantes",
+    "剩余天数",
+  ],
+
   trafficTitle: [
     "Что защищаем",
     "What to protect",
