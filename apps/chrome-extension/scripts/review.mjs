@@ -690,7 +690,9 @@ try {
   assert.equal(await portal.title(), "Fixture billing portal");
   await portal.close();
   billingState = "ACTIVE";
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.evaluate(() =>
+    globalThis.dispatchEvent(new globalThis.Event("focus")),
+  );
   await page.getByRole("button", { name: "продлить", exact: true }).waitFor();
   assert.equal(
     await page
@@ -723,7 +725,9 @@ try {
   );
   await cancelPortal.close();
   billingState = "CANCELED";
-  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.evaluate(() =>
+    globalThis.dispatchEvent(new globalThis.Event("focus")),
+  );
   await page.getByRole("button", { name: "купить", exact: true }).waitFor();
   assert.equal(
     await page
