@@ -255,8 +255,9 @@ func (h *Handler) Process(ctx context.Context, link *transport.Link, dialer inte
 		}
 		defer conn.Close()
 		c := &UDPConnClient{
-			PacketConn: conn.(*net.PacketConnWrapper).PacketConn,
-			Dest:       conn.RemoteAddr().(*net.UDPAddr),
+			PacketConn:   conn.(*net.PacketConnWrapper).PacketConn,
+			Dest:         conn.RemoteAddr().(*net.UDPAddr),
+			OriginalDest: ob.OriginalTarget,
 		}
 		reader = c
 		writer = c
@@ -360,7 +361,8 @@ func MakeResolveLocal(d dns.Client, streamSettings *internet.MemoryStreamConfig)
 
 type UDPConnClient struct {
 	net.PacketConn
-	Dest *net.UDPAddr
+	Dest         *net.UDPAddr
+	OriginalDest net.Destination
 }
 
 func (c *UDPConnClient) ReadMultiBuffer() (buf.MultiBuffer, error) {
@@ -377,6 +379,12 @@ func (c *UDPConnClient) ReadMultiBuffer() (buf.MultiBuffer, error) {
 		Address: net.IPAddress(addr.(*net.UDPAddr).IP),
 		Port:    net.Port(addr.(*net.UDPAddr).Port),
 		Network: net.Network_UDP,
+	}
+	// Restore only this flow's resolved peer, preserving unrelated UDP sources.
+	if c.OriginalDest.IsValid() && c.OriginalDest.Address.Family().IsIP() &&
+		addr.(*net.UDPAddr).IP.Equal(c.Dest.IP) && addr.(*net.UDPAddr).Port == c.Dest.Port {
+		original := c.OriginalDest
+		b.UDP = &original
 	}
 
 	return buf.MultiBuffer{b}, nil

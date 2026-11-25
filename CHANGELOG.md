@@ -12,9 +12,21 @@
   карточке. Для платного доступа убраны рекламная карточка Premium и «изменить подписку».
 - Красная кнопка отмены ведёт к подтверждению в общем кабинете. Отмена сохраняет
   оплаченный срок, прекращает напоминания, включая очередь, и показывает «купить».
-- Android 0.33.0 (71), Windows 0.34.0, Chrome 0.8.0, iOS 0.9.0, macOS 0.8.0.
+- Android 0.33.0 (72), Windows 0.34.0, Chrome 0.8.0, iOS 0.9.0, macOS 0.8.0.
   Тестовый контур; схема 0054 без изменений.
   [Совместимость и проверки](docs/subscription-controls.md).
+
+### Android selective routing repair — Android 0.32.1 / managed engine 0.9.1
+
+- Preserve the application's real IP when a sniffed TLS name is used only to
+  select the automatic route; keep physical DNS for actual domain destinations.
+- Restore the original UDP source endpoint after WireGuard/FakeDNS resolution,
+  including the Amnezia adapter, so connected UDP/QUIC sockets can accept replies.
+- Owner-approved PATCH versions: Android 0.32.0/code70 → 0.32.1/code71;
+  managed engine 0.9.0 → 0.9.1. Backend/API/schema and other client versions unchanged.
+- Test contour; existing service lists and accounts are preserved. Ozon's HTTP
+  block is documented separately from transport failures. No deployment or phone
+  retest is claimed. [Diagnosis and acceptance plan](docs/android-routing-diagnostics.md).
 
 ### Premium после подтверждённой покупки — backend 0.55.2
 

@@ -9,6 +9,8 @@ userspace network stack, register a distinct typed factory, apply deterministic
 node-specific public obfuscation parameters, and preserve all packet header
 bytes instead of rewriting standard WireGuard reserved bytes. This adapter
 does not load a kernel module or invoke GPL command-line tools.
+UDP replies from the resolved peer restore the application's original endpoint,
+including FakeDNS addresses; unrelated UDP sources retain their actual address.
 
 `bridge.go` and `config.proto` are PrettyLisaVPN MIT code. `config.pb.go` is
 generated using protoc 33.0 and protoc-gen-go 1.36.12. Corresponding modified
