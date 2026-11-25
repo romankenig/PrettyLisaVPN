@@ -351,7 +351,7 @@
     <string name="device_pending">wartet auf einen freien Platz</string>
     <string name="automatic_route">automatische Routenwahl</string>
     <string name="automatic_route_description">bei Verbindungsfehlern VPN oder direktes Internet versuchen. direkt sieht die Website Ihre normale IP. eine Änderung trennt das VPN.</string>
-    <string name="subscription_cancel">Abonnement kündigen</string>
+    <string name="subscription_cancel">abonnement kündigen</string>
     <string name="faq_connect_q">wie fange ich an?</string>
     <string name="faq_connect_a">lade die App herunter, melde dich mit dem Code aus der E-Mail an und wähle ein Land.\n\nim kostenlosen Tarif erhält dein Konto täglich eine gemeinsame Stunde VPN.</string>
     <string name="faq_free_q">was bietet Free?</string>

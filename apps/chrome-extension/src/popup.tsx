@@ -626,9 +626,11 @@ function App() {
                   {(!billing?.current_price || billing.new_contract_required) &&
                     billing?.offers.map((offer) => (
                       <div key={offer.id}>
-                        <h2>
-                          <PlanName plan="PREMIUM" />
-                        </h2>
+                        {!["PREMIUM", "PLATINUM"].includes(billing.plan) && (
+                          <h2>
+                            <PlanName plan="PREMIUM" />
+                          </h2>
+                        )}
                         <p>
                           {priceLabel(offer.prices.RUB, language)} ·{" "}
                           {priceLabel(offer.prices.USD, language)} /{" "}
@@ -655,7 +657,7 @@ function App() {
                   </button>
                   {billing?.canCancel && (
                     <button
-                      className="danger"
+                      className="danger subscription-cancel"
                       disabled={busy}
                       onClick={() =>
                         void action(async () => {
@@ -670,6 +672,7 @@ function App() {
                     </button>
                   )}
                   <a
+                    className="subscription-link"
                     href="https://prettylisavpn.com/#pricing"
                     target="_blank"
                     rel="noreferrer"

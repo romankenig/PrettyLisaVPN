@@ -731,6 +731,12 @@ try {
   await page.getByRole("button", { name: "купить", exact: true }).waitFor();
   assert.equal(
     await page
+      .getByRole("heading", { name: "PREMIUM ⭐", exact: true })
+      .count(),
+    1,
+  );
+  assert.equal(
+    await page
       .getByRole("button", { name: "отменить подписку", exact: true })
       .count(),
     0,

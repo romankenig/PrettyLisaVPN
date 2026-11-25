@@ -188,7 +188,7 @@
 "subscription_active_until" = "zugang bis";
 "subscription_auto_renew" = "automatische Verlängerung";
 "subscription_buy" = "kaufen";
-"subscription_cancel" = "Abonnement kündigen";
+"subscription_cancel" = "abonnement kündigen";
 "subscription_change" = "abonnement ändern";
 "subscription_days_left_label" = "verbleibende Tage";
 "subscription_delete" = "abonnement löschen";
