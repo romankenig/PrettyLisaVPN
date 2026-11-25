@@ -10,6 +10,7 @@ import com.prettylisavpn.android.vpn.ManagedRuntime
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.IOException
 import java.net.Inet4Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
@@ -49,6 +50,22 @@ class ManagedAddressFamilyTest {
                     SystemClock.sleep(100)
                 }
                 assertEquals("Ordinary app sockets must use the VPN", vpn, connectivity.activeNetwork)
+                // ConnectivityManager can expose the VPN before its UID routes
+                // reach the kernel, particularly on API 26. An IPv4 SYN to an
+                // unallocated FakeDNS address can be acknowledged only by our
+                // TUN stack; the unknown-address route then closes it locally.
+                // This is a readiness probe, not remote VPN acceptance.
+                val routeDeadline = SystemClock.elapsedRealtime() + 10_000
+                var ipv4Ready = false
+                while (!ipv4Ready && SystemClock.elapsedRealtime() < routeDeadline) {
+                    try {
+                        Socket().use { socket ->
+                            socket.connect(InetSocketAddress("198.18.255.254", 443), 500)
+                        }
+                        ipv4Ready = true
+                    } catch (_: IOException) { SystemClock.sleep(100) }
+                }
+                assertTrue("IPv4 TUN route must be installed before probing IPv6", ipv4Ready)
                 // A literal AAAA result also covers Private DNS/browser DoH,
                 // which bypass the engine's FakeDNS answer filter.
                 // Do not explicitly bind to a VPN Network: Android restricts
