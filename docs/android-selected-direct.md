@@ -87,3 +87,27 @@ Publication uses the verified develop client publisher only after integration;
 PR builds are not stable dashboard downloads. PR #135 is the dependency for the
 0.33.0 baseline. No production/main merge, tag or backend deployment belongs to
 this repair.
+
+## Verified integration record
+
+Product changes: `6b956856972c732803ca15d4361fc8a017034b42`; final PR #136
+HEAD: `d08fbc92d25a3abdaacf178ae23ae59dc9b18d79`. Its actual Android PR build used
+temporary merge SHA `f431b4204c8aa166179b811964767db79d7e4d24`, run
+`45639467007`, attempt `1`, version `0.33.1`, code `73`. The PR tree and actual
+build tree were compared and are identical.
+
+All six latest-HEAD runs succeeded: Android PR `45639467007` and push
+`45639452086` (API 26/35/36 each), managed engines `45639466863`, Windows client
+`45639466534`, Windows UI review `45639466466`, and Apple `45639466594` attempt
+`2`. Apple's first attempt could not acquire a hosted ARM runner; the successful
+retry completed both native UI suites and exact Simulator-package acceptance.
+The paginated Actions audit also checked all 23 jobs/check-runs and six check
+suites. Only non-release publication and dispatch-only live Android jobs skipped.
+
+GitHub wrote develop merge `6bda45617f3a64e6628304d61feef5bd61018f14` after an
+interrupted API response. Its parents and tree confirm the integration, but the
+PR state and push workflows did not update. A documentation-only follow-up push
+records this evidence and restarts the ordinary develop publisher workflow;
+component versions stay unchanged. This is not permission to publish a PR or
+manual build. The PR records the final successful develop HEAD, run/attempt and
+download digests after publication. Physical-device acceptance remains pending.

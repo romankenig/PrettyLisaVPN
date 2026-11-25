@@ -20,7 +20,8 @@ Version 0.9.2 rejects unsupported IPv6 TCP at the TUN SYN instead of accepting a
 connection that the IPv6 routing block will immediately close. The shared packet
 stack keeps IPv6 support for other handlers. Android also blocks the unsupported
 family at VpnService configuration time. See the
-[selected-mode DNS diagnosis](../../docs/android-selected-direct.md).
+[selected-mode DNS diagnosis](../../docs/android-selected-direct.md), including
+the verified PR source/build identities and physical-device acceptance limits.
 Version 0.9.1 preserves real IP destinations when TLS names are used only for
 routing and restores the original UDP reply endpoint after WireGuard/FakeDNS
 resolution. The matching Amnezia adapter retains the same behavior. See the
@@ -55,8 +56,9 @@ article families need separate adapters.
 OpenVPN/OpenConnect GPL libraries are not part of this component.
 
 All application packets, including DNS to 1.1.1.1, use the selected encrypted
-outbound. Uplinks are IP addresses; SNI does not require direct DNS. Both IP
-families enter TUN; IPv6 is rejected until the nodes provision it. No sniffing,
+outbound. Uplinks are IP addresses; SNI does not require direct DNS. Android
+blocks unsupported IPv6 before TUN; clients with IPv6 capture routes reject its
+TCP handshake inside TUN until the nodes provision that family. No sniffing,
 access/DNS/error logging, direct fallback or insecure TLS setting is exposed.
 Windows uses Xray's TUN routing and DNS/WFP protections. The parent must provide
 the vetted Wintun distribution and required privileges before enabling it.
@@ -75,7 +77,8 @@ corresponding MPL source with a binary release, including any modified files.
 The current workflow builds and tests; it does not publish a release.
 `prepare_core.py` verifies the pinned upstream checksum and makes a private
 generated copy, fixing two unsynchronized Hysteria 2 shutdown flags with atomics,
-bounded gRPC shutdown, Android physical DNS and WireGuard UDP reply addresses.
+bounded gRPC shutdown, Android physical DNS, WireGuard UDP reply addresses and
+unsupported TUN TCP family admission.
 It leaves the shared module cache untouched. Builds fail if this copy is absent;
 race tests remain required. Exact modified MPL sources and the reproducible patch
 are included in every corresponding-source archive.
