@@ -1,12 +1,15 @@
 """Transport shapes and provider policies; no simulated monetary result is a real charge."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
 from billing_fake import TestBillingProvider
 from pydantic import ValidationError
+from sqlalchemy.ext.asyncio import AsyncSession
 
+from prettylisavpn.billing.model import BillingAccountRecord, BillingOperationRecord
 from prettylisavpn.billing.operations_domain import (
     BillingCommand,
     ProviderMandate,
@@ -17,6 +20,8 @@ from prettylisavpn.billing.operations_domain import (
 )
 from prettylisavpn.billing.provider import validate_provider
 from prettylisavpn.billing.worker import BillingWorker
+from prettylisavpn.subscriptions.domain import SubscriptionPlan, SubscriptionStatus
+from prettylisavpn.subscriptions.model import SubscriptionRecord
 
 
 def command(**updates):
@@ -29,6 +34,45 @@ def command(**updates):
         "currency": "RUB",
     }
     return {**data, **updates}
+
+
+@pytest.mark.parametrize("action", ["RENEW", "CANCEL"])
+async def test_purchase_replaces_manual_platinum_but_cancellation_preserves_it(action):
+    user, operation = uuid4(), uuid4()
+    start, end = datetime.now(UTC) - timedelta(days=5), datetime(2126, 11, 16, tzinfo=UTC)
+    subscription = SubscriptionRecord(
+        user_id=user,
+        plan=SubscriptionPlan.PLATINUM,
+        status=SubscriptionStatus.ACTIVE,
+        current_period_start=start,
+        current_period_end=end,
+        auto_renew=False,
+    )
+    session = AsyncMock(spec=AsyncSession)
+    session.get.return_value = BillingAccountRecord(user_id=user, contract_id=uuid4())
+    purchase = action == "RENEW"
+    accepted = BillingCommand.model_validate(
+        command(
+            action=action,
+            payment_route="MIR" if purchase else None,
+            offer_id=str(uuid4()) if purchase else None,
+        )
+    )
+    row = BillingOperationRecord(id=operation, user_id=user, provider_name="test-ledger-v1")
+    result = ProviderResult(
+        operation_id=operation,
+        status="SUCCEEDED",
+        amount_minor=39900 if purchase else None,
+        currency="RUB" if purchase else None,
+        recurring_stopped=not purchase,
+        previous_mandate_revoked=not purchase,
+    )
+    await BillingWorker(None, None)._apply(session, subscription, row, accepted, result)
+    assert subscription.plan is (
+        SubscriptionPlan.PREMIUM if purchase else SubscriptionPlan.PLATINUM
+    )
+    assert subscription.current_period_start == start
+    assert subscription.current_period_end == (next_month(end) if purchase else end)
 
 
 @pytest.mark.parametrize(

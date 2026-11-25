@@ -398,8 +398,7 @@ class PlategaBillingProvider:
             )
             if subscription.plan is SubscriptionPlan.FREE:
                 subscription.current_period_start = now
-            if subscription.plan is not SubscriptionPlan.PLATINUM:
-                subscription.plan = SubscriptionPlan.PREMIUM
+            subscription.plan = SubscriptionPlan.PREMIUM
             subscription.status = (
                 SubscriptionStatus.ACTIVE
                 if subscription.auto_renew
