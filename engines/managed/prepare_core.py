@@ -18,6 +18,10 @@ DNS_NAMESERVER = Path("app/dns/nameserver.go")
 DNS_ORIGINAL = "ed7a8438714e9e3a2f84e164aa5719e6ab948afe01a49ce71e8767b71ed2ee68"
 WIREGUARD_CLIENT = Path("proxy/wireguard/client.go")
 WIREGUARD_ORIGINAL = "6bfc69dce281f51d414087efda741f4f7079fa7129798852e14bc84f9bad63e0"
+TUN_FILES = {
+    "proxy/tun/stack.go": "f300cabfeef27383b2401530a6475fb527332e17a2b144bd1acddd3f7338c00a",
+    "proxy/tun/handler.go": "cd7e9ad749f5fd322228bdb2407906c188d93a5e1b5ccdfd197f8def9cbd2ab5",
+}
 GRPC_FILES = {
     "transport/internet/grpc/encoding/hunkconn.go": (
         "819e20f5d2ba14e3636adcf81f4fa78ccce702f298c3c785b803fce803aa3d3f"
@@ -112,14 +116,14 @@ def android_dns_patched(source: bytes) -> bytes:
     text = text.replace(
         'case strings.EqualFold(u.String(), "localhost"):',
         'case strings.EqualFold(u.String(), "android-direct"):\n'
-        '\t\t\treturn androidDirectNameServer{}, nil\n'
+        "\t\t\treturn androidDirectNameServer{}, nil\n"
         '\t\tcase strings.EqualFold(u.String(), "localhost"):',
     )
     return (
         "// SPDX-License-Identifier: MPL-2.0\n"
         "// PrettyLisaVPN modification: a scoped resolver backed by Android's physical network.\n"
         + text
-        + '''
+        + """
 var androidDirectLookup atomic.Pointer[func(string) []net.IP]
 var androidDirectQueries = make(chan struct{}, 16)
 
@@ -163,7 +167,7 @@ func (androidDirectNameServer) QueryIP(ctx context.Context, host string, option 
 	}
 	return nil, 0, dns.ErrEmptyResponse
 }
-'''
+"""
     ).encode()
 
 
@@ -191,6 +195,52 @@ def wireguard_udp_patched(source: bytes) -> bytes:
     ).encode()
 
 
+def tun_family_patched(path: str, source: bytes) -> bytes:
+    if hashlib.sha256(source).hexdigest() != TUN_FILES[path]:
+        raise ValueError("Pinned TUN source changed; review the patch")
+    text = source.decode("utf-8")
+    if path.endswith("/handler.go"):
+        text += """
+// AcceptTCP rejects unsupported IPv6 before the local TCP handshake. PrettyLisaVPN
+// routes already block IPv6; acknowledging it first breaks browser IPv4 fallback
+// when encrypted DNS bypasses the IPv4-only DNS answers.
+func (*Handler) AcceptTCP(destination net.Destination) bool {
+	return !destination.Address.Family().IsIPv6()
+}
+"""
+    else:
+        for old, new in (
+            (
+                "udp    *udpConnectionHandler",
+                "udp    *udpConnectionHandler\n\tacceptTCP func(net.Destination) bool",
+            ),
+            (
+                "s.handle = handler.HandleConnection",
+                (
+                    "s.handle = handler.HandleConnection\n"
+                    "\t\tif filter, ok := handler.(interface { "
+                    "AcceptTCP(net.Destination) bool }); ok {\n"
+                    "\t\t\ts.acceptTCP = filter.AcceptTCP\n\t\t}"
+                ),
+            ),
+            (
+                "if s.opening.Load() >= tcpOpening {",
+                (
+                    "if s.acceptTCP != nil && !s.acceptTCP(net.TCPDestination("
+                    "net.IPAddress(f.dst.Addr().AsSlice()), net.Port(f.dst.Port()))) {\n"
+                    "\t\ts.refuse(f, seg)\n\t\treturn\n\t}\n\n\tif s.opening.Load() >= tcpOpening {"
+                ),
+            ),
+        ):
+            if text.count(old) != 1:
+                raise ValueError("Unexpected TUN admission layout")
+            text = text.replace(old, new)
+    return (
+        "// SPDX-License-Identifier: MPL-2.0\n"
+        "// PrettyLisaVPN modification: reject unsupported TCP families before SYN-ACK.\n" + text
+    ).encode()
+
+
 def prepare(go: str) -> None:
     root = Path(__file__).resolve().parent
     info = json.loads(
@@ -205,6 +255,9 @@ def prepare(go: str) -> None:
     )
     changes[DNS_NAMESERVER] = android_dns_patched((origin / DNS_NAMESERVER).read_bytes())
     changes[WIREGUARD_CLIENT] = wireguard_udp_patched((origin / WIREGUARD_CLIENT).read_bytes())
+    changes.update(
+        {Path(path): tun_family_patched(path, (origin / path).read_bytes()) for path in TUN_FILES}
+    )
     target = root / "patched" / "xray-core"
     if target.resolve().parent != (root / "patched").resolve() or target.is_symlink():
         raise ValueError("Unexpected generated source location")
@@ -247,7 +300,9 @@ def prepare(go: str) -> None:
         ),
         encoding="utf-8",
     )
-    print("Pinned MPL core prepared with Hysteria, gRPC, Android DNS and WireGuard UDP fixes")
+    print(
+        "Pinned MPL core prepared: Hysteria, gRPC, Android DNS, WireGuard UDP and TUN family fixes"
+    )
 
 
 if __name__ == "__main__":

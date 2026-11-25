@@ -103,9 +103,13 @@ class EngineService : VpnService() {
         override fun openTun(usePhysicalDNS: Boolean): Int {
             check(tun == null && prepare(this@EngineService) == null)
             if (usePhysicalDNS) physicalDns = PhysicalDns(getSystemService(ConnectivityManager::class.java))
+            // The managed routes are IPv4-only. Without an IPv6 address, DNS or
+            // route Android blocks that family before connect(), allowing browser
+            // fallback even when Private DNS supplied AAAA answers. Do not call
+            // allowFamily(AF_INET6): that would permit physical-network bypass.
             return Builder().setSession("PrettyLisaVPN").setMtu(1280)
-                .addAddress("172.30.255.1", 30).addAddress("fd7a:115c:a1e0::1", 126)
-                .addDnsServer("1.1.1.1").addRoute("0.0.0.0", 0).addRoute("::", 0)
+                .addAddress("172.30.255.1", 30)
+                .addDnsServer("1.1.1.1").addRoute("0.0.0.0", 0)
                 .establish()?.also { tun = it }?.fd ?: error("TUN_UNAVAILABLE")
         }
     }
