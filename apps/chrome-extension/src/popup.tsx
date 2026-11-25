@@ -74,6 +74,16 @@ function App() {
     }, 1500);
     return () => clearInterval(timer);
   }, [refresh]);
+  useEffect(() => {
+    if (page !== "subscription" || !state?.signedIn) return;
+    const update = () => {
+      void send<Billing>("billing")
+        .then(setBilling)
+        .catch(() => undefined);
+    };
+    window.addEventListener("focus", update);
+    return () => window.removeEventListener("focus", update);
+  }, [page, state?.signedIn]);
   const action = async (task: () => Promise<unknown>) => {
     setError(null);
     setBusy(true);
@@ -549,16 +559,29 @@ function App() {
                         <PlanName plan={billing.plan} />
                       </h2>
                       <label>{t("paidUntil")}</label>
-                      <strong>{date(billing?.paid_until ?? null)}</strong>
-                      {billing?.current_price && (
-                        <>
-                          <label>{t("contractPrice")}</label>
-                          <strong>
-                            {priceLabel(billing.current_price, language)} /{" "}
-                            {t("monthly")}
-                          </strong>
-                        </>
+                      <strong>{date(billing.paid_until)}</strong>
+                      {billing.paid_until && (
+                        <p>
+                          {t("subscriptionDaysLeft")}:{" "}
+                          {Math.max(
+                            0,
+                            Math.ceil(
+                              (Date.parse(billing.paid_until) - Date.now()) /
+                                86400000,
+                            ),
+                          )}
+                        </p>
                       )}
+                      {billing?.current_price &&
+                        !billing.new_contract_required && (
+                          <>
+                            <label>{t("contractPrice")}</label>
+                            <strong>
+                              {priceLabel(billing.current_price, language)} /{" "}
+                              {t("monthly")}
+                            </strong>
+                          </>
+                        )}
                       {billing?.current_price &&
                         !billing.new_contract_required && (
                           <p>{t("fixedPrice")}</p>
@@ -567,12 +590,16 @@ function App() {
                         billing.new_contract_required && (
                           <p>{t("resubscribe")}</p>
                         )}
-                      <label>{t("method")}</label>
-                      <strong>
-                        {billing?.methodKind === "SBP"
-                          ? t("sbpAccount")
-                          : (billing?.method ?? t("noMethod"))}
-                      </strong>
+                      {billing.method && (
+                        <>
+                          <label>{t("method")}</label>
+                          <strong>
+                            {billing?.methodKind === "SBP"
+                              ? t("sbpAccount")
+                              : (billing?.method ?? t("noMethod"))}
+                          </strong>
+                        </>
+                      )}
                       {billing?.next_charge_at && billing.next_charge_price && (
                         <>
                           <label>{t("nextCharge")}</label>
@@ -596,19 +623,22 @@ function App() {
                       <p>{t("referencePrices")}</p>
                     </div>
                   )}
-                  {billing?.offers.map((offer) => (
-                    <div key={offer.id}>
-                      <h2>
-                        <PlanName plan="PREMIUM" />
-                      </h2>
-                      <p>
-                        {priceLabel(offer.prices.RUB, language)} ·{" "}
-                        {priceLabel(offer.prices.USD, language)} /{" "}
-                        {t("monthly")}
-                      </p>
-                    </div>
-                  ))}
-                  <p>{t("billingPortalHint")}</p>
+                  {(!billing?.current_price || billing.new_contract_required) &&
+                    billing?.offers.map((offer) => (
+                      <div key={offer.id}>
+                        {!["PREMIUM", "PLATINUM"].includes(billing.plan) && (
+                          <h2>
+                            <PlanName plan="PREMIUM" />
+                          </h2>
+                        )}
+                        <p>
+                          {priceLabel(offer.prices.RUB, language)} ·{" "}
+                          {priceLabel(offer.prices.USD, language)} /{" "}
+                          {t("monthly")}
+                        </p>
+                      </div>
+                    ))}
+
                   <button
                     className="primary"
                     disabled={busy}
@@ -618,9 +648,31 @@ function App() {
                       })
                     }
                   >
-                    {t("billingPortal")}
+                    {t(
+                      billing?.plan === "PREMIUM" &&
+                        !billing.new_contract_required
+                        ? "renewSubscription"
+                        : "buySubscription",
+                    )}
                   </button>
+                  {billing?.canCancel && (
+                    <button
+                      className="danger subscription-cancel"
+                      disabled={busy}
+                      onClick={() =>
+                        void action(async () => {
+                          await send("billingPortal", {
+                            language,
+                            action: "cancel",
+                          });
+                        })
+                      }
+                    >
+                      {t("cancelSubscription")}
+                    </button>
+                  )}
                   <a
+                    className="subscription-link"
                     href="https://prettylisavpn.com/#pricing"
                     target="_blank"
                     rel="noreferrer"

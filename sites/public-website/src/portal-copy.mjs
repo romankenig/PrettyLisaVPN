@@ -1,5 +1,11 @@
 export const portalCopy = {
   de: {
+    cancelSubscription: "Abonnement kündigen",
+    buy: "kaufen",
+    renew: "verlängern",
+    daysLeft: "verbleibende Tage",
+    stopReminders: "Verlängerungserinnerungen werden eingestellt. Der Zugang bleibt bis zum Ende des bezahlten Zeitraums bestehen.",
+
     preparing: "zahlung wird vorbereitet",
     preparingText: "die zahlungsseite wird automatisch geöffnet.",
     monthAccess: "zugang für einen monat",
@@ -68,7 +74,7 @@ export const portalCopy = {
       "die bestätigung dauert länger. wir prüfen dieselbe zahlung; keine neue abbuchung wurde erstellt.",
     success: "erledigt",
     successText:
-      "ihr abonnement wurde nach bestätigung des zahlungsanbieters aktualisiert.",
+      "ihr abonnement wurde aktualisiert.",
     failure: "zahlung nicht abgeschlossen",
     failureText:
       "der zahlungsanbieter hat diese zahlung nicht bestätigt. sie können es erneut versuchen.",
@@ -80,6 +86,12 @@ export const portalCopy = {
     traffic: "gesamter oder ausgewählter Datenverkehr",
   },
   fr: {
+    cancelSubscription: "résilier l’abonnement",
+    buy: "acheter",
+    renew: "renouveler",
+    daysLeft: "jours restants",
+    stopReminders: "Les rappels de renouvellement cesseront. L’accès reste actif jusqu’à la fin de la période payée.",
+
     preparing: "préparation du paiement",
     preparingText: "la page de paiement va s’ouvrir automatiquement.",
     monthAccess: "un mois d’accès",
@@ -146,7 +158,7 @@ export const portalCopy = {
       "la confirmation prend plus de temps. nous vérifions le même paiement ; aucun nouveau prélèvement n’a été créé.",
     success: "c’est fait",
     successText:
-      "votre abonnement a été mis à jour après confirmation du prestataire de paiement.",
+      "votre abonnement a été mis à jour.",
     failure: "paiement non terminé",
     failureText:
       "le prestataire n’a pas confirmé ce paiement. vous pouvez réessayer.",
@@ -158,6 +170,12 @@ export const portalCopy = {
     traffic: "tout le trafic ou une sélection",
   },
   es: {
+    cancelSubscription: "cancelar suscripción",
+    buy: "comprar",
+    renew: "renovar",
+    daysLeft: "días restantes",
+    stopReminders: "Dejarás de recibir recordatorios de renovación. El acceso se mantiene hasta el final del periodo pagado.",
+
     preparing: "preparando el pago",
     preparingText: "la página de pago se abrirá automáticamente.",
     monthAccess: "un mes de acceso",
@@ -225,7 +243,7 @@ export const portalCopy = {
       "la confirmación tarda más de lo previsto. comprobamos el mismo pago; no se ha creado un nuevo cobro.",
     success: "todo listo",
     successText:
-      "tu suscripción se ha actualizado tras la confirmación del proveedor de pagos.",
+      "tu suscripción se ha actualizado.",
     failure: "pago no completado",
     failureText:
       "el proveedor no ha confirmado este pago. puedes intentarlo de nuevo.",
@@ -237,6 +255,12 @@ export const portalCopy = {
     traffic: "todo el tráfico o solo el elegido",
   },
   "zh-CN": {
+    cancelSubscription: "取消订阅",
+    buy: "购买",
+    renew: "续订",
+    daysLeft: "剩余天数",
+    stopReminders: "将停止发送续订提醒。访问权限保留至已付款期限结束。",
+
     preparing: "正在准备付款",
     preparingText: "付款页面将自动打开。",
     monthAccess: "一个月的使用权限",
@@ -293,7 +317,7 @@ export const portalCopy = {
     check: "检查付款状态",
     pendingError: "确认需要更长时间。正在核查同一笔付款，未创建新的扣款。",
     success: "已完成",
-    successText: "支付服务确认后，您的订阅已更新。",
+    successText: "您的订阅已更新。",
     failure: "付款未完成",
     failureText: "支付服务未确认这笔付款，您可以重试。",
     manage: "管理订阅",
@@ -303,6 +327,12 @@ export const portalCopy = {
     traffic: "全部流量或所选流量",
   },
   en: {
+    cancelSubscription: "cancel subscription",
+    buy: "buy",
+    renew: "renew",
+    daysLeft: "days remaining",
+    stopReminders: "Renewal reminders will stop. Access remains until the paid period ends.",
+
     preparing: "preparing payment",
     preparingText: "the payment page will open automatically.",
     monthAccess: "one month of access",
@@ -368,7 +398,7 @@ export const portalCopy = {
       "confirmation is taking longer. we are checking the same payment; no new charge has been created.",
     success: "all set",
     successText:
-      "your subscription has been updated after confirmation from the payment provider.",
+      "your subscription has been updated.",
     failure: "payment was not completed",
     failureText:
       "the payment provider did not confirm this payment. you can try again.",
@@ -380,6 +410,12 @@ export const portalCopy = {
     traffic: "all or selected traffic",
   },
   ru: {
+    cancelSubscription: "отменить подписку",
+    buy: "купить",
+    renew: "продлить",
+    daysLeft: "осталось дней",
+    stopReminders: "Напоминания о продлении прекратятся. Доступ сохранится до конца оплаченного срока.",
+
     preparing: "готовим оплату",
     preparingText: "страница оплаты откроется автоматически.",
     monthAccess: "доступ на месяц",
@@ -446,7 +482,7 @@ export const portalCopy = {
     pendingError:
       "подтверждение задерживается. проверяем тот же платёж, новое списание не создаётся.",
     success: "всё получилось",
-    successText: "подписка обновлена после подтверждения платёжного сервиса.",
+    successText: "подписка обновлена.",
     failure: "оплата не завершена",
     failureText:
       "платёжный сервис не подтвердил эту оплату. можно попробовать ещё раз.",

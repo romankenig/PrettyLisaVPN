@@ -19,6 +19,7 @@ from prettylisavpn.billing.model import (
 from prettylisavpn.billing.operations import BillingConflictError, BillingOperationsService
 from prettylisavpn.billing.operations_domain import BillingCommand, BillingOperation
 from prettylisavpn.billing.platega_model import BillingRenewalNoticeRecord, PlategaPaymentRecord
+from prettylisavpn.billing.renewal_lock import lock_renewal_delivery
 from prettylisavpn.billing.service import BillingOverviewService
 from prettylisavpn.connections import Postgres
 from prettylisavpn.emailing.domain import EmailDeliveryError, EmailProvider, OutboundEmail
@@ -268,14 +269,28 @@ class BillingRenewals:
                     or subscription.auto_renew
                     or account is None
                     or account.contract_id != notice.contract_id
+                    or account.renewal_canceled_at is not None
+                    or account.mandate_reference is not None
                 ):
                     notice.next_attempt_at = notice.paid_until + timedelta(days=1)
                     continue
                 email = reminder_email(user.email, notice, contract.amount_minor)
             delivered = False
             try:
-                await asyncio.wait_for(self.email.send(email), timeout=60)
-                delivered = True
+                async with self.postgres.session() as session, session.begin():
+                    await lock_renewal_delivery(session, notice.user_id)
+                    account = await session.get(BillingAccountRecord, notice.user_id)
+                    subscription = await session.scalar(
+                        select(SubscriptionRecord).where(
+                            SubscriptionRecord.user_id == notice.user_id
+                        )
+                    )
+                    # A cancellation may have committed after this notice was claimed.
+                    # Hold only the account-specific delivery lock through SMTP; the
+                    # cancellation cannot be acknowledged while a send is still active.
+                    if renewal_notice_current(notice, subscription, account):
+                        await asyncio.wait_for(self.email.send(email), timeout=60)
+                        delivered = True
             except (EmailDeliveryError, TimeoutError, OSError):
                 pass
             async with self.postgres.session() as session, session.begin():
@@ -299,3 +314,22 @@ class BillingRenewals:
                 await asyncio.wait_for(stop.wait(), timeout=30)
             except TimeoutError:
                 pass
+
+
+def renewal_notice_current(
+    notice: BillingRenewalNoticeRecord,
+    subscription: SubscriptionRecord | None,
+    account: BillingAccountRecord | None,
+) -> bool:
+    return bool(
+        subscription
+        and account
+        and subscription.plan == SubscriptionPlan.PREMIUM
+        and subscription.status in (SubscriptionStatus.ACTIVE, SubscriptionStatus.CANCELED)
+        and subscription.current_period_end == notice.paid_until
+        and subscription.current_period_end > datetime.now(UTC)
+        and not subscription.auto_renew
+        and account.contract_id == notice.contract_id
+        and account.mandate_reference is None
+        and account.renewal_canceled_at is None
+    )

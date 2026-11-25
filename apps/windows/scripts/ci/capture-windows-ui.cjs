@@ -1002,16 +1002,33 @@ async function main() {
   await page.getByRole("button", { name: "USD", exact: true }).click();
   await openWebsitePayment();
   await screenshot("05ab-purchase-website-usd");
-  for (const scenario of ["active", "canceled"]) {
+  for (const scenario of ["active", "canceled", "one-time", "user-canceled"]) {
     await billingScenario(scenario);
     await page
       .getByRole("button", { name: "обновить подписку", exact: true })
       .click();
-    await page
-      .getByRole("button", { name: "продлить подписку", exact: true })
-      .waitFor();
-    await openWebsitePayment("продлить подписку");
-    await openWebsitePayment("изменить подписку");
+    const action =
+      scenario === "user-canceled" ? "купить" : "продлить подписку";
+    await page.getByRole("button", { name: action, exact: true }).waitFor();
+    await openWebsitePayment(action);
+    if (
+      await page
+        .getByRole("button", { name: "изменить подписку", exact: true })
+        .count()
+    )
+      throw new Error("Obsolete subscription management button remains");
+    if (["active", "one-time"].includes(scenario))
+      await openWebsitePayment("отменить подписку");
+    if (
+      scenario === "user-canceled" &&
+      (await page
+        .getByRole("button", { name: "отменить подписку", exact: true })
+        .count())
+    )
+      throw new Error("Canceled one-time contract still offers cancellation");
+    await page.locator(".subscription-scroll").evaluate((node) => {
+      node.scrollTop = 0;
+    });
     await screenshot(`05c-subscription-${scenario}-website`);
   }
   await billingScenario("error");
@@ -1057,7 +1074,7 @@ async function main() {
     () => delete document.documentElement.dataset.paymentReviewUrl,
   );
   await page
-    .getByRole("button", { name: "изменить подписку", exact: true })
+    .getByRole("button", { name: "отменить подписку", exact: true })
     .click();
   await page.waitForFunction(
     () => document.documentElement.dataset.paymentReviewUrl === "opened",
@@ -1076,7 +1093,45 @@ async function main() {
         .getByRole("button", { name: /^(купить|продлить подписку)$/ })
         .waitFor();
       const offer = overview.offers[0];
-      if (offer) {
+      const paid = ["ACTIVE", "CANCELED"].includes(overview.status);
+      if (paid) {
+        const summary = page.getByRole("region", { name: "тариф и стоимость" });
+        if (
+          (await summary.locator("time").getAttribute("datetime")) !==
+          overview.paid_until
+        )
+          throw new Error("Native paid deadline differs from recorded backend");
+        if (
+          await page.getByRole("button", { name: "RUB", exact: true }).count()
+        )
+          throw new Error(
+            "Paid overview still renders the separate offer card",
+          );
+        const code = overview.current_price?.currency ?? "USD";
+        const price = overview.new_contract_required
+          ? offer?.prices[code]
+          : overview.current_price;
+        const actual = await summary
+          .locator(".subscription-facts dd")
+          .first()
+          .innerText();
+        if (price) {
+          const formatted = new Intl.NumberFormat("ru-RU", {
+            style: "currency",
+            currency: code,
+            minimumFractionDigits: price.amount_minor % 100 === 0 ? 0 : 2,
+            maximumFractionDigits: 2,
+          }).format(price.amount_minor / 100);
+          if (
+            !actual.replace(/\s/g, "").startsWith(formatted.replace(/\s/g, ""))
+          )
+            throw new Error(
+              "Native contract price differs from recorded backend",
+            );
+        } else if (actual !== "сведения недоступны") {
+          throw new Error("Native overview invented an unknown contract price");
+        }
+      } else if (offer) {
         for (const [code, label] of [
           ["RUB", "цена в рублях"],
           ["USD", "цена в долларах"],

@@ -294,7 +294,6 @@
     <string name="subscription_auto_renew">renovación automática</string>
     <string name="subscription_payment_method">método de pago</string>
     <string name="subscription_next_charge">próximo cobro</string>
-    <string name="subscription_change">cambiar suscripción</string>
     <string name="vpn_checking">comprobando la conexión…</string>
     <string name="vpn_waiting_network">esperando la red…</string>
     <string name="vpn_reconnecting">restableciendo la conexión…</string>
@@ -351,6 +350,7 @@
     <string name="device_pending">esperando un espacio libre</string>
     <string name="automatic_route">selección automática de ruta</string>
     <string name="automatic_route_description">si falla la conexión, probar VPN o internet directo. la conexión directa revela tu IP habitual al sitio. el cambio desconecta la VPN.</string>
+    <string name="subscription_cancel">cancelar suscripción</string>
     <string name="faq_connect_q">¿cómo empiezo?</string>
     <string name="faq_connect_a">descarga la aplicación, inicia sesión con el código del correo y elige un país.\n\nel plan gratuito ofrece una hora de VPN al día compartida por toda la cuenta.</string>
     <string name="faq_free_q">¿qué incluye free?</string>

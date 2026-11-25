@@ -301,7 +301,6 @@
     <string name="subscription_auto_renew">auto-renewal</string>
     <string name="subscription_payment_method">payment method</string>
     <string name="subscription_next_charge">next charge</string>
-    <string name="subscription_change">change subscription</string>
     <string name="vpn_checking">checking connection…</string>
     <string name="vpn_waiting_network">waiting for network…</string>
     <string name="vpn_reconnecting">restoring connection…</string>
@@ -358,6 +357,7 @@
     <string name="device_pending">waiting for a free slot</string>
     <string name="automatic_route">automatic routing</string>
     <string name="automatic_route_description">if a connection fails, try VPN or direct internet. direct connections reveal your normal IP to the site. changing this disconnects VPN.</string>
+    <string name="subscription_cancel">cancel subscription</string>
     <string name="faq_connect_q">how do i start?</string>
     <string name="faq_connect_a">download the app, sign in with the code from your email and choose a country.\n\nthe free plan gives your account one shared hour of VPN each day.</string>
     <string name="faq_free_q">what does free include?</string>

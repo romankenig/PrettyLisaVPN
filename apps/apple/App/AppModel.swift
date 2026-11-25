@@ -133,7 +133,8 @@ import PrettyLisaCore
                 profile = try fixture(ProcessInfo.processInfo.arguments.contains("-device-limit-fixture") ? "profile-pending" : "profile", Profile.self)
                 countries = try fixture("countries", Countries.self)
                 devices = try fixture(deviceLimited ? "devices-pending" : "devices", [Device].self)
-                billing = try fixture("billing", BillingOverview.self)
+                let billingFixture = ProcessInfo.processInfo.arguments.contains("-subscription-canceled-fixture") ? "billing-canceled" : (ProcessInfo.processInfo.arguments.contains("-subscription-paid-fixture") ? "billing-paid" : "billing")
+                billing = try fixture(billingFixture, BillingOverview.self)
                 if ProcessInfo.processInfo.arguments.contains("-message-fixture") {
                     let inbox = try fixture("messages", Messages.self)
                     try inbox.validate()
@@ -250,7 +251,7 @@ import PrettyLisaCore
             UserDefaults.standard.set(country, forKey: "billingInitialCountry")
         } catch { /* Unknown country does not prevent the Russian-language route. */ }
     }
-    func openBillingPortal(_ open: @escaping (URL) -> Void) {
+    func openBillingPortal(cancel: Bool = false, _ open: @escaping (URL) -> Void) {
         guard !deviceLimited else { return }
         guard !fixtures else { error = "FIXTURE_NO_PAYMENT"; return }
         perform {
@@ -259,7 +260,9 @@ import PrettyLisaCore
             let language = chosen == "system" ? (Locale.preferredLanguages.first ?? "en") : chosen
             let context = CheckoutContext(language: language, initialCountry: UserDefaults.standard.string(forKey: "billingInitialCountry"))
             let portal = try WireJSON.decode(BillingPortal.self, from: await self.session.request("billing/portal", method: "POST", body: WireJSON.encode(context)))
-            open(try portal.validatedURL(websiteOrigin: self.websiteOrigin))
+            let validated = try portal.validatedURL(websiteOrigin: self.websiteOrigin)
+            guard let destination = URL(string: validated.absoluteString + (cancel ? "&action=cancel" : "")) else { throw ClientError("INVALID_RESPONSE") }
+            open(destination)
         }
     }
     func saveMethods(_ selected: [String]) {

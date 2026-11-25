@@ -223,10 +223,18 @@ function SubscriptionContent() {
     data?.new_contract_required ?? (!paid || data?.plan === "PLATINUM");
   const offers = data?.offers ?? [];
   const offer = offers.find((o) => o.plan === data?.plan) ?? offers[0];
+  const displayCurrency = data?.current_price?.currency ?? currency;
+  const displayPrice =
+    newContract && offer
+      ? {
+          amount_minor: offer.prices[displayCurrency].amount_minor,
+          currency: displayCurrency,
+        }
+      : data?.current_price;
   const pending = operation?.status === "PENDING";
   const disabled = busy || loading;
 
-  async function openPortal() {
+  async function openPortal(cancel = false) {
     if (!active || inFlight.current) return;
     if (!billing?.portal || !paymentBrowser) {
       setError("не удалось открыть кабинет оплаты");
@@ -243,7 +251,7 @@ function SubscriptionContent() {
         !controller.signal.aborted &&
         current.current?.sessionId === active.sessionId
       ) {
-        await paymentBrowser.open(url);
+        await paymentBrowser.open(url + (cancel ? "&action=cancel" : ""));
         portalOpened.current = true;
       }
     } catch (failure) {
@@ -297,47 +305,31 @@ function SubscriptionContent() {
           {data?.plan === "PLATINUM" && (
             <span>{t("тариф назначен вручную")}</span>
           )}
-          {paid && data?.paid_until && (
-            <span>
-              {t("доступ до")}{" "}
-              <time dateTime={data.paid_until}>
-                {dateLabel(data.paid_until)}
-              </time>{" "}
-              · {t(`осталось дней: ${remainingPaidDays(data.paid_until, now)}`)}
-            </span>
-          )}
         </div>
-        <PlanComparison
-          plan={data?.plan ?? active.plan}
-          offer={offer ?? referenceOffer}
-          currency={currency}
-          onCurrency={(value) => {
-            setCurrency(value);
-            saveCurrency(active.userId, value);
-          }}
-          busy={disabled}
-          buyLabel={
-            (data?.plan ?? active.plan) !== "PREMIUM" || newContract
-              ? "купить"
-              : "продлить подписку"
-          }
-          onBuy={() => void openPortal()}
-        />
         {data && paid && (
           <section
             className="billing-card subscription-details"
             aria-label={t("тариф и стоимость")}
           >
-            <h2>{t("ваша подписка")}</h2>
+            <h2 className="plan-name">{planLabel(data.plan)}</h2>
+            <p>
+              {t("доступ до")}{" "}
+              <time dateTime={data.paid_until!}>
+                {dateLabel(data.paid_until!)}
+              </time>
+            </p>
+            <p>
+              {t(`осталось дней: ${remainingPaidDays(data.paid_until!, now)}`)}
+            </p>
             <dl className="subscription-facts">
-              {(data.plan !== "PLATINUM" || data.current_price) && (
+              {(data.plan !== "PLATINUM" || displayPrice) && (
                 <div>
                   <dt>{t("стоимость подписки:")}</dt>
                   <dd>
-                    {data.current_price
+                    {displayPrice
                       ? formatPrice(
-                          data.current_price.amount_minor,
-                          data.current_price.currency,
+                          displayPrice.amount_minor,
+                          displayPrice.currency,
                         ) +
                         " " +
                         t("/ месяц")
@@ -345,30 +337,34 @@ function SubscriptionContent() {
                   </dd>
                 </div>
               )}
-              <div>
-                <dt>{t("автопродление")}</dt>
-                <dd>
-                  {t(
-                    data.auto_renew
-                      ? "автопродление включено"
-                      : "автопродление отключено",
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>{t("способ оплаты")}</dt>
-                <dd>
-                  {data.payment_method
-                    ? data.payment_method.kind === "SBP"
-                      ? t("СБП · привязанный банковский счёт")
-                      : paymentMethodLabel(data.payment_method)
-                    : t(
-                        data.status === "ACTIVE" && data.plan !== "PLATINUM"
-                          ? "сведения о способе оплаты недоступны"
-                          : "не привязан",
+              {(data.auto_renew || data.payment_method) && (
+                <>
+                  <div>
+                    <dt>{t("автопродление")}</dt>
+                    <dd>
+                      {t(
+                        data.auto_renew
+                          ? "автопродление включено"
+                          : "автопродление отключено",
                       )}
-                </dd>
-              </div>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>{t("способ оплаты")}</dt>
+                    <dd>
+                      {data.payment_method
+                        ? data.payment_method.kind === "SBP"
+                          ? t("СБП · привязанный банковский счёт")
+                          : paymentMethodLabel(data.payment_method)
+                        : t(
+                            data.status === "ACTIVE" && data.plan !== "PLATINUM"
+                              ? "сведения о способе оплаты недоступны"
+                              : "не привязан",
+                          )}
+                    </dd>
+                  </div>
+                </>
+              )}
               {data.next_charge_at && data.next_charge_price && (
                 <div>
                   <dt>{t("следующее списание")}</dt>
@@ -397,19 +393,49 @@ function SubscriptionContent() {
                 )}
               </p>
             )}
-          </section>
-        )}
-        {paid && (
-          <section className="billing-card subscription-management">
             <button
               type="button"
-              className="billing-secondary"
-              disabled={disabled}
+              className="billing-primary"
+              disabled={disabled || pending}
               onClick={() => void openPortal()}
             >
-              {t("изменить подписку")}
+              {t(
+                newContract || data.plan !== "PREMIUM"
+                  ? "купить"
+                  : "продлить подписку",
+              )}
             </button>
+            {data.provider_mode === "LIVE" &&
+              data.payment_operations_available &&
+              data.actions.includes("CANCEL") && (
+                <button
+                  type="button"
+                  className="billing-danger"
+                  disabled={disabled || pending}
+                  onClick={() => void openPortal(true)}
+                >
+                  {t("отменить подписку")}
+                </button>
+              )}
           </section>
+        )}
+        {!paid && !loading && (
+          <PlanComparison
+            plan={data?.plan ?? active.plan}
+            offer={offer ?? referenceOffer}
+            currency={currency}
+            onCurrency={(value) => {
+              setCurrency(value);
+              saveCurrency(active.userId, value);
+            }}
+            busy={disabled}
+            buyLabel={
+              (data?.plan ?? active.plan) !== "PREMIUM" || newContract
+                ? "купить"
+                : "продлить подписку"
+            }
+            onBuy={() => void openPortal()}
+          />
         )}
         {pending ? (
           <div className="billing-pending" role="status">

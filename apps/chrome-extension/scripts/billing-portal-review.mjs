@@ -514,12 +514,15 @@ try {
   );
   await page.screenshot({ path: `${output}/06-premium.png`, fullPage: true });
   await page
-    .getByRole("button", { name: "отвязать счёт и отключить продление" })
+    .getByRole("button", {
+      name: portalCopy.ru.cancelSubscription,
+      exact: true,
+    })
     .click();
   await page.screenshot({ path: `${output}/07-cancel.png`, fullPage: true });
   await page
     .getByRole("button", {
-      name: "отвязать и отключить продление",
+      name: portalCopy.ru.cancelSubscription,
       exact: true,
     })
     .click();

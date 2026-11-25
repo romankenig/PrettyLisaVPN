@@ -17,15 +17,7 @@ pub fn open_payment_url(url: String) -> Result<(), &'static str> {
         && parsed.query().is_none()
         && (parsed.fragment().is_some_and(valid_public_context)
             || parsed.fragment().is_none()
-            || parsed
-                .fragment()
-                .and_then(|value| value.strip_prefix("handoff="))
-                .is_some_and(|value| {
-                    value.len() == 43
-                        && value
-                            .bytes()
-                            .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
-                }));
+            || parsed.fragment().is_some_and(valid_handoff));
     if url.len() > 2048
         || parsed.scheme() != "https"
         || !parsed.username().is_empty()
@@ -58,6 +50,16 @@ pub(super) fn open_browser(url: &str) -> Result<(), &'static str> {
     Ok(())
 }
 
+fn valid_handoff(value: &str) -> bool {
+    let value = value.strip_suffix("&action=cancel").unwrap_or(value);
+    value.strip_prefix("handoff=").is_some_and(|token| {
+        token.len() == 43
+            && token
+                .bytes()
+                .all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'-')
+    })
+}
+
 fn valid_public_context(value: &str) -> bool {
     let mut parts = value.split('&');
     let language = parts.next().and_then(|part| part.strip_prefix("language="));
@@ -77,7 +79,21 @@ fn valid_public_context(value: &str) -> bool {
 
 #[cfg(test)]
 mod checkout_tests {
-    use super::valid_public_context;
+    use super::{valid_handoff, valid_public_context};
+    #[test]
+    fn handoff_allows_only_optional_cancel_intent() {
+        let handoff = format!("handoff={}", "a".repeat(43));
+        assert!(valid_handoff(&handoff));
+        assert!(valid_handoff(&format!("{handoff}&action=cancel")));
+        for suffix in [
+            "&action=buy",
+            "&action=cancel&next=x",
+            "&action=cancel&action=cancel",
+        ] {
+            assert!(!valid_handoff(&format!("{handoff}{suffix}")));
+        }
+        assert!(!valid_handoff("handoff=short&action=cancel"));
+    }
     #[test]
     fn public_context_never_accepts_redirects_or_tokens() {
         assert!(valid_public_context("language=en&initial_country=RU"));

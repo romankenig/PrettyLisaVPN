@@ -29,6 +29,7 @@ from prettylisavpn.billing.model import (
     SubscriptionPriceRecord,
 )
 from prettylisavpn.billing.operations_domain import Action, Currency
+from prettylisavpn.billing.platega_model import PlategaPaymentRecord
 from prettylisavpn.billing.provider import BillingProvider, route_capabilities, validate_provider
 from prettylisavpn.connections import Postgres
 from prettylisavpn.subscriptions.domain import SubscriptionPlan
@@ -52,6 +53,7 @@ class OverviewContext:
     catalog_revision: UUID | None
     account: BillingAccountRecord | None
     price: BillingContractRecord | SubscriptionPriceRecord | None
+    one_time_contract: bool = False
 
 
 async def read_context(
@@ -147,8 +149,32 @@ async def read_context(
         and account.provider_name != provider.name
     )
     actions: list[Action] = []
+    one_time_contract = bool(
+        account
+        and contract
+        and not subscription.auto_renew
+        and not account.mandate_reference
+        and await session.scalar(
+            select(PlategaPaymentRecord.operation_id)
+            .join(
+                BillingOperationRecord,
+                BillingOperationRecord.id == PlategaPaymentRecord.operation_id,
+            )
+            .where(
+                PlategaPaymentRecord.operation_id == account.contract_id,
+                PlategaPaymentRecord.state == "CONFIRMED",
+                PlategaPaymentRecord.review_required.is_(False),
+                BillingOperationRecord.user_id == user_id,
+                BillingOperationRecord.provider_name == "platega_one_time",
+                BillingOperationRecord.status == "SUCCEEDED",
+            )
+        )
+    )
     if provider and not pending and not foreign_mandate:
-        if ours and subscription.auto_renew and provider.supports("CANCEL", None, method_currency):
+        if (
+            (ours and subscription.auto_renew)
+            or (one_time_contract and account and account.renewal_canceled_at is None)
+        ) and provider.supports("CANCEL", None, method_currency):
             actions.append("CANCEL")
         existing_recurring_platega = bool(
             provider.name == "platega"
@@ -205,6 +231,7 @@ async def read_context(
         catalog_record.revision if catalog_record else None,
         account,
         price,
+        one_time_contract,
     )
 
 

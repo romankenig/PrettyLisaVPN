@@ -29,5 +29,8 @@
   "billing_method_title": ["payment method", "способ оплаты", "Zahlungsmethode", "método de pago", "moyen de paiement", "付款方式"],
   "billing_portal_hint": ["the subscription page opens in your browser", "страница подписки откроется в браузере", "die Abonnementseite wird im Browser geöffnet", "la página de suscripción se abre en el navegador", "la page d’abonnement s’ouvre dans le navigateur", "订阅页面将在浏览器中打开"],
   "ios_back": ["Back", "назад", "Zurück", "Atrás", "Retour", "返回"],
-  "ios_legal": ["Service and licenses", "сервис и лицензии", "Dienst und Lizenzen", "Servicio y licencias", "Service et licences", "服务与许可"]
+  "ios_legal": ["Service and licenses", "сервис и лицензии", "Dienst und Lizenzen", "Servicio y licencias", "Service et licences", "服务与许可"],
+  "subscription_buy": ["buy", "купить", "kaufen", "comprar", "acheter", "购买"],
+  "subscription_renew": ["renew", "продлить", "verlängern", "renovar", "renouveler", "续订"],
+  "subscription_days_left_label": ["days remaining", "осталось дней", "verbleibende Tage", "días restantes", "jours restants", "剩余天数"]
 }

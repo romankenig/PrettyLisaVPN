@@ -236,29 +236,37 @@ struct SubscriptionView: View {
             if let billing = model.billing {
                 Section(L("ui_subscription")) {
                     LabeledContent(L("dash_plan"), value: billing.plan)
-                    LabeledContent(L("apple_status"), value: billing.status)
-                    LabeledContent(L("apple_paid_until"), value: billing.paid_until.map(formatDate) ?? L("ui_no_paid_period"))
-                    LabeledContent(L("apple_auto_renew"), value: L(billing.auto_renew ? "ui_on" : "ui_off"))
-                    if let price = billing.current_price { LabeledContent(L("apple_contract_price"), value: money(price.amount_minor, price.currency ?? "")) }
+                    if let paidUntil = billing.paid_until {
+                        LabeledContent(L("apple_paid_until"), value: formatDate(paidUntil))
+                        if let date = WireJSON.date(paidUntil) {
+                            TimelineView(.periodic(from: .now, by: 60)) { context in
+                                LabeledContent(L("subscription_days_left_label"), value: String(max(0, Int(ceil(date.timeIntervalSince(context.date) / 86400)))))
+                            }
+                        }
+                    }
+                    if billing.new_contract_required != true, let price = billing.current_price {
+                        LabeledContent(L("apple_contract_price"), value: money(price.amount_minor, price.currency ?? ""))
+                    } else {
+                        ForEach(billing.offers) { offer in
+                            ForEach(offer.prices.keys.sorted(), id: \.self) { currency in
+                                if let price = offer.prices[currency] { LabeledContent(currency, value: money(price.amount_minor, currency)) }
+                            }
+                        }
+                    }
                     if let next = billing.next_charge_at, let price = billing.next_charge_price {
                         LabeledContent(L("billing_next_payment"), value: formatDate(next) + " · " + money(price.amount_minor, price.currency ?? ""))
                     }
-                    if billing.current_price != nil && billing.new_contract_required != true { Text(L("billing_fixed_price")).font(.footnote).foregroundStyle(.secondary) }
-                    if billing.plan == "PREMIUM" && billing.new_contract_required == true { Text(L("billing_resubscribe")).font(.footnote).foregroundStyle(.secondary) }
-                    if billing.plan == "PLATINUM" { Text(L("ui_manually_assigned_premium_capabilities_no_purchase_needed")) }
-                }
-                Section(L("billing_method_title")) {
                     if let summary = billing.payment_method?.summary { Label(billing.payment_method?.kind == "SBP" ? L("billing_sbp_account") : summary, systemImage: "creditcard") }
-                    else { Text(L("ui_none")).foregroundStyle(.secondary) }
-                }
-                Section("Premium") {
-                    ForEach(billing.offers) { offer in
-                        ForEach(offer.prices.keys.sorted(), id: \.self) { currency in
-                            if let price = offer.prices[currency] { LabeledContent(currency, value: money(price.amount_minor, currency)) }
-                        }
+                    Button(L(billing.plan == "PREMIUM" && billing.new_contract_required != true ? "subscription_renew" : "subscription_buy")) { model.openBillingPortal { url in openURL(url) } }
+                        .disabled(model.busy || model.fixtures || billing.pending_operation_id != nil)
+                    if billing.provider_mode == "LIVE", billing.payment_operations_available == true, billing.actions.contains("CANCEL") {
+                        Button(L("subscription_cancel"), role: .destructive) { model.openBillingPortal(cancel: true) { url in openURL(url) } }
+                            .tint(Color(red: 200/255.0, green: 43/255.0, blue: 40/255.0))
+                            .disabled(model.busy || model.fixtures || billing.pending_operation_id != nil)
                     }
-                    Button(L("billing_portal")) { model.openBillingPortal { url in openURL(url) } }.disabled(model.busy || model.fixtures)
-                    Text(L("billing_portal_hint")).font(.footnote).foregroundStyle(.secondary)
+                    if billing.pending_operation_id != nil {
+                        Button(L("billing_portal")) { model.openBillingPortal { url in openURL(url) } }.disabled(model.busy || model.fixtures)
+                    }
                 }
             } else {
                 Section("Premium") {

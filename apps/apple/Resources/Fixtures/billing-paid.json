@@ -1,0 +1,1 @@
+{"revision":"fixture-paid","provider_mode":"LIVE","payment_operations_available":true,"plan":"PREMIUM","status":"CANCELED","paid_until":"2030-01-01T10:00:00Z","auto_renew":false,"current_price":{"amount_minor":39900,"currency":"RUB"},"new_contract_required":false,"offers":[],"actions":["RENEW","CANCEL"],"pending_operation_id":null}

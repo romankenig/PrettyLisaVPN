@@ -18,7 +18,7 @@ export function validatePaymentUrl(
           raw.slice(`${websiteOrigin}/account/#`.length),
         )) ||
       (raw.startsWith(`${websiteOrigin}/account/#handoff=`) &&
-        /^[A-Za-z0-9_-]{43}$/.test(
+        /^[A-Za-z0-9_-]{43}(&action=cancel)?$/.test(
           raw.slice(`${websiteOrigin}/account/#handoff=`.length),
         )))
   )

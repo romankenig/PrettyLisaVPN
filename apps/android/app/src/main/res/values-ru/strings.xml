@@ -294,7 +294,6 @@
     <string name="subscription_auto_renew">автопродление</string>
     <string name="subscription_payment_method">способ оплаты</string>
     <string name="subscription_next_charge">следующее списание</string>
-    <string name="subscription_change">изменить подписку</string>
     <string name="vpn_checking">проверяем соединение…</string>
     <string name="vpn_waiting_network">ожидаем сеть…</string>
     <string name="vpn_reconnecting">восстанавливаем соединение…</string>
@@ -351,6 +350,7 @@
     <string name="device_pending">ожидает свободного места</string>
     <string name="automatic_route">автоподбор маршрута</string>
     <string name="automatic_route_description">если соединение не удалось, попробовать VPN или прямой интернет. при прямом подключении сайт видит ваш обычный IP. изменение отключит VPN.</string>
+    <string name="subscription_cancel">отменить подписку</string>
     <string name="faq_connect_q">как начать?</string>
     <string name="faq_connect_a">скачайте приложение, войдите по коду из письма и выберите страну.\n\nбесплатный тариф даёт один общий час подключения в сутки на аккаунт.</string>
     <string name="faq_free_q">что входит в free?</string>

@@ -103,6 +103,105 @@ async def confirm(state, operation):
     return body
 
 
+async def cancel_command(state):
+    view = await state[6].overview(state[2])
+    assert "CANCEL" in view.actions
+    return BillingCommand(
+        action="CANCEL",
+        payment_route=None,
+        offer_id=None,
+        request_id=uuid4(),
+        expected_revision=view.revision,
+        currency="RUB",
+    )
+
+
+async def test_one_time_cancel_stops_queued_reminders_and_repurchase_restores_them(state):
+    op = await state[5].start(state[2], await command(state))
+    await confirm(state, op)
+    now = datetime.now(UTC)
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        subscription.current_period_end = now + timedelta(hours=23)
+        start = subscription.current_period_start
+    email = AsyncMock()
+    reminders = BillingRenewals(
+        state[0], state[5], state[6], email, "https://test.prettylisavpn.com"
+    )
+    await reminders.enqueue(now)
+    async with state[0].session() as session:
+        notice = await session.scalar(
+            select(BillingRenewalNoticeRecord).where(BillingRenewalNoticeRecord.user_id == state[1])
+        )
+    before = await projection(state)
+    cancellation = await cancel_command(state)
+    result = await state[5].start(state[2], cancellation)
+    assert result.status == "SUCCEEDED" and result.redirect_url is None
+    assert (await state[5].start(state[2], cancellation)).id == result.id
+    assert await projection(state) == before
+    await reminders.run_once(now)
+    await reminders.run_once(now + timedelta(minutes=10))
+    email.send.assert_not_awaited()
+    assert (await reminders.resolve(notice.token))["available"] is False
+    with pytest.raises(BillingConflictError):
+        await reminders.pay(notice.token, uuid4())
+    view = await state[6].overview(state[2])
+    assert view.plan is SubscriptionPlan.PREMIUM and view.new_contract_required
+    assert view.actions == ["SUBSCRIBE"]
+    assert state[3].creates == 1 and not state[3].subscriptions
+    replacement = await state[5].start(state[2], await command(state))
+    await confirm(state, replacement)
+    view = await state[6].overview(state[2])
+    assert view.plan is SubscriptionPlan.PREMIUM and not view.new_contract_required
+    assert set(view.actions) == {"CANCEL", "RENEW"}
+    assert view.paid_until == next_month(before[0])
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        assert subscription.current_period_start == start
+        subscription.current_period_end = now + timedelta(hours=22)
+    await reminders.run_once(now)
+    email.send.assert_awaited_once()
+    assert state[3].creates == 2
+
+
+async def test_cancel_waits_for_inflight_reminder_then_prevents_more_delivery(state):
+    op = await state[5].start(state[2], await command(state))
+    await confirm(state, op)
+    now = datetime.now(UTC)
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        subscription.current_period_end = now + timedelta(hours=23)
+    sending, finish = asyncio.Event(), asyncio.Event()
+
+    async def send(_):
+        sending.set()
+        await finish.wait()
+
+    email = AsyncMock()
+    email.send.side_effect = send
+    reminders = BillingRenewals(
+        state[0], state[5], state[6], email, "https://test.prettylisavpn.com"
+    )
+    delivery = asyncio.create_task(reminders.run_once(now))
+    await asyncio.wait_for(sending.wait(), 5)
+    cancel = asyncio.create_task(state[5].start(state[2], await cancel_command(state)))
+    try:
+        await asyncio.sleep(0.1)
+        assert not cancel.done()
+    finally:
+        finish.set()
+    assert (await cancel).status == "SUCCEEDED"
+    await delivery
+    await reminders.run_once(now + timedelta(minutes=5))
+    email.send.assert_awaited_once()
+
+
 async def test_payment_and_duplicate_callback_grant_one_month_then_renew_preserves_time(state):
     original = await command(state)
     op = await state[5].start(state[2], original)

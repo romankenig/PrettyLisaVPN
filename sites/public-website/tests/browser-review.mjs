@@ -54,12 +54,12 @@ const overview = () => ({
         ? null
         : { amount_minor: 19900, currency: "RUB" },
     payment_method:
-      state === "ACTIVE"
+      state === "ACTIVE" && !oneTime
         ? { kind: "SBP", label: "СБП · банковский счёт" }
         : null,
-    next_charge_at: state === "ACTIVE" ? "2026-12-06T10:00:00Z" : null,
+    next_charge_at: state === "ACTIVE" && !oneTime ? "2026-12-06T10:00:00Z" : null,
     next_charge_price:
-      state === "ACTIVE" ? { amount_minor: 19900, currency: "RUB" } : null,
+      state === "ACTIVE" && !oneTime ? { amount_minor: 19900, currency: "RUB" } : null,
     new_contract_required: state !== "ACTIVE",
     pending_operation_id:
       operation && status === "PENDING" ? operation.id : null,
@@ -76,7 +76,7 @@ const overview = () => ({
           {
             id: offer,
             prices: {
-              RUB: { amount_minor: state === "FREE" ? 19900 : 29900 },
+              RUB: { amount_minor: state === "FREE" || (state === "ACTIVE" && oneTime) ? 19900 : 29900 },
               USD: { amount_minor: 399 },
             },
           },
@@ -85,7 +85,7 @@ const overview = () => ({
       providerMode !== "LIVE"
         ? []
         : state === "ACTIVE"
-          ? ["CANCEL"]
+          ? oneTime ? ["CANCEL", "RENEW"] : ["CANCEL"]
           : ["SUBSCRIBE"],
   },
 });
@@ -440,11 +440,11 @@ try {
   );
   holdCancellation = true;
   await page
-    .getByRole("button", { name: "отвязать счёт и отключить продление" })
+    .getByRole("button", { name: portalCopy.ru.cancelSubscription, exact: true })
     .click();
   await page
     .getByRole("button", {
-      name: "отвязать и отключить продление",
+      name: portalCopy.ru.cancelSubscription,
       exact: true,
     })
     .click();
@@ -701,6 +701,45 @@ try {
     path: `${output}/one-time-initial-russia.png`,
     fullPage: true,
   });
+
+  // Paid access and cancellation share one summary in every language.
+  state = "ACTIVE";
+  operation = null;
+  status = "PENDING";
+  for (const [language, path] of Object.entries({ru: "", en: "en/", de: "de/", fr: "fr/", es: "es/", "zh-CN": "zh/"})) {
+    checkoutContext = { language, initial_country: "RU" };
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.goto(`${origin}/${path}account/`);
+      const card = page.locator(".portal-plan");
+      await card.getByRole("button", { name: portalCopy[language].renew, exact: true }).waitFor();
+      assert.equal(await card.getByRole("button", { name: portalCopy[language].renew, exact: true }).isEnabled(), true);
+      assert.equal(await card.locator(".portal-price").evaluate(el => getComputedStyle(el).color), "rgb(44, 1, 109)");
+      assert.match(await card.textContent(), /2026/);
+      assert.equal(await card.locator(".portal-days-left").count(), 1);
+      assert.equal(await page.locator("[data-purchase-offer]").count(), 1);
+      assert.equal(await card.locator("[data-purchase-offer]").count(), 1);
+      const cancel = card.getByRole("button", { name: portalCopy[language].cancelSubscription, exact: true });
+      assert.equal(await cancel.evaluate(el => el.classList.contains("portal-danger")), true);
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      if (width === 390) await page.screenshot({ path: `${output}/subscription-active-${language}.png`, fullPage: true });
+    }
+  }
+  checkoutContext = { language: "ru", initial_country: "RU" };
+  const beforeCancel = commands.length;
+  await page.goto(`${origin}/account/#handoff=${"a".repeat(43)}&action=cancel`);
+  await page.getByText(portalCopy.ru.stopReminders, { exact: true }).waitFor();
+  assert.equal(commands.length, beforeCancel, "opening the cancellation intent never mutates the subscription");
+  await page.getByRole("button", { name: portalCopy.ru.cancelSubscription, exact: true }).click();
+  await page.getByRole("heading", { name: portalCopy.ru.success, exact: true }).waitFor();
+  assert.equal(commands.length, beforeCancel + 1);
+  assert.equal(commands.at(-1).action, "CANCEL");
+  await page.goto(`${origin}/account/`);
+  await page.getByRole("button", { name: portalCopy.ru.buy, exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: portalCopy.ru.cancelSubscription, exact: true }).count(), 0);
+  assert.match(await page.locator(".portal-plan").textContent(), /2026/);
+  await page.screenshot({ path: `${output}/subscription-canceled-ru.png`, fullPage: true });
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
 
   // Reminder token opens only this renewal; no OTP or account session is minted.
   authenticated = false;

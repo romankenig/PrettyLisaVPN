@@ -530,3 +530,12 @@ code,
   text-decoration: underline;
   cursor: pointer;
 }
+.subscription-cancel {
+  display: block;
+  width: 100%;
+  margin-top: 10px;
+}
+.subscription-link {
+  display: block;
+  margin-top: 12px;
+}

@@ -30,6 +30,23 @@ const active = {
   offers: [],
 };
 describe("billing presentation", () => {
+  it("shows cancellation only when the live server permits it and hides it after cancellation", () => {
+    const value = {
+      ...active,
+      provider_mode: "LIVE",
+      payment_operations_available: true,
+      actions: ["CANCEL"],
+    };
+    expect(parseBilling(value).canCancel).toBe(true);
+    for (const changed of [
+      { actions: ["SUBSCRIBE"], new_contract_required: true },
+      { provider_mode: "SANDBOX" },
+      { payment_operations_available: false },
+      { pending_operation_id: "pending" },
+    ]) {
+      expect(parseBilling({ ...value, ...changed }).canCancel).toBe(false);
+    }
+  });
   it("uses the verified masked summary and authoritative contract price", () => {
     const value = parseBilling(active);
     expect(value.method).toBe("Visa •••• 4242");

@@ -33,6 +33,7 @@ const id = "11111111-1111-4111-8111-111111111111";
 const device = "22222222-2222-4222-8222-222222222222";
 const errors = [];
 let billingAvailable = true;
+let billingState = "FREE";
 let guest = false;
 let deviceResponse = "valid";
 let otherDeviceRevoked = false;
@@ -160,13 +161,20 @@ async function mockAPI() {
       value = { status: "revoked", device: { id: device } };
     } else if (p === "/billing/overview")
       value = {
-        plan: "FREE",
-        status: "FREE",
-        paid_until: null,
+        plan: billingState === "FREE" ? "FREE" : "PREMIUM",
+        status: billingState,
+        paid_until: billingState === "FREE" ? null : "2030-01-01T10:00:00Z",
         auto_renew: false,
-        current_price: null,
+        current_price:
+          billingState === "FREE"
+            ? null
+            : { amount_minor: 19900, currency: "RUB" },
         payment_method: null,
-        new_contract_required: true,
+        new_contract_required: billingState !== "ACTIVE",
+        provider_mode: "LIVE",
+        payment_operations_available: true,
+        actions:
+          billingState === "ACTIVE" ? ["CANCEL", "RENEW"] : ["SUBSCRIBE"],
         offers: [
           {
             id,
@@ -647,9 +655,7 @@ try {
   await page
     .getByRole("heading", { name: "PREMIUM ⭐", exact: true })
     .waitFor();
-  await page
-    .getByRole("button", { name: "управлять подпиской и оплатой", exact: true })
-    .waitFor();
+  await page.getByRole("button", { name: "купить", exact: true }).waitFor();
   await page.screenshot({
     path: path.join(output, "subscription-fixture.png"),
   });
@@ -671,11 +677,10 @@ try {
       return createTab(details, ...args);
     };
   }, website);
-  const billingOpened = context.waitForEvent("page");
-  await page
-    .getByRole("button", { name: "управлять подпиской и оплатой", exact: true })
-    .click();
-  const portal = await billingOpened;
+  const [portal] = await Promise.all([
+    context.waitForEvent("page"),
+    page.getByRole("button", { name: "купить", exact: true }).click(),
+  ]);
   const destination = await billingWorker.evaluate(
     () => globalThis.billingReviewDestination,
   );
@@ -684,6 +689,63 @@ try {
   assert.equal(portal.url(), destination);
   assert.equal(await portal.title(), "Fixture billing portal");
   await portal.close();
+  billingState = "ACTIVE";
+  await page.evaluate(() =>
+    globalThis.dispatchEvent(new globalThis.Event("focus")),
+  );
+  await page.getByRole("button", { name: "продлить", exact: true }).waitFor();
+  assert.equal(
+    await page
+      .getByRole("heading", { name: "PREMIUM ⭐", exact: true })
+      .count(),
+    1,
+  );
+  await page.getByText(/осталось дней:/).waitFor();
+  await page.screenshot({ path: path.join(output, "subscription-active.png") });
+  await billingWorker.evaluate((website) => {
+    const createTab = chrome.tabs.create.bind(chrome.tabs);
+    chrome.tabs.create = (details, ...args) => {
+      if (details.url?.startsWith(`${website}/account/`)) {
+        globalThis.billingReviewDestination = details.url;
+        chrome.tabs.create = createTab;
+        return createTab({ ...details, url: "about:blank" }, ...args);
+      }
+      return createTab(details, ...args);
+    };
+  }, website);
+  const [cancelPortal] = await Promise.all([
+    context.waitForEvent("page"),
+    page
+      .getByRole("button", { name: "отменить подписку", exact: true })
+      .click(),
+  ]);
+  assert.equal(
+    await billingWorker.evaluate(() => globalThis.billingReviewDestination),
+    destination + "&action=cancel",
+  );
+  await cancelPortal.close();
+  billingState = "CANCELED";
+  await page.evaluate(() =>
+    globalThis.dispatchEvent(new globalThis.Event("focus")),
+  );
+  await page.getByRole("button", { name: "купить", exact: true }).waitFor();
+  assert.equal(
+    await page
+      .getByRole("heading", { name: "PREMIUM ⭐", exact: true })
+      .count(),
+    1,
+  );
+  assert.equal(
+    await page
+      .getByRole("button", { name: "отменить подписку", exact: true })
+      .count(),
+    0,
+  );
+  await page.getByText(/осталось дней:/).waitFor();
+  await page.screenshot({
+    path: path.join(output, "subscription-canceled.png"),
+  });
+  billingState = "FREE";
   billingAvailable = false;
   await page.reload();
   await page.getByRole("button", { name: "улучшить", exact: true }).click();
