@@ -6,7 +6,8 @@ export const COUNTRY_EVENT = "billing-country-changed";
 export function rememberHomeCountry(country: string | null): void {
   if (!country || !/^[A-Z]{2}$/.test(country)) return;
   try {
-    localStorage.setItem(COUNTRY_KEY, country);
+    if (!localStorage.getItem(COUNTRY_KEY))
+      localStorage.setItem(COUNTRY_KEY, country);
   } catch {
     /* Optional preference. */
   }
@@ -84,5 +85,14 @@ function writeSession(key: string, value: unknown): void {
     sessionStorage.setItem(key, JSON.stringify(value));
   } catch {
     /* In-memory request guard remains active. */
+  }
+}
+
+export function initialBillingCountry(): string | null {
+  try {
+    const value = localStorage.getItem(COUNTRY_KEY);
+    return value && /^[A-Z]{2}$/.test(value) ? value : null;
+  } catch {
+    return null;
   }
 }

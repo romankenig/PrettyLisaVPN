@@ -11,7 +11,11 @@ from sqlalchemy import select
 
 from prettylisavpn.billing.model import BillingOperationRecord
 from prettylisavpn.billing.platega_api import minor_units
-from prettylisavpn.billing.platega_model import PlategaAgreementRecord, PlategaChargeRecord
+from prettylisavpn.billing.platega_model import (
+    PlategaAgreementRecord,
+    PlategaChargeRecord,
+    PlategaPaymentRecord,
+)
 from prettylisavpn.connections import Postgres
 
 PAYMENT_STATUSES = {"CONFIRMED", "CANCELED", "CHARGEBACKED", "PARTIALLY_REFUNDED", "DISPUTED"}
@@ -45,6 +49,9 @@ class PlategaCallbacks:
             status = value["status"]
             if status not in PAYMENT_STATUSES | SUBSCRIPTION_STATUSES:
                 raise ValueError
+            if "subscriptionId" not in value:
+                await self.accept_payment(value)
+                return
             identity, provider_id = UUID(value["id"]), UUID(value["subscriptionId"])
             amount = minor_units(value["amount"])
             if value["currency"] != "RUB" or (
@@ -83,3 +90,43 @@ class PlategaCallbacks:
                 raise InvalidPlategaCallback
             else:
                 charge.verified_at = None  # Reconcile even reordered/duplicate notifications.
+
+    async def accept_payment(self, value: dict[str, object]) -> None:
+        try:
+            identity = UUID(str(value["id"]))
+            operation_id = UUID(str(value["payload"]))
+            amount = minor_units(value["amount"])
+            status = value["status"]
+            if (
+                value["currency"] != "RUB"
+                or value["paymentMethod"] != 2
+                or status not in PAYMENT_STATUSES
+            ):
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            raise InvalidPlategaCallback from None
+        async with self.postgres.session() as session, session.begin():
+            # Existing durable admission is required even when callback beats POST response.
+            operation = await session.get(
+                BillingOperationRecord, operation_id, with_for_update=True
+            )
+            payment = await session.get(PlategaPaymentRecord, operation_id, with_for_update=True)
+            if operation is None or payment is None:
+                return
+            if (
+                operation.provider_name != "platega_one_time"
+                or operation.quote.get("recurring_supported") is not False
+                or operation.quote["amount_minor"] != amount
+                or payment.provider_id not in (None, identity)
+            ):
+                raise InvalidPlategaCallback
+            payment.provider_id = identity
+            payment.checked_at = None
+            # A late success after definite cancellation needs operator reconciliation.
+            payment.review_required = (
+                payment.review_required
+                or status in ("CHARGEBACKED", "PARTIALLY_REFUNDED", "DISPUTED")
+                or (status == "CONFIRMED" and operation.status in ("FAILED", "CANCELED"))
+            )
+            if operation.status == "PENDING":
+                operation.next_attempt_at = datetime.now(UTC)

@@ -1,3 +1,5 @@
+import { getLanguage } from "../i18n/language";
+import { initialBillingCountry } from "../billing/preferences";
 import { websiteOrigin } from "../config/config";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -24,7 +26,7 @@ export function GuestSubscription() {
     try {
       if (!paymentBrowser) throw new Error("PAYMENT_BROWSER_UNAVAILABLE");
       await paymentBrowser.open(
-        `${websiteOrigin(config.backendBaseUrl)}/account/`,
+        `${websiteOrigin(config.backendBaseUrl)}/account/#language=${getLanguage()}${initialBillingCountry() ? "&initial_country=" + initialBillingCountry() : ""}`,
       );
     } catch {
       setPortalError(true);

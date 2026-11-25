@@ -8,6 +8,16 @@ import org.junit.*
 import org.junit.Assert.*
 
 class AccountHttpTest {
+    @Test fun billingHandoffCarriesSelectedLanguageAndInitialCountry()=runBlocking {
+        val url="${com.prettylisavpn.android.BuildConfig.WEBSITE_BASE_URL}/account/#handoff=" + "a".repeat(43)
+        server.enqueue(MockResponse().setBody("""{"url":"$url"}"""))
+        assertEquals(url, api.billingPortal("synthetic", "en", "RU"))
+        val request=server.takeRequest()
+        val body=com.google.gson.JsonParser.parseString(request.body.readUtf8()).asJsonObject
+        assertEquals("en", body.get("language").asString)
+        assertEquals("RU", body.get("initial_country").asString)
+        assertEquals("Bearer synthetic", request.getHeader("Authorization"))
+    }
     @Test fun v2LinksRequiredAndLegacyNegotiation()=runBlocking {
         val id="20000000-0000-0000-0000-000000000003"
         val message="""{"id":"$id","revision":1,"title":"Update","blocks":[{"type":"paragraph","text":"Install update"}],"fallback_text":"Install update","dismiss_label":"OK","expires_at":null,"primary_action":null,"dismissal_mode":"REQUIRE_LINK","links":[{"label":"Download","url":"https://prettylisavpn.com/#latest"}]}"""

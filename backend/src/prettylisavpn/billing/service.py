@@ -150,7 +150,13 @@ async def read_context(
     if provider and not pending and not foreign_mandate:
         if ours and subscription.auto_renew and provider.supports("CANCEL", None, method_currency):
             actions.append("CANCEL")
-        if not subscription.auto_renew or ours:
+        existing_recurring_platega = bool(
+            provider.name == "platega"
+            and account
+            and account.mandate_reference
+            and not any(cap.recurring_currencies for cap in provider.capabilities)
+        )
+        if (not subscription.auto_renew or ours) and not existing_recurring_platega:
             if (
                 new_contract_required
                 and not (account and account.mandate_reference)

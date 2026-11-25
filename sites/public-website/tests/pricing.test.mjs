@@ -28,7 +28,9 @@ const liveOverview = () => ({
   provider_mode: "LIVE",
   payment_operations_available: true,
   actions: ["SUBSCRIBE"],
-  payment_routes: [{ id: "SBP", recurring_currencies: ["RUB"] }],
+  payment_routes: [
+    { id: "SBP", currencies: ["RUB"], recurring_currencies: ["RUB"] },
+  ],
   offers: [
     {
       id: "server-offer",
@@ -186,4 +188,37 @@ test("corrupt or denied optional storage cannot prevent price rendering", () => 
   };
   assert.equal(cachedPrices(denied), null);
   assert.doesNotThrow(() => savePublicPrices(denied, catalog()));
+});
+
+test("one-time SBP accepts Russian language OR initial Russia and never accepts an unknown route", () => {
+  const value = liveOverview();
+  value.payment_routes[0].recurring_currencies = [];
+  assert.equal(
+    purchasePresentation(value, "USD", null, false, { language: "ru" })
+      .currency,
+    "RUB",
+  );
+  assert.equal(
+    purchasePresentation(value, "USD", null, false, { language: "ru" }).canPay,
+    true,
+  );
+  for (const [language, initial_country, allowed] of [
+    ["ru", null, true],
+    ["ru-RU", "DE", true],
+    ["en", "RU", true],
+    ["en", "DE", false],
+    ["en", null, false],
+  ]) {
+    const display = purchasePresentation(value, "RUB", null, false, {
+      language,
+      initial_country,
+    });
+    assert.equal(display.canPay, allowed);
+    assert.equal(display.recurring, false);
+  }
+  value.payment_routes[0].currencies = [];
+  assert.equal(
+    purchasePresentation(value, "RUB", null, false, { language: "ru" }).canPay,
+    false,
+  );
 });

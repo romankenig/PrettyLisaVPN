@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 from test_billing import NOW, catalog, paid
 
 from prettylisavpn.auth.session_service import AccessIdentity, InvalidSessionError
+from prettylisavpn.billing.checkout_context import CheckoutContext
 from prettylisavpn.billing.domain import overview_for
 from prettylisavpn.billing.operations_domain import BillingOperation
 from prettylisavpn.billing.web_routes import native_router, router
@@ -56,6 +57,7 @@ def web():
     account = uuid4()
     sessions = SimpleNamespace(
         authenticate=AsyncMock(return_value=account),
+        context=AsyncMock(return_value=None),
         email=AsyncMock(return_value="me@example.com"),
         login=AsyncMock(return_value=TOKEN),
         exchange=AsyncMock(return_value=TOKEN),
@@ -171,7 +173,7 @@ def test_logout_revokes_cookie_and_native_handoff_requires_bearer(web):
     response = client.post("/billing/portal", headers={"Authorization": "Bearer native"}, json={})
     assert response.status_code == 200
     app.state.authenticated_sessions.authenticate.assert_awaited_once_with("native")
-    sessions.handoff.assert_awaited_once_with(account)
+    sessions.handoff.assert_awaited_once_with(account, CheckoutContext())
     client.cookies.set(COOKIE, TOKEN)
     response = client.post("/api/web/billing/logout", headers=HEADERS, json={})
     assert response.status_code == 200 and "Max-Age=0" in response.headers["set-cookie"]
@@ -213,3 +215,57 @@ def test_platega_callback_auth_body_limit_and_disabled():
         )
         assert client.post(path, json={}).status_code == 200
         handler.accept.assert_awaited_once()
+
+
+def test_portal_passes_app_locale_and_initial_country_without_putting_them_in_url(web):
+    client, app, sessions, account, _ = web
+    response = client.post(
+        "/billing/portal",
+        headers={"Authorization": "Bearer native"},
+        json={"language": "en", "initial_country": "RU"},
+    )
+    assert response.status_code == 200
+    sessions.handoff.assert_awaited_once_with(
+        account, CheckoutContext(language="en", initial_country="RU")
+    )
+    assert response.json()["url"] == WEB_ORIGIN + "/account/#handoff=" + TOKEN
+
+
+@pytest.mark.parametrize("endpoint", ["resolve", "pay"])
+def test_renewal_endpoints_are_csrf_protected_and_disabled_by_default(web, endpoint):
+    client, _, _, _, _ = web
+    body = {"token": TOKEN}
+    if endpoint == "pay":
+        body["request_id"] = str(uuid4())
+    path = "/api/web/billing/renewals/" + endpoint
+    assert client.post(path, json=body).status_code == 403
+    assert client.post(path, headers=HEADERS, json=body).status_code == 503
+
+
+def test_renewal_link_never_issues_an_account_session(web):
+    client, app, sessions, _, operation = web
+    app.state.billing_renewals = SimpleNamespace(
+        resolve=AsyncMock(return_value={"amount_minor": 39900, "available": True}),
+        pay=AsyncMock(return_value=operation),
+    )
+    response = client.post(
+        "/api/web/billing/renewals/resolve", headers=HEADERS, json={"token": TOKEN}
+    )
+    assert response.status_code == 200 and "set-cookie" not in response.headers
+    request = str(uuid4())
+    response = client.post(
+        "/api/web/billing/renewals/pay",
+        headers=HEADERS,
+        json={"token": TOKEN, "request_id": request},
+    )
+    assert response.status_code == 200 and response.json()["id"] == str(operation.id)
+    assert "set-cookie" not in response.headers
+    sessions.authenticate.assert_not_awaited()
+    assert (
+        client.post(
+            "/api/web/billing/renewals/pay",
+            headers=HEADERS,
+            json={"token": "invalid", "request_id": request},
+        ).status_code
+        == 422
+    )

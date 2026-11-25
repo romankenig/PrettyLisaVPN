@@ -1,6 +1,6 @@
 """Persist admission BEFORE provider IO. Retries never create another payment key."""
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Protocol
 from uuid import UUID, uuid4
 
@@ -10,10 +10,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from prettylisavpn.auth.session_service import AuthenticatedSessionHandler
 from prettylisavpn.billing.model import BillingOperationRecord
 from prettylisavpn.billing.operations_domain import BillingCommand, BillingOperation
+from prettylisavpn.billing.platega_model import BillingRenewalNoticeRecord
 from prettylisavpn.billing.provider import BillingProvider, validate_provider
 from prettylisavpn.billing.service import BillingUnavailableError, read_context
 from prettylisavpn.billing.worker import BillingWorker
 from prettylisavpn.connections import Postgres
+from prettylisavpn.subscriptions.domain import SubscriptionPlan, SubscriptionStatus
 from prettylisavpn.subscriptions.model import SubscriptionRecord
 
 
@@ -84,6 +86,29 @@ class BillingOperationsService:
                     if self.provider is None:
                         raise BillingDisabledError
                     context = await read_context(session, user_id, self.provider, datetime.now(UTC))
+                    notice = None
+                    if command.renewal_notice_id is not None:
+                        notice = await session.get(
+                            BillingRenewalNoticeRecord,
+                            command.renewal_notice_id,
+                            with_for_update=True,
+                        )
+                        if (
+                            notice is None
+                            or notice.user_id != user_id
+                            or command.action != "RENEW"
+                            or context.account is None
+                            or context.account.contract_id != notice.contract_id
+                            or subscription.plan != SubscriptionPlan.PREMIUM
+                            or subscription.status
+                            not in (SubscriptionStatus.ACTIVE, SubscriptionStatus.CANCELED)
+                            or subscription.current_period_end != notice.paid_until
+                            or datetime.now(UTC) >= notice.paid_until + timedelta(days=7)
+                            or subscription.auto_renew
+                            or context.account.mandate_reference
+                            or context.account.renewal_canceled_at is not None
+                        ):
+                            raise BillingConflictError("BILLING_RENEWAL_UNAVAILABLE")
                     overview = context.overview
                     if overview.pending_operation_id is not None:
                         raise BillingConflictError("BILLING_OPERATION_IN_PROGRESS")
@@ -113,6 +138,19 @@ class BillingOperationsService:
                         for cap in overview.payment_routes
                     ):
                         raise BillingConflictError("BILLING_ROUTE_UNAVAILABLE")
+                    if (
+                        purchase
+                        and self.provider.name == "platega"
+                        and not any(
+                            command.currency in cap.recurring_currencies
+                            for cap in overview.payment_routes
+                        )
+                        and (
+                            command.checkout_context is None
+                            or not command.checkout_context.platega_available
+                        )
+                    ):
+                        raise BillingConflictError("BILLING_REGION_UNAVAILABLE")
                     now = datetime.now(UTC)
                     if (
                         purchase
@@ -154,6 +192,15 @@ class BillingOperationsService:
                         else None,
                     }
                     operation_id = uuid4()
+                    provider_name = self.provider.name
+                    if provider_name == "platega" and purchase and not quote["recurring_supported"]:
+                        provider_name = "platega_one_time"
+                        quote["checkout_origin"] = getattr(self.provider, "checkout_origin", None)
+                        if quote["checkout_origin"] not in (
+                            "https://prettylisavpn.com",
+                            "https://test.prettylisavpn.com",
+                        ):
+                            raise BillingUnavailableError
                     session.add(
                         BillingOperationRecord(
                             id=operation_id,
@@ -162,13 +209,16 @@ class BillingOperationsService:
                             fingerprint=command.fingerprint(),
                             command=command.model_dump(mode="json"),
                             quote=quote,
-                            provider_name=self.provider.name,
+                            provider_name=provider_name,
                             status="PENDING",
                             next_attempt_at=now,
                             created_at=now,
                             attempts=0,
                         )
                     )
+                    if notice is not None:
+                        await session.flush()
+                        notice.operation_id = operation_id
             # Transaction is durably committed before the first external call.
             await self.worker.process(operation_id)
             return await self._get_owned(user_id, operation_id)

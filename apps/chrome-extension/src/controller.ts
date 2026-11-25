@@ -606,9 +606,14 @@ export class Controller {
     this.state.ip = null;
     this.state.error = null;
   }
-  async billingPortal() {
+  async billingPortal(language = "en", initialCountry: string | null = null) {
     this.requireActiveDevice();
-    return portalURL(await this.request("/billing/portal", { method: "POST" }));
+    return portalURL(
+      await this.request(
+        "/billing/portal",
+        this.json({ language, initial_country: initialCountry }),
+      ),
+    );
   }
   async billing() {
     this.requireActiveDevice();

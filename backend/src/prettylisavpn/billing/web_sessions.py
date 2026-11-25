@@ -10,6 +10,7 @@ from redis.asyncio import Redis
 
 from prettylisavpn.auth.service import BlockedUserError, InvalidOtpError, OtpVerifier
 from prettylisavpn.auth.session_service import InvalidSessionError
+from prettylisavpn.billing.checkout_context import CheckoutContext
 from prettylisavpn.connections import Postgres
 from prettylisavpn.demo.domain import RegistrationRequiredError, is_demo_email
 from prettylisavpn.subscriptions.repository import SubscriptionRepository
@@ -28,6 +29,8 @@ class WebTokens(Protocol):
     async def issue(self, kind: str, user_id: UUID, ttl: int) -> str: ...
     async def resolve(self, kind: str, token: str, *, consume: bool = False) -> UUID: ...
     async def revoke(self, token: str) -> None: ...
+    async def save_context(self, token: str, context: CheckoutContext, ttl: int) -> None: ...
+    async def context(self, token: str) -> CheckoutContext | None: ...
 
 
 def key(kind: str, token: str) -> str:
@@ -53,7 +56,14 @@ class RedisWebTokens:
         return UUID(value)
 
     async def revoke(self, token: str) -> None:
-        await self.redis.delete(key("session", token))
+        await self.redis.delete(key("session", token), key("context", token))
+
+    async def save_context(self, token: str, context: CheckoutContext, ttl: int) -> None:
+        await self.redis.set(key("context", token), context.model_dump_json(), ex=ttl)
+
+    async def context(self, token: str) -> CheckoutContext | None:
+        value = await self.redis.get(key("context", token))
+        return CheckoutContext.model_validate_json(value) if value else None
 
 
 class BillingWebSessions:
@@ -106,13 +116,22 @@ class BillingWebSessions:
                 raise BlockedUserError
         return await self.tokens.issue("session", user.id, SESSION_TTL)
 
-    async def handoff(self, user_id: UUID) -> str:
+    async def context(self, token: str | None) -> CheckoutContext | None:
+        return await self.tokens.context(token) if token else None
+
+    async def handoff(self, user_id: UUID, context: CheckoutContext | None = None) -> str:
         await self._active(user_id)
         token = await self.tokens.issue("handoff", user_id, HANDOFF_TTL)
+        if context is not None:
+            await self.tokens.save_context(token, context, HANDOFF_TTL)
         # Fragment is removed before any navigation; it is never sent in an HTTP URL.
         return self.website_origin + "/account/#handoff=" + token
 
     async def exchange(self, token: str) -> str:
         user_id = await self.tokens.resolve("handoff", token, consume=True)
         await self._active(user_id)
-        return await self.tokens.issue("session", user_id, SESSION_TTL)
+        context = await self.context(token)
+        session = await self.tokens.issue("session", user_id, SESSION_TTL)
+        if context is not None:
+            await self.tokens.save_context(session, context, SESSION_TTL)
+        return session

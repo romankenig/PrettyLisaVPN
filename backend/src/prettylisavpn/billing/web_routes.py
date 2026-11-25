@@ -11,9 +11,11 @@ from starlette.responses import JSONResponse, Response
 from prettylisavpn.auth.router import RequestOtpBody, bearer_token, request_otp
 from prettylisavpn.auth.service import InvalidOtpError
 from prettylisavpn.auth.session_service import AuthenticatedSessionHandler, InvalidSessionError
+from prettylisavpn.billing.checkout_context import CheckoutContext
 from prettylisavpn.billing.domain import Overview
 from prettylisavpn.billing.operations import BillingOperationsService
 from prettylisavpn.billing.operations_domain import BillingCommand, BillingOperation
+from prettylisavpn.billing.renewals import BillingRenewals
 from prettylisavpn.billing.router import BillingRoute
 from prettylisavpn.billing.service import BillingOverviewService
 from prettylisavpn.billing.web_sessions import COOKIE, SESSION_TTL, BillingWebSessions
@@ -65,6 +67,7 @@ class WebOverview(BaseModel):
     account_id: UUID
     email: EmailStr
     billing: Overview
+    checkout_context: CheckoutContext | None = None
 
 
 def service(request: Request) -> BillingWebSessions:
@@ -83,7 +86,10 @@ async def accept(request: Request, token: str) -> Response:
             await service(request).tokens.revoke(previous)
         except InvalidSessionError:
             pass
-    response = JSONResponse({"status": "authenticated"})
+    context = await service(request).context(token)
+    response = JSONResponse(
+        {"status": "authenticated", "checkout_context": context.model_dump() if context else None}
+    )
     response.set_cookie(
         COOKIE, token, max_age=SESSION_TTL, secure=True, httponly=True, samesite="strict", path="/"
     )
@@ -109,7 +115,9 @@ async def login(body: LoginBody, request: Request) -> Response:
 
 @native_router.post("/portal", response_model=PortalResponse)
 async def portal(
-    request: Request, token: Annotated[str | None, Depends(bearer_token)]
+    request: Request,
+    token: Annotated[str | None, Depends(bearer_token)],
+    context: CheckoutContext | None = None,
 ) -> PortalResponse | Response:
     if token is None:
         return error_response("AUTH_INVALID", 401)
@@ -117,7 +125,7 @@ async def portal(
         AuthenticatedSessionHandler, request.app.state.authenticated_sessions
     ).authenticate(token)
     account.require_registered()
-    return PortalResponse(url=await service(request).handoff(account.user_id))
+    return PortalResponse(url=await service(request).handoff(account.user_id, context))
 
 
 @router.post("/exchange")
@@ -139,7 +147,10 @@ async def overview(request: Request, user_id: Annotated[UUID, Depends(identity)]
         user_id
     )
     return WebOverview(
-        account_id=user_id, email=await service(request).email(user_id), billing=billing
+        account_id=user_id,
+        email=await service(request).email(user_id),
+        billing=billing,
+        checkout_context=await service(request).context(request.cookies.get(COOKIE)),
     )
 
 
@@ -159,3 +170,27 @@ async def operation(
     return await cast(
         BillingOperationsService, request.app.state.billing_operations
     ).get_for_account(user_id, operation_id)
+
+
+class RenewalToken(BaseModel):
+    token: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$", repr=False)
+
+
+class RenewalPayment(RenewalToken):
+    request_id: UUID
+
+
+@router.post("/renewals/resolve", response_model=None)
+async def resolve_renewal(body: RenewalToken, request: Request) -> dict[str, object] | Response:
+    renewals = cast(BillingRenewals | None, getattr(request.app.state, "billing_renewals", None))
+    if renewals is None:
+        return error_response("BILLING_DISABLED", 503)
+    return await renewals.resolve(body.token)
+
+
+@router.post("/renewals/pay", response_model=BillingOperation)
+async def pay_renewal(body: RenewalPayment, request: Request) -> BillingOperation | Response:
+    renewals = cast(BillingRenewals | None, getattr(request.app.state, "billing_renewals", None))
+    if renewals is None:
+        return error_response("BILLING_DISABLED", 503)
+    return await renewals.pay(body.token, body.request_id)

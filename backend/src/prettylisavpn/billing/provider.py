@@ -37,6 +37,12 @@ class BillingProvider(Protocol):
     async def reconcile(self, request: ProviderRequest) -> ProviderResult: ...
 
 
+def recovery_provider_names(provider: BillingProvider) -> tuple[str, ...]:
+    # Old deployed workers only select "platega". They must never interpret a
+    # one-time purchase as method 6 while both hosts share the same database.
+    return ("platega", "platega_one_time") if provider.name == "platega" else (provider.name,)
+
+
 def validate_provider(provider: BillingProvider | None) -> None:
     if provider is not None and (
         (provider.sandbox is not True and provider.name != "platega")

@@ -23,7 +23,11 @@ from prettylisavpn.billing.operations_domain import (
     next_month,
     safe_redirect,
 )
-from prettylisavpn.billing.provider import BillingProvider, validate_provider
+from prettylisavpn.billing.provider import (
+    BillingProvider,
+    recovery_provider_names,
+    validate_provider,
+)
 from prettylisavpn.connections import Postgres
 from prettylisavpn.subscriptions.domain import SubscriptionPlan, SubscriptionStatus
 from prettylisavpn.subscriptions.model import SubscriptionRecord
@@ -54,7 +58,9 @@ class BillingWorker:
                 .where(
                     BillingOperationRecord.id == operation_id,
                     BillingOperationRecord.status == "PENDING",
-                    BillingOperationRecord.provider_name == self.provider.name,
+                    BillingOperationRecord.provider_name.in_(
+                        recovery_provider_names(self.provider)
+                    ),
                     BillingOperationRecord.next_attempt_at <= now,
                     or_(
                         BillingOperationRecord.lease_until.is_(None),
@@ -72,6 +78,7 @@ class BillingWorker:
         try:
             command = BillingCommand.model_validate(row.command)
             request = ProviderRequest(
+                checkout_origin=row.quote.get("checkout_origin"),
                 recurring_supported=row.quote.get("recurring_supported"),
                 operation_id=row.id,
                 account_id=row.user_id,
@@ -297,7 +304,9 @@ class BillingWorker:
                     select(BillingOperationRecord.id)
                     .where(
                         BillingOperationRecord.status == "PENDING",
-                        BillingOperationRecord.provider_name == self.provider.name,
+                        BillingOperationRecord.provider_name.in_(
+                            recovery_provider_names(self.provider)
+                        ),
                         BillingOperationRecord.next_attempt_at <= datetime.now(UTC),
                         or_(
                             BillingOperationRecord.lease_until.is_(None),

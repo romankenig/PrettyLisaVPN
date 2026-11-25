@@ -40,6 +40,7 @@ from prettylisavpn.billing.platega_routes import router as platega_router
 from prettylisavpn.billing.provider import BillingProvider, validate_provider
 from prettylisavpn.billing.public_catalog import PublicCatalogService
 from prettylisavpn.billing.public_routes import router as payment_public_router
+from prettylisavpn.billing.renewals import BillingRenewals
 from prettylisavpn.billing.router import router as billing_router
 from prettylisavpn.billing.sandbox import SandboxBillingProvider
 from prettylisavpn.billing.service import BillingOverviewPort, BillingOverviewService
@@ -176,6 +177,8 @@ def create_app(
                         config.platega_secret,
                         website_origin=config.public_website_origin,
                     ),
+                    one_time=config.platega_checkout_mode == "one_time",
+                    checkout_origin=config.public_website_origin,
                 )
             cache = valkey if valkey is not None else Valkey(config)
             try:
@@ -279,6 +282,18 @@ def create_app(
                     if isinstance(cache, Valkey)
                     else None
                 )
+                app.state.billing_renewals = (
+                    BillingRenewals(
+                        cast(Postgres, pg),
+                        app.state.billing_operations,
+                        app.state.billing,
+                        app.state.email_provider,
+                        config.public_website_origin,
+                    )
+                    if isinstance(active_billing_provider, PlategaBillingProvider)
+                    and active_billing_provider.one_time
+                    else None
+                )
                 active_billing_worker = billing_worker or app.state.billing_operations.worker
                 app.state.support = SupportService(
                     cast(Postgres, pg),
@@ -315,6 +330,11 @@ def create_app(
                     if isinstance(active_billing_provider, PlategaBillingProvider)
                     else None
                 )
+                renewal_task = (
+                    asyncio.create_task(app.state.billing_renewals.run(monitor_stop))
+                    if app.state.billing_renewals is not None
+                    else None
+                )
                 logger.info("application_started")
                 try:
                     yield
@@ -324,6 +344,8 @@ def create_app(
                         await billing_task
                     if platega_task is not None:
                         await platega_task
+                    if renewal_task is not None:
+                        await renewal_task
                     if support_task is not None:
                         await support_task
             finally:

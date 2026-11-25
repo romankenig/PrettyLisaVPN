@@ -47,13 +47,19 @@ export function purchasePresentation(
   selectedCurrency,
   saved,
   stale = false,
+  context = null,
 ) {
   const validAmount = (value) =>
     Number.isSafeInteger(value) && value > 0 && value <= 1e12;
   const action = overview?.new_contract_required ? "SUBSCRIBE" : "RENEW";
   const contract = action === "RENEW" && overview?.current_price;
+  const sbp = overview?.payment_routes?.find((route) => route.id === "SBP");
+  const oneTime =
+    sbp?.currencies?.includes("RUB") &&
+    !sbp?.recurring_currencies?.includes("RUB");
   const currency =
-    contract?.currency ?? (selectedCurrency === "USD" ? "USD" : "RUB");
+    contract?.currency ??
+    (oneTime ? "RUB" : selectedCurrency === "USD" ? "USD" : "RUB");
   const offer = overview?.offers?.find((item) =>
     validAmount(item.prices?.[currency]?.amount_minor),
   );
@@ -80,10 +86,18 @@ export function purchasePresentation(
     offer.prices[currency].amount_minor === amount &&
     overview.payment_routes?.some(
       (route) =>
-        route.id === "SBP" && route.recurring_currencies?.includes(currency),
+        route.id === "SBP" &&
+        route.currencies?.includes(currency) &&
+        (route.recurring_currencies?.includes(currency) ||
+          context?.language?.split("-")[0] === "ru" ||
+          context?.initial_country === "RU"),
     );
   return {
     action,
+    oneTime: !!oneTime,
+    recurring: !!overview?.payment_routes
+      ?.find((route) => route.id === "SBP")
+      ?.recurring_currencies?.includes(currency),
     offer,
     currency,
     amount,

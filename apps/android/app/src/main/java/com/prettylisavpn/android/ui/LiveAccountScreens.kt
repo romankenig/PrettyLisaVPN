@@ -193,8 +193,9 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
     }
     var now by remember { mutableStateOf(java.time.Instant.now()) }
     LaunchedEffect(Unit) { while (true) { now = java.time.Instant.now(); kotlinx.coroutines.delay(60_000) } }
+    val presentation = LocalPresentation.current
     fun openPortal() {
-        model.openBillingPortal { url ->
+        model.openBillingPortal(language.code, presentation.initialBillingCountry) { url ->
             context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
         }
     }

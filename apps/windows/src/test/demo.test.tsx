@@ -114,7 +114,9 @@ it("enters a guest session without email, retains the credential and offers all 
   );
   fireEvent.click(within(premium).getByRole("button", { name: "купить" }));
   await waitFor(() =>
-    expect(open).toHaveBeenCalledWith("https://prettylisavpn.com/account/"),
+    expect(open).toHaveBeenCalledWith(
+      "https://prettylisavpn.com/account/#language=ru",
+    ),
   );
   expect(session.current()?.plan).toBe("DEMO");
   expect(vpn.disconnect).not.toHaveBeenCalled();

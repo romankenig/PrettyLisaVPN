@@ -101,6 +101,8 @@ class PlategaPayment(Evidence):
     amount_minor: int = Field(gt=0, le=10**12)
     currency: Literal["RUB"]
     description: str | None = Field(default=None, repr=False)
+    payload: str | None = Field(default=None, repr=False)
+    payment_method: str | int | None = None
 
 
 class CreatedSubscription(Evidence):
@@ -109,6 +111,15 @@ class CreatedSubscription(Evidence):
 
 
 class PlategaPort(Protocol):
+    async def create_payment(
+        self,
+        operation_id: UUID,
+        account_id: UUID,
+        amount_minor: int,
+        email: str,
+        *,
+        website_origin: str | None = None,
+    ) -> CreatedSubscription: ...
     async def create(
         self, operation_id: UUID, amount_minor: int, email: str
     ) -> CreatedSubscription: ...
@@ -276,7 +287,52 @@ class PlategaAPI:
                 amount_minor=minor_units(details["amount"]),
                 currency=details["currency"],
                 description=value.get("description"),
+                payload=value.get("payload"),
+                payment_method=value.get("paymentMethod"),
             )
+        except (ValueError, KeyError, TypeError):
+            raise PlategaUnavailable from None
+
+    async def create_payment(
+        self,
+        operation_id: UUID,
+        account_id: UUID,
+        amount_minor: int,
+        email: str,
+        *,
+        website_origin: str | None = None,
+    ) -> CreatedSubscription:
+        origin = website_origin or self.website_origin
+        if origin not in ("https://prettylisavpn.com", "https://test.prettylisavpn.com"):
+            raise ValueError("Platega return origin is not allowed")
+        if not 0 < amount_minor <= 10**12 or amount_minor % 100:
+            raise ValueError("Platega payment requires whole RUB")
+        value = await self._call(
+            "POST",
+            "/transaction/process",
+            body={
+                "paymentMethod": 2,
+                "paymentDetails": {"amount": amount_minor // 100, "currency": "RUB"},
+                "description": description_for(operation_id),
+                "payload": str(operation_id),
+                "metadata": {"user_email": email, "userId": str(account_id)},
+                "return": f"{origin}/account/success/?operation={operation_id}",
+                "failedUrl": f"{origin}/account/failure/?operation={operation_id}",
+            },
+        )
+        try:
+            from prettylisavpn.billing.operations_domain import safe_redirect
+
+            if (
+                UUID(value["merchantId"]) != self.merchant_id
+                or value["paymentMethod"] != "SBPQR"
+                or value["status"] != "PENDING"
+            ):
+                raise ValueError
+            redirect = safe_redirect(value["redirect"], frozenset({"pay.platega.io"}))
+            if redirect is None:
+                raise ValueError
+            return CreatedSubscription(id=UUID(value["transactionId"]), redirect=redirect)
         except (ValueError, KeyError, TypeError):
             raise PlategaUnavailable from None
 

@@ -1,5 +1,8 @@
 export const portalCopy = {
   de: {
+    monthAccess: "zugang für einen monat",
+    oneTimeTerms:
+      "einmalige zahlung für einen kalendermonat. keine automatischen abbuchungen. einen tag vor ablauf senden wir einen verlängerungslink per e-mail.",
     productSummary: "vpn für alle ihre geräte.",
     unlimited: "ohne Zeit- oder Datenlimit",
     premiumServers: "Premium-Server und alle Standorte",
@@ -77,6 +80,9 @@ export const portalCopy = {
     traffic: "gesamter oder ausgewählter Datenverkehr",
   },
   fr: {
+    monthAccess: "un mois d’accès",
+    oneTimeTerms:
+      "paiement unique pour un mois calendaire, sans prélèvement automatique. un jour avant la fin, nous enverrons un lien de renouvellement par e-mail.",
     productSummary: "un vpn pour tous vos appareils.",
     unlimited: "temps et données illimités",
     premiumServers: "serveurs premium et toutes les destinations",
@@ -152,6 +158,9 @@ export const portalCopy = {
     traffic: "tout le trafic ou une sélection",
   },
   es: {
+    monthAccess: "un mes de acceso",
+    oneTimeTerms:
+      "pago único por un mes natural, sin cobros automáticos. un día antes del vencimiento enviaremos un enlace de renovación por correo.",
     productSummary: "vpn para todos tus dispositivos.",
     unlimited: "sin límites de tiempo ni datos",
     premiumServers: "servidores premium y todas las ubicaciones",
@@ -228,6 +237,9 @@ export const portalCopy = {
     traffic: "todo el tráfico o solo el elegido",
   },
   "zh-CN": {
+    monthAccess: "一个月的使用权限",
+    oneTimeTerms:
+      "一次支付一个日历月，不会自动扣款。到期前一天，我们会通过电子邮件发送续费链接。",
     productSummary: "适用于所有设备的 vpn。",
     unlimited: "不限时长与流量",
     premiumServers: "高级服务器和所有可用地区",
@@ -291,6 +303,9 @@ export const portalCopy = {
     traffic: "全部流量或所选流量",
   },
   en: {
+    monthAccess: "one month of access",
+    oneTimeTerms:
+      "one payment for a calendar month. no automatic charges. one day before access ends, we will email a renewal link.",
     productSummary: "vpn for all your devices.",
     unlimited: "no time or data limits",
     premiumServers: "premium servers and all locations",
@@ -365,6 +380,9 @@ export const portalCopy = {
     traffic: "all or selected traffic",
   },
   ru: {
+    monthAccess: "доступ на месяц",
+    oneTimeTerms:
+      "разовая оплата календарного месяца. автоматических списаний нет. за сутки до окончания доступа пришлём письмо со ссылкой для продления.",
     productSummary: "vpn для всех ваших устройств.",
     unlimited: "без лимитов времени и трафика",
     premiumServers: "премиум-серверы и все локации",

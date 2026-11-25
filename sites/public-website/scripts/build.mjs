@@ -105,7 +105,7 @@ export async function build() {
   );
   await writeFile(
     path.join(dist, "_headers"),
-    "/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n",
+    "/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://ipinfo.io; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n",
   );
   console.log(`Built ${pages().size} localized pages in ${dist}`);
 }

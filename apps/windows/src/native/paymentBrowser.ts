@@ -13,6 +13,10 @@ export function validatePaymentUrl(
       websiteOrigin,
     ) &&
     (raw === `${websiteOrigin}/account/` ||
+      (raw.startsWith(`${websiteOrigin}/account/#`) &&
+        /^language=(ru|en|de|fr|es|zh)(&initial_country=[A-Z]{2})?$/.test(
+          raw.slice(`${websiteOrigin}/account/#`.length),
+        )) ||
       (raw.startsWith(`${websiteOrigin}/account/#handoff=`) &&
         /^[A-Za-z0-9_-]{43}$/.test(
           raw.slice(`${websiteOrigin}/account/#handoff=`.length),

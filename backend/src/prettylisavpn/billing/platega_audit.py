@@ -11,7 +11,11 @@ import json
 from sqlalchemy import select
 
 from prettylisavpn.billing.model import BillingOperationRecord
-from prettylisavpn.billing.platega_model import PlategaAgreementRecord, PlategaChargeRecord
+from prettylisavpn.billing.platega_model import (
+    PlategaAgreementRecord,
+    PlategaChargeRecord,
+    PlategaPaymentRecord,
+)
 from prettylisavpn.config import Settings
 from prettylisavpn.connections import Postgres
 
@@ -22,17 +26,32 @@ async def report(postgres: Postgres) -> dict[str, list[dict[str, str | None]]]:
             select(PlategaChargeRecord).where(PlategaChargeRecord.review_required.is_(True))
         )
         pending = await session.execute(
-            select(BillingOperationRecord, PlategaAgreementRecord)
+            select(BillingOperationRecord, PlategaAgreementRecord, PlategaPaymentRecord)
             .outerjoin(
                 PlategaAgreementRecord,
                 PlategaAgreementRecord.operation_id == BillingOperationRecord.id,
             )
+            .outerjoin(
+                PlategaPaymentRecord,
+                PlategaPaymentRecord.operation_id == BillingOperationRecord.id,
+            )
             .where(
-                BillingOperationRecord.provider_name == "platega",
+                BillingOperationRecord.provider_name.in_(("platega", "platega_one_time")),
                 BillingOperationRecord.status == "PENDING",
             )
         )
+        one_time = await session.scalars(
+            select(PlategaPaymentRecord).where(PlategaPaymentRecord.review_required.is_(True))
+        )
         return {
+            "one_time_review_required": [
+                {
+                    "operation_id": str(row.operation_id),
+                    "payment_id": str(row.provider_id) if row.provider_id else None,
+                    "status": row.state,
+                }
+                for row in one_time
+            ],
             "review_required": [
                 {
                     "payment_id": str(row.id),
@@ -48,9 +67,16 @@ async def report(postgres: Postgres) -> dict[str, list[dict[str, str | None]]]:
                     "subscription_id": str(agreement.provider_id)
                     if agreement and agreement.provider_id
                     else None,
-                    "provider_state": agreement.state if agreement else None,
+                    "payment_id": str(payment.provider_id)
+                    if payment and payment.provider_id
+                    else None,
+                    "provider_state": payment.state
+                    if payment
+                    else agreement.state
+                    if agreement
+                    else None,
                 }
-                for operation, agreement in pending
+                for operation, agreement, payment in pending
             ],
         }
 
