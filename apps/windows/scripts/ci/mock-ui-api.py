@@ -38,6 +38,14 @@ if DEVICE_EVIDENCE:
 SESSION_ID = "44444444-4444-4444-8444-444444444444"
 DATE = "2026-10-16T00:00:00Z"
 BILLING_FIXTURES = json.loads(Path(__file__).with_name("billing-fixtures.json").read_text(encoding="utf-8"))
+BILLING_FIXTURES["one-time"] = dict(
+    BILLING_FIXTURES["canceled"], revision="fixture-one-time",
+    new_contract_required=False, actions=["RENEW", "CANCEL"],
+)
+BILLING_FIXTURES["user-canceled"] = dict(
+    BILLING_FIXTURES["one-time"], revision="fixture-user-canceled",
+    new_contract_required=True, actions=["SUBSCRIBE"],
+)
 BILLING_SCENARIO = "active"
 BILLING_OPERATION = None
 BILLING_LAST_COMMAND = None

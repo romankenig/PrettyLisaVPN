@@ -559,20 +559,20 @@ class AccountScreensTest {
         for(kind in billingActions)compose.onNodeWithTag("live-pay-$kind").assertDoesNotExist()
         assertEquals(0,starts);screenshot("sandbox-read-only")
     }
-    @Test fun platinumShowsReadableOfferCurrencyAndNoFakeContract() {
+    @Test fun platinumShowsPaidSummaryAndNoFakeContract() {
         plan="Platinum"
-        click("tab_SETTINGS");click("settings-subscription");waitFor("billing-offer")
+        click("tab_SETTINGS");click("settings-subscription");waitFor("billing-access")
         click("language-picker");click("language-ru")
         compose.onNodeWithTag("billing-contract-price").assertDoesNotExist()
+        compose.onNodeWithTag("billing-offer").assertDoesNotExist()
         compose.onNodeWithTag("billing-payment-details").assertDoesNotExist()
-        compose.onNodeWithTag("live-pay-CANCEL").assertDoesNotExist()
-        compose.onNodeWithTag("billing-price").assertTextEquals("399 ₽")
-        compose.onNodeWithTag("billing-original-price").assertTextEquals("499 ₽")
-        compose.onNodeWithTag("billing-offer").performScrollTo();screenshot("subscription-platinum-rub")
-        click("billing-currency-USD")
-        compose.onNodeWithTag("billing-price").assertTextEquals("${'$'}5")
-        compose.onNodeWithTag("billing-original-price").assertTextEquals("${'$'}7")
-        screenshot("subscription-platinum-usd")
+        compose.onNodeWithTag("billing-cancel").assertDoesNotExist()
+        compose.onNode(hasText("399 ₽") and hasAnyAncestor(hasTestTag("billing-summary-price"))).assertExists()
+        compose.onNodeWithTag("live-paid-until").assertExists()
+        compose.onNodeWithTag("billing-days-left").assertExists()
+        compose.onNodeWithTag("billing-currency-USD").assertDoesNotExist()
+        compose.onNodeWithTag("plan-buy").assertTextEquals("купить")
+        compose.onNodeWithTag("billing-access").performScrollTo();screenshot("subscription-platinum-summary")
         compose.onNodeWithTag("billing-management").assertDoesNotExist()
         openWebsite("plan-buy");screenshot("subscription-buy-website")
         assertEquals(0,starts)
@@ -607,6 +607,7 @@ class AccountScreensTest {
     }
     @Test fun agreedPriceAndManagementStayOnWebsiteWithoutChangingPaidAccess() {
         mode="LIVE";click("tab_SETTINGS");click("settings-subscription");waitFor("billing-access")
+        click("language-picker");click("language-ru")
         compose.onNode(hasText("100 ₽") and hasAnyAncestor(hasTestTag("billing-summary-price"))).assertExists()
         compose.onNodeWithTag("billing-contract-price").assertDoesNotExist()
         compose.onNodeWithTag("billing-days-left").assertExists()
@@ -625,6 +626,7 @@ class AccountScreensTest {
         compose.onNodeWithTag("billing-management").assertDoesNotExist()
         assertEquals(paid,model.state.value.data.billing?.paidUntil)
         screenshot("subscription-canceled-buy")
+        click("language-picker");click("language-en")
     }
     @Test fun freeBuyOpensWebsiteForEveryProviderModeWithoutStartingPayment() {
         plan="Free"

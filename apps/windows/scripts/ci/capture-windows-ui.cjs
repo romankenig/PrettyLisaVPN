@@ -1002,22 +1002,33 @@ async function main() {
   await page.getByRole("button", { name: "USD", exact: true }).click();
   await openWebsitePayment();
   await screenshot("05ab-purchase-website-usd");
-  for (const scenario of ["active", "canceled"]) {
+  for (const scenario of ["active", "canceled", "one-time", "user-canceled"]) {
     await billingScenario(scenario);
     await page
       .getByRole("button", { name: "обновить подписку", exact: true })
       .click();
-    await page
-      .getByRole("button", { name: "продлить подписку", exact: true })
-      .waitFor();
-    await openWebsitePayment("продлить подписку");
+    const action =
+      scenario === "user-canceled" ? "купить" : "продлить подписку";
+    await page.getByRole("button", { name: action, exact: true }).waitFor();
+    await openWebsitePayment(action);
     if (
       await page
         .getByRole("button", { name: "изменить подписку", exact: true })
         .count()
     )
       throw new Error("Obsolete subscription management button remains");
-    if (scenario === "active") await openWebsitePayment("отменить подписку");
+    if (["active", "one-time"].includes(scenario))
+      await openWebsitePayment("отменить подписку");
+    if (
+      scenario === "user-canceled" &&
+      (await page
+        .getByRole("button", { name: "отменить подписку", exact: true })
+        .count())
+    )
+      throw new Error("Canceled one-time contract still offers cancellation");
+    await page.locator(".subscription-scroll").evaluate((node) => {
+      node.scrollTop = 0;
+    });
     await screenshot(`05c-subscription-${scenario}-website`);
   }
   await billingScenario("error");
