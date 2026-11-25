@@ -1,6 +1,25 @@
 import XCTest
 
 final class MacUITests: XCTestCase {
+    func testPaidAndCanceledSubscriptionSummary() {
+        for state in ["paid", "canceled"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ui-fixtures", "YES", "-subscription-\(state)-fixture", "YES", "-language", "ru"]
+            app.launch()
+            let nav = app.descendants(matching: .any)["nav-subscription"].firstMatch
+            XCTAssertTrue(nav.waitForExistence(timeout: 20)); nav.click()
+            let purchase = app.buttons[state == "paid" ? "продлить" : "купить"]
+            XCTAssertTrue(purchase.waitForExistence(timeout: 5))
+            XCTAssertFalse(purchase.isEnabled)
+            XCTAssertTrue(app.staticTexts["осталось дней"].exists)
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '2030'")).firstMatch.exists)
+            XCTAssertEqual(app.buttons["отменить подписку"].exists, state == "paid")
+            let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+            shot.name = "macOS-subscription-\(state)"; shot.lifetime = .keepAlways; add(shot)
+            app.terminate()
+        }
+    }
+
     func testAccountMessagePopups() {
         for mode in ["once", "repeat", "mandatory"] {
             let app = XCUIApplication()

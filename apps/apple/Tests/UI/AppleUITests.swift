@@ -1,6 +1,26 @@
 import XCTest
 
 final class AppleUITests: XCTestCase {
+    func testPaidAndCanceledSubscriptionSummary() {
+        for state in ["paid", "canceled"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["-ui-fixtures", "YES", "-subscription-\(state)-fixture", "YES", "-language", "ru"]
+            app.launch()
+            XCTAssertTrue(app.buttons["nav-settings"].waitForExistence(timeout: 15))
+            app.buttons["nav-settings"].tap()
+            app.buttons["settings-subscription"].tap()
+            let purchase = app.buttons[state == "paid" ? "продлить" : "купить"]
+            XCTAssertTrue(purchase.waitForExistence(timeout: 5))
+            XCTAssertFalse(purchase.isEnabled) // Fixture mode cannot create payments.
+            XCTAssertTrue(app.staticTexts["осталось дней"].exists)
+            XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '2030'")).firstMatch.exists)
+            XCTAssertEqual(app.buttons["отменить подписку"].exists, state == "paid")
+            XCTAssertFalse(app.buttons["изменить подписку"].exists)
+            capture(app, "subscription-\(state)")
+            app.terminate()
+        }
+    }
+
     func testAutomaticRouteOptOutSurvivesRestart() {
         let app = XCUIApplication()
         app.launchArguments = ["-ui-fixtures", "YES", "-simulate-vpn", "YES", "-language", "ru"]
@@ -124,12 +144,12 @@ final class AppleUITests: XCTestCase {
             XCTAssertTrue(app.buttons["settings-devices"].waitForExistence(timeout: 5))
             capture(app, "reference-settings-\(theme)")
             app.buttons["settings-subscription"].tap()
-            let portal = app.buttons["управлять подпиской и оплатой"]
+            let portal = app.buttons["купить"]
             XCTAssertTrue(portal.waitForExistence(timeout: 5))
             XCTAssertFalse(portal.isEnabled) // Fixtures never open a real payment page.
             XCTAssertFalse(app.staticTexts["billing_method_title"].exists)
             XCTAssertFalse(app.staticTexts["billing_portal_hint"].exists)
-            XCTAssertTrue(app.staticTexts["страница подписки откроется в браузере"].exists)
+            XCTAssertFalse(app.buttons["изменить подписку"].exists)
             capture(app, "reference-subscription-\(theme)")
             app.buttons["nav-back"].tap()
             app.buttons["settings-devices"].tap()
