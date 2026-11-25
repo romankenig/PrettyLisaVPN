@@ -19,6 +19,7 @@ from prettylisavpn.billing.operations_domain import (
     next_month,
 )
 from prettylisavpn.billing.platega_api import (
+    PLATEGA_REDIRECT_HOSTS,
     PlategaCreateRejected,
     PlategaPort,
     PlategaSubscription,
@@ -41,7 +42,7 @@ class PlategaBillingProvider:
     capabilities: tuple[RouteCapability, ...] = (
         RouteCapability(id="SBP", currencies=("RUB",), recurring_currencies=("RUB",)),
     )
-    redirect_hosts: frozenset[str] = frozenset({"pay.platega.io"})
+    redirect_hosts: frozenset[str] = PLATEGA_REDIRECT_HOSTS
 
     def __init__(
         self,

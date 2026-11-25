@@ -10,12 +10,14 @@ import re
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal, Protocol
+from urllib.parse import parse_qs, urlsplit, urlunsplit
 from uuid import UUID
 
 import httpx
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, SecretStr
 
 logger = logging.getLogger(__name__)
+PLATEGA_REDIRECT_HOSTS = frozenset({"pay.platega.io", "payplatega.com"})
 
 
 def log_http_failure(status: int, content: bytes) -> None:
@@ -103,6 +105,7 @@ class PlategaPayment(Evidence):
     description: str | None = Field(default=None, repr=False)
     payload: str | None = Field(default=None, repr=False)
     payment_method: str | int | None = None
+    redirect_url: str | None = Field(default=None, repr=False)
 
 
 class CreatedSubscription(Evidence):
@@ -138,6 +141,29 @@ def description_for(operation_id: UUID) -> str:
 
 def subscription_url(subscription_id: UUID) -> str:
     return "https://pay.platega.io/subscription/" + str(subscription_id)
+
+
+def payment_checkout_url(value: object, payment_id: UUID, merchant_id: UUID) -> str | None:
+    """Recover the hosted /p form, never navigate to the provider's success page.
+
+    GET /transaction supplies payformSuccessUrl. Only the exact /success/p/{id}
+    route with this merchant's mh is supported (provider form verified 2026-11-25).
+    Missing/unknown forms must not prevent settlement or authorize a second POST.
+    """
+    from prettylisavpn.billing.operations_domain import safe_redirect
+
+    if not isinstance(value, str):
+        return None
+    try:
+        safe_redirect(value, PLATEGA_REDIRECT_HOSTS)
+        url = urlsplit(value)
+        if url.path != f"/success/p/{payment_id}" or parse_qs(
+            url.query, keep_blank_values=True, strict_parsing=True
+        ) != {"mh": [str(merchant_id)]}:
+            return None
+        return urlunsplit((url.scheme, url.netloc, f"/p/{payment_id}", url.query, ""))
+    except ValueError:
+        return None
 
 
 class PlategaAPI:
@@ -289,6 +315,13 @@ class PlategaAPI:
                 description=value.get("description"),
                 payload=value.get("payload"),
                 payment_method=value.get("paymentMethod"),
+                redirect_url=(
+                    payment_checkout_url(
+                        value.get("payformSuccessUrl"), payment_id, self.merchant_id
+                    )
+                    if value["status"] == "PENDING" and value.get("paymentMethod") in ("SBPQR", 2)
+                    else None
+                ),
             )
         except (ValueError, KeyError, TypeError):
             raise PlategaUnavailable from None
@@ -329,7 +362,7 @@ class PlategaAPI:
                 or value["status"] != "PENDING"
             ):
                 raise ValueError
-            redirect = safe_redirect(value["redirect"], frozenset({"pay.platega.io"}))
+            redirect = safe_redirect(value["redirect"], PLATEGA_REDIRECT_HOSTS)
             if redirect is None:
                 raise ValueError
             return CreatedSubscription(id=UUID(value["transactionId"]), redirect=redirect)

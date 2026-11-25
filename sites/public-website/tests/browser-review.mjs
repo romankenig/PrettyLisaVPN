@@ -31,6 +31,9 @@ let providerMode = "LIVE",
 const commands = [];
 const errors = [];
 let oneTime = false;
+let holdRedirect = false;
+let holdCancellation = false;
+const oneTimeURL = `https://payplatega.com/p/${operationID}?mh=${account}`;
 let checkoutContext = null;
 const overview = () => ({
   account_id: account,
@@ -257,12 +260,17 @@ try {
       operation = {
         id: operationID,
         status,
-        redirect_url: "https://pay.platega.io/subscription/" + operationID,
+        redirect_url: holdRedirect
+          ? null
+          : oneTime
+            ? oneTimeURL
+            : "https://pay.platega.io/subscription/" + operationID,
       };
       if (command.action === "CANCEL") {
-        state = "CANCELED";
-        status = "SUCCEEDED";
+        state = holdCancellation ? "ACTIVE" : "CANCELED";
+        status = holdCancellation ? "PENDING" : "SUCCEEDED";
         operation.status = status;
+        operation.redirect_url = null;
       }
       if (loseResponse) {
         loseResponse = false;
@@ -361,13 +369,16 @@ try {
   providerMode = "LIVE";
   let providerVisits = 0;
   const checkoutURL = "https://pay.platega.io/subscription/" + operationID;
-  await page.route("https://pay.platega.io/**", (route) => {
-    providerVisits++;
-    return route.fulfill({
-      contentType: "text/html",
-      body: "<h1>Provider checkout fixture</h1>",
-    });
-  });
+  await page.route(
+    /^https:\/\/(pay\.platega\.io|payplatega\.com)\//,
+    (route) => {
+      providerVisits++;
+      return route.fulfill({
+        contentType: "text/html",
+        body: "<h1>Provider checkout fixture</h1>",
+      });
+    },
+  );
   for (const language of ["", "en", "de", "fr", "es", "zh"]) {
     for (const width of [320, 390, 1280]) {
       await page.setViewportSize({ width, height: 1000 });
@@ -427,6 +438,7 @@ try {
     0,
     "active contract keeps its fixed price",
   );
+  holdCancellation = true;
   await page
     .getByRole("button", { name: "отвязать счёт и отключить продление" })
     .click();
@@ -435,6 +447,21 @@ try {
       name: "отвязать и отключить продление",
       exact: true,
     })
+    .click();
+  await page
+    .getByRole("heading", { name: portalCopy.ru.pending, exact: true })
+    .waitFor();
+  assert.equal(
+    await page
+      .getByRole("heading", { name: portalCopy.ru.preparing, exact: true })
+      .count(),
+    0,
+  );
+  state = "CANCELED";
+  status = "SUCCEEDED";
+  holdCancellation = false;
+  await page
+    .getByRole("button", { name: portalCopy.ru.check, exact: true })
     .click();
   await page.getByRole("heading", { name: "всё получилось" }).waitFor();
   await page.getByRole("button", { name: "управлять подпиской" }).click();
@@ -590,15 +617,17 @@ try {
   overviewAvailable = true;
   await page.getByRole("button", { name: "обновить", exact: true }).click();
   await page.getByRole("checkbox").waitFor();
-  // One-time checkout has explicit payment terms, no bank-account mandate or method selector.
+  // Monthly checkout opens the provider once a recovered link is ready.
   oneTime = true;
+  holdRedirect = true;
   checkoutContext = { language: "ru", initial_country: "DE" };
   state = "FREE";
   status = "PENDING";
   operation = null;
   await page.evaluate(() => localStorage.clear());
   await page.goto(origin + "/account/");
-  await page.getByText(portalCopy.ru.oneTimeTerms, { exact: true }).waitFor();
+  await page.locator("[data-purchase-offer] > .button:enabled").waitFor();
+  assert.equal(await page.locator(".portal-price-note").count(), 0);
   assert.equal(await page.getByRole("checkbox").count(), 0);
   assert.equal(
     await page
@@ -611,10 +640,38 @@ try {
     fullPage: true,
   });
   await page.getByRole("button", { name: "оплатить", exact: true }).click();
-  await page.waitForURL(checkoutURL);
+  await page
+    .getByRole("heading", { name: portalCopy.ru.preparing, exact: true })
+    .waitFor();
+  assert.equal(
+    await page
+      .getByRole("heading", { name: portalCopy.ru.pending, exact: true })
+      .count(),
+    0,
+  );
+  const purchaseCount = commands.length;
+  await page.screenshot({
+    path: `${output}/preparing-payment.png`,
+    fullPage: true,
+  });
+  operation.redirect_url = oneTimeURL;
+  holdRedirect = false;
+  await page
+    .getByRole("button", { name: portalCopy.ru.check, exact: true })
+    .click();
+  await page.waitForURL(oneTimeURL);
+  assert.equal(commands.length, purchaseCount);
   assert.deepEqual(commands.at(-1).checkout_context, checkoutContext);
-  status = "SUCCEEDED";
+  const visitsAfterCheckout = providerVisits;
   await page.goto(`${origin}/account/success/?operation=${operationID}`);
+  await page
+    .getByRole("heading", { name: portalCopy.ru.pending, exact: true })
+    .waitFor();
+  assert.equal(providerVisits, visitsAfterCheckout);
+  status = "SUCCEEDED";
+  await page
+    .getByRole("button", { name: portalCopy.ru.check, exact: true })
+    .click();
   await page
     .getByRole("heading", { name: portalCopy.ru.success, exact: true })
     .waitFor();
@@ -632,7 +689,8 @@ try {
   );
   checkoutContext = { language: "en", initial_country: "RU" };
   await page.reload();
-  await page.getByText(portalCopy.en.oneTimeTerms, { exact: true }).waitFor();
+  await page.locator("[data-purchase-offer] > .button:enabled").waitFor();
+  assert.equal(await page.locator(".portal-price-note").count(), 0);
   assert.equal(
     await page
       .getByRole("button", { name: portalCopy.en.pay, exact: true })
@@ -657,7 +715,7 @@ try {
       renewalOperation = {
         id: operationID,
         status: "PENDING",
-        redirect_url: checkoutURL,
+        redirect_url: null,
       };
       return route.fulfill({ json: renewalOperation });
     }
@@ -672,7 +730,9 @@ try {
     });
   });
   await page.goto(`${origin}/account/#renewal=${renewalToken}`);
-  await page.getByText(portalCopy.ru.oneTimeTerms, { exact: true }).waitFor();
+  await page
+    .getByRole("heading", { name: portalCopy.ru.monthAccess, exact: true })
+    .waitFor();
   assert.equal(new URL(page.url()).hash, "");
   assert.equal(await page.getByRole("textbox").count(), 0);
   await page.screenshot({
@@ -680,10 +740,23 @@ try {
     fullPage: true,
   });
   await page.getByRole("button", { name: "оплатить", exact: true }).click();
-  await page.waitForURL(checkoutURL);
+  await page
+    .getByRole("heading", { name: portalCopy.ru.preparing, exact: true })
+    .waitFor();
+  renewalOperation.redirect_url = oneTimeURL;
+  await page
+    .getByRole("button", { name: portalCopy.ru.check, exact: true })
+    .click();
+  await page.waitForURL(oneTimeURL);
+  await page.goto(`${origin}/account/success/?operation=${operationID}`);
+  await page
+    .getByRole("heading", { name: portalCopy.ru.pending, exact: true })
+    .waitFor();
   renewalOperation.status = "SUCCEEDED";
   renewalOperation.redirect_url = null;
-  await page.goto(`${origin}/account/success/?operation=${operationID}`);
+  await page
+    .getByRole("button", { name: portalCopy.ru.check, exact: true })
+    .click();
   await page
     .getByRole("heading", { name: portalCopy.ru.success, exact: true })
     .waitFor();
