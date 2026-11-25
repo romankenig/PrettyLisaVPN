@@ -6,6 +6,18 @@
 
 ## Unreleased
 
+### Android selective routing repair — Android 0.32.1 / managed engine 0.9.1
+
+- Preserve the application's real IP when a sniffed TLS name is used only to
+  select the automatic route; keep physical DNS for actual domain destinations.
+- Restore the original UDP source endpoint after WireGuard/FakeDNS resolution,
+  including the Amnezia adapter, so connected UDP/QUIC sockets can accept replies.
+- Owner-approved PATCH versions: Android 0.32.0/code70 → 0.32.1/code71;
+  managed engine 0.9.0 → 0.9.1. Backend/API/schema and other client versions unchanged.
+- Test contour; existing service lists and accounts are preserved. Ozon's HTTP
+  block is documented separately from transport failures. No deployment or phone
+  retest is claimed. [Diagnosis and acceptance plan](docs/android-routing-diagnostics.md).
+
 ### Premium после подтверждённой покупки — backend 0.55.2
 
 - Покупка и продление включают Premium также для аккаунта с ручным Platinum.
