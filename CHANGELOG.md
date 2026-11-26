@@ -12,7 +12,8 @@
 - Release uses production API/website origins, requires a private PKCS12 identity,
   and rejects missing credentials and the repository's public debug certificate.
 - Enable R8/resource shrinking with Gson model and gomobile JNI keep rules;
-  preserve all four ABI outputs and six product languages. Size savings pending measurement.
+  preserve all four ABI outputs and six product languages. Signed arm64 release
+  comparison: 22.911 → 16.741 MiB (26.93%); optimized release device acceptance pending.
 - Bound initial tunnel verification to eight seconds across retries, with cancellable
   response reads instead of two blocking 25-second probes. Shorten provisioning,
   initial WireGuard handshake and VPN-network waits; retain egress validation and
@@ -20,8 +21,11 @@
 - **BREAKING:** release package `com.prettylisavpn.android` is a separate installation
   from legacy `.dev`. Existing DEMO identity migration and production billing parity
   remain blockers; no automatic data migration or public publication is claimed.
-- [Private candidate handoff](docs/android-production-candidate.md). This is preparation,
-  not a released APK or production backend deployment.
+- PR #137 merged and Android 0.34.0/code74 published to the testing dashboard from
+  `d8e082ed6d4db480c683730cb31f29c7c5ea2b51`, CI 45775311224/1. Production candidate
+  signed and delivered locally for manual acceptance; production downloads/backend unchanged.
+- [Private candidate handoff](docs/android-production-candidate.md) records signatures,
+  sizes, complete CI, feature matrix and remaining DEMO/backend migration work.
 
 ### Android Private DNS и начальные исключения — Android 0.33.1 / engine 0.9.2
 
