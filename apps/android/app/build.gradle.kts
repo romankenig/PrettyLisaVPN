@@ -1,3 +1,8 @@
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.PrivateKey
+import java.security.cert.X509Certificate
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -10,6 +15,32 @@ require(sourceSha == "local" || sourceSha.matches(Regex("[0-9a-f]{40}")))
 val apiBaseUrl = providers.gradleProperty("apiBaseUrl").orElse("https://api.prettylisavpn.com").get()
 require(apiBaseUrl in listOf("https://api.prettylisavpn.com", "https://api.test.prettylisavpn.com"))
 val websiteBaseUrl = if (apiBaseUrl == "https://api.test.prettylisavpn.com") "https://test.prettylisavpn.com" else "https://prettylisavpn.com"
+// Unsigned artifacts are permitted only for CI verification, never for delivery.
+val releaseVerificationOnly = providers.gradleProperty("releaseVerificationOnly").orElse("false").get().toBooleanStrict()
+val releaseOptimize = providers.gradleProperty("releaseOptimize").orElse("true").get().toBooleanStrict()
+val releaseStore = providers.environmentVariable("PRETTYLISA_RELEASE_STORE").orNull
+val releasePassword = providers.environmentVariable("PRETTYLISA_RELEASE_PASSWORD").orNull
+val releaseAlias = providers.environmentVariable("PRETTYLISA_RELEASE_ALIAS").orElse("prettylisavpn-android-release").get()
+val validateReleaseIdentity = tasks.register("validateReleaseIdentity") {
+    doLast {
+        if (!releaseVerificationOnly) {
+            require(sourceSha.matches(Regex("[0-9a-f]{40}"))) { "Release requires a full source SHA" }
+            require(!releaseStore.isNullOrBlank() && !releasePassword.isNullOrBlank()) { "Release signing credentials are required" }
+            val valid = runCatching {
+                val store = KeyStore.getInstance("PKCS12")
+                file(releaseStore!!).inputStream().use { store.load(it, releasePassword!!.toCharArray()) }
+                val certificate = store.getCertificate(releaseAlias) as X509Certificate
+                certificate.checkValidity()
+                val fingerprint = MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
+                    .joinToString("") { "%02x".format(it) }
+                require(fingerprint != "5511544a2a08d3ad0cd10ca7990d809b7962bbab6778d0493b4c469ebb424942")
+                require(store.getKey(releaseAlias, releasePassword!!.toCharArray()) is PrivateKey)
+            }.isSuccess
+            require(valid) { "Invalid release signing identity (public debug identity is forbidden)" }
+        }
+    }
+}
+tasks.matching { it.name == "preReleaseBuild" }.configureEach { dependsOn(validateReleaseIdentity) }
 
 android {
     namespace = "com.prettylisavpn.android"
@@ -19,8 +50,8 @@ android {
         applicationId = "com.prettylisavpn.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 73
-        versionName = "0.33.1"
+        versionCode = 74
+        versionName = "0.34.0"
         testInstrumentationRunner = "com.prettylisavpn.android.AcceptanceRunner"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "WEBSITE_BASE_URL", "\"$websiteBaseUrl\"")
@@ -28,6 +59,13 @@ android {
     }
     // Public development key only. Never use this identity for release signing.
     signingConfigs {
+        create("privateRelease") {
+            storeFile = releaseStore?.let { file(it) }
+            storePassword = releasePassword
+            keyAlias = releaseAlias
+            keyPassword = releasePassword
+            storeType = "PKCS12"
+        }
         getByName("debug") {
             storeFile = rootProject.file("debug.keystore")
             storePassword = "android"
@@ -40,8 +78,13 @@ android {
             applicationIdSuffix = ".dev"
         }
         release {
-            // Signing/release distribution are a separate task.
-            isMinifyEnabled = false
+            isDebuggable = false
+            buildConfigField("String", "API_BASE_URL", "\"https://api.prettylisavpn.com\"")
+            buildConfigField("String", "WEBSITE_BASE_URL", "\"https://prettylisavpn.com\"")
+            if (!releaseVerificationOnly) signingConfig = signingConfigs.getByName("privateRelease")
+            isMinifyEnabled = releaseOptimize
+            isShrinkResources = releaseOptimize
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
     bundle { language { enableSplit = false } } // All six locales work offline, including future AAB installs.

@@ -209,13 +209,29 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Check language catalogs
-        run: python3 scripts/check-localization.py
+        run: |
+          python3 scripts/check-localization.py
+          python3 scripts/test-private-release.py
+      - name: Release signing fails closed
+        run: |
+          if ./gradlew --no-daemon -PsourceSha="$GITHUB_SHA" :app:validateReleaseIdentity > "$RUNNER_TEMP/release-missing.log" 2>&1; then
+            echo 'Release unexpectedly accepted missing credentials'; exit 1
+          fi
+          grep -q 'Release signing credentials are required' "$RUNNER_TEMP/release-missing.log" || { cat "$RUNNER_TEMP/release-missing.log"; exit 1; }
+          if PRETTYLISA_RELEASE_STORE="$PWD/debug.keystore" PRETTYLISA_RELEASE_PASSWORD=android PRETTYLISA_RELEASE_ALIAS=androiddebugkey ./gradlew --no-daemon -PsourceSha="$GITHUB_SHA" :app:validateReleaseIdentity > "$RUNNER_TEMP/release-debug-key.log" 2>&1; then
+            echo 'Release unexpectedly accepted the public debug key'; exit 1
+          fi
+          grep -q 'Invalid release signing identity' "$RUNNER_TEMP/release-debug-key.log" || { cat "$RUNNER_TEMP/release-debug-key.log"; exit 1; }
       - name: Test endpoint-independent client contracts
         run: ./gradlew --no-daemon -PsourceSha="$GITHUB_SHA" :app:testDebugUnitTest
+      - name: Build unoptimized release comparison baseline
+        run: |
+          ./gradlew --no-daemon -PsourceSha="$GITHUB_SHA" -PreleaseVerificationOnly=true -PreleaseOptimize=false :app:assembleRelease
+          cp -R app/build/outputs/apk/release "$RUNNER_TEMP/release-baseline"
       - name: Build current checkout and instrumented tests; lint
         env:
           ORG_GRADLE_PROJECT_apiBaseUrl: ${{ github.ref == 'refs/heads/main' && 'https://api.prettylisavpn.com' || 'https://api.test.prettylisavpn.com' }}
-        run: ./gradlew --no-daemon -PsourceSha="$GITHUB_SHA" :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:assembleRelease :app:lintRelease
+        run: ./gradlew --no-daemon -PsourceSha="$GITHUB_SHA" -PreleaseVerificationOnly=true :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug :app:assembleRelease :app:lintRelease
       - name: Verify debug adapter is absent from release
         run: |
           python3 scripts/check-source-isolation.py
@@ -228,6 +244,15 @@ jobs:
         run: |
           python3 scripts/record-build.py
           echo "artifact_attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Encrypt private release comparison outputs
+        run: python3 scripts/package-private-release.py
+      - name: Retain encrypted release inputs for local signing
+        uses: actions/upload-artifact@v4
+        with:
+          name: private-android-release-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/private-release.enc
+          if-no-files-found: error
+          retention-days: 14
       - name: Include corresponding source archive beside the APK
         run: cp "$RUNNER_TEMP/android-engine-source.tar.gz" app/build/distributions/debug/arm64-v8a/managed-source.tar.gz
       - name: Upload debug APK and corresponding sources from this commit

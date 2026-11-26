@@ -6,6 +6,23 @@
 
 ## Unreleased
 
+### Private production candidate preparation — Android 0.34.0 / code 74
+
+- Android 0.33.1/code 73 → 0.34.0/code 74; other components unchanged.
+- Release uses production API/website origins, requires a private PKCS12 identity,
+  and rejects missing credentials and the repository's public debug certificate.
+- Enable R8/resource shrinking with Gson model and gomobile JNI keep rules;
+  preserve all four ABI outputs and six product languages. Size savings pending measurement.
+- Bound initial tunnel verification to eight seconds across retries, with cancellable
+  response reads instead of two blocking 25-second probes. Shorten provisioning,
+  initial WireGuard handshake and VPN-network waits; retain egress validation and
+  confirmed cleanup before advancing to the next method.
+- **BREAKING:** release package `com.prettylisavpn.android` is a separate installation
+  from legacy `.dev`. Existing DEMO identity migration and production billing parity
+  remain blockers; no automatic data migration or public publication is claimed.
+- [Private candidate handoff](docs/android-production-candidate.md). This is preparation,
+  not a released APK or production backend deployment.
+
 ### Android Private DNS и начальные исключения — Android 0.33.1 / engine 0.9.2
 
 - Android больше не объявляет неподдерживаемый IPv6 в управляемом туннеле.
