@@ -2,10 +2,14 @@
 # ruff: noqa: F811
 
 import asyncio
+import importlib.util
 from datetime import timedelta
+from pathlib import Path
 from uuid import UUID, uuid4
 
 import pytest
+from alembic.migration import MigrationContext
+from alembic.operations import Operations
 from sqlalchemy import delete, select
 from test_client_vpn import KEY
 from test_client_vpn_integration import vpn_state  # noqa: F401
@@ -98,6 +102,27 @@ async def test_revoked_session_cannot_bind_an_identity(guest):
     await service.login(guest[6], "192.0.2.1")
     with pytest.raises(InvalidSessionError):
         await service.migrate_identity(guest[7].access_token.token, uuid4().hex * 2)
+
+
+async def test_downgrade_cannot_erase_an_active_identity_binding(guest):
+    service = android(guest)
+    target = uuid4().hex * 2
+    await service.migrate_identity(guest[7].access_token.token, target)
+    path = Path(__file__).parents[1] / "migrations/versions/0055_demo_identity_aliases.py"
+    spec = importlib.util.spec_from_file_location("demo_identity_migration", path)
+    assert spec is not None and spec.loader is not None
+    migration = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(migration)
+
+    def attempt(connection):
+        with Operations.context(MigrationContext.configure(connection)):
+            with pytest.raises(RuntimeError, match="compatible forward rollback"):
+                migration.downgrade()
+
+    async with guest[0].session() as session, session.begin():
+        connection = await session.connection()
+        await connection.run_sync(attempt)
+    assert (await service.login(target, "192.0.2.1")).user.id == guest[7].user.id
 
 
 async def test_existing_target_principal_is_never_reassigned(guest):
