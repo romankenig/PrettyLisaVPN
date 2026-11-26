@@ -36,12 +36,17 @@ internal fun diagnosticEndpoint(url: HttpUrl, verb: String): DiagnosticEndpoint 
 }
 
 /** Completion timing ends at response headers; response bodies remain with the caller. */
-internal class HttpRequestTrace : Interceptor {
+internal class HttpRequestTrace(
+    private val enabled: () -> Boolean = AppDiagnostics::httpEnabled,
+    private val elapsed: () -> Long = SystemClock::elapsedRealtime,
+    private val record: (DiagnosticEvent) -> Unit = AppDiagnostics::http,
+) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
+        if (!runCatching { enabled() }.getOrDefault(false)) return chain.proceed(request)
+        val started = runCatching { elapsed() }.getOrNull() ?: return chain.proceed(request)
         val verb = DiagnosticHttpMethod.entries.find { it.name == request.method }
         val endpoint = diagnosticEndpoint(request.url, request.method)
-        val started = SystemClock.elapsedRealtime()
         var status: Int? = null
         var failure: DiagnosticFailure? = null
         try {
@@ -50,11 +55,14 @@ internal class HttpRequestTrace : Interceptor {
             failure = diagnosticFailure(error)
             throw error
         } finally {
-            val now = SystemClock.elapsedRealtime()
-            AppDiagnostics.http(DiagnosticEvent(Instant.now().toString(), now, DiagnosticKind.API_RESULT,
-                duration_ms = (now - started).coerceAtLeast(0), http_status = status,
-                failure = failure, http_method = verb, endpoint = endpoint,
-                outcome = if (failure == null && status?.let { it in 200..299 } == true) DiagnosticOutcome.SUCCESS else DiagnosticOutcome.FAILED))
+            // Local diagnostics must never turn a successful request into a transport failure.
+            runCatching {
+                val now = elapsed()
+                record(DiagnosticEvent(Instant.now().toString(), now, DiagnosticKind.API_RESULT,
+                    duration_ms = (now - started).coerceAtLeast(0), http_status = status,
+                    failure = failure, http_method = verb, endpoint = endpoint,
+                    outcome = if (failure == null && status?.let { it in 200..299 } == true) DiagnosticOutcome.SUCCESS else DiagnosticOutcome.FAILED))
+            }
         }
     }
 }
