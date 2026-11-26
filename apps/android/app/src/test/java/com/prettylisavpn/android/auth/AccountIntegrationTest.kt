@@ -47,6 +47,26 @@ class AccountPort(private val auth: AccountAuth) : AccountApi {
     override suspend fun supportSubmit(token: String,report: SupportSubmission): SupportReceipt { submissions+=report;if(supportError) throw AuthFailure("network_uncertain");return SupportReceipt(report.requestId,"ACCEPTED").also { receipt=it } }
 }
 class AccountIntegrationTest {
+    @Test fun replacingAnOldInstallationPreservesCurrentCredentialsAndRefreshesCount()=runBlocking {
+        var replacements=0
+        val replacementPort=object:AccountApi by port {
+            override suspend fun replaceDevice(token:String,id:String):Device {
+                replacements++; assertEquals(DEVICE,id)
+                auth.count=1
+                port.device=port.device.copy(current=true)
+                return port.device
+            }
+        }
+        val s=LiveSessionSource(SessionCoordinator(auth,vault,"Test"),replacementPort,journal)
+        s.read(Area.SESSION)
+        val credential=vault.value
+        val result=s.execute(Command.ReplaceDevice(DEVICE))
+        assertEquals(1,replacements)
+        assertTrue(result.signedIn)
+        assertEquals(1,result.activeDeviceCount)
+        assertEquals(credential,vault.value)
+        assertTrue(result.devices.single().current)
+    }
     @Test fun pendingCabinetOnlyAllowsDevicesUntilASlotIsFreed()=runBlocking {
         auth.limited=true;auth.count=5
         var room=false

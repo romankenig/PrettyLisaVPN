@@ -26,6 +26,22 @@ def android_diagnostics():
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def test_http_trace_accepts_only_fixed_method_and_endpoint_labels():
+    data = android_diagnostics()
+    event = data["logs"]["events"][0]
+    event.update(http_method="POST", endpoint="VPN_CREATE")
+    Report.model_validate(report(diagnostics=data))
+    for field, value in (
+        ("http_method", "arbitrary"),
+        ("endpoint", "https://private.example/?token=secret"),
+    ):
+        original = event[field]
+        event[field] = value
+        with pytest.raises(ValidationError):
+            Report.model_validate(report(diagnostics=data))
+        event[field] = original
+
+
 def test_shared_android_fixture_and_large_bounded_http_report():
     data = android_diagnostics()
     data["logs"]["events"] *= 200

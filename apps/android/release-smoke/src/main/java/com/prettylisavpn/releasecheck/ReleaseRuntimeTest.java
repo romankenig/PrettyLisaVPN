@@ -40,4 +40,23 @@ public class ReleaseRuntimeTest {
         // Load the actual WireGuard shared object, not a mocked backend.
         System.load(target.getApplicationInfo().nativeLibraryDir + "/libwg-go.so");
     }
+
+    @Test public void routingProtocolSurvivesR8ForEveryTrafficMode() throws Exception {
+        Gson gson = new Gson();
+        Class<?> routing = model("vpn.RoutingPolicy");
+        for (String mode : new String[]{"all", "include", "exclude"}) {
+            for (boolean automatic : new boolean[]{false, true}) {
+                Object policy = routing.getConstructor(String.class, java.util.List.class,
+                    java.util.List.class, boolean.class).newInstance(mode,
+                    java.util.Collections.singletonList("example.com"),
+                    java.util.Collections.singletonList("8.8.8.0/24"), automatic);
+                JsonObject json = gson.toJsonTree(policy).getAsJsonObject();
+                assertEquals(4, json.size());
+                assertEquals(mode, json.get("mode").getAsString());
+                assertEquals("example.com", json.getAsJsonArray("domains").get(0).getAsString());
+                assertEquals("8.8.8.0/24", json.getAsJsonArray("ipv4_cidrs").get(0).getAsString());
+                assertEquals(automatic, json.get("automatic_route").getAsBoolean());
+            }
+        }
+    }
 }

@@ -101,7 +101,7 @@ class LiveSessionSource(
         }
     }
     override suspend fun execute(command: Command): Snapshot = mutex.withLock {
-        if (initial.deviceLimitReached && command !is Command.Revoke && command != Command.Logout && command != Command.ForgetLocalSession) throw AuthFailure("device_limit_reached")
+        if (initial.deviceLimitReached && command !is Command.Revoke && command !is Command.ReplaceDevice && command != Command.Logout && command != Command.ForgetLocalSession) throw AuthFailure("device_limit_reached")
         if (command is Command.Payment || command is Command.Support || command == Command.NewSupport || command == Command.SupportStatus || command == Command.ConfirmPayment) {
             if (!journalReady) restoreJournal()
             if (!journalReady) throw SourceFailure("Saved operations are unavailable. Restore secure storage before starting a new request.")
@@ -116,6 +116,11 @@ class LiveSessionSource(
                 requestedEmail = null; snapshot = Snapshot(); owner = ""; journal = AccountJournal("")
                 disk { journalStore.clear() }
                 diagnostics?.account(null)
+            }
+            is Command.ReplaceDevice -> {
+                UUID.fromString(command.id)
+                sessions.request { api().replaceDevice(it, command.id) }
+                refreshAfterAction { sessions.refreshProfile(); snapshot = initial.copy(devices = sessions.request { api().devices(it) }) }
             }
             is Command.Revoke -> {
                 UUID.fromString(command.id)

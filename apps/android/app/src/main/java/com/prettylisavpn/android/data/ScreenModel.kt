@@ -74,7 +74,7 @@ class ScreenModel(private val source: ScreenSource) : ViewModel() {
                     val completedArea = when (command) {
                         is Command.Support, Command.SupportStatus, Command.NewSupport -> Area.SUPPORT
                         is Command.Payment, Command.ConfirmPayment -> Area.BILLING
-                        is Command.Revoke -> Area.DEVICES
+                        is Command.Revoke, is Command.ReplaceDevice -> Area.DEVICES
                         is Command.Acknowledge -> Area.MESSAGES
                         else -> null
                     }

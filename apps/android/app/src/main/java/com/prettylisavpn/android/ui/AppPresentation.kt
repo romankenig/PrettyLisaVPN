@@ -79,7 +79,7 @@ internal class PublicMetadata(
     private val vpnIpUrl: String = "https://ifconfig.me/all.json",
     private val vpnCountryUrl: String = "https://ipwho.is/",
 ) {
-    private val base = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+    private val base = OkHttpClient.Builder().addInterceptor(com.prettylisavpn.android.diagnostics.HttpRequestTrace()).followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(5, TimeUnit.SECONDS).build()
     private val client = RoutedHttpClient(base)
     private suspend fun read(url: String, http: OkHttpClient? = null) = withContext(Dispatchers.IO) {

@@ -6,7 +6,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from prettylisavpn.devices.domain import Device, DeviceStatus
-from prettylisavpn.devices.model import DeviceRecord
+from prettylisavpn.devices.model import DeviceRecord, DeviceReplacementRecord
 from prettylisavpn.users.model import UserRecord
 
 
@@ -30,6 +30,13 @@ class DeviceRepository:
             .with_for_update()
         )
         record = await self._session.scalar(statement)
+        if record is not None:
+            replacement = await self._session.get(DeviceReplacementRecord, record.id)
+            if replacement is not None:
+                target = await self.get_for_update(replacement.target_device_id)
+                if target is None or target.user_id != user_id:
+                    raise RuntimeError("Invalid device replacement")
+                return target
         return self._to_domain(record) if record is not None else None
 
     async def get_for_update(self, device_id: UUID) -> Device | None:

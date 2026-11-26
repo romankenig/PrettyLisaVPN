@@ -8,7 +8,11 @@ from fastapi.testclient import TestClient
 from prettylisavpn.auth.session_service import InvalidSessionError
 from prettylisavpn.config import Settings
 from prettylisavpn.devices.domain import Device, DevicePlatform, DeviceStatus
-from prettylisavpn.devices.management import DeviceNotFoundError, ManagedDevice
+from prettylisavpn.devices.management import (
+    DeviceNotFoundError,
+    DeviceReplacementConflictError,
+    ManagedDevice,
+)
 from prettylisavpn.main import create_app
 
 
@@ -51,6 +55,57 @@ def managed_device(*, current: bool, status: DeviceStatus = DeviceStatus.ACTIVE)
         ),
         is_current=current,
     )
+
+
+def test_replace_requires_authentication_and_explicit_confirmation():
+    service = AsyncMock()
+    path = f"/devices/{uuid4()}/replace"
+    with api_client(service) as client:
+        assert client.post(path, json={"confirm_same_device": True}).status_code == 401
+        for body in ({}, {"confirm_same_device": False}):
+            assert (
+                client.post(path, json=body, headers={"Authorization": "Bearer token"}).status_code
+                == 422
+            )
+    service.replace_device.assert_not_awaited()
+
+
+@pytest.mark.parametrize(
+    "error,status,code",
+    [
+        (DeviceNotFoundError(), 404, "device_not_found"),
+        (DeviceReplacementConflictError(), 409, "device_replacement_conflict"),
+        (InvalidSessionError(), 401, "invalid_session"),
+    ],
+)
+def test_replace_translates_safe_errors(error, status, code):
+    service = AsyncMock()
+    service.replace_device.side_effect = error
+    with api_client(service) as client:
+        response = client.post(
+            f"/devices/{uuid4()}/replace",
+            json={"confirm_same_device": True},
+            headers={"Authorization": "Bearer token"},
+        )
+    assert response.status_code == status
+    assert response.json()["error"]["code"] == code
+
+
+def test_replace_returns_current_device():
+    service = AsyncMock()
+    current = managed_device(current=True)
+    source = uuid4()
+    service.replace_device.return_value = current
+    with api_client(service) as client:
+        response = client.post(
+            f"/devices/{source}/replace",
+            json={"confirm_same_device": True},
+            headers={"Authorization": "Bearer token"},
+        )
+    assert response.status_code == 200
+    assert response.json()["id"] == str(current.device.id)
+    assert response.json()["is_current"] is True
+    service.replace_device.assert_awaited_once_with("token", source)
 
 
 def test_list_devices_returns_device_metadata_and_current_flag():

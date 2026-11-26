@@ -304,6 +304,13 @@ jobs:
           path: apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           if-no-files-found: error
           retention-days: 7
+      - name: Retain release verification harness for owner device checks
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-harness-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/android/release-smoke/build/outputs/apk/debug/release-smoke-debug.apk
+          if-no-files-found: error
+          retention-days: 7
       - name: Upload build reports
         if: always()
         uses: actions/upload-artifact@v4

@@ -49,6 +49,7 @@ interface AccountApi {
     suspend fun devices(token: String): List<Device>
     suspend fun activateDevice(token: String): Device = throw AuthFailure("service_unavailable")
     suspend fun revoke(token: String, id: String): Device
+    suspend fun replaceDevice(token: String, id: String): Device = throw AuthFailure("service_unavailable")
     suspend fun messages(token: String): List<AccountMessage>
     suspend fun acknowledge(token: String, id: String, revision: Int)
     suspend fun billingPortal(token: String, language: String = "en", initialCountry: String? = null): String = throw AuthFailure("BILLING_UNAVAILABLE")
@@ -99,7 +100,7 @@ class HttpAccountApi(private val http: HttpAuthApi, private val version: String)
     private fun <T> parse(block: () -> T): T = try { block() } catch (_: Exception) { throw AuthFailure("invalid_response") }
     private suspend fun json(path: String, token: String, body: Any? = null, method: String = if (body == null) "GET" else "POST", query: Map<String,String> = emptyMap()) =
         http.request(path, method, body?.let { gson.toJson(it).toRequestBody("application/json".toMediaType()) }, token, query)
-    private fun device(v: JsonObject) = Device(uuid(v.text("id")), v.text("device_name"), v.flag("is_current"), date(v.text("created_at"))!!, date(v.optional("last_login_at")), v.text("status").also { require(it in setOf("ACTIVE", "PENDING", "REVOKED")) } == "ACTIVE", v.text("status") == "PENDING")
+    private fun device(v: JsonObject) = Device(uuid(v.text("id")), v.text("device_name"), v.flag("is_current"), date(v.text("created_at"))!!, date(v.optional("last_login_at")), v.text("status").also { require(it in setOf("ACTIVE", "PENDING", "REVOKED")) } == "ACTIVE", v.text("status") == "PENDING", v.optional("platform"))
     override suspend fun activateDevice(token: String): Device {
         val raw = json("devices/activate", token, emptyMap<String, String>())
         return parse { device(raw.asJsonObject).also { require(it.active && it.current) } }
@@ -125,6 +126,11 @@ class HttpAccountApi(private val http: HttpAuthApi, private val version: String)
     override suspend fun revoke(token: String, id: String): Device {
         uuid(id); val v = json("devices/$id", token, method = "DELETE")
         return parse { val o = v.asJsonObject; require(o.text("status") == "revoked"); device(o.getAsJsonObject("device")).also { require(it.id == id && !it.active) } }
+    }
+    override suspend fun replaceDevice(token: String, id: String): Device {
+        uuid(id)
+        val raw = json("devices/$id/replace", token, mapOf("confirm_same_device" to true))
+        return parse { device(raw.asJsonObject).also { require(it.active && it.current) } }
     }
     override suspend fun messages(token: String): List<AccountMessage> {
         val context = mapOf("platform" to "ANDROID", "app_version" to version, "locale" to java.util.Locale.getDefault().toLanguageTag(), "schema_version" to "2")

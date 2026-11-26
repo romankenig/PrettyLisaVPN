@@ -173,6 +173,30 @@ class DiagnosticEvent(Strict):
     ) = None
     duration_ms: Count | None = None
     http_status: int | None = Field(default=None, ge=100, le=599)
+    http_method: Literal["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS"] | None = None
+    endpoint: (
+        Literal[
+            "API_VERSION",
+            "AUTH",
+            "PROFILE",
+            "COUNTRIES",
+            "TRAFFIC",
+            "DEVICES",
+            "DEVICE_REPLACE",
+            "BILLING",
+            "MESSAGES",
+            "SUPPORT",
+            "VPN_CURRENT",
+            "VPN_CREATE",
+            "VPN_SESSION",
+            "VPN_HEARTBEAT",
+            "VPN_PROBE",
+            "PUBLIC_LOCATION",
+            "PUBLIC_IP",
+            "OTHER",
+        ]
+        | None
+    ) = None
     network: NetworkDiagnostics | None = None
     country: str | None = Field(default=None, pattern=r"^(AUTO|[A-Z]{2})$")
     frames: list[DiagnosticFrame] | None = Field(default=None, max_length=24)

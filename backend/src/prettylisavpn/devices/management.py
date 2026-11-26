@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 from uuid import UUID
 
+from sqlalchemy import update
 from sqlalchemy.exc import SQLAlchemyError
 
 from prettylisavpn.auth.service import BlockedUserError, ProductEventSink
@@ -18,7 +19,8 @@ from prettylisavpn.auth_sessions.repository import AuthSessionRepository
 from prettylisavpn.auth_sessions.service import AuthSessionService
 from prettylisavpn.config import Settings
 from prettylisavpn.connections import Postgres
-from prettylisavpn.devices.domain import Device, DeviceStatus
+from prettylisavpn.devices.domain import Device, DevicePlatform, DeviceStatus
+from prettylisavpn.devices.model import DeviceReplacementRecord
 from prettylisavpn.devices.repository import DeviceRepository
 from prettylisavpn.devices.service import DeviceService
 from prettylisavpn.product_events.domain import ProductEventName
@@ -34,6 +36,10 @@ class DeviceManagementUnavailableError(RuntimeError):
     """Persistent device state is unavailable."""
 
 
+class DeviceReplacementConflictError(Exception):
+    """The selected installation cannot safely be replaced by this device."""
+
+
 @dataclass(frozen=True, slots=True)
 class ManagedDevice:
     device: Device
@@ -46,6 +52,8 @@ class DeviceManagementHandler(Protocol):
     async def revoke_device(self, access_token: str, device_id: UUID) -> ManagedDevice: ...
 
     async def activate_current(self, access_token: str) -> ManagedDevice: ...
+
+    async def replace_device(self, access_token: str, device_id: UUID) -> ManagedDevice: ...
 
 
 class DeviceManagementService:
@@ -60,6 +68,74 @@ class DeviceManagementService:
         self._authenticated_sessions = authenticated_sessions
         self._events = events
         self._refresh_token_ttl = timedelta(seconds=settings.refresh_token_ttl_seconds)
+
+    async def replace_device(self, access_token: str, device_id: UUID) -> ManagedDevice:
+        # Explicit user confirmation, never automatic model-name deduplication.
+        identity = await self._authenticated_sessions.authenticate(
+            access_token, allow_device_management=True
+        )
+        if identity.is_demo or device_id == identity.device_id:
+            raise DeviceReplacementConflictError
+        try:
+            async with self._postgres.session() as session, session.begin():
+                repository = DeviceRepository(session)
+                if not await repository.lock_user(identity.user_id):
+                    raise InvalidSessionError
+                user = await UserRepository(session).get_by_id(identity.user_id)
+                if user is None or user.status is UserStatus.BLOCKED:
+                    raise InvalidSessionError
+                auth = await AuthSessionRepository(session).get(identity.session_id)
+                if (
+                    auth is None
+                    or not auth.is_active(datetime.now(UTC))
+                    or auth.user_id != identity.user_id
+                    or auth.device_id != identity.device_id
+                ):
+                    raise InvalidSessionError
+                current = await repository.get_for_update(identity.device_id)
+                old = await repository.get_for_update(device_id)
+                if old is None or old.user_id != identity.user_id:
+                    raise DeviceNotFoundError
+                if (
+                    current is None
+                    or current.user_id != identity.user_id
+                    or current.status is DeviceStatus.REVOKED
+                    or current.platform is not DevicePlatform.ANDROID
+                    or old.platform is not DevicePlatform.ANDROID
+                ):
+                    raise DeviceReplacementConflictError
+                existing = await session.get(DeviceReplacementRecord, old.id)
+                if existing is not None:
+                    if existing.target_device_id != current.id:
+                        raise DeviceReplacementConflictError
+                    return self._managed(current, identity)
+                # Never move a live VPN lease or reuse its reserved quota. Revocation
+                # uses the existing durable worker cleanup and only then frees quota.
+                await DeviceService(repository).revoke(old.id)
+                await AuthSessionService(
+                    AuthSessionRepository(session), self._refresh_token_ttl
+                ).revoke_device_sessions(old.id)
+                # Flatten older replacements to keep lookup bounded and acyclic.
+                if await session.get(DeviceReplacementRecord, current.id) is not None:
+                    raise DeviceReplacementConflictError
+                await session.execute(
+                    update(DeviceReplacementRecord)
+                    .where(DeviceReplacementRecord.target_device_id == old.id)
+                    .values(target_device_id=current.id)
+                )
+                session.add(
+                    DeviceReplacementRecord(source_device_id=old.id, target_device_id=current.id)
+                )
+                if current.status is DeviceStatus.PENDING:
+                    current, _ = await DeviceService(repository).register_with_result(
+                        current.user_id,
+                        current.installation_id,
+                        current.platform,
+                        current.device_name,
+                    )
+        except SQLAlchemyError:
+            raise DeviceManagementUnavailableError("Device storage is unavailable") from None
+        return self._managed(current, identity)
 
     async def list_devices(self, access_token: str) -> list[ManagedDevice]:
         identity = await self._authenticated_sessions.authenticate(

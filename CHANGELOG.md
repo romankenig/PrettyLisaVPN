@@ -6,6 +6,25 @@
 
 ## Unreleased
 
+### Production parity fixes — Android 1.0.1 / website 1.0.0 / backend 1.0.0
+
+- Android 1.0.0/code75 → 1.0.1/code76: preserve the Gson routing protocol in R8
+  releases. Obfuscated routing fields made managed methods (including routed
+  WireGuard) fail before a working tunnel could be verified. Keep bounded fallback.
+- Explicit same-phone replacement removes a duplicate registered Android slot,
+  preserves the current session and remembers the old installation for future
+  logins. Never infer physical identity from model/name. Backend migration 0056
+  preserves retired rows/history and uses existing session revocation/VPN cleanup.
+- Website 0.9.0 → 1.0.0 promotes the tested subscription portal to production;
+  backend 0.56.0 → the already approved 1.0.0 brings renewal/cancellation contracts.
+  Paid dates, immutable prices and existing provider operations are preserved.
+- Local diagnostics add fixed HTTP method/operation labels and header timing;
+  no URLs, parameters, bodies, credentials or browsing traffic. An explicitly
+  invoked, same-certificate test harness exports the bounded journal for USB QA.
+- Engine stays 0.9.2; other client versions unchanged. Actual CI, signed builds,
+  device results and both runtime deployments are tracked in
+  [the production parity handoff](docs/android-production-101.md).
+
 ### Production preparation — Android 1.0.0 / backend 1.0.0
 
 - Owner-selected versions: Android 0.34.0/code74 → 1.0.0/code75; backend 0.56.0 →
