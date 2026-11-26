@@ -2,8 +2,11 @@
 
 Scope: test environment is the source; production is the target API. Owner approved
 Android 0.33.1/code 73 → 0.34.0/code 74 on 2026-11-26. Other versions unchanged.
-No merge to main/develop, website/dashboard/catalog publication, release tag,
-Google Play upload, backend deploy or server cleanup is authorized by this task.
+Owner's follow-up on 2026-11-26 authorizes merging PR #137 to develop after all
+checks pass and publishing the Android debug APK to the testing dashboard, then
+returning to production migration. This supersedes the earlier no-develop-merge
+restriction for this PR. Main merge, production downloads, release tags, Google
+Play upload, production backend deploy and server cleanup remain unauthorized.
 
 ## Source and compatibility
 
