@@ -236,6 +236,22 @@ jobs:
         run: |
           python3 scripts/check-source-isolation.py
           python3 scripts/check-vpn-packaging.py
+      - name: Build release runtime verification harness
+        run: ./gradlew --no-daemon -PsourceSha="$GITHUB_SHA" -PreleaseVerificationOnly=true -PreleaseSmoke=true :release-smoke:assembleDebug
+      - name: Enable KVM for optimized release verification
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Exercise optimized release Gson and native bindings
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -memory 4096 -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash apps/android/scripts/release-runtime-smoke.sh
       - name: Record build identity
         id: identity
         env:

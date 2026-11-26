@@ -6,6 +6,22 @@
 
 ## Unreleased
 
+### Production preparation — Android 1.0.0 / backend 1.0.0
+
+- Owner-selected versions: Android 0.34.0/code74 → 1.0.0/code75; backend 0.56.0 →
+  1.0.0; managed engine remains 0.9.2, other clients/site unchanged.
+- Preserve the legacy Android DEMO principal through an authenticated immutable
+  signing-identity alias (migration 0055), with no quota refund/reset. Competing or
+  already-owned targets fail closed; retries reuse the same binding.
+- Add a certificate-restricted hash-only bridge to the `.dev` transition build;
+  release binds the new identity before persisting DEMO credentials. Existing email
+  accounts, preferences and selected services are preserved.
+- Exercise optimized release Gson/native bindings on an isolated emulator without
+  publishing plaintext production APKs or exporting the permanent signing key.
+- **Rollback constraint:** after alias activation all shared-data API hosts must
+  remain alias-aware. Actual rollout, final APK identity and manual acceptance are
+  tracked in [the 1.0.0 handoff](docs/android-production-100.md).
+
 ### Private production candidate preparation — Android 0.34.0 / code 74
 
 - Android 0.33.1/code 73 → 0.34.0/code 74; other components unchanged.

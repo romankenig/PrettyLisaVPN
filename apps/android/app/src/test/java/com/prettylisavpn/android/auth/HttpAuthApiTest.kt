@@ -8,6 +8,19 @@ import org.junit.*
 import org.junit.Assert.*
 
 class HttpAuthApiTest {
+    @Test fun migrationSendsNewHashUnderExistingGuestAuthorityAndPreservesConflict() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"status":"linked"}"""))
+        api.migrateDemo("test-guest", "a".repeat(64))
+        val sent = server.takeRequest()
+        assertEquals("/api/auth/demo/migrate-identity", sent.path)
+        assertEquals("Bearer test-guest", sent.getHeader("Authorization"))
+        val body = JsonParser.parseString(sent.body.readUtf8()).asJsonObject
+        assertEquals(setOf("device_key"), body.keySet())
+        assertEquals("a".repeat(64), body["device_key"].asString)
+        server.enqueue(MockResponse().setResponseCode(409).setBody("""{"error":{"code":"DEMO_MIGRATION_CONFLICT"}}"""))
+        try { api.migrateDemo("test-guest", "a".repeat(64)); fail("Conflict ignored") }
+        catch (failure: AuthFailure) { assertEquals("DEMO_MIGRATION_CONFLICT", failure.code) }
+    }
     @Test fun explicitDeviceLimitFlagDoesNotInferRestrictionFromFiveActiveDevices() = runBlocking {
         val base="""{"id":"c21132ac-0d2e-4da7-96ac-8a6ceeb019ba","email":"person@example.com","plan":"PLATINUM","active_device_count":5"""
         server.enqueue(MockResponse().setBody("$base}"))

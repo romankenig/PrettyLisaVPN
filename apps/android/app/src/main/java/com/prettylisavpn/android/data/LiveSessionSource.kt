@@ -223,7 +223,8 @@ object LiveSessionFactory {
         val diagnostics = com.prettylisavpn.android.diagnostics.AppDiagnostics.get(app)
         val http = HttpAuthApi("${BuildConfig.API_BASE_URL}/", diagnostics = diagnostics::append, elapsedMillis = android.os.SystemClock::elapsedRealtime)
         val sessions = SessionCoordinator(http, KeystoreVault(app), "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(255),
-            elapsedMillis = android.os.SystemClock::elapsedRealtime, demoIdentity = { demoDeviceKey(app) })
+            elapsedMillis = android.os.SystemClock::elapsedRealtime, demoIdentity = { demoDeviceKey(app) },
+            legacyDemoIdentity = { com.prettylisavpn.android.auth.legacyDemoDeviceKey(app) })
         val vpn = com.prettylisavpn.android.vpn.AndroidVpnHost.create(app, sessions, http)
         LiveSessionSource(sessions, HttpAccountApi(http, BuildConfig.VERSION_NAME), EncryptedJournal(app), { uris -> readSupportImages(app, uris) }, vpn, diagnostics)
     }.also { source = it }

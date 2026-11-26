@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit
 
 /** Deliberately no server body, URL, credential or IOException message in user-facing errors. */
 class AuthFailure(val code: String) : Exception(when (code) {
-    "DEMO_UNAVAILABLE", "DEMO_RATE_LIMITED", "DEMO_QUOTA_EXHAUSTED", "REGISTRATION_REQUIRED", "demo_identity_unavailable" -> code
+    "DEMO_UNAVAILABLE", "DEMO_RATE_LIMITED", "DEMO_QUOTA_EXHAUSTED", "DEMO_MIGRATION_CONFLICT", "DEMO_MIGRATION_FORBIDDEN", "DEMO_LEGACY_UPDATE_REQUIRED", "REGISTRATION_REQUIRED", "demo_identity_unavailable" -> code
     "BILLING_REVISION_CHANGED" -> "The price changed. Refresh and review the subscription before confirming again."
     "BILLING_ACTION_UNAVAILABLE", "BILLING_ROUTE_UNAVAILABLE", "BILLING_OFFER_UNAVAILABLE", "BILLING_CURRENCY_LOCKED", "BILLING_DISABLED" -> "This payment action is unavailable. Refresh subscription details."
     "BILLING_IDEMPOTENCY_CONFLICT", "IDEMPOTENCY_CONFLICT" -> "The saved request conflicts with the server record. Check its status before continuing."
@@ -60,6 +60,7 @@ data class Profile(val email: String, val plan: String, val activeDevices: Int, 
 }
 interface AuthApi {
     suspend fun demo(deviceKey: String): Tokens = throw AuthFailure("DEMO_UNAVAILABLE")
+    suspend fun migrateDemo(access: String, deviceKey: String): Unit = throw AuthFailure("DEMO_UNAVAILABLE")
     suspend fun requestOtp(email: String)
     suspend fun verifyOtp(email: String, code: String, installationId: String, deviceName: String): Tokens
     suspend fun refresh(credentials: Credentials): Tokens
@@ -108,7 +109,7 @@ class HttpAuthApi(baseUrl: String, allowLoopbackForTests: Boolean = false, priva
                         code == "AUTH_INVALID" || code == "account_unavailable" -> "invalid_session"
                         code in setOf("VPN_SESSION_NOT_FOUND", "VPN_SESSION_ALREADY_ACTIVE", "VPN_UNAVAILABLE", "COUNTRY_UNAVAILABLE", "FREE_DAILY_LIMIT_REACHED", "FREE_QUOTA_EXHAUSTED", "FREE_QUOTA_RESERVED", "VPN_ADDRESS_POOL_EXHAUSTED", "VPN_SETUP_FAILED", "VPN_TERMINATION_UNAVAILABLE", "VPN_SESSION_STATUS_UNAVAILABLE") -> code!!
                         code in setOf("SUPPORT_NOT_FOUND", "IDEMPOTENCY_CONFLICT", "RATE_LIMITED", "ATTACHMENT_REJECTED", "INVALID_REQUEST", "MESSAGE_NOT_FOUND", "BILLING_DISABLED", "BILLING_REVISION_CHANGED", "BILLING_ACTION_UNAVAILABLE", "BILLING_ROUTE_UNAVAILABLE", "BILLING_OFFER_UNAVAILABLE", "BILLING_CURRENCY_LOCKED", "BILLING_IDEMPOTENCY_CONFLICT", "BILLING_OPERATION_IN_PROGRESS", "BILLING_OPERATION_NOT_FOUND", "device_not_found") -> code!!
-                        code in setOf("DEMO_UNAVAILABLE", "DEMO_RATE_LIMITED", "DEMO_QUOTA_EXHAUSTED", "REGISTRATION_REQUIRED", "otp_invalid_or_expired", "otp_rate_limited", "device_limit_reached", "device_revoked", "user_blocked", "invalid_refresh_token", "invalid_access_token", "invalid_session", "authentication_required") -> code!!
+                        code in setOf("DEMO_UNAVAILABLE", "DEMO_RATE_LIMITED", "DEMO_QUOTA_EXHAUSTED", "DEMO_MIGRATION_CONFLICT", "DEMO_MIGRATION_FORBIDDEN", "REGISTRATION_REQUIRED", "otp_invalid_or_expired", "otp_rate_limited", "device_limit_reached", "device_revoked", "user_blocked", "invalid_refresh_token", "invalid_access_token", "invalid_session", "authentication_required") -> code!!
                         response.code in 500..599 -> "service_unavailable"
                         else -> "http_error"
                     })
@@ -146,6 +147,10 @@ class HttpAuthApi(baseUrl: String, allowLoopbackForTests: Boolean = false, priva
         return tokens(call("auth/refresh", body))
     }
     override suspend fun demo(deviceKey: String) = tokens(call("auth/demo", mapOf("device_key" to deviceKey)))
+    override suspend fun migrateDemo(access: String, deviceKey: String) {
+        if (call("auth/demo/migrate-identity", mapOf("device_key" to deviceKey), access).text("status") != "linked")
+            throw AuthFailure("invalid_response")
+    }
     override suspend fun me(access: String): Profile {
         val json = call("me", access = access)
         return try {

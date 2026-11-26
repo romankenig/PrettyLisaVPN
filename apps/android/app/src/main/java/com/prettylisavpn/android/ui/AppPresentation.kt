@@ -251,6 +251,8 @@ internal class Strings(private val context: Context) {
             "DEMO_UNAVAILABLE" -> R.string.demo_unavailable
             "DEMO_RATE_LIMITED" -> R.string.demo_rate_limited
             "DEMO_QUOTA_EXHAUSTED" -> R.string.demo_exhausted
+            "DEMO_LEGACY_UPDATE_REQUIRED" -> R.string.demo_legacy_update
+            "DEMO_MIGRATION_CONFLICT", "DEMO_MIGRATION_FORBIDDEN" -> R.string.demo_migration_conflict
             "REGISTRATION_REQUIRED" -> R.string.demo_locked_hint
             "demo_identity_unavailable" -> R.string.demo_identity_failed
             "CLEANUP" -> R.string.vpn_cleanup

@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal, cast
 
-from fastapi import APIRouter, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
 from starlette.responses import JSONResponse
 
@@ -11,9 +11,17 @@ from prettylisavpn.auth.router import (
     LoginSubscriptionResponse,
     LoginUserResponse,
     VerifyOtpResponse,
+    bearer_token,
 )
 from prettylisavpn.auth.service import BlockedUserError
-from prettylisavpn.demo.domain import DemoRateLimitedError, DemoUnavailableError
+from prettylisavpn.auth.session_service import InvalidSessionError
+from prettylisavpn.auth.tokens import InvalidAccessTokenError
+from prettylisavpn.demo.domain import (
+    DemoMigrationConflictError,
+    DemoMigrationForbiddenError,
+    DemoRateLimitedError,
+    DemoUnavailableError,
+)
 from prettylisavpn.demo.service import DemoService
 from prettylisavpn.devices.domain import DevicePlatform
 from prettylisavpn.main_errors import error_response
@@ -32,6 +40,46 @@ class DemoLoginBody(BaseModel):
     device_key: Annotated[
         str, Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$", repr=False)
     ]
+
+
+class DemoMigrationBody(BaseModel):
+    device_key: Annotated[
+        str, Field(min_length=64, max_length=64, pattern=r"^[0-9a-f]{64}$", repr=False)
+    ]
+
+
+class DemoMigrationResponse(BaseModel):
+    status: Literal["linked"] = "linked"
+
+
+@router.post("/demo/migrate-identity", response_model=DemoMigrationResponse)
+async def migrate_demo_identity(
+    body: DemoMigrationBody,
+    request: Request,
+    response: Response,
+    token: Annotated[str | None, Depends(bearer_token)],
+) -> DemoMigrationResponse | JSONResponse:
+    response.headers["Cache-Control"] = "no-store"
+    if token is None:
+        return private_error("authentication_required", 401)
+    service = cast(DemoService | None, request.app.state.demo)
+    if service is None:
+        return private_error("DEMO_UNAVAILABLE", 503)
+    try:
+        await service.migrate_identity(token, body.device_key)
+    except InvalidAccessTokenError:
+        return private_error("invalid_access_token", 401)
+    except InvalidSessionError:
+        return private_error("invalid_session", 401)
+    except BlockedUserError:
+        return private_error("user_blocked", 403)
+    except DemoMigrationForbiddenError:
+        return private_error("DEMO_MIGRATION_FORBIDDEN", 403)
+    except DemoMigrationConflictError:
+        return private_error("DEMO_MIGRATION_CONFLICT", 409)
+    except DemoUnavailableError:
+        return private_error("DEMO_UNAVAILABLE", 503)
+    return DemoMigrationResponse()
 
 
 @router.post("/demo", response_model=VerifyOtpResponse)

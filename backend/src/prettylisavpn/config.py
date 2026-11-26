@@ -15,8 +15,9 @@ class Settings(BaseSettings):
     )
 
     application_name: str = Field(default="PrettyLisaVPN", min_length=1)
-    application_version: str = Field(default="0.56.0", min_length=1)
+    application_version: str = Field(default="1.0.0", min_length=1)
     demo_enabled: bool = False
+    demo_identity_migration_enabled: bool = False
     demo_identity_secret: SecretStr | None = Field(default=None, min_length=32)
     public_website_origin: Literal[
         "https://prettylisavpn.com", "https://test.prettylisavpn.com"

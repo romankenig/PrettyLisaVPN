@@ -19,6 +19,14 @@ class DemoRateLimitedError(Exception):
     """Anonymous admission is rate limited, independently from OTP."""
 
 
+class DemoMigrationConflictError(Exception):
+    """An identity already belongs to another principal or transition."""
+
+
+class DemoMigrationForbiddenError(Exception):
+    """Only an authenticated Android guest may bind its replacement identity."""
+
+
 def identity_digest(secret: str, device_key: str) -> bytes:
     return hmac.digest(
         secret.encode(), b"PrettyLisaVPN/demo/v1\0" + device_key.encode(), hashlib.sha256

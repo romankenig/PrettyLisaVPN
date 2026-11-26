@@ -4,7 +4,7 @@ from collections.abc import Awaitable
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Protocol, cast
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from redis.asyncio import Redis
 from redis.exceptions import RedisError
@@ -12,7 +12,8 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import SQLAlchemyError
 
 from prettylisavpn.auth.service import BlockedUserError, LoginResult
-from prettylisavpn.auth.tokens import AccessTokenService
+from prettylisavpn.auth.session_service import InvalidSessionError
+from prettylisavpn.auth.tokens import AccessTokenService, InvalidAccessTokenError
 from prettylisavpn.auth_sessions.model import AuthSessionRecord
 from prettylisavpn.auth_sessions.repository import AuthSessionRepository
 from prettylisavpn.auth_sessions.service import AuthSessionService
@@ -21,12 +22,14 @@ from prettylisavpn.config import Settings
 from prettylisavpn.connections import Postgres
 from prettylisavpn.demo.domain import (
     DEMO_EMAIL_DOMAIN,
+    DemoMigrationConflictError,
+    DemoMigrationForbiddenError,
     DemoRateLimitedError,
     DemoUnavailableError,
     identity_digest,
 )
-from prettylisavpn.demo.model import DemoDeviceRecord
-from prettylisavpn.devices.domain import DevicePlatform
+from prettylisavpn.demo.model import DemoDeviceRecord, DemoIdentityAliasRecord
+from prettylisavpn.devices.domain import DevicePlatform, DeviceStatus
 from prettylisavpn.devices.repository import DeviceRepository
 from prettylisavpn.devices.service import DeviceService
 from prettylisavpn.subscriptions.domain import Subscription, SubscriptionPlan
@@ -110,7 +113,10 @@ class DemoService:
                         func.pg_advisory_xact_lock(int.from_bytes(digest[:8], "big", signed=True))
                     )
                 )
-                principal = await session.get(DemoDeviceRecord, digest)
+                alias = await session.get(DemoIdentityAliasRecord, digest)
+                principal = await session.get(
+                    DemoDeviceRecord, alias.canonical_digest if alias is not None else digest
+                )
                 users, subscriptions = UserRepository(session), SubscriptionRepository(session)
                 if principal is None:
                     user_id = uuid4()
@@ -170,3 +176,76 @@ class DemoService:
         except SQLAlchemyError:
             raise DemoUnavailableError from None
         return LoginResult(user, subscription, device, auth, access)
+
+    async def migrate_identity(self, access_token: str, device_key: str) -> None:
+        """Bind once under the existing guest's authority; never create/refund quota."""
+        if (
+            not self.settings.demo_enabled
+            or not self.settings.demo_identity_migration_enabled
+            or self.settings.demo_identity_secret is None
+        ):
+            raise DemoUnavailableError
+        claims = AccessTokenService(self.settings).decode(access_token)
+        try:
+            user_id, device_id, session_id = (
+                UUID(claims[name]) for name in ("sub", "device_id", "session_id")
+            )
+        except (ValueError, TypeError, KeyError):
+            raise InvalidAccessTokenError from None
+        digest = identity_digest(self.settings.demo_identity_secret.get_secret_value(), device_key)
+        try:
+            async with self.postgres.session() as session, session.begin():
+                # Login takes the same target lock before looking up an alias. User,
+                # device and auth-session locks retain the existing admission order.
+                await session.execute(
+                    select(
+                        func.pg_advisory_xact_lock(int.from_bytes(digest[:8], "big", signed=True))
+                    )
+                )
+                user = await UserRepository(session).get_by_id(user_id, for_update=True)
+                if user is None or user.status is UserStatus.BLOCKED:
+                    raise BlockedUserError
+                device = await DeviceRepository(session).get_for_update(device_id)
+                auth = await AuthSessionRepository(session).get_for_update(session_id)
+                if (
+                    auth is None
+                    or auth.user_id != user_id
+                    or auth.device_id != device_id
+                    or not auth.is_active(datetime.now(UTC))
+                    or device is None
+                    or device.user_id != user_id
+                    or device.status is not DeviceStatus.ACTIVE
+                ):
+                    raise InvalidSessionError
+                principal = await session.scalar(
+                    select(DemoDeviceRecord).where(DemoDeviceRecord.user_id == user_id)
+                )
+                subscription = await SubscriptionRepository(session).get_by_user_id(user_id)
+                if (
+                    principal is None
+                    or subscription is None
+                    or subscription.plan is not SubscriptionPlan.DEMO
+                    or device.platform is not DevicePlatform.ANDROID
+                    or device.installation_id != principal.installation_id
+                ):
+                    raise DemoMigrationForbiddenError
+                if digest == principal.identity_digest:
+                    return
+                alias = await session.get(DemoIdentityAliasRecord, digest)
+                if alias is not None and alias.canonical_digest == principal.identity_digest:
+                    return  # A lost response/retry has exactly the same effect.
+                previous = await session.scalar(
+                    select(DemoIdentityAliasRecord.identity_digest).where(
+                        DemoIdentityAliasRecord.canonical_digest == principal.identity_digest
+                    )
+                )
+                existing = await session.get(DemoDeviceRecord, digest)
+                if alias is not None or previous is not None or existing is not None:
+                    raise DemoMigrationConflictError
+                session.add(
+                    DemoIdentityAliasRecord(
+                        identity_digest=digest, canonical_digest=principal.identity_digest
+                    )
+                )
+        except SQLAlchemyError:
+            raise DemoUnavailableError from None
