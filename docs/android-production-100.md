@@ -55,6 +55,18 @@ remain the existing documented identity boundary.
 
 ## Shared backend rollout and rollback
 
+Read-only preflight on 2026-11-26 at 10:39 UTC found production backend
+`0.54.3+g24f8e270a06ad5f19307f6a21f1b645c9b468d66` and website **0.7.2**
+(run `44555520350/1`); testing has backend **0.56.0** and website **0.9.0**
+from `baf564b27f56b8864d79acc5c65df48c949506eb` (website run `45632764221/1`).
+Both APIs are ready. Production lacks the two renewal endpoints and has the old
+portal contract. The external account page is also a rollout dependency:
+one-time renewals first shipped in website 0.8.0; cancellation controls in 0.9.0.
+Updating backend alone cannot establish parity with the new external billing UI.
+The website source/version remains unchanged in this task. Its publication is
+excluded by the original attachment and needs a separate owner instruction;
+do not silently include website/client publication in a broad main promotion.
+
 1. Build/test the exact approved source; retain runtime identity, CI run/attempt and
    prior images/configuration. Backend 1.0.0 includes the already implemented 0.56.0
    one-time subscription/renewal flow; there is no second payment implementation.
@@ -62,7 +74,8 @@ remain the existing documented identity boundary.
    and update both shared-data API hosts/workers to alias-aware backend 1.0.0.
    Preserve existing PostgreSQL/Valkey, DEMO HMAC secret, account/fleet/provider data
    and pending operation identities. Do not transfer a test database or tokens.
-3. Verify both actual `/version`, readiness, renewal API contracts, portal behavior
+3. Coordinate the separately approved matching production account-page publication.
+   Verify both actual `/version`, readiness, renewal API contracts, portal behavior
    and `PLATEGA_CHECKOUT_MODE=one_time`. Real charges and support/OTP emails are not
    part of the automated acceptance. Check old pending payment/worker compatibility
    before switching; retain their provider adapters and immutable terms.

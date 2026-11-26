@@ -2,7 +2,7 @@ package com.prettylisavpn.android.auth
 
 import android.content.Context
 import android.content.pm.PackageManager
-import android.net.Uri
+import androidx.core.net.toUri
 import com.prettylisavpn.android.BuildConfig
 
 /** Explicit guest login only. Existing legacy install must not silently get a new quota. */
@@ -17,7 +17,7 @@ internal fun legacyDemoDeviceKey(context: Context): String? {
     if (!trusted || provider?.packageName != LEGACY_PACKAGE)
         throw AuthFailure("DEMO_LEGACY_UPDATE_REQUIRED")
     return try {
-        val value = context.contentResolver.call(Uri.parse("content://$LEGACY_PACKAGE.demo-migration"), "device-key", null, null)
+        val value = context.contentResolver.call("content://$LEGACY_PACKAGE.demo-migration".toUri(), "device-key", null, null)
             ?.getString("device_key")
         value?.takeIf { it.matches(Regex("[0-9a-f]{64}")) } ?: throw AuthFailure("demo_identity_unavailable")
     } catch (failure: AuthFailure) { throw failure }
