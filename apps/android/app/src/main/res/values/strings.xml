@@ -360,6 +360,8 @@
     <string name="subscription_cancel">cancel subscription</string>
     <string name="demo_legacy_update">update the previous PrettyLisaVPN installation before using DEMO here to preserve its daily allowance.</string>
     <string name="demo_migration_conflict">the previous DEMO allowance could not be linked safely. keep the previous installation and contact support.</string>
+    <string name="device_replace">this is the same phone</string>
+    <string name="device_replace_confirm">confirm that the selected entry is an older installation on this phone. its access will be revoked and future logins will use the current device entry. do not combine different phones.</string>
     <string name="faq_connect_q">how do i start?</string>
     <string name="faq_connect_a">download the app, sign in with the code from your email and choose a country.\n\nthe free plan gives your account one shared hour of VPN each day.</string>
     <string name="faq_free_q">what does free include?</string>
@@ -378,6 +380,4 @@
     <string name="faq_split_a">new Windows, Android, iOS, macOS and Chrome versions offer three primary modes on Home:\n\n• “all”: traffic uses the VPN.\n• “selected”: selected services use the VPN; everything else goes directly.\n• “except selected”: selected services go directly; everything else uses the VPN.\n\nthe two selective modes keep separate lists. choose services or add a mask: example.com matches the site itself; *.example.com matches only its subdomains. saving disconnects the VPN; reconnect afterwards.\n\nautomatic routing is on by default. a network failure at the start of a connection may trigger one attempt through the opposite route. direct access reveals your regular IP to the site. turn this setting off to follow the primary mode strictly. submitted forms and responses already in progress are not replayed; website errors are not route failures. not every site can be made available, and Chrome may not switch for some proxy errors.\n\nDEMO supports only the “all” primary mode. the Chrome extension works only in the browser. older versions may have different settings.\n\nautomatic routing and its explanation are in advanced settings. choose the primary protection mode on home.</string>
     <string name="faq_support_q">how do I contact support?</string>
     <string name="faq_support_a">open the [support form] in the app or email help@prettylisavpn.com. describe the problem and when it happened.</string>
-    <string name="device_replace">this is the same phone</string>
-    <string name="device_replace_confirm">confirm that the selected entry is an older installation on this phone. its access will be revoked and future logins will use the current device entry. do not combine different phones.</string>
 </resources>

@@ -353,6 +353,8 @@
     <string name="subscription_cancel">abonnement kündigen</string>
     <string name="demo_legacy_update">aktualisieren Sie die bisherige PrettyLisaVPN-Installation vor DEMO, um das Tageskontingent zu erhalten.</string>
     <string name="demo_migration_conflict">das bisherige DEMO-Kontingent konnte nicht sicher verknüpft werden. behalten Sie die bisherige Installation und kontaktieren Sie den Support.</string>
+    <string name="device_replace">dies ist dasselbe telefon</string>
+    <string name="device_replace_confirm">bestätigen sie, dass der eintrag eine ältere installation auf diesem telefon ist. ihr zugriff wird widerrufen; künftige anmeldungen verwenden den aktuellen geräteeintrag. fassen sie keine verschiedenen telefone zusammen.</string>
     <string name="faq_connect_q">wie fange ich an?</string>
     <string name="faq_connect_a">lade die App herunter, melde dich mit dem Code aus der E-Mail an und wähle ein Land.\n\nim kostenlosen Tarif erhält dein Konto täglich eine gemeinsame Stunde VPN.</string>
     <string name="faq_free_q">was bietet Free?</string>
@@ -371,6 +373,4 @@
     <string name="faq_split_a">neue Versionen für Windows, Android, iOS, macOS und Chrome bieten auf der Startseite drei primäre Modi:\n\n• „Alles“: der Verkehr nutzt das VPN.\n• „Ausgewählte“: ausgewählte Dienste nutzen das VPN, der Rest die direkte Verbindung.\n• „Außer ausgewählten“: ausgewählte Dienste gehen direkt ins Internet, der Rest nutzt das VPN.\n\ndie beiden Auswahlmodi haben getrennte Listen. wähle Dienste oder füge ein Muster hinzu: example.com gilt nur für die Website selbst, *.example.com nur für ihre Subdomains. das Speichern trennt das VPN; verbinde es danach erneut.\n\ndie automatische Routenwahl ist standardmäßig aktiv. bei einem Netzwerkfehler zu Beginn einer Verbindung ist ein Versuch über den anderen Weg möglich. dabei sieht die Website bei direktem Zugriff deine normale IP-Adresse. schalte die Option aus, um den primären Modus strikt einzuhalten. gesendete Formulare und bereits begonnene Antworten werden nicht wiederholt; Website-Fehler gelten nicht als Routenfehler. die Erreichbarkeit aller Websites ist nicht garantiert. der Chrome-Browser wechselt bei manchen Proxy-Fehlern nicht.\n\nDEMO bietet nur den primären Modus „Alles“. die Chrome-Erweiterung wirkt nur im Browser. ältere Versionen können andere Einstellungen haben.\n\ndie automatische Routenauswahl und ihre Erklärung finden Sie in den erweiterten Einstellungen. auf der Startseite wählen Sie den primären Schutzmodus.</string>
     <string name="faq_support_q">wie erreiche ich den Support?</string>
     <string name="faq_support_a">öffne das [Supportformular] in der App oder schreibe an help@prettylisavpn.com. beschreibe das Problem und wann es auftrat.</string>
-    <string name="device_replace">dies ist dasselbe telefon</string>
-    <string name="device_replace_confirm">bestätigen sie, dass der eintrag eine ältere installation auf diesem telefon ist. ihr zugriff wird widerrufen; künftige anmeldungen verwenden den aktuellen geräteeintrag. fassen sie keine verschiedenen telefone zusammen.</string>
 </resources>
