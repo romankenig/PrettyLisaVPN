@@ -1,3 +1,8 @@
+import java.security.KeyStore
+import java.security.MessageDigest
+import java.security.PrivateKey
+import java.security.cert.X509Certificate
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -22,14 +27,14 @@ val validateReleaseIdentity = tasks.register("validateReleaseIdentity") {
             require(sourceSha.matches(Regex("[0-9a-f]{40}"))) { "Release requires a full source SHA" }
             require(!releaseStore.isNullOrBlank() && !releasePassword.isNullOrBlank()) { "Release signing credentials are required" }
             val valid = runCatching {
-                val store = java.security.KeyStore.getInstance("PKCS12")
+                val store = KeyStore.getInstance("PKCS12")
                 file(releaseStore!!).inputStream().use { store.load(it, releasePassword!!.toCharArray()) }
-                val certificate = store.getCertificate(releaseAlias) as java.security.cert.X509Certificate
+                val certificate = store.getCertificate(releaseAlias) as X509Certificate
                 certificate.checkValidity()
-                val fingerprint = java.security.MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
+                val fingerprint = MessageDigest.getInstance("SHA-256").digest(certificate.encoded)
                     .joinToString("") { "%02x".format(it) }
                 require(fingerprint != "5511544a2a08d3ad0cd10ca7990d809b7962bbab6778d0493b4c469ebb424942")
-                require(store.getKey(releaseAlias, releasePassword!!.toCharArray()) is java.security.PrivateKey)
+                require(store.getKey(releaseAlias, releasePassword!!.toCharArray()) is PrivateKey)
             }.isSuccess
             require(valid) { "Invalid release signing identity (public debug identity is forbidden)" }
         }

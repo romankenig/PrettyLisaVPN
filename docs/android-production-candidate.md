@@ -50,6 +50,24 @@ package/code/certificate/ABI/hash/source SHA/run/attempt identity.
 
 ## External blockers and acceptance
 
+### Slow method iteration reported after 0.33.1
+
+The exact 0.33.0→0.33.1 diff changed IPv6 TUN admission/routing and default exclusions,
+not adapter timeouts. Both adapters already had up to two blocking 25-second HTTPS
+probes (plus a one-second retry delay). This permits a ~51-second verification
+stall but does not prove which phase stalled on the owner's device. WireGuard
+with automatic/split routing uses the same managed core. No new device trace exists.
+
+0.34.0 shares an eight-second verification deadline across retries. Requests use
+cancellable callbacks, a four-second call timeout and bounded response bytes;
+success still requires server verification and the expected egress IP. Initial
+provisioning polling deadline is 15 seconds (was 60), native WireGuard handshake
+8 seconds (was 20), network registration 4 seconds (was 10). These are phase limits,
+not an eight-second total connection promise: server admission and confirmed
+cleanup remain separate. Blocking control-plane calls can delay cancellation;
+cleanup must not be bypassed to improve the displayed timing. Physical acceptance
+and phase timings remain pending.
+
 Audit 2026-11-25: production backend `0.54.3+g24f8e270a06ad5f19307f6a21f1b645c9b468d66`,
 testing `0.56.0-dev.45632764310+gbaf564b27f56b8864d79acc5c65df48c949506eb`.
 Both ready, with shared DB migration 0054 and eight enabled fleet nodes. Production

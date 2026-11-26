@@ -217,11 +217,11 @@ jobs:
           if ./gradlew --no-daemon -PsourceSha="$GITHUB_SHA" :app:validateReleaseIdentity > "$RUNNER_TEMP/release-missing.log" 2>&1; then
             echo 'Release unexpectedly accepted missing credentials'; exit 1
           fi
-          grep -q 'Release signing credentials are required' "$RUNNER_TEMP/release-missing.log"
+          grep -q 'Release signing credentials are required' "$RUNNER_TEMP/release-missing.log" || { cat "$RUNNER_TEMP/release-missing.log"; exit 1; }
           if PRETTYLISA_RELEASE_STORE="$PWD/debug.keystore" PRETTYLISA_RELEASE_PASSWORD=android PRETTYLISA_RELEASE_ALIAS=androiddebugkey ./gradlew --no-daemon -PsourceSha="$GITHUB_SHA" :app:validateReleaseIdentity > "$RUNNER_TEMP/release-debug-key.log" 2>&1; then
             echo 'Release unexpectedly accepted the public debug key'; exit 1
           fi
-          grep -q 'Invalid release signing identity' "$RUNNER_TEMP/release-debug-key.log"
+          grep -q 'Invalid release signing identity' "$RUNNER_TEMP/release-debug-key.log" || { cat "$RUNNER_TEMP/release-debug-key.log"; exit 1; }
       - name: Test endpoint-independent client contracts
         run: ./gradlew --no-daemon -PsourceSha="$GITHUB_SHA" :app:testDebugUnitTest
       - name: Build unoptimized release comparison baseline

@@ -112,7 +112,7 @@ class WireGuardAdapter(private val context: Context, private val sessions: Sessi
                     row.status in setOf("PROVISIONING", "READY") && Instant.parse(row.expires_at).isAfter(Instant.now())
                 }, lost = lost, heartbeatRequired = lease?.heartbeat_required != false)
         }
-        val ready = vpnDeadline(60_000) {
+        val ready = vpnDeadline(15_000) {
             while (true) {
                 val row = api.get(requireNotNull(lease).id)
                 if (row.status == "READY") return@vpnDeadline row
@@ -159,13 +159,13 @@ class WireGuardAdapter(private val context: Context, private val sessions: Sessi
         }
         context.startForegroundService(Intent(context, TunnelForegroundService::class.java))
         // establish() returns before network routing/first WireGuard response settle.
-        // Keep this one tunnel alive through the protocol's initial handshake retries.
+        // Allow the initial WireGuard retry, then advance if no fresh handshake arrives.
         stage = "HANDSHAKE"
-        if (!routed) vpnDeadline(20_000) {
+        if (!routed) vpnDeadline(8_000) {
             while (!freshHandshake(started)) delay(250)
         }
         stage = "NETWORK"
-        val network = vpnDeadline(10_000) {
+        val network = vpnDeadline(4_000) {
             while (true) {
                 vpnNetwork(if (routed) "172.30.255.1" else config.address.substringBefore('/'))?.let { return@vpnDeadline it }
                 delay(100)
@@ -176,17 +176,9 @@ class WireGuardAdapter(private val context: Context, private val sessions: Sessi
         // as verification, with fresh pools instead of pre-tunnel TCP sessions.
         HttpRoutes.vpn(network)
         // Network-bound DNS and sockets cannot silently fall back to Wi-Fi or mobile Internet.
-        var verified = false
-        for (attempt in 0..1) {
-            try {
-                verified = verify(network, ready, config)
-                break
-            } catch (cancel: CancellationException) { throw cancel }
-            catch (error: java.io.IOException) {
-                if (attempt == 1 || !expectingUp) throw error
-                delay(1_000)
-            }
-        }
+        val verified = verifyConnection(isUp = {
+            expectingUp && (if (routed) routedRuntime.isUp() else freshHandshake(started))
+        }) { verify(network, ready, config) }
         stage = if (verified) "HANDSHAKE" else "EGRESS_MISMATCH"
         return if (verified && (if (routed) routedRuntime.isUp() else freshHandshake(started)) && expectingUp) {
             stage = "VERIFIED"
@@ -209,14 +201,13 @@ class WireGuardAdapter(private val context: Context, private val sessions: Sessi
                     }
                 })
                 .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
-                .connectTimeout(15, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build()
+                .connectTimeout(3, TimeUnit.SECONDS).readTimeout(3, TimeUnit.SECONDS).callTimeout(4, TimeUnit.SECONDS).build()
             try {
                 client.newCall(Request.Builder().url("${BuildConfig.API_BASE_URL}/vpn/wireguard/sessions/${ready.id}/probe")
-                    .header("Authorization", "Bearer $token").header("Cache-Control", "no-store").build()).execute().use { response ->
+                    .header("Authorization", "Bearer $token").header("Cache-Control", "no-store").build()).probeExchange().let { response ->
                     httpStatus = response.code
-                    check(response.isSuccessful)
-                    val body = requireNotNull(response.body).string()
-                    check(body.length < 4096)
+                    check(response.code in 200..299)
+                    val body = response.body
                     val json = JsonParser.parseString(body).asJsonObject
                     json.get("verified").asBoolean && json.get("ip").asString in config.expected_egress_ips
                 }

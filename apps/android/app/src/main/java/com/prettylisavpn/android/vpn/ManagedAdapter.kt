@@ -84,7 +84,7 @@ internal class ManagedAdapter(private val context: Context, private val sessions
             }, lost = lost, heartbeatRequired = lease?.heartbeat_required != false)
         }
         stage = "PROVISIONING"
-        val ready = vpnDeadline(60_000) {
+        val ready = vpnDeadline(15_000) {
             while (true) {
                 val row = api.get(requireNotNull(lease).id)
                 if (row.status == "READY") return@vpnDeadline row
@@ -105,7 +105,7 @@ internal class ManagedAdapter(private val context: Context, private val sessions
         runtime.start(localProfile.toString())
         context.startForegroundService(Intent(context, TunnelForegroundService::class.java))
         stage = "NETWORK"
-        val network = vpnDeadline(10_000) {
+        val network = vpnDeadline(4_000) {
             while (true) { vpnNetwork()?.let { return@vpnDeadline it }; delay(100) }
             @Suppress("UNREACHABLE_CODE") error("VPN_NETWORK_MISSING")
         }
@@ -124,15 +124,13 @@ internal class ManagedAdapter(private val context: Context, private val sessions
                     return network.getAllByName(hostname).toList().also { stage = "HTTPS" }
                 } })
                 .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
-                .connectTimeout(15, TimeUnit.SECONDS).readTimeout(15, TimeUnit.SECONDS).callTimeout(25, TimeUnit.SECONDS).build()
+                .connectTimeout(3, TimeUnit.SECONDS).readTimeout(3, TimeUnit.SECONDS).callTimeout(4, TimeUnit.SECONDS).build()
             try {
                 client.newCall(Request.Builder().url("${BuildConfig.API_BASE_URL}/vpn/sessions/${row.id}/probe")
-                    .header("Authorization", "Bearer $token").header("Cache-Control", "no-store").build()).execute().use { response ->
+                    .header("Authorization", "Bearer $token").header("Cache-Control", "no-store").build()).probeExchange().let { response ->
                     httpStatus = response.code
-                    check(response.isSuccessful)
-                    val source = requireNotNull(response.body).source()
-                    check(!source.request(4096))
-                    val body = source.readUtf8()
+                    check(response.code in 200..299)
+                    val body = response.body
                     val json = JsonParser.parseString(body).asJsonObject
                     json.get("verified").asBoolean && json.get("ip").asString in config.expected_egress_ips
                 }

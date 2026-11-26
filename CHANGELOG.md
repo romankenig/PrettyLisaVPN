@@ -13,6 +13,10 @@
   and rejects missing credentials and the repository's public debug certificate.
 - Enable R8/resource shrinking with Gson model and gomobile JNI keep rules;
   preserve all four ABI outputs and six product languages. Size savings pending measurement.
+- Bound initial tunnel verification to eight seconds across retries, with cancellable
+  response reads instead of two blocking 25-second probes. Shorten provisioning,
+  initial WireGuard handshake and VPN-network waits; retain egress validation and
+  confirmed cleanup before advancing to the next method.
 - **BREAKING:** release package `com.prettylisavpn.android` is a separate installation
   from legacy `.dev`. Existing DEMO identity migration and production billing parity
   remain blockers; no automatic data migration or public publication is claimed.

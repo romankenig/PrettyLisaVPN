@@ -8,6 +8,21 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class ConnectionVerificationTest {
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun bothProbesShareOneEightSecondDeadline() = kotlinx.coroutines.test.runTest {
+        var probes = 0
+        try {
+            verifyConnection(isUp = { true }) {
+                probes++
+                kotlinx.coroutines.delay(4_000)
+                throw IOException()
+            }
+            fail("Dead tunnel accepted")
+        } catch (_: VpnOperationTimeout) {
+            assertEquals(8_000L, testScheduler.currentTime)
+            assertEquals(2, probes)
+        }
+    }
     @Test fun transientDnsFailureRetriesTheSameLiveTunnel() = runBlocking {
         var probes = 0; var pauses = 0
         assertTrue(verifyConnection(isUp = { true }, pause = { pauses++ }) {
