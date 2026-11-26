@@ -14,6 +14,7 @@ internal fun diagnosticEndpoint(url: HttpUrl, verb: String): DiagnosticEndpoint 
     if (url.host in setOf("ipwho.is", "ipinfo.io")) return DiagnosticEndpoint.PUBLIC_LOCATION
     if (url.host != BuildConfig.API_BASE_URL.toHttpUrl().host) return DiagnosticEndpoint.OTHER
     val parts = url.pathSegments
+    if (parts.take(2) == listOf("vpn", "traffic")) return DiagnosticEndpoint.TRAFFIC
     return when (parts.firstOrNull()) {
         "version" -> DiagnosticEndpoint.API_VERSION
         "me" -> DiagnosticEndpoint.PROFILE

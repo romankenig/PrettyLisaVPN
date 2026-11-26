@@ -56,6 +56,7 @@ class HttpRequestTraceTest {
         val base = BuildConfig.API_BASE_URL
         assertEquals(DiagnosticEndpoint.VPN_PROBE, diagnosticEndpoint("$base/vpn/sessions/private-id/probe?token=secret".toHttpUrl(), "GET"))
         assertEquals(DiagnosticEndpoint.VPN_CREATE, diagnosticEndpoint("$base/vpn/wireguard/sessions".toHttpUrl(), "POST"))
+        assertEquals(DiagnosticEndpoint.TRAFFIC, diagnosticEndpoint("$base/vpn/traffic/services".toHttpUrl(), "GET"))
         assertEquals(DiagnosticEndpoint.DEVICE_REPLACE, diagnosticEndpoint("$base/devices/private-id/replace".toHttpUrl(), "POST"))
         assertEquals(DiagnosticEndpoint.OTHER, diagnosticEndpoint("https://private.example/visited?secret=value".toHttpUrl(), "GET"))
         assertEquals(DiagnosticEndpoint.PUBLIC_IP, diagnosticEndpoint("https://ifconfig.me/all.json".toHttpUrl(), "GET"))
