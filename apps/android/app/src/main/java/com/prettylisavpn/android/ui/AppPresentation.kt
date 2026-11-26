@@ -79,7 +79,7 @@ internal class PublicMetadata(
     private val vpnIpUrl: String = "https://ifconfig.me/all.json",
     private val vpnCountryUrl: String = "https://ipwho.is/",
 ) {
-    private val base = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false)
+    private val base = OkHttpClient.Builder().addInterceptor(com.prettylisavpn.android.diagnostics.HttpRequestTrace()).followRedirects(false).followSslRedirects(false)
         .retryOnConnectionFailure(false).callTimeout(5, TimeUnit.SECONDS).build()
     private val client = RoutedHttpClient(base)
     private suspend fun read(url: String, http: OkHttpClient? = null) = withContext(Dispatchers.IO) {
@@ -251,6 +251,8 @@ internal class Strings(private val context: Context) {
             "DEMO_UNAVAILABLE" -> R.string.demo_unavailable
             "DEMO_RATE_LIMITED" -> R.string.demo_rate_limited
             "DEMO_QUOTA_EXHAUSTED" -> R.string.demo_exhausted
+            "DEMO_LEGACY_UPDATE_REQUIRED" -> R.string.demo_legacy_update
+            "DEMO_MIGRATION_CONFLICT", "DEMO_MIGRATION_FORBIDDEN" -> R.string.demo_migration_conflict
             "REGISTRATION_REQUIRED" -> R.string.demo_locked_hint
             "demo_identity_unavailable" -> R.string.demo_identity_failed
             "CLEANUP" -> R.string.vpn_cleanup

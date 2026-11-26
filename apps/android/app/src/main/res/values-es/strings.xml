@@ -351,6 +351,10 @@
     <string name="automatic_route">selección automática de ruta</string>
     <string name="automatic_route_description">si falla la conexión, probar VPN o internet directo. la conexión directa revela tu IP habitual al sitio. el cambio desconecta la VPN.</string>
     <string name="subscription_cancel">cancelar suscripción</string>
+    <string name="demo_legacy_update">actualiza la instalación anterior de PrettyLisaVPN antes de usar DEMO aquí para conservar el límite diario.</string>
+    <string name="demo_migration_conflict">no se pudo vincular de forma segura el límite DEMO anterior. conserva la instalación anterior y contacta con soporte.</string>
+    <string name="device_replace">es el mismo teléfono</string>
+    <string name="device_replace_confirm">confirma que la entrada es una instalación anterior en este teléfono. se revocará su acceso y los próximos inicios de sesión usarán la entrada actual. no combines teléfonos distintos.</string>
     <string name="faq_connect_q">¿cómo empiezo?</string>
     <string name="faq_connect_a">descarga la aplicación, inicia sesión con el código del correo y elige un país.\n\nel plan gratuito ofrece una hora de VPN al día compartida por toda la cuenta.</string>
     <string name="faq_free_q">¿qué incluye free?</string>

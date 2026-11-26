@@ -56,3 +56,21 @@ class DeviceRecord(Base):
     )
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DeviceReplacementRecord(Base):
+    """Owner-confirmed Android installation replacement, scoped to one account."""
+
+    __tablename__ = "device_replacements"
+    __table_args__ = (
+        CheckConstraint(
+            "source_device_id <> target_device_id", name="ck_device_replacement_distinct"
+        ),
+    )
+    source_device_id: Mapped[UUID] = mapped_column(
+        ForeignKey("devices.id", ondelete="CASCADE"), primary_key=True
+    )
+    target_device_id: Mapped[UUID] = mapped_column(ForeignKey("devices.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, server_default=func.now()
+    )

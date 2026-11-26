@@ -137,6 +137,7 @@ private fun LiveDevices(model: ScreenModel, back: () -> Unit) {
     val tr = strings()
     val state by model.state.collectAsState()
     var target by rememberSaveable { mutableStateOf<String?>(null) }
+    var replacement by rememberSaveable { mutableStateOf<String?>(null) }
     val language by LocalPresentation.current.preference.language.collectAsState()
     val locale = java.util.Locale.forLanguageTag(language.code)
     PhoneScreen("live-devices-screen", onRefresh = { model.load(Area.DEVICES) }, refreshing = state.loads[Area.DEVICES]?.phase == LoadPhase.LOADING) {
@@ -157,12 +158,20 @@ private fun LiveDevices(model: ScreenModel, back: () -> Unit) {
                 DetailValue(tr(R.string.dash_added), readableDate(device.added, locale, java.time.ZoneId.systemDefault()) ?: tr(R.string.unavailable))
                 DetailValue(tr(R.string.dash_last_login), readableDate(device.lastLogin, locale, java.time.ZoneId.systemDefault()) ?: tr(R.string.ui_no_data))
                 BrandActionButton(tr(R.string.ui_revoke_access_26), { model.clearError(); target = device.id }, Modifier.testTag("live-revoke-${device.id}"), enabled = (device.active || device.pending) && !state.busy && state.loads[Area.DEVICES]?.phase == LoadPhase.READY)
+                if (!device.current && device.platform == "ANDROID") {
+                    TextButton(onClick = { model.clearError(); replacement = device.id }, enabled = !state.busy && state.loads[Area.DEVICES]?.phase == LoadPhase.READY, modifier = Modifier.testTag("live-replace-${device.id}")) {
+                        Text(tr(R.string.device_replace))
+                    }
+                }
             } }
             if (target == null) OperationError(state.error)
         }
     }
     target?.let { id -> ConfirmDialog(tr(R.string.ui_revoke_access), tr(R.string.ui_this_device_will_lose_account_access_revoking_this_device_ends_it), tr(R.string.ui_revoke), state, { target = null }) {
         model.perform(Command.Revoke(id)) { target = null }
+    } }
+    replacement?.let { id -> ConfirmDialog(tr(R.string.device_replace), tr(R.string.device_replace_confirm), tr(R.string.device_replace), state, { replacement = null }) {
+        model.perform(Command.ReplaceDevice(id)) { replacement = null }
     } }
 }
 

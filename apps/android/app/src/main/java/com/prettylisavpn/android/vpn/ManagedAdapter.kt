@@ -118,7 +118,7 @@ internal class ManagedAdapter(private val context: Context, private val sessions
     private suspend fun verify(network: Network, row: ManagedLease, config: ManagedConfiguration): Boolean =
         sessions.request { token -> withContext(Dispatchers.IO) {
             verificationAttempts++
-            val client = OkHttpClient.Builder().socketFactory(network.socketFactory).proxy(Proxy.NO_PROXY)
+            val client = OkHttpClient.Builder().addInterceptor(com.prettylisavpn.android.diagnostics.HttpRequestTrace()).socketFactory(network.socketFactory).proxy(Proxy.NO_PROXY)
                 .dns(object : okhttp3.Dns { override fun lookup(hostname: String): List<java.net.InetAddress> {
                     stage = "DNS"
                     return network.getAllByName(hostname).toList().also { stage = "HTTPS" }

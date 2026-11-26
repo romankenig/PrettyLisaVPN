@@ -6,13 +6,49 @@
 
 ## Unreleased
 
+### Production parity fixes — Android 1.0.1 / website 1.0.0 / backend 1.0.0
+
+- Android 1.0.0/code75 → 1.0.1/code76: preserve the Gson routing protocol in R8
+  releases. Obfuscated routing fields made managed methods (including routed
+  WireGuard) fail before a working tunnel could be verified. Keep bounded fallback.
+- Explicit same-phone replacement removes a duplicate registered Android slot,
+  preserves the current session and remembers the old installation for future
+  logins. Never infer physical identity from model/name. Backend migration 0056
+  preserves retired rows/history and uses existing session revocation/VPN cleanup.
+- Website 0.9.0 → 1.0.0 promotes the tested subscription portal to production;
+  backend 0.56.0 → the already approved 1.0.0 brings renewal/cancellation contracts.
+  Paid dates, immutable prices and existing provider operations are preserved.
+- Local diagnostics add fixed HTTP method/operation labels and header timing;
+  no URLs, parameters, bodies, credentials or browsing traffic. An explicitly
+  invoked, same-certificate test harness exports the bounded journal for USB QA.
+- Engine stays 0.9.2; other client versions unchanged. Actual CI, signed builds,
+  device results and both runtime deployments are tracked in
+  [the production parity handoff](docs/android-production-101.md).
+
+### Production preparation — Android 1.0.0 / backend 1.0.0
+
+- Owner-selected versions: Android 0.34.0/code74 → 1.0.0/code75; backend 0.56.0 →
+  1.0.0; managed engine remains 0.9.2, other clients/site unchanged.
+- Preserve the legacy Android DEMO principal through an authenticated immutable
+  signing-identity alias (migration 0055), with no quota refund/reset. Competing or
+  already-owned targets fail closed; retries reuse the same binding.
+- Add a certificate-restricted hash-only bridge to the `.dev` transition build;
+  release binds the new identity before persisting DEMO credentials. Existing email
+  accounts, preferences and selected services are preserved.
+- Exercise optimized release Gson/native bindings on an isolated emulator without
+  publishing plaintext production APKs or exporting the permanent signing key.
+- **Rollback constraint:** after alias activation all shared-data API hosts must
+  remain alias-aware. Actual rollout, final APK identity and manual acceptance are
+  tracked in [the 1.0.0 handoff](docs/android-production-100.md).
+
 ### Private production candidate preparation — Android 0.34.0 / code 74
 
 - Android 0.33.1/code 73 → 0.34.0/code 74; other components unchanged.
 - Release uses production API/website origins, requires a private PKCS12 identity,
   and rejects missing credentials and the repository's public debug certificate.
 - Enable R8/resource shrinking with Gson model and gomobile JNI keep rules;
-  preserve all four ABI outputs and six product languages. Size savings pending measurement.
+  preserve all four ABI outputs and six product languages. Signed arm64 release
+  comparison: 22.911 → 16.741 MiB (26.93%); optimized release device acceptance pending.
 - Bound initial tunnel verification to eight seconds across retries, with cancellable
   response reads instead of two blocking 25-second probes. Shorten provisioning,
   initial WireGuard handshake and VPN-network waits; retain egress validation and
@@ -20,8 +56,11 @@
 - **BREAKING:** release package `com.prettylisavpn.android` is a separate installation
   from legacy `.dev`. Existing DEMO identity migration and production billing parity
   remain blockers; no automatic data migration or public publication is claimed.
-- [Private candidate handoff](docs/android-production-candidate.md). This is preparation,
-  not a released APK or production backend deployment.
+- PR #137 merged and Android 0.34.0/code74 published to the testing dashboard from
+  `d8e082ed6d4db480c683730cb31f29c7c5ea2b51`, CI 45775311224/1. Production candidate
+  signed and delivered locally for manual acceptance; production downloads/backend unchanged.
+- [Private candidate handoff](docs/android-production-candidate.md) records signatures,
+  sizes, complete CI, feature matrix and remaining DEMO/backend migration work.
 
 ### Android Private DNS и начальные исключения — Android 0.33.1 / engine 0.9.2
 

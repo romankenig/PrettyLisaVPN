@@ -14,3 +14,4 @@ dependencyResolutionManagement {
 }
 rootProject.name = "PrettyLisaVPN"
 include(":app")
+if (providers.gradleProperty("releaseSmoke").orNull == "true") include(":release-smoke")

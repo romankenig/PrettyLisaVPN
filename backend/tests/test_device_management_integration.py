@@ -69,6 +69,7 @@ async def create_state(
     *,
     device_count: int = 1,
     extra_current_session: bool = False,
+    platform: DevicePlatform = DevicePlatform.WINDOWS,
 ) -> DeviceState:
     async with postgres.session() as session:
         async with session.begin():
@@ -80,7 +81,7 @@ async def create_state(
                 await device_service.register(
                     user.id,
                     uuid4(),
-                    DevicePlatform.WINDOWS,
+                    platform,
                     f"Device {index}",
                 )
                 for index in range(device_count)

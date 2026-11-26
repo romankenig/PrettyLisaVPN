@@ -89,6 +89,8 @@ class AppDiagnostics private constructor(private val application: Application) {
 
     companion object {
         @Volatile private var instance: AppDiagnostics? = null
+        internal fun httpEnabled(): Boolean = instance != null
+        internal fun http(event: DiagnosticEvent) { instance?.append(event) }
         @Synchronized fun get(context: Context): AppDiagnostics = instance ?: AppDiagnostics(context.applicationContext as Application).also { instance = it }
     }
 }

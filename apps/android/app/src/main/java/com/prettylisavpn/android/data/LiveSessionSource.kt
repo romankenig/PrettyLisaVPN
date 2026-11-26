@@ -101,7 +101,7 @@ class LiveSessionSource(
         }
     }
     override suspend fun execute(command: Command): Snapshot = mutex.withLock {
-        if (initial.deviceLimitReached && command !is Command.Revoke && command != Command.Logout && command != Command.ForgetLocalSession) throw AuthFailure("device_limit_reached")
+        if (initial.deviceLimitReached && command !is Command.Revoke && command !is Command.ReplaceDevice && command != Command.Logout && command != Command.ForgetLocalSession) throw AuthFailure("device_limit_reached")
         if (command is Command.Payment || command is Command.Support || command == Command.NewSupport || command == Command.SupportStatus || command == Command.ConfirmPayment) {
             if (!journalReady) restoreJournal()
             if (!journalReady) throw SourceFailure("Saved operations are unavailable. Restore secure storage before starting a new request.")
@@ -116,6 +116,11 @@ class LiveSessionSource(
                 requestedEmail = null; snapshot = Snapshot(); owner = ""; journal = AccountJournal("")
                 disk { journalStore.clear() }
                 diagnostics?.account(null)
+            }
+            is Command.ReplaceDevice -> {
+                UUID.fromString(command.id)
+                sessions.request { api().replaceDevice(it, command.id) }
+                refreshAfterAction { sessions.refreshProfile(); snapshot = initial.copy(devices = sessions.request { api().devices(it) }) }
             }
             is Command.Revoke -> {
                 UUID.fromString(command.id)
@@ -223,7 +228,8 @@ object LiveSessionFactory {
         val diagnostics = com.prettylisavpn.android.diagnostics.AppDiagnostics.get(app)
         val http = HttpAuthApi("${BuildConfig.API_BASE_URL}/", diagnostics = diagnostics::append, elapsedMillis = android.os.SystemClock::elapsedRealtime)
         val sessions = SessionCoordinator(http, KeystoreVault(app), "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(255),
-            elapsedMillis = android.os.SystemClock::elapsedRealtime, demoIdentity = { demoDeviceKey(app) })
+            elapsedMillis = android.os.SystemClock::elapsedRealtime, demoIdentity = { demoDeviceKey(app) },
+            legacyDemoIdentity = { com.prettylisavpn.android.auth.legacyDemoDeviceKey(app) })
         val vpn = com.prettylisavpn.android.vpn.AndroidVpnHost.create(app, sessions, http)
         LiveSessionSource(sessions, HttpAccountApi(http, BuildConfig.VERSION_NAME), EncryptedJournal(app), { uris -> readSupportImages(app, uris) }, vpn, diagnostics)
     }.also { source = it }

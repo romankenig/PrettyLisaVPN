@@ -1,0 +1,11 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
+    <queries><package android:name="com.prettylisavpn.android" /></queries>
+    <application>
+        <!-- Different signing identities cannot share a signature permission on API 26.
+             Every call verifies Binder UID, exact package and private release certificate. -->
+        <provider android:name=".auth.LegacyDemoIdentityProvider"
+            android:authorities="${applicationId}.demo-migration"
+            android:exported="true" android:grantUriPermissions="false"
+            tools:ignore="ExportedContentProvider" />
+    </application>
+</manifest>

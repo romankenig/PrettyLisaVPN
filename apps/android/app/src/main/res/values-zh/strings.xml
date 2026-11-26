@@ -351,6 +351,10 @@
     <string name="automatic_route">自动选择路由</string>
     <string name="automatic_route_description">连接失败时尝试 VPN 或直连。直连会向网站显示您的常用 IP。更改将断开 VPN。</string>
     <string name="subscription_cancel">取消订阅</string>
+    <string name="demo_legacy_update">请先更新原有的 PrettyLisaVPN 安装，再在此使用 DEMO，以保留每日额度。</string>
+    <string name="demo_migration_conflict">无法安全关联原有的 DEMO 额度。请保留原有安装并联系支持。</string>
+    <string name="device_replace">这是同一部手机</string>
+    <string name="device_replace_confirm">请确认所选记录是本手机上的旧安装。旧安装的访问权限将被撤销，今后登录将使用当前设备记录。请勿合并不同手机。</string>
     <string name="faq_connect_q">如何开始使用？</string>
     <string name="faq_connect_a">下载应用，输入邮件中的验证码登录，然后选择国家。\n\n免费套餐每天提供一小时 VPN 时间，由整个账号共享。</string>
     <string name="faq_free_q">免费套餐包含什么？</string>

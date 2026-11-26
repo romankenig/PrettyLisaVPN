@@ -74,6 +74,9 @@ class FixtureSource(private val latencyMs: Long = 450) : ScreenSource {
                 if (snapshot.stale) throw SourceFailure("Refresh stale test data before starting the simulation.")
                 snapshot = snapshot.copy(simulatedConnection = !snapshot.simulatedConnection)
             }
+            is Command.ReplaceDevice -> {
+                snapshot = snapshot.copy(devices = snapshot.devices.filterNot { it.id == command.id }, activeDeviceCount = (snapshot.activeDeviceCount - 1).coerceAtLeast(1))
+            }
             is Command.Revoke -> {
                 val device = snapshot.devices.find { it.id == command.id } ?: throw SourceFailure("Device no longer exists.")
                 snapshot = snapshot.copy(devices = snapshot.devices.map { if (it.id == device.id) it.copy(active = false) else it })

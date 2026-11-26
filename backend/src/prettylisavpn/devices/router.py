@@ -21,6 +21,7 @@ from prettylisavpn.devices.management import (
     DeviceManagementHandler,
     DeviceManagementUnavailableError,
     DeviceNotFoundError,
+    DeviceReplacementConflictError,
     ManagedDevice,
 )
 from prettylisavpn.main_errors import error_response
@@ -44,6 +45,10 @@ class DeviceResponse(BaseModel):
 class RevokeDeviceResponse(BaseModel):
     status: Literal["revoked"] = "revoked"
     device: DeviceResponse
+
+
+class ReplaceDeviceRequest(BaseModel):
+    confirm_same_device: Literal[True]
 
 
 def _response(managed: ManagedDevice) -> DeviceResponse:
@@ -127,6 +132,33 @@ async def activate_current(
         return _response(await service.activate_current(token))
     except DeviceLimitReachedError:
         return error_response("device_limit_reached", 409)
+    except (
+        InvalidAccessTokenError,
+        InvalidSessionError,
+        BlockedUserError,
+        RevokedDeviceError,
+        AuthServiceUnavailableError,
+        DeviceManagementUnavailableError,
+    ) as error:
+        return _authentication_error(error)
+
+
+@router.post("/{device_id}/replace", response_model=DeviceResponse)
+async def replace_device(
+    device_id: UUID,
+    body: ReplaceDeviceRequest,
+    request: Request,
+    token: Annotated[str | None, Depends(bearer_token)],
+) -> DeviceResponse | JSONResponse:
+    if token is None:
+        return error_response("authentication_required", 401)
+    service = cast(DeviceManagementHandler, request.app.state.device_management)
+    try:
+        return _response(await service.replace_device(token, device_id))
+    except DeviceNotFoundError:
+        return error_response("device_not_found", 404)
+    except DeviceReplacementConflictError:
+        return error_response("device_replacement_conflict", 409)
     except (
         InvalidAccessTokenError,
         InvalidSessionError,

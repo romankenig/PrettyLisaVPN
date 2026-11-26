@@ -25,6 +25,7 @@ class SessionCoordinator(
     private val now: () -> Instant = { Instant.now() },
     private val elapsedMillis: () -> Long = { System.nanoTime() / 1_000_000 },
     private val demoIdentity: () -> String = { throw AuthFailure("demo_identity_unavailable") },
+    private val legacyDemoIdentity: () -> String? = { null },
 ) {
     private val mutex = Mutex()
     private var access: String? = null
@@ -41,7 +42,12 @@ class SessionCoordinator(
     suspend fun demo(): Profile = mutex.withLock {
         check(profile == null)
         val key = withContext(Dispatchers.IO) { demoIdentity() }
-        accept(api.demo(key))
+        val legacy = withContext(Dispatchers.IO) { legacyDemoIdentity() }
+        // Only the app-scoped hash crosses the local bridge, never stored credentials.
+        // A failed migration must not fall back to a fresh daily budget.
+        val tokens = api.demo(legacy ?: key)
+        if (legacy != null && legacy != key) api.migrateDemo(tokens.access, key)
+        accept(tokens)
         fetchProfile().also { check(it.isDemo) }
     }
     suspend fun login(email: String, code: String): Profile = mutex.withLock {

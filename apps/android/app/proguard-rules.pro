@@ -10,6 +10,8 @@
 -keep class com.prettylisavpn.android.diagnostics.Diagnostic** { *; }
 -keep class com.prettylisavpn.android.diagnostics.NetworkDiagnostic { *; }
 -keep class com.prettylisavpn.android.vpn.Traffic** { *; }
+# Serialized into the managed engine protocol by Gson, including full-traffic mode.
+-keep class com.prettylisavpn.android.vpn.RoutingPolicy { *; }
 -keep class com.prettylisavpn.android.vpn.ManagedLease { *; }
 -keep class com.prettylisavpn.android.vpn.ManagedConfiguration { *; }
 -keep class com.prettylisavpn.android.vpn.WireGuardLease { *; }

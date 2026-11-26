@@ -358,6 +358,10 @@
     <string name="automatic_route">automatic routing</string>
     <string name="automatic_route_description">if a connection fails, try VPN or direct internet. direct connections reveal your normal IP to the site. changing this disconnects VPN.</string>
     <string name="subscription_cancel">cancel subscription</string>
+    <string name="demo_legacy_update">update the previous PrettyLisaVPN installation before using DEMO here to preserve its daily allowance.</string>
+    <string name="demo_migration_conflict">the previous DEMO allowance could not be linked safely. keep the previous installation and contact support.</string>
+    <string name="device_replace">this is the same phone</string>
+    <string name="device_replace_confirm">confirm that the selected entry is an older installation on this phone. its access will be revoked and future logins will use the current device entry. do not combine different phones.</string>
     <string name="faq_connect_q">how do i start?</string>
     <string name="faq_connect_a">download the app, sign in with the code from your email and choose a country.\n\nthe free plan gives your account one shared hour of VPN each day.</string>
     <string name="faq_free_q">what does free include?</string>
