@@ -36,6 +36,10 @@ Release API and website are fixed production origins independently of debug's
 `apiBaseUrl`. Missing/invalid credentials and public debug identity fail closed.
 `-PreleaseVerificationOnly=true` produces **unsigned CI verification outputs**;
 they are never delivery candidates. Existing public CI does not upload release APKs.
+CI encrypts baseline/optimized unsigned inputs, mapping and matching sources with
+a separate transport recipient certificate. Its private key stays on the owner's
+computer, independent of the permanent signing identity. Only ciphertext is
+uploaded for 14 days; decrypt, check provenance, sign and verify locally before delivery.
 
 Release optimization defaults on. Use `-PreleaseOptimize=false` for the same-release,
 same-ABI baseline; compare against optimized release separately from X debug.

@@ -209,7 +209,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       - name: Check language catalogs
-        run: python3 scripts/check-localization.py
+        run: |
+          python3 scripts/check-localization.py
+          python3 scripts/test-private-release.py
       - name: Release signing fails closed
         run: |
           if ./gradlew --no-daemon -PsourceSha="$GITHUB_SHA" :app:validateReleaseIdentity > "$RUNNER_TEMP/release-missing.log" 2>&1; then
@@ -222,6 +224,10 @@ jobs:
           grep -q 'Invalid release signing identity' "$RUNNER_TEMP/release-debug-key.log"
       - name: Test endpoint-independent client contracts
         run: ./gradlew --no-daemon -PsourceSha="$GITHUB_SHA" :app:testDebugUnitTest
+      - name: Build unoptimized release comparison baseline
+        run: |
+          ./gradlew --no-daemon -PsourceSha="$GITHUB_SHA" -PreleaseVerificationOnly=true -PreleaseOptimize=false :app:assembleRelease
+          cp -R app/build/outputs/apk/release "$RUNNER_TEMP/release-baseline"
       - name: Build current checkout and instrumented tests; lint
         env:
           ORG_GRADLE_PROJECT_apiBaseUrl: ${{ github.ref == 'refs/heads/main' && 'https://api.prettylisavpn.com' || 'https://api.test.prettylisavpn.com' }}
@@ -238,6 +244,15 @@ jobs:
         run: |
           python3 scripts/record-build.py
           echo "artifact_attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Encrypt private release comparison outputs
+        run: python3 scripts/package-private-release.py
+      - name: Retain encrypted release inputs for local signing
+        uses: actions/upload-artifact@v4
+        with:
+          name: private-android-release-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/private-release.enc
+          if-no-files-found: error
+          retention-days: 14
       - name: Include corresponding source archive beside the APK
         run: cp "$RUNNER_TEMP/android-engine-source.tar.gz" app/build/distributions/debug/arm64-v8a/managed-source.tar.gz
       - name: Upload debug APK and corresponding sources from this commit
