@@ -179,11 +179,7 @@ class DemoService:
 
     async def migrate_identity(self, access_token: str, device_key: str) -> None:
         """Bind once under the existing guest's authority; never create/refund quota."""
-        if (
-            not self.settings.demo_enabled
-            or not self.settings.demo_identity_migration_enabled
-            or self.settings.demo_identity_secret is None
-        ):
+        if not self.settings.demo_enabled or self.settings.demo_identity_secret is None:
             raise DemoUnavailableError
         claims = AccessTokenService(self.settings).decode(access_token)
         try:
@@ -234,6 +230,10 @@ class DemoService:
                 alias = await session.get(DemoIdentityAliasRecord, digest)
                 if alias is not None and alias.canonical_digest == principal.identity_digest:
                     return  # A lost response/retry has exactly the same effect.
+                # The switch gates new bindings only. Existing release clients may
+                # still retry this step while the legacy installation is present.
+                if not self.settings.demo_identity_migration_enabled:
+                    raise DemoUnavailableError
                 previous = await session.scalar(
                     select(DemoIdentityAliasRecord.identity_digest).where(
                         DemoIdentityAliasRecord.canonical_digest == principal.identity_digest

@@ -36,7 +36,8 @@ or network failure. Email login and the old app's registered session are unchang
 
 Migration **0055_demo_identity_aliases** adds a unique, immutable alias to the
 existing canonical DEMO record. Admission resolves aliases even when new migrations
-are disabled. The existing user, installation/device and quota rows are reused;
+are disabled; an authenticated retry of an existing binding also remains available
+while the old installation is still present. The existing user, installation/device and quota rows are reused;
 lease reservations remain until confirmed removal. Migration requires a live,
 non-revoked Android DEMO session; registered and other-platform sessions are denied.
 Same-target retries are idempotent, a second different alias or an already-owned

@@ -48,6 +48,9 @@ async def test_alias_reinstall_uses_same_principal_device_and_survives_disabled_
     await service.migrate_identity(original.access_token.token, target)
     await service.migrate_identity(original.access_token.token, target)  # Lost response retry.
     service.settings.demo_identity_migration_enabled = False
+    await service.migrate_identity(original.access_token.token, target)
+    with pytest.raises(DemoUnavailableError):
+        await service.migrate_identity(original.access_token.token, uuid4().hex * 2)
     for key in (target, guest[6], target):
         login = await service.login(key, "192.0.2.1")
         assert login.user.id == original.user.id
@@ -74,7 +77,12 @@ async def test_alias_reinstall_uses_same_principal_device_and_survives_disabled_
 
 async def test_migration_is_disabled_by_default_and_rejects_non_android_or_registered(guest):
     service, original, registered = guest[5], guest[7], guest[4]
-    with pytest.raises(DemoUnavailableError):
+    disabled_error = (
+        DemoUnavailableError
+        if service.platform is DevicePlatform.ANDROID
+        else DemoMigrationForbiddenError
+    )
+    with pytest.raises(disabled_error):
         await service.migrate_identity(original.access_token.token, "e" * 64)
     service.settings.demo_identity_migration_enabled = True
     token = AccessTokenService(service.settings).issue(
