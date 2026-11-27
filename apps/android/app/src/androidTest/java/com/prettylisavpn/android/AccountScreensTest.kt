@@ -128,19 +128,19 @@ class AccountScreensTest {
         val activity=compose.activity
         val launchIntent=activity.intent
         try {
-        compose.runOnUiThread {
-            plan="Free"
-            compose.activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                android.net.Uri.parse("${BuildConfig.BILLING_RETURN_SCHEME}://billing/return"))
-                .setPackage(BuildConfig.APPLICATION_ID)
-                .addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP))
-        }
-        waitFor("live-subscription-screen")
-        compose.waitUntil(10_000) { billingReads>before && model.state.value.data.billing?.plan=="FREE" }
-        compose.onNodeWithTag("billing-current-plan").assertTextContains("FREE", substring=true)
-        assertSame(activity,compose.activity)
-        assertEquals(0,starts)
-        screenshot("billing-return-server-owned-access")
+            compose.runOnUiThread {
+                plan="Free"
+                compose.activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("${BuildConfig.BILLING_RETURN_SCHEME}://billing/return"))
+                    .setPackage(BuildConfig.APPLICATION_ID)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            }
+            waitFor("live-subscription-screen")
+            compose.waitUntil(10_000) { billingReads>before && model.state.value.data.billing?.plan=="FREE" }
+            compose.onNodeWithTag("billing-current-plan").assertTextContains("FREE", substring=true)
+            assertSame(activity,compose.activity)
+            assertEquals(0,starts)
+            screenshot("billing-return-server-owned-access")
         } finally {
             // ActivityScenario matches lifecycle callbacks against its launch intent.
             // Restore that identity only after exercising the real onNewIntent path.

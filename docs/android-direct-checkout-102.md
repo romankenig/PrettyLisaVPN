@@ -41,6 +41,8 @@ parameters, credentials, fragments and non-HTTPS links remain rejected.
 - Provider redirect is same-tab and once per operation. Back/refresh recovers the
   same request UUID. A missing link shows an error after 30 seconds; returned
   confirmation waits at most 90 seconds per visit. Neither timeout is settlement.
+- An Android status-request failure stops background polling and offers return
+  or explicit retry of the same operation; server-side PENDING remains intact.
 - Success offers a return button; errors also attempt return after 5 seconds.
   Browsers may require the visible button. Fixed Android package/scheme targets
   carry no tokens or status. Android reloads billing; it never grants Premium

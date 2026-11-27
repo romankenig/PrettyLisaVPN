@@ -683,6 +683,7 @@ export async function mountPortal(root) {
       await watch(await request("/operations/" + encodeURIComponent(id)));
     } catch (error) {
       if (error.code === "AUTH_INVALID") login();
+      else if (androidReturn) checkoutError(t.pendingError, { id });
       else {
         notify(t.pendingError);
         timer = setTimeout(() => void poll(id), 6000);

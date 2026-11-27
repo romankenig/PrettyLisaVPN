@@ -777,6 +777,17 @@ try {
   await page.reload();
   await page.getByRole("button", { name: portalCopy.ru.check, exact: true }).waitFor();
   assert.equal(commands.length, beforeTimeout + 1, "refresh resumes the existing operation");
+  // Failed status requests must not leave Android checkout polling forever.
+  const operationPattern = "**/api/web/billing/operations/" + operationID;
+  await page.route(operationPattern, route => route.abort("failed"));
+  await page.getByRole("button", { name: portalCopy.ru.check, exact: true }).click();
+  await page.getByRole("heading", { name: portalCopy.ru.failure, exact: true }).waitFor();
+  await page.locator("[data-return-app]").waitFor();
+  assert.equal(commands.length, beforeTimeout + 1);
+  await page.unroute(operationPattern);
+  await page.getByRole("button", { name: portalCopy.ru.check, exact: true }).click();
+  await page.getByRole("heading", { name: portalCopy.ru.pending, exact: true }).waitFor();
+  assert.equal(commands.length, beforeTimeout + 1, "network recovery reuses the same payment");
   await page.clock.resume();
   holdRedirect = false;
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
