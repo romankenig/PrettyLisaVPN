@@ -17,7 +17,7 @@ import httpx
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, SecretStr
 
 logger = logging.getLogger(__name__)
-PLATEGA_REDIRECT_HOSTS = frozenset({"pay.platega.io", "payplatega.com"})
+PLATEGA_REDIRECT_HOSTS = frozenset({"pay.platega.io", "payplatega.com", "payment.platega.com"})
 
 
 def log_http_failure(status: int, content: bytes) -> None:
@@ -113,6 +113,11 @@ class CreatedSubscription(Evidence):
     redirect: str = Field(repr=False)
 
 
+class CreatedPayment(Evidence):
+    id: UUID
+    redirect: str | None = Field(default=None, repr=False)
+
+
 class PlategaPort(Protocol):
     async def create_payment(
         self,
@@ -122,7 +127,7 @@ class PlategaPort(Protocol):
         email: str,
         *,
         website_origin: str | None = None,
-    ) -> CreatedSubscription: ...
+    ) -> CreatedPayment: ...
     async def create(
         self, operation_id: UUID, amount_minor: int, email: str
     ) -> CreatedSubscription: ...
@@ -146,8 +151,8 @@ def subscription_url(subscription_id: UUID) -> str:
 def payment_checkout_url(value: object, payment_id: UUID, merchant_id: UUID) -> str | None:
     """Recover the hosted /p form, never navigate to the provider's success page.
 
-    GET /transaction supplies payformSuccessUrl. Only the exact /success/p/{id}
-    route with this merchant's mh is supported (provider form verified 2026-11-25).
+    GET /transaction supplies payformSuccessUrl. Legacy /success/p/{id} and the
+    current payment.platega.com/success?id= form require this transaction and merchant.
     Missing/unknown forms must not prevent settlement or authorize a second POST.
     """
     from prettylisavpn.billing.operations_domain import safe_redirect
@@ -157,6 +162,14 @@ def payment_checkout_url(value: object, payment_id: UUID, merchant_id: UUID) -> 
     try:
         safe_redirect(value, PLATEGA_REDIRECT_HOSTS)
         url = urlsplit(value)
+        query = parse_qs(url.query, keep_blank_values=True, strict_parsing=True)
+        if url.hostname == "payment.platega.com":
+            if url.path != "/success" or query != {
+                "id": [str(payment_id)],
+                "mh": [str(merchant_id)],
+            }:
+                return None
+            return urlunsplit((url.scheme, url.netloc, "/", url.query, ""))
         if url.path != f"/success/p/{payment_id}" or parse_qs(
             url.query, keep_blank_values=True, strict_parsing=True
         ) != {"mh": [str(merchant_id)]}:
@@ -334,7 +347,7 @@ class PlategaAPI:
         email: str,
         *,
         website_origin: str | None = None,
-    ) -> CreatedSubscription:
+    ) -> CreatedPayment:
         origin = website_origin or self.website_origin
         if origin not in ("https://prettylisavpn.com", "https://test.prettylisavpn.com"):
             raise ValueError("Platega return origin is not allowed")
@@ -362,12 +375,17 @@ class PlategaAPI:
                 or value["status"] != "PENDING"
             ):
                 raise ValueError
-            redirect = safe_redirect(value["redirect"], PLATEGA_REDIRECT_HOSTS)
-            if redirect is None:
-                raise ValueError
-            return CreatedSubscription(id=UUID(value["transactionId"]), redirect=redirect)
+            identity = UUID(value["transactionId"])
         except (ValueError, KeyError, TypeError):
             raise PlategaUnavailable from None
+        # Retain the provider identity even if its checkout host/shape changes.
+        # Reconciliation can then recover the same payment without another POST.
+        try:
+            raw = value.get("redirect")
+            redirect = safe_redirect(raw if isinstance(raw, str) else None, PLATEGA_REDIRECT_HOSTS)
+        except (ValueError, TypeError):
+            redirect = None
+        return CreatedPayment(id=identity, redirect=redirect)
 
     async def cancel(self, subscription_id: UUID) -> None:
         value = await self._call("POST", "/subscription/" + str(subscription_id) + "/cancel")

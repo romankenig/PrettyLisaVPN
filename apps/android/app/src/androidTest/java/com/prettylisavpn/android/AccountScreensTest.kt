@@ -122,6 +122,39 @@ class AccountScreensTest {
         compose.runOnUiThread { com.prettylisavpn.android.ui.PresentationStore.get(context).preference.choose(com.prettylisavpn.android.ui.AppLanguage.ENGLISH) }
         com.prettylisavpn.android.vpn.DeviceTrafficSelection.get(context).save(com.prettylisavpn.android.vpn.TrafficSelection())
     }
+    @Test fun billingReturnOpensSubscriptionAndReadsAccessWithoutGrantingPremium() {
+        compose.waitUntil(10_000) { model.state.value.loads[Area.HOME]?.phase == LoadPhase.READY }
+        val before=billingReads
+        val activity=compose.activity
+        val launchIntent=activity.intent
+        try {
+            compose.runOnUiThread {
+                plan="Free"
+                compose.activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                    android.net.Uri.parse("${BuildConfig.BILLING_RETURN_SCHEME}://billing/return"))
+                    .setPackage(BuildConfig.APPLICATION_ID)
+                    .addFlags(android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP))
+            }
+            waitFor("live-subscription-screen")
+            compose.waitUntil(10_000) { billingReads>before && model.state.value.data.billing?.plan=="FREE" }
+            compose.onNodeWithTag("billing-current-plan").assertTextContains("FREE", substring=true)
+            assertSame(activity,compose.activity)
+            assertEquals(0,starts)
+            screenshot("billing-return-server-owned-access")
+        } finally {
+            // ActivityScenario matches lifecycle callbacks against its launch intent.
+            // Restore that identity only after exercising the real onNewIntent path.
+            compose.runOnUiThread { activity.intent=launchIntent }
+        }
+    }
+    @Test fun explicitPurchaseAddsAndroidIntentWithoutStartingNativePayment() {
+        var opened:String?=null
+        compose.runOnUiThread { model.openBillingPortal("ru", "RU", purchase=true) { opened=it } }
+        compose.waitUntil(10_000) { opened!=null }
+        assertTrue(opened!!.endsWith("&action=pay&client=android"))
+        assertTrue(validBillingPortal(opened!!.substringBefore("&action=")))
+        assertEquals(0,starts)
+    }
     @Test fun automaticRoutingDefaultsOnAndKeepsOptOutAfterRecreation() {
         compose.onNodeWithTag("automatic-route").assertDoesNotExist()
         click("tab_SETTINGS");click("settings-advanced");waitFor("advanced-settings")
@@ -621,7 +654,7 @@ class AccountScreensTest {
         screenshot("subscription-management-website")
         compose.runOnUiThread { renewalCanceled=true;model.load(Area.BILLING) }
         compose.waitUntil(10_000) { model.state.value.data.billing?.newContractRequired==true && model.state.value.loads[Area.BILLING]?.phase==LoadPhase.READY }
-        compose.onNodeWithTag("plan-buy").assertTextEquals("купить")
+        compose.onNodeWithTag("plan-buy").assertTextEquals("продлить")
         compose.onNodeWithTag("billing-cancel").assertDoesNotExist()
         compose.onNodeWithTag("billing-management").assertDoesNotExist()
         assertEquals(paid,model.state.value.data.billing?.paidUntil)

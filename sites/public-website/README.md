@@ -1,4 +1,15 @@
-# PrettyLisaVPN website · 0.7.4
+# PrettyLisaVPN website · 1.0.1
+
+Current production checkout uses one-time SBP. An explicit Android purchase intent
+starts hosted checkout immediately; ordinary account visits and recurring consent
+remain interactive. Missing-link/confirmation waits are bounded, with recovery of
+the same operation and an Android return button. See the
+[current handoff](../../docs/android-direct-checkout-102.md). The next sections
+describe earlier milestones and do not supersede the current one-time contract.
+Browser acceptance covers automatic Android Buy/Renew, the current Platega host,
+30-second missing-link recovery, failed status requests followed by retry of the
+same operation without a second purchase, and verified return.
+Physical-device acceptance of browser-to-app links remains a separate release check.
 
 Test restoration: monthly recurring SBP opens directly in the same tab after
 inline consent. Return pages recover the authenticated operation after refresh/login

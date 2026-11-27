@@ -124,6 +124,34 @@ jobs:
         env:
           RUN_DOCKER_TESTS: "1"
 
+      - name: Export verified image for component-scoped promotion
+        if: github.event_name == 'push'
+        run: |
+          python - <<'PYTHON'
+          import json, subprocess
+          from pathlib import Path
+          identity = json.loads(Path("runtime-identity.json").read_text())
+          subprocess.run(["docker", "tag", "prettylisavpn-backend:test", identity["image"]], check=True)
+          identity["image_id"] = subprocess.check_output(
+              ["docker", "image", "inspect", "--format={{.Id}}", identity["image"]], text=True
+          ).strip()
+          Path("verified-image.json").write_text(json.dumps(identity))
+          PYTHON
+          docker save "$(python -c 'import json; print(json.load(open("verified-image.json"))["image"])')" | gzip -1 > backend-image.tar.gz
+          sha256sum backend-image.tar.gz > backend-image.sha256
+
+      - name: Retain verified image without deployment
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-backend-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            backend/backend-image.tar.gz
+            backend/backend-image.sha256
+            backend/verified-image.json
+          if-no-files-found: error
+          retention-days: 7
+
   deploy-development:
     name: Deploy ${{ github.ref == 'refs/heads/main' && 'production' || 'testing' }}
     needs: check

@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        acceptBillingReturn(intent)
         VpnPermission.launch = { intent ->
             val answer = CompletableDeferred<Boolean>()
             vpnConsent?.complete(false)
@@ -75,6 +76,17 @@ class MainActivity : ComponentActivity() {
             PrettyLisaTheme {
                 PrettyLisaApp(screenModel)
             }
+        }
+    }
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        acceptBillingReturn(intent)
+    }
+    private fun acceptBillingReturn(intent: android.content.Intent?) {
+        if (intent?.action == android.content.Intent.ACTION_VIEW &&
+            com.prettylisavpn.android.data.validBillingReturn(intent.dataString)) {
+            screenModel.requestBillingReturn()
         }
     }
     override fun onDestroy() {

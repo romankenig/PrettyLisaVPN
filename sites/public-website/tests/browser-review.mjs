@@ -33,7 +33,7 @@ const errors = [];
 let oneTime = false;
 let holdRedirect = false;
 let holdCancellation = false;
-const oneTimeURL = `https://payplatega.com/p/${operationID}?mh=${account}`;
+const oneTimeURL = `https://payment.platega.com/?id=${operationID}&mh=${account}`;
 let checkoutContext = null;
 const overview = () => ({
   account_id: account,
@@ -370,7 +370,7 @@ try {
   let providerVisits = 0;
   const checkoutURL = "https://pay.platega.io/subscription/" + operationID;
   await page.route(
-    /^https:\/\/(pay\.platega\.io|payplatega\.com)\//,
+    /^https:\/\/(pay\.platega\.io|payplatega\.com|payment\.platega\.com)\//,
     (route) => {
       providerVisits++;
       return route.fulfill({
@@ -739,6 +739,57 @@ try {
   assert.equal(await page.getByRole("button", { name: portalCopy.ru.cancelSubscription, exact: true }).count(), 0);
   assert.match(await page.locator(".portal-plan").textContent(), /2026/);
   await page.screenshot({ path: `${output}/subscription-canceled-ru.png`, fullPage: true });
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+
+  // Android intent starts exactly one purchase and returns only after verified status.
+  oneTime = true; holdRedirect = false; authenticated = true;
+  checkoutContext = { language: "ru", initial_country: "RU" };
+  for (const plan of ["FREE", "ACTIVE"]) {
+    state = plan; status = "PENDING"; operation = null;
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    const before = commands.length;
+    await page.goto(`${origin}/account/#handoff=${"a".repeat(43)}&action=pay&client=android`);
+    await page.waitForURL(oneTimeURL);
+    assert.equal(commands.length, before + 1);
+    assert.equal(commands.at(-1).action, plan === "FREE" ? "SUBSCRIBE" : "RENEW");
+    await page.goto(`${origin}/account/success/?operation=${operationID}`);
+    await page.getByRole("heading", { name: portalCopy.ru.pending, exact: true }).waitFor();
+    assert.equal(await page.locator("[data-return-app]").count(), 0);
+    status = "SUCCEEDED";
+    await page.getByRole("button", { name: portalCopy.ru.check, exact: true }).click();
+    await page.locator("[data-return-app]").waitFor();
+    assert.equal(await page.locator("[data-return-app]").getAttribute("href"),
+      "intent://billing/return#Intent;scheme=prettylisavpn;package=com.prettylisavpn.android;end");
+    assert.equal(commands.length, before + 1);
+    await page.screenshot({ path: `${output}/android-payment-success-${plan}.png`, fullPage: true });
+  }
+  state = "FREE"; status = "PENDING"; operation = null; holdRedirect = true;
+  await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+  await page.clock.install();
+  const beforeTimeout = commands.length;
+  await page.goto(`${origin}/account/#handoff=${"a".repeat(43)}&action=pay&client=android`);
+  await page.getByRole("heading", { name: portalCopy.ru.preparing, exact: true }).waitFor();
+  await page.clock.fastForward(31000);
+  await page.getByText(portalCopy.ru.checkoutLinkError, { exact: true }).waitFor();
+  await page.locator("[data-return-app]").waitFor();
+  assert.equal(commands.length, beforeTimeout + 1);
+  await page.screenshot({ path: `${output}/android-payment-link-timeout.png`, fullPage: true });
+  await page.reload();
+  await page.getByRole("button", { name: portalCopy.ru.check, exact: true }).waitFor();
+  assert.equal(commands.length, beforeTimeout + 1, "refresh resumes the existing operation");
+  // Failed status requests must not leave Android checkout polling forever.
+  const operationPattern = "**/api/web/billing/operations/" + operationID;
+  await page.route(operationPattern, route => route.abort("failed"));
+  await page.getByRole("button", { name: portalCopy.ru.check, exact: true }).click();
+  await page.getByRole("heading", { name: portalCopy.ru.failure, exact: true }).waitFor();
+  await page.locator("[data-return-app]").waitFor();
+  assert.equal(commands.length, beforeTimeout + 1);
+  await page.unroute(operationPattern);
+  await page.getByRole("button", { name: portalCopy.ru.check, exact: true }).click();
+  await page.getByRole("heading", { name: portalCopy.ru.pending, exact: true }).waitFor();
+  assert.equal(commands.length, beforeTimeout + 1, "network recovery reuses the same payment");
+  await page.clock.resume();
+  holdRedirect = false;
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
 
   // Reminder token opens only this renewal; no OTP or account session is minted.

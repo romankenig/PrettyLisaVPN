@@ -6,6 +6,22 @@
 
 ## Unreleased
 
+### Direct Android checkout — Android 1.0.2 / backend 1.0.1 / website 1.0.1
+
+- Production first, then synchronize testing after publication and PR merge, as
+  explicitly requested. Other clients and managed engine 0.9.2 remain unchanged.
+- Android 1.0.1/code76 → 1.0.2/code77: active Premium shows Renew, other plans Buy;
+  an explicit purchase opens automatic hosted checkout. Verified return navigation
+  opens Subscription and reloads server-owned access without trusting URL status.
+- Backend/site 1.0.0 → 1.0.1: accept the current payment.platega.com checkout host,
+  recover its transaction/merchant-bound form, and retain creation IDs when links
+  are missing or unsafe. Unknown outcomes never authorize a second payment.
+- Website prepares the same operation for at most 30 seconds, preserves recovery
+  on refresh, and offers Android return (5-second automatic attempt on errors).
+  Confirmation remains asynchronous and grants a calendar month only once.
+- Exact build/deployment evidence and manual acceptance are tracked in
+  [the checkout handoff](docs/android-direct-checkout-102.md).
+
 ### Production parity fixes — Android 1.0.1 / website 1.0.0 / backend 1.0.0
 
 - Android 1.0.0/code75 → 1.0.1/code76: preserve the Gson routing protocol in R8
