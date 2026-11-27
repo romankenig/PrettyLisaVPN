@@ -1,7 +1,7 @@
 """Server-only Platega transport. A timeout never authorizes another create.
 
 Contract: docs.platega.com, payment/subscription API, reviewed 2026-11-27.
-Responses are reduced to business evidence; provider bodies/headers are never logged.
+Responses are reduced to business evidence; optional private diagnostics redact before storage.
 """
 
 import json
@@ -10,12 +10,13 @@ import re
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal, Protocol
-from uuid import UUID
+from uuid import UUID, uuid4
 
 import httpx
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, SecretStr
 
 from prettylisavpn.billing.operations_domain import safe_redirect
+from prettylisavpn.billing.platega_trace import body_view, capture, redact
 
 logger = logging.getLogger(__name__)
 PLATEGA_API_ORIGIN = "https://api.payplatform.cc"
@@ -168,6 +169,18 @@ class PlategaAPI:
         body: dict[str, object] | None = None,
         params: dict[str, str] | None = None,
     ) -> dict[str, Any]:
+        request_id = str(uuid4())
+        await capture(
+            direction="outgoing",
+            phase="request",
+            request_id=request_id,
+            method=method,
+            api_origin=PLATEGA_API_ORIGIN,
+            path=path,
+            headers={"X-MerchantId": "[redacted]", "X-Secret": "[redacted]"},
+            body=redact(body),
+            params=redact(params),
+        )
         try:
             # Fixed host, verified TLS, no redirects and no automatic retries, including POST.
             async with httpx.AsyncClient(
@@ -188,7 +201,21 @@ class PlategaAPI:
                     async for chunk in response.aiter_bytes():
                         content.extend(chunk)
                         if len(content) > 512_000:
+                            await capture(
+                                direction="outgoing",
+                                phase="response",
+                                request_id=request_id,
+                                http_status=response.status_code,
+                                body="[body exceeds limit]",
+                            )
                             raise PlategaUnavailable
+                    await capture(
+                        direction="outgoing",
+                        phase="response",
+                        request_id=request_id,
+                        http_status=response.status_code,
+                        body=body_view(bytes(content)),
+                    )
                     if response.status_code != 200:
                         log_http_failure(response.status_code, bytes(content))
                         if (
@@ -205,6 +232,13 @@ class PlategaAPI:
                 raise PlategaUnavailable
             return value
         except httpx.HTTPError:
+            await capture(
+                direction="outgoing",
+                phase="transport_error",
+                request_id=request_id,
+                http_status=None,
+                body=None,
+            )
             logger.warning("platega_transport_unavailable")
             raise PlategaUnavailable from None
         except (ValueError, InvalidOperation):

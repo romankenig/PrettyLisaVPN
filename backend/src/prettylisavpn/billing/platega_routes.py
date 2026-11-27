@@ -31,7 +31,10 @@ async def callback(request: Request) -> Response:
     try:
         await handler.accept(bytes(content))
     except InvalidPlategaCallback:
+        await handler.record_callback(bytes(content), 400)
         return error_response("PAYMENT_CALLBACK_INVALID", 400)
     except SQLAlchemyError:
+        await handler.record_callback(bytes(content), 503)
         return error_response("PAYMENT_CALLBACK_UNAVAILABLE", 503)
+    await handler.record_callback(bytes(content), 200)
     return Response(status_code=200, headers={"Cache-Control": "no-store"})

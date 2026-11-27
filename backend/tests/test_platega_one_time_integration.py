@@ -120,6 +120,41 @@ async def cancel_command(state):
     )
 
 
+async def test_callback_trace_is_account_bound_and_does_not_settle_payment(state):
+    from prettylisavpn.billing.platega_trace import PlategaTrace
+
+    op = await state[5].start(state[2], await command(state))
+    cache = AsyncMock()
+    cache.get.return_value = json.dumps(
+        {
+            "account_id": str(state[1]),
+            "trace_id": str(uuid4()),
+            "expires_at": datetime.now(UTC).timestamp() + 300,
+        }
+    )
+    state[7].trace = PlategaTrace(cache, "https://test.prettylisavpn.com")
+    body = json.dumps(
+        {"payload": str(op.id), "status": "CONFIRMED", "email": "private@example.org"}
+    ).encode()
+    before = await projection(state)
+    await state[7].record_callback(body, 200)
+    cache.eval.assert_awaited_once()
+    saved = json.loads(cache.eval.call_args.args[-1])
+    assert saved["body"]["email"] == "[redacted]"
+    assert saved["response"] == {"http_status": 200, "body": None}
+    assert await projection(state) == before
+    cache.get.return_value = json.dumps(
+        {
+            "account_id": str(uuid4()),
+            "trace_id": str(uuid4()),
+            "expires_at": datetime.now(UTC).timestamp() + 300,
+        }
+    )
+    await state[7].record_callback(body, 200)
+    await state[7].record_callback(b"invalid JSON", 400)
+    assert cache.eval.await_count == 1
+
+
 async def test_one_time_cancel_stops_queued_reminders_and_repurchase_restores_them(state):
     op = await state[5].start(state[2], await command(state))
     await confirm(state, op)

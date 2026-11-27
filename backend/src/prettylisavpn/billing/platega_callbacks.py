@@ -16,6 +16,7 @@ from prettylisavpn.billing.platega_model import (
     PlategaChargeRecord,
     PlategaPaymentRecord,
 )
+from prettylisavpn.billing.platega_trace import PlategaTrace, body_view, capture
 from prettylisavpn.connections import Postgres
 
 PAYMENT_STATUSES = {"CONFIRMED", "CANCELED", "CHARGEBACKED", "PARTIALLY_REFUNDED", "DISPUTED"}
@@ -34,6 +35,43 @@ class InvalidPlategaCallback(ValueError):
 class PlategaCallbacks:
     def __init__(self, postgres: Postgres, merchant_id: UUID, secret: SecretStr) -> None:
         self.postgres, self._merchant, self._secret = postgres, str(merchant_id), secret
+        self.trace: PlategaTrace | None = None
+
+    async def record_callback(self, body: bytes, status: int) -> None:
+        """Only authenticated, account-bound one-time callbacks may enter diagnostics."""
+        if self.trace is None:
+            return
+        try:
+            value = json.loads(body)
+            operation_id = UUID(value["payload"])
+            async with self.postgres.session() as session:
+                operation = await session.get(BillingOperationRecord, operation_id)
+                if operation is None or operation.provider_name != "platega_one_time":
+                    return
+                account = operation.user_id
+            async with self.trace.operation(account, operation_id):
+                await capture(
+                    direction="incoming",
+                    phase="callback",
+                    method="POST",
+                    path="/api/payments/platega/callback",
+                    headers={"X-MerchantId": "[redacted]", "X-Secret": "[redacted]"},
+                    body=body_view(body),
+                    response={
+                        "http_status": status,
+                        "body": None
+                        if status == 200
+                        else {
+                            "error": {
+                                "code": "PAYMENT_CALLBACK_INVALID"
+                                if status == 400
+                                else "PAYMENT_CALLBACK_UNAVAILABLE"
+                            }
+                        },
+                    },
+                )
+        except Exception:
+            pass
 
     def authenticated(self, merchant: str, secret: str) -> bool:
         # Both comparisons run; neither credential enters logs or exception details.

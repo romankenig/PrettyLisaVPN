@@ -28,6 +28,7 @@ from prettylisavpn.billing.platega_api import (
 )
 from prettylisavpn.billing.platega_model import PlategaAgreementRecord, PlategaChargeRecord
 from prettylisavpn.billing.platega_one_time import PlategaOneTime
+from prettylisavpn.billing.platega_trace import PlategaTrace
 from prettylisavpn.connections import Postgres
 from prettylisavpn.subscriptions.domain import SubscriptionPlan, SubscriptionStatus
 from prettylisavpn.subscriptions.model import SubscriptionRecord
@@ -52,6 +53,7 @@ class PlategaBillingProvider:
         checkout_origin: str = "https://prettylisavpn.com",
     ) -> None:
         self.postgres, self.api = postgres, api
+        self.trace: PlategaTrace | None = None
         if checkout_origin not in ("https://prettylisavpn.com", "https://test.prettylisavpn.com"):
             raise ValueError("Invalid checkout origin")
         self.checkout_origin = checkout_origin
@@ -71,6 +73,12 @@ class PlategaBillingProvider:
         return route == "SBP" and currency == "RUB" and amount_minor > 0 and amount_minor % 100 == 0
 
     async def reconcile(self, request: ProviderRequest) -> ProviderResult:
+        if self.trace is None:
+            return await self._reconcile(request)
+        async with self.trace.operation(request.account_id, request.operation_id):
+            return await self._reconcile(request)
+
+    async def _reconcile(self, request: ProviderRequest) -> ProviderResult:
         # Persisted accepted terms, not today's mode, select recovery for old operations.
         if request.recurring_supported is False and request.action in ("SUBSCRIBE", "RENEW"):
             return await self.payments.reconcile(request)
