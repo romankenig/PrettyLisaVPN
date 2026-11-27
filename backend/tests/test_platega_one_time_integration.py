@@ -662,14 +662,16 @@ async def test_explicit_replacement_keeps_old_receipt_and_each_payment_grants_mo
         assert replaced.status == "PENDING" and replaced.superseded_at is not None
     assert (await state[6].overview(state[2])).pending_operation_id == new.id
     first, second = (new, old) if reverse else (old, new)
-    await confirm(state, first)
+    first_body = await confirm(state, first)
     first_projection = await projection(state)
-    await confirm(state, second)
+    second_body = await confirm(state, second)
     after = await projection(state)
     assert after[0] == next_month(first_projection[0])
     assert after[2] == first_projection[2]  # Late receipt never replaces accepted contract price.
-    await confirm(state, first)
-    await confirm(state, second)
+    await state[7].accept(first_body)
+    await state[7].accept(second_body)
+    assert (await state[5].get(state[2], first.id)).status == "SUCCEEDED"
+    assert (await state[5].get(state[2], second.id)).status == "SUCCEEDED"
     assert await projection(state) == after
     assert (await state[6].overview(state[2])).pending_operation_id is None
 
@@ -717,7 +719,7 @@ async def test_unknown_outcome_never_admits_a_new_payment(state, unknown):
             else:
                 row = await session.get(BillingOperationRecord, old.id)
                 row.lease_until = datetime.now(UTC) + timedelta(minutes=1)
-    with pytest.raises(BillingConflictError, match="") as error:
+    with pytest.raises(BillingConflictError) as error:
         await state[5].start(state[2], retry)
     assert error.value.code == "BILLING_REPLACEMENT_UNAVAILABLE"
     assert state[3].creates == 1
@@ -852,3 +854,32 @@ async def test_renewal_suppresses_six_hour_and_expired_messages_for_old_period(s
     await reminders.run_once(end + timedelta(hours=1))
     assert email.send.await_count == 1
     assert (await projection(state))[0] == next_month(end)
+
+
+async def test_production_renewal_moves_reminder_origin_without_repricing_test_contract(state):
+    first = await state[5].start(state[2], await command(state))
+    await confirm(state, first)
+    original = await projection(state)
+    state[4].checkout_origin = "https://prettylisavpn.com"
+    renewal = await state[5].start(state[2], await command(state))
+    await confirm(state, renewal)
+    assert (await projection(state))[2] == original[2]
+    now = datetime.now(UTC)
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        subscription.current_period_end = now + timedelta(hours=24)
+    test_mail, production_mail = AsyncMock(), AsyncMock()
+    await BillingRenewals(
+        state[0], state[5], state[6], test_mail, "https://test.prettylisavpn.com"
+    ).run_once(now)
+    await BillingRenewals(
+        state[0], state[5], state[6], production_mail, "https://prettylisavpn.com"
+    ).run_once(now)
+    test_mail.send.assert_not_awaited()
+    production_mail.send.assert_awaited_once()
+    assert (
+        "https://prettylisavpn.com/account/#renewal="
+        in production_mail.send.call_args.args[0].text_body
+    )

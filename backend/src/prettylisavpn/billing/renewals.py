@@ -5,7 +5,7 @@ import secrets
 from datetime import UTC, datetime, timedelta
 from uuid import UUID, uuid4
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import String, and_, cast, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -139,6 +139,23 @@ class BillingRenewals:
         )
 
     async def enqueue(self, now: datetime) -> None:
+        # A production renewal can retain a contract originally bought on test.
+        # Follow the latest verified purchase context, not that contract's origin.
+        latest_purchase = (
+            select(BillingOperationRecord.id)
+            .where(
+                BillingOperationRecord.user_id == SubscriptionRecord.user_id,
+                BillingOperationRecord.status == "SUCCEEDED",
+                BillingOperationRecord.provider_name == "platega_one_time",
+                BillingOperationRecord.command["action"].astext.in_(("SUBSCRIBE", "RENEW")),
+                BillingOperationRecord.quote["subscription_id"].astext
+                == cast(SubscriptionRecord.id, String),
+            )
+            .order_by(BillingOperationRecord.created_at.desc(), BillingOperationRecord.id)
+            .limit(1)
+            .correlate(SubscriptionRecord)
+            .scalar_subquery()
+        )
         async with self.postgres.session() as session, session.begin():
             rows = (
                 await session.execute(
@@ -149,7 +166,7 @@ class BillingRenewals:
                     )
                     .join(
                         BillingOperationRecord,
-                        BillingOperationRecord.id == BillingAccountRecord.contract_id,
+                        BillingOperationRecord.id == latest_purchase,
                     )
                     .join(
                         PlategaPaymentRecord,

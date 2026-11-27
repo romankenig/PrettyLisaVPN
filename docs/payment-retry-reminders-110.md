@@ -49,7 +49,9 @@ Migration 0059 adds DAY / SIX_HOURS / EXPIRED stages, unique per contract and pa
 period. Old rows become DAY, preserving existing delivery and bearer tokens.
 Due times are paid_until minus 24h, minus 6h, plus 1h, using aware UTC timestamps.
 The durable worker checks every 30s; SMTP/inbox delivery cannot be guaranteed at
-an exact second. No early send. On recovery, outdated stages are skipped rather
+an exact second. Reminder language/origin follows the latest verified purchase, so a production
+renewal does not retain a test checkout link from an older immutable contract.
+No early send. On recovery, outdated stages are skipped rather
 than delivering several contradictory notices together. Last-stage link expires
 7 days after paid expiry. Cancellation suppresses all further reminders; renewal
 invalidates old-period reminders and tokens. SMTP and settlement share an account
