@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { build } from "../scripts/build.mjs";
 import { createPreviewServer } from "../scripts/preview.mjs";
 import { portalCopy } from "../src/portal-copy.mjs";
+import { reviewFreshCheckout } from "./fresh-checkout-review.mjs";
 
 // Real rendered website, simulated account/provider API. No merchant credentials or charges.
 await build();
@@ -92,6 +93,7 @@ const overview = () => ({
   },
 });
 try {
+  await reviewFreshCheckout(browser, origin);
   const page = await browser.newPage({
     viewport: { width: 1280, height: 1000 },
     locale: "ru-RU",
@@ -421,10 +423,8 @@ try {
   await page.getByRole("button", { name: "проверить оплату" }).waitFor();
   assert.equal(providerVisits, 1, "Back must not cause a redirect loop");
   assert.equal(
-    await page
-      .getByRole("link", { name: portalCopy.ru.openBank })
-      .getAttribute("target"),
-    null,
+    await page.getByRole("link", { name: portalCopy.ru.openBank }).count(),
+    0,
   );
   status = "SUCCEEDED";
   await page.getByRole("button", { name: "проверить оплату" }).click();
@@ -777,9 +777,9 @@ try {
   assert.equal(commands.at(-1).replace_operation_id, operationID);
   assert.notEqual(commands.at(-1).request_id, commands.at(-2).request_id);
   await page.goto(`${origin}/account/`);
-  await page.getByRole("heading", { name: portalCopy.ru.pending, exact: true }).waitFor();
+  await page.getByRole("button", { name: portalCopy.ru.renew, exact: true }).waitFor();
   await page.reload();
-  await page.getByRole("heading", { name: portalCopy.ru.pending, exact: true }).waitFor();
+  await page.getByRole("button", { name: portalCopy.ru.renew, exact: true }).waitFor();
   assert.equal(commands.length, beforeReplacement + 1);
   const visitsBeforeCheck = providerVisits;
   await page.evaluate(() => {
@@ -833,16 +833,20 @@ try {
   const renewalToken = "r".repeat(43);
   let renewalOperation = null;
   let renewalCalls = 0;
+  let renewalRequest;
   await page.route("**/api/web/billing/renewals/**", (route) => {
     const body = route.request().postDataJSON();
     assert.equal(body.token, renewalToken);
     if (route.request().url().endsWith("/pay")) {
-      renewalCalls++;
-      renewalOperation = {
-        id: operationID,
-        status: "PENDING",
-        redirect_url: null,
-      };
+      if (!renewalOperation) {
+        renewalRequest = body.request_id;
+        renewalCalls++;
+        renewalOperation = {
+          id: operationID,
+          status: "PENDING",
+          redirect_url: null,
+        };
+      } else assert.equal(body.request_id, renewalRequest);
       return route.fulfill({ json: renewalOperation });
     }
     return route.fulfill({
@@ -851,7 +855,7 @@ try {
         currency: "RUB",
         paid_until: "2026-12-06T10:00:00Z",
         available: renewalOperation?.status !== "SUCCEEDED",
-        operation: renewalOperation,
+        operation: renewalOperation ? { ...renewalOperation, redirect_url: null } : null,
       },
     });
   });

@@ -35,7 +35,7 @@ class BillingCommand(StrictModel):
         purchase = self.action in ("SUBSCRIBE", "RENEW")
         if purchase != (self.offer_id is not None) or purchase != (self.payment_route is not None):
             raise ValueError("Invalid action fields")
-        if self.replace_operation_id is not None and (not purchase or self.renewal_notice_id):
+        if self.replace_operation_id is not None and not purchase:
             raise ValueError("Only an explicit purchase can replace an unpaid operation")
         return self
 

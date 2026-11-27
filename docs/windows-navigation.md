@@ -1343,3 +1343,16 @@ intent attempt after 5 seconds; pending pages offer manual return. No browser
 security warning is bypassed. The app refreshes subscription state on resume.
 Backend integration is implemented in 1.1.0; real deploy/CI receipts are recorded
 in [the task handoff](payment-retry-reminders-110.md), separately from fixtures.
+
+## Fresh Android checkout — 1.0.4 (2026-11-27)
+
+Продакшен, затем Тестовый контур. Windows unchanged. This supersedes the separate
+Android Check operation action described above: the subscription screen now keeps
+the ordinary Buy/Renew button, without an old-payment link or technical explanation.
+Each explicit purchase opens the website to create a new checkout; known unpaid
+receipts are replaced internally. Website account refresh and status returns do
+not open provider links. Reminder Pay follows the same rule. An uncertain POST
+retains its request UUID until recovered, before a fresh action can replace it.
+Return-to-app and verified subscription refresh are unchanged. Backend integration
+is implemented in 1.1.1, website 1.0.5; cancellation behavior is deliberately
+unchanged. See [handoff](fresh-checkout-111.md) for actual validation/publication.

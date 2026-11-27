@@ -266,11 +266,6 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
                     }
                 }
                 Spacer(Modifier.testTag("provider-mode"))
-                if (state.data.paymentPending) BrandCard {
-                    Text(tr(R.string.ui_an_operation_needs_confirmation_refresh_its_status_before_startin))
-                    BrandActionButton(tr(R.string.ui_check_operation), { openPortal(purchase = false) },
-                        Modifier.testTag("live-check-payment"), enabled = !state.busy && !model.fixture)
-                }
             }
         }
     }

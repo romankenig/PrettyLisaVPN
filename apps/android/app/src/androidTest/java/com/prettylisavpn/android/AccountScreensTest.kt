@@ -664,12 +664,12 @@ class AccountScreensTest {
         screenshot("subscription-canceled-buy")
         click("language-picker");click("language-en")
     }
-    @Test fun pendingPaymentKeepsRenewEnabledAndCheckSeparate() {
+    @Test fun pendingPaymentKeepsRenewEnabledWithoutOldCheckoutAction() {
         pendingPayment=device
         click("language-picker");click("language-ru")
-        click("tab_SETTINGS");click("settings-subscription");waitFor("live-check-payment")
+        click("tab_SETTINGS");click("settings-subscription");waitFor("plan-buy")
         compose.onNodeWithTag("plan-buy").assertIsEnabled()
-        openWebsite("live-check-payment")
+        compose.onNodeWithTag("live-check-payment").assertDoesNotExist()
         openWebsite("plan-buy")
         assertEquals(0,starts)
     }

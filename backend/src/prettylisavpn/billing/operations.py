@@ -346,7 +346,7 @@ class BillingOperationsService:
                 else:
                     evidence = await session.get(PlategaAgreementRecord, row.id)
                 redirect = evidence.create_redirect_url if evidence else None
-                if redirect != row.redirect_url:
+                if redirect != row.redirect_url or row.superseded_at is not None:
                     redirect = None
                 if isinstance(evidence, PlategaPaymentRecord) and evidence.review_required:
                     redirect = None
