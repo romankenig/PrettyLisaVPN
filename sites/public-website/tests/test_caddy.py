@@ -120,11 +120,7 @@ class PublicWebsiteTests(unittest.TestCase):
     def test_client_files_are_public_but_dashboard_is_not(self):
         for name in (
             "android.apk",
-            "windows.exe",
-            "chrome-extension.zip",
             "android-sources.tar.gz",
-            "windows-sources.tar.gz",
-            "windows-licenses.txt",
             "index.json",
         ):
             result = self.request("/downloads/" + name)
@@ -137,6 +133,10 @@ class PublicWebsiteTests(unittest.TestCase):
                 "404 Not Found",
                 self.request("/downloads/" + name, "--post-data=private-marker").stderr,
             )
+
+    def test_windows_and_chrome_downloads_are_unavailable(self):
+        for name in ("windows.exe", "chrome-extension.zip", "windows-sources.tar.gz", "windows-licenses.txt"):
+            self.assertIn("404 Not Found", self.request("/downloads/" + name).stderr)
 
     def test_cardlink_merchant_verification(self):
         result = self.request("/shop-verification-xO2ZZeK02A.txt")

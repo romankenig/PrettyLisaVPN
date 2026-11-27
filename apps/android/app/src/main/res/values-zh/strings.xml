@@ -17,7 +17,7 @@
     <string name="ui_access_is_preserved_until_0_auto_renewal_will_stop_test_data_only">访问权限保留至%1$s，自动续订将停止。仅为测试数据。</string>
     <string name="ui_active_devices_0_5">活跃设备：%1$s / 5</string>
     <string name="ui_added_0">添加时间：%1$s</string>
-    <string name="ui_an_operation_needs_confirmation_refresh_its_status_before_startin">有操作需要确认。开始新操作前请刷新其状态。</string>
+    <string name="ui_an_operation_needs_confirmation_refresh_its_status_before_startin">付款等待确认。请查看状态，或创建新付款并仅使用新链接。</string>
     <string name="ui_at_most_5_active_devices_per_account_dates_below_are_synthetic_ut">每个账户最多5台活跃设备。以下为测试UTC日期。</string>
     <string name="ui_auto_renewal_supported_by_this_test_route_cancellation_preserves_">此测试渠道支持自动续订；取消后保留已付费访问。</string>
     <string name="ui_auto_renewal_0">自动续订：%1$s</string>

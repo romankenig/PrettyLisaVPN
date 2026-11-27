@@ -67,6 +67,11 @@ class BillingOperationsService:
     async def start_for_account(self, user_id: UUID, command: BillingCommand) -> BillingOperation:
         """Internal entry point after native or billing-only web authentication."""
         try:
+            checked_after = datetime.now(UTC)
+            if command.replace_operation_id is not None:
+                resolved = await self._prepare_replacement(user_id, command)
+                if resolved is not None:
+                    return resolved
             async with self.postgres.session() as session, session.begin():
                 if command.action == "CANCEL":
                     # Acquire before the catalogue/subscription locks: a slow SMTP send
@@ -119,10 +124,51 @@ class BillingOperationsService:
                         ):
                             raise BillingConflictError("BILLING_RENEWAL_UNAVAILABLE")
                     overview = context.overview
-                    if overview.pending_operation_id is not None:
+                    if (
+                        overview.pending_operation_id is not None
+                        and command.replace_operation_id is None
+                    ):
                         raise BillingConflictError("BILLING_OPERATION_IN_PROGRESS")
                     if overview.revision != command.expected_revision:
                         raise BillingConflictError("BILLING_REVISION_CHANGED")
+                    replaced = None
+                    if command.replace_operation_id is not None:
+                        replaced = await session.get(
+                            BillingOperationRecord,
+                            command.replace_operation_id,
+                            with_for_update=True,
+                        )
+                        payment = await session.get(
+                            PlategaPaymentRecord, command.replace_operation_id
+                        )
+                        if (
+                            replaced is None
+                            or replaced.user_id != user_id
+                            or overview.pending_operation_id != replaced.id
+                            or overview.replacement_action != command.action
+                            or replaced.provider_name != "platega_one_time"
+                            or replaced.status != "PENDING"
+                            or replaced.superseded_at is not None
+                            or replaced.lease_until is not None
+                            or replaced.last_error is not None
+                            or payment is None
+                            or payment.provider_id is None
+                            or payment.state != "PENDING"
+                            or payment.review_required
+                            or payment.checked_at is None
+                            or payment.checked_at < checked_after
+                        ):
+                            raise BillingConflictError("BILLING_REPLACEMENT_UNAVAILABLE")
+                        # Local replacement is NOT provider cancellation. The old
+                        # receipt remains pending and is still reconciled by workers.
+                        replaced.superseded_at = datetime.now(UTC)
+                        await session.flush()
+                        context = await read_context(
+                            session, user_id, self.provider, datetime.now(UTC)
+                        )
+                        overview = context.overview
+                    if overview.pending_operation_id is not None:
+                        raise BillingConflictError("BILLING_OPERATION_IN_PROGRESS")
                     if command.action not in overview.actions:
                         raise BillingConflictError("BILLING_ACTION_UNAVAILABLE")
                     if not self.provider.supports(
@@ -201,6 +247,10 @@ class BillingOperationsService:
                         else None,
                     }
                     operation_id = uuid4()
+                    if replaced is not None:
+                        quote["replacement_root_id"] = replaced.quote.get(
+                            "replacement_root_id", str(replaced.id)
+                        )
                     provider_name = self.provider.name
                     local_cancel = command.action == "CANCEL" and context.one_time_contract
                     if provider_name == "platega" and purchase and not quote["recurring_supported"]:
@@ -211,6 +261,8 @@ class BillingOperationsService:
                             "https://test.prettylisavpn.com",
                         ):
                             raise BillingUnavailableError
+                    if replaced is not None and provider_name != "platega_one_time":
+                        raise BillingConflictError("BILLING_REPLACEMENT_UNAVAILABLE")
                     row = BillingOperationRecord(
                         id=operation_id,
                         user_id=user_id,
@@ -247,6 +299,32 @@ class BillingOperationsService:
             return await self._get_owned(user_id, operation_id)
         except SQLAlchemyError:
             raise BillingUnavailableError from None
+
+    async def _prepare_replacement(
+        self, user_id: UUID, command: BillingCommand
+    ) -> BillingOperation | None:
+        """Resolve ownership/idempotency before fresh provider IO, outside DB locks."""
+        async with self.postgres.session() as session:
+            existing = await session.scalar(
+                select(BillingOperationRecord).where(
+                    BillingOperationRecord.user_id == user_id,
+                    BillingOperationRecord.request_id == command.request_id,
+                )
+            )
+            if existing is not None:
+                if existing.fingerprint != command.fingerprint():
+                    raise BillingConflictError("BILLING_IDEMPOTENCY_CONFLICT")
+                return await self._get_owned(user_id, existing.id)
+            previous = await session.get(BillingOperationRecord, command.replace_operation_id)
+            if previous is None or previous.user_id != user_id:
+                raise BillingOperationNotFoundError
+            if previous.superseded_at is not None or previous.provider_name != "platega_one_time":
+                raise BillingConflictError("BILLING_REPLACEMENT_UNAVAILABLE")
+        await self.worker.process(previous.id, force=True)
+        result = await self._get_owned(user_id, previous.id)
+        # If already paid/terminal, show that result. A fresh explicit purchase
+        # uses a new overview; this retry must not unexpectedly charge again.
+        return result if result.status != "PENDING" else None
 
     async def _get_owned(self, user_id: UUID, operation_id: UUID) -> BillingOperation:
         async with self.postgres.session() as session:

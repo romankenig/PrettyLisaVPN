@@ -1,12 +1,11 @@
-"""Durable 24-hour reminders with payment-only, expiring renewal links."""
+"""Durable 24-hour, 6-hour and post-expiry reminders with scoped payment links."""
 
 import asyncio
 import secrets
 from datetime import UTC, datetime, timedelta
-from html import escape
 from uuid import UUID, uuid4
 
-from sqlalchemy import or_, select
+from sqlalchemy import String, and_, cast, or_, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 
@@ -19,59 +18,31 @@ from prettylisavpn.billing.model import (
 from prettylisavpn.billing.operations import BillingConflictError, BillingOperationsService
 from prettylisavpn.billing.operations_domain import BillingCommand, BillingOperation
 from prettylisavpn.billing.platega_model import BillingRenewalNoticeRecord, PlategaPaymentRecord
+from prettylisavpn.billing.renewal_email import reminder_email as reminder_email
 from prettylisavpn.billing.renewal_lock import lock_renewal_delivery
 from prettylisavpn.billing.service import BillingOverviewService
 from prettylisavpn.connections import Postgres
-from prettylisavpn.emailing.domain import EmailDeliveryError, EmailProvider, OutboundEmail
+from prettylisavpn.emailing.domain import EmailDeliveryError, EmailProvider
 from prettylisavpn.subscriptions.domain import SubscriptionPlan, SubscriptionStatus
 from prettylisavpn.subscriptions.model import SubscriptionRecord
 from prettylisavpn.users.domain import UserStatus
 from prettylisavpn.users.model import UserRecord
 
+STAGE_OFFSETS = {
+    "DAY": timedelta(days=-1),
+    "SIX_HOURS": timedelta(hours=-6),
+    "EXPIRED": timedelta(hours=1),
+}
 
-def reminder_email(
-    recipient: str, notice: BillingRenewalNoticeRecord, amount: int
-) -> OutboundEmail:
-    russian = notice.language.split("-")[0] == "ru"
-    language = notice.language.split("-")[0]
-    prefix = (
-        ""
-        if language == "ru"
-        else "/" + (language if language in ("en", "de", "fr", "es", "zh") else "en")
-    )
-    url = notice.website_origin + prefix + "/account/#renewal=" + notice.token
-    deadline = notice.paid_until.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
-    price = f"{amount / 100:.2f} RUB"
-    subject = "Пора продлить PrettyLisaVPN" if russian else "Time to renew PrettyLisaVPN"
-    body = (
-        (
-            f"Оплаченный доступ PrettyLisaVPN заканчивается {deadline}.\n"
-            f"Оплатите ещё один календарный месяц за {price}:\n{url}\n\n"
-            "Автоматического списания нет. При оплате оставшийся срок сохраняется. "
-            "Без оплаты после указанной даты будет доступен бесплатный тариф.\n"
-            "Ссылка действительна ещё 7 дней после окончания оплаченного периода."
-        )
-        if russian
-        else (
-            f"Your paid PrettyLisaVPN access ends on {deadline}.\n"
-            f"Pay {price} for another calendar month:\n{url}\n\n"
-            "There is no automatic charge. Payment preserves your remaining paid time. "
-            "Without payment, your plan becomes Free at the deadline.\n"
-            "This link remains valid for 7 days after the paid period ends."
-        )
-    )
-    html = (
-        "<!doctype html><html><body>"
-        + "".join(
-            f"<p>{escape(line)}</p>"
-            if line != url
-            else f'<p><a href="{escape(url, quote=True)}">{escape(url)}</a></p>'
-            for line in body.splitlines()
-            if line
-        )
-        + "</body></html>"
-    )
-    return OutboundEmail(recipient=recipient, subject=subject, text_body=body, html_body=html)
+
+def notice_stage(paid_until: datetime, now: datetime) -> str | None:
+    if paid_until - timedelta(days=1) <= now < paid_until - timedelta(hours=6):
+        return "DAY"
+    if paid_until - timedelta(hours=6) <= now < paid_until:
+        return "SIX_HOURS"
+    if paid_until + timedelta(hours=1) <= now < paid_until + timedelta(days=7):
+        return "EXPIRED"
+    return None
 
 
 class BillingRenewals:
@@ -168,6 +139,23 @@ class BillingRenewals:
         )
 
     async def enqueue(self, now: datetime) -> None:
+        # A production renewal can retain a contract originally bought on test.
+        # Follow the latest verified purchase context, not that contract's origin.
+        latest_purchase = (
+            select(BillingOperationRecord.id)
+            .where(
+                BillingOperationRecord.user_id == SubscriptionRecord.user_id,
+                BillingOperationRecord.status == "SUCCEEDED",
+                BillingOperationRecord.provider_name == "platega_one_time",
+                BillingOperationRecord.command["action"].astext.in_(("SUBSCRIBE", "RENEW")),
+                BillingOperationRecord.quote["subscription_id"].astext
+                == cast(SubscriptionRecord.id, String),
+            )
+            .order_by(BillingOperationRecord.created_at.desc(), BillingOperationRecord.id)
+            .limit(1)
+            .correlate(SubscriptionRecord)
+            .scalar_subquery()
+        )
         async with self.postgres.session() as session, session.begin():
             rows = (
                 await session.execute(
@@ -178,7 +166,7 @@ class BillingRenewals:
                     )
                     .join(
                         BillingOperationRecord,
-                        BillingOperationRecord.id == BillingAccountRecord.contract_id,
+                        BillingOperationRecord.id == latest_purchase,
                     )
                     .join(
                         PlategaPaymentRecord,
@@ -192,7 +180,7 @@ class BillingRenewals:
                         ),
                         SubscriptionRecord.current_period_start <= now,
                         SubscriptionRecord.auto_renew.is_(False),
-                        SubscriptionRecord.current_period_end > now,
+                        SubscriptionRecord.current_period_end > now - timedelta(days=7),
                         SubscriptionRecord.current_period_end <= now + timedelta(days=1),
                         BillingAccountRecord.mandate_reference.is_(None),
                         BillingAccountRecord.renewal_canceled_at.is_(None),
@@ -205,6 +193,9 @@ class BillingRenewals:
                 )
             ).all()
             for subscription, account, operation in rows:
+                stage = notice_stage(subscription.current_period_end, now)
+                if stage is None:
+                    continue
                 context = CheckoutContext.model_validate(operation.command["checkout_context"])
                 await session.execute(
                     insert(BillingRenewalNoticeRecord)
@@ -213,11 +204,12 @@ class BillingRenewals:
                         user_id=subscription.user_id,
                         contract_id=account.contract_id,
                         paid_until=subscription.current_period_end,
+                        stage=stage,
                         token=secrets.token_urlsafe(32),
                         language=context.language,
                         initial_country=context.initial_country,
                         website_origin=self.website_origin,
-                        next_attempt_at=now,
+                        next_attempt_at=subscription.current_period_end + STAGE_OFFSETS[stage],
                         attempts=0,
                     )
                     .on_conflict_do_nothing(constraint="uq_billing_renewal_period")
@@ -235,7 +227,20 @@ class BillingRenewals:
                     .where(
                         BillingRenewalNoticeRecord.sent_at.is_(None),
                         BillingRenewalNoticeRecord.website_origin == self.website_origin,
-                        BillingRenewalNoticeRecord.paid_until > now,
+                        or_(
+                            and_(
+                                BillingRenewalNoticeRecord.stage == "DAY",
+                                BillingRenewalNoticeRecord.paid_until > now + timedelta(hours=6),
+                            ),
+                            and_(
+                                BillingRenewalNoticeRecord.stage == "SIX_HOURS",
+                                BillingRenewalNoticeRecord.paid_until > now,
+                            ),
+                            and_(
+                                BillingRenewalNoticeRecord.stage == "EXPIRED",
+                                BillingRenewalNoticeRecord.paid_until > now - timedelta(days=7),
+                            ),
+                        ),
                         BillingRenewalNoticeRecord.next_attempt_at <= now,
                         or_(
                             BillingRenewalNoticeRecord.lease_until.is_(None),
@@ -249,7 +254,7 @@ class BillingRenewals:
                 if notice is None:
                     return
                 notice.claim_token = uuid4()
-                notice.lease_until = datetime.now(UTC) + timedelta(minutes=2)
+                notice.lease_until = now + timedelta(minutes=2)
                 notice.attempts += 1
                 user = await session.get(UserRecord, notice.user_id)
                 contract = await session.get(BillingContractRecord, notice.contract_id)
@@ -272,7 +277,7 @@ class BillingRenewals:
                     or account.renewal_canceled_at is not None
                     or account.mandate_reference is not None
                 ):
-                    notice.next_attempt_at = notice.paid_until + timedelta(days=1)
+                    notice.next_attempt_at = notice.paid_until + timedelta(days=7)
                     continue
                 email = reminder_email(user.email, notice, contract.amount_minor)
             delivered = False
@@ -288,7 +293,7 @@ class BillingRenewals:
                     # A cancellation may have committed after this notice was claimed.
                     # Hold only the account-specific delivery lock through SMTP; the
                     # cancellation cannot be acknowledged while a send is still active.
-                    if renewal_notice_current(notice, subscription, account):
+                    if renewal_notice_current(notice, subscription, account, now):
                         await asyncio.wait_for(self.email.send(email), timeout=60)
                         delivered = True
             except (EmailDeliveryError, TimeoutError, OSError):
@@ -320,6 +325,7 @@ def renewal_notice_current(
     notice: BillingRenewalNoticeRecord,
     subscription: SubscriptionRecord | None,
     account: BillingAccountRecord | None,
+    at: datetime | None = None,
 ) -> bool:
     return bool(
         subscription
@@ -327,7 +333,7 @@ def renewal_notice_current(
         and subscription.plan == SubscriptionPlan.PREMIUM
         and subscription.status in (SubscriptionStatus.ACTIVE, SubscriptionStatus.CANCELED)
         and subscription.current_period_end == notice.paid_until
-        and subscription.current_period_end > datetime.now(UTC)
+        and notice_stage(notice.paid_until, at or datetime.now(UTC)) == (notice.stage or "DAY")
         and not subscription.auto_renew
         and account.contract_id == notice.contract_id
         and account.mandate_reference is None

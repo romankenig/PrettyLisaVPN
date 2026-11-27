@@ -1,6 +1,8 @@
 import { releaseMetadata } from "./downloads.mjs";
 import {
   cachedPrices,
+  browserCheckoutContext,
+  checkoutAvailable,
   savePublicPrices,
   acquisitionPrices,
   acquisitionReferencePrices,
@@ -19,6 +21,16 @@ if (favicon) {
 
 const pricing = document.querySelector("[data-pricing]");
 if (pricing) {
+  const context = await browserCheckoutContext();
+  const allowed = checkoutAvailable(context);
+  const currency = allowed ? "RUB" : "USD";
+  for (const node of pricing.querySelectorAll("[data-currency], [data-free-currency]"))
+    node.hidden = (node.dataset.currency ?? node.dataset.freeCurrency) !== currency;
+  for (const link of pricing.querySelectorAll("[data-buy]")) {
+    link.setAttribute("aria-disabled", String(!allowed));
+    if (allowed) link.href = link.dataset.buy;
+    else link.removeAttribute("href");
+  }
   let storage;
   try {
     storage = localStorage;

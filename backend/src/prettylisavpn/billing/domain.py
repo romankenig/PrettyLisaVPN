@@ -143,6 +143,7 @@ class Overview(StrictModel):
     )
     revision: str
     pending_operation_id: UUID | None = None
+    replacement_action: Literal["SUBSCRIBE", "RENEW"] | None = None
     plan: SubscriptionPlan
     status: Literal["FREE", "ACTIVE", "CANCELED", "EXPIRED"]
     paid_until: datetime | None
@@ -169,6 +170,7 @@ def overview_for(
     current_price: CurrentPrice | None = None,
     contract_offer: Offer | None = None,
     pending_id: UUID | None = None,
+    replacement_action: Literal["SUBSCRIBE", "RENEW"] | None = None,
     actions: list[Literal["SUBSCRIBE", "RENEW", "CHANGE_METHOD", "CANCEL"]] | None = None,
     payment_method: PaymentMethod | None = None,
     operations_available: bool = False,
@@ -200,6 +202,7 @@ def overview_for(
         else [RouteCapability(id=route) for route in PAYMENT_ROUTES],
         revision="pending",
         pending_operation_id=pending_id,
+        replacement_action=replacement_action,
         actions=actions or [],
         payment_method=payment_method,
         payment_operations_available=operations_available,

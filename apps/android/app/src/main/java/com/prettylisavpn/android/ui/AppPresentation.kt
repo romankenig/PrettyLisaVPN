@@ -159,6 +159,12 @@ internal class PublicMetadata(
     }
 }
 
+internal fun billingAvailable(language: String, initialCountry: String?): Boolean =
+    language.substringBefore('-') == "ru" || initialCountry == "RU"
+
+internal fun billingCurrency(language: String, initialCountry: String?): String =
+    if (billingAvailable(language, initialCountry)) "RUB" else "USD"
+
 internal fun firstBillingCountry(saved: String?, observed: String?): String? =
     saved?.takeIf { it.matches(Regex("[A-Z]{2}")) } ?: observed?.takeIf { it.matches(Regex("[A-Z]{2}")) }
 
@@ -171,10 +177,13 @@ internal class PresentationState(context: Context, private val network: Boolean)
     }
     var initialBillingCountry: String? = preferences.getString("billing_initial_country", null)
         private set
+    private val mutableBillingCountry = MutableStateFlow(initialBillingCountry)
+    val billingCountry = mutableBillingCountry.asStateFlow()
     private fun rememberBillingCountry(country: String?) {
         val next = firstBillingCountry(initialBillingCountry, country)
         if (next != initialBillingCountry) {
             initialBillingCountry = next
+            mutableBillingCountry.value = next
             preferences.edit { putString("billing_initial_country", next) }
         }
     }

@@ -213,3 +213,57 @@ def test_reminder_contains_scoped_fragment_link_and_no_autocharge_claim(language
         or "автоматического списания нет" in email.text_body.lower()
     )
     assert "a" * 43 not in repr(email)
+
+
+@pytest.mark.parametrize("language", ["ru", "en", "de", "fr", "es", "zh"])
+@pytest.mark.parametrize("stage", ["DAY", "SIX_HOURS", "EXPIRED"])
+def test_three_branded_email_templates_have_one_safe_payment_link(language, stage):
+    notice = BillingRenewalNoticeRecord(
+        language=language,
+        stage=stage,
+        paid_until=datetime(2026, 12, 24, 14, 35, tzinfo=UTC),
+        website_origin="https://prettylisavpn.com",
+        token="a" * 43,
+    )
+    email = reminder_email("payer@example.com", notice, 39900)
+    assert "14:35 UTC" in email.text_body
+    for token in ("PrettyLisaVPN", "#2c016d", "#51d6ca", "Rubik", "/assets/brand-mark.png"):
+        assert token in email.html_body
+    assert "platega" not in email.html_body.lower()
+    assert email.html_body.count("#renewal=") == 1
+    assert "<script" not in email.html_body
+
+
+def test_month_preserves_1735_and_rolls_short_month_without_midnight():
+    from datetime import timezone
+
+    from prettylisavpn.billing.operations_domain import next_month
+
+    local = datetime(2026, 11, 27, 17, 35, 42, tzinfo=timezone(timedelta(hours=3)))
+    end = next_month(local.astimezone(UTC)).astimezone(local.tzinfo)
+    assert end == datetime(2026, 12, 27, 17, 35, 42, tzinfo=local.tzinfo)
+    assert next_month(datetime(2027, 1, 31, 14, 35, tzinfo=UTC)) == datetime(
+        2027, 2, 28, 14, 35, tzinfo=UTC
+    )
+
+
+@pytest.mark.parametrize(
+    "hours,stage",
+    [
+        (-25, None),
+        (-24, "DAY"),
+        (-7, "DAY"),
+        (-6, "SIX_HOURS"),
+        (-1, "SIX_HOURS"),
+        (0, None),
+        (0.5, None),
+        (1, "EXPIRED"),
+        (24, "EXPIRED"),
+        (168, None),
+    ],
+)
+def test_reminder_stage_boundaries_never_send_early_or_replay_stale_stages(hours, stage):
+    from prettylisavpn.billing.renewals import notice_stage
+
+    end = datetime(2026, 11, 28, 16, tzinfo=UTC)
+    assert notice_stage(end, end + timedelta(hours=hours)) == stage

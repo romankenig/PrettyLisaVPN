@@ -1,44 +1,11 @@
 import { portalCopy } from "./portal-copy.mjs";
 import {
   cachedPrices,
+  browserCheckoutContext,
+  checkoutAvailable,
   formatMonthlyPrice,
   purchasePresentation,
 } from "./pricing.mjs";
-
-async function browserCheckoutContext() {
-  let country = null;
-  try {
-    country = localStorage.getItem("prettylisa.initial-country");
-  } catch {
-    /* Optional. */
-  }
-  if (!/^[A-Z]{2}$/.test(country ?? "")) {
-    country = null;
-    try {
-      const response = await fetch("https://ipinfo.io/json", {
-        credentials: "omit",
-        cache: "no-store",
-        redirect: "error",
-        signal: AbortSignal.timeout(4000),
-      });
-      const value = response.ok ? await response.json() : null;
-      if (
-        typeof value?.country === "string" &&
-        /^[A-Z]{2}$/.test(value.country)
-      ) {
-        country = value.country;
-        try {
-          localStorage.setItem("prettylisa.initial-country", country);
-        } catch {
-          /* Optional. */
-        }
-      }
-    } catch {
-      /* An unknown location never grants a Russian route. */
-    }
-  }
-  return { language: document.documentElement.lang, initial_country: country };
-}
 
 const planEmoji = { DEMO: "⏳", FREE: "🕊️", PREMIUM: "⭐", PLATINUM: "💎" };
 
@@ -57,11 +24,13 @@ export async function mountPortal(root) {
   const t = portalCopy[document.documentElement.lang] ?? portalCopy.en;
   const api = "/api/web/billing";
   const entryParams = new URLSearchParams(location.hash.slice(1));
-  const directEntry = entryParams.get("action") === "pay" && entryParams.get("client") === "android";
+  const androidEntry = entryParams.get("client") === "android";
+  const directEntry = entryParams.get("action") === "pay" && androidEntry;
   const entryKey = "prettylisa.android-entry";
   const returnKey = "prettylisa.android-return";
-  let autoPay = false, androidReturn = directEntry, returnTimer, waitingSince = Date.now();
+  let autoPay = false, androidReturn = androidEntry || /Android/i.test(navigator.userAgent), returnTimer, waitingSince = Date.now();
   try {
+    if (androidEntry && !directEntry) sessionStorage.removeItem(entryKey);
     if (directEntry) sessionStorage.setItem(entryKey, JSON.stringify({ at: Date.now() }));
     const entry = JSON.parse(sessionStorage.getItem(entryKey) ?? "null");
     autoPay = !!entry && Date.now() >= entry.at && Date.now() - entry.at < 600000;
@@ -112,7 +81,7 @@ export async function mountPortal(root) {
     !isPaymentUnavailable() &&
     [accountPath + "success/", accountPath + "failure/"].includes(
       location.pathname,
-    );
+    ) || (androidEntry && !directEntry && !cancelRequested);
   const candidate = new URLSearchParams(location.search).get("operation");
   let returnedOperation =
     returning &&
@@ -218,7 +187,7 @@ export async function mountPortal(root) {
     const scheme = testing ? "prettylisavpn-test" : "prettylisavpn";
     const app = testing ? "com.prettylisavpn.android.dev" : "com.prettylisavpn.android";
     const target = `intent://billing/return#Intent;scheme=${scheme};package=${app};end`;
-    const link = el("a", t.returnAppButton, "button");
+    const link = el("a", t.returnAppButton, "button portal-return-app");
     link.href = target;
     link.dataset.returnApp = "";
     root.append(link);
@@ -283,28 +252,6 @@ export async function mountPortal(root) {
     );
     price.append(amount, el("p", t.monthly, "portal-price-period"));
     row.append(price);
-    if (!p.contract && !p.oneTime) {
-      const picker = el("fieldset", null, "portal-currency");
-      picker.append(el("legend", t.currency, "sr-only"));
-      for (const code of ["RUB", "USD"]) {
-        const label = el("label"),
-          input = el("input");
-        input.type = "radio";
-        input.name = "purchase-currency";
-        input.value = code;
-        input.checked = p.currency === code;
-        input.addEventListener("change", () => {
-          currency = code;
-          history.replaceState(null, "", pagePath());
-          const next = purchaseCard({ signedIn, stale, compact });
-          card.replaceWith(next);
-          next.querySelector(`input[value="${code}"]`).focus();
-        });
-        label.append(input, el("span", code));
-        picker.append(label);
-      }
-      row.append(picker);
-    }
     card.append(row);
     if (signedIn) {
       const pay = button(compact ? (p.action === "RENEW" ? t.renew : t.buy) : t.pay, () => begin(p.action, p.offer.id, "SBP"), true);
@@ -390,11 +337,6 @@ export async function mountPortal(root) {
       if (error.code === "AUTH_INVALID") throw error;
       if (androidReturn) return checkoutError(t.error);
       screen(t.title, t.error);
-      if (overview?.current_price)
-        root.append(
-          el("p", t.fixedPrice),
-          el("h2", money(overview.current_price)),
-        );
       root.append(
         purchaseCard({ signedIn: true, stale: true }),
         button(t.refresh, load),
@@ -405,8 +347,8 @@ export async function mountPortal(root) {
     accountEmail = value.email;
     overview = value.billing;
     try {
-      if (autoPay) sessionStorage.setItem(returnKey, account);
-      androidReturn = sessionStorage.getItem(returnKey) === account;
+      if (androidEntry || autoPay) sessionStorage.setItem(returnKey, account);
+      androidReturn = sessionStorage.getItem(returnKey) === account || /Android/i.test(navigator.userAgent);
     } catch { /* Return navigation never controls billing authorization. */ }
     const shouldStartPayment = autoPay;
     autoPay = false;
@@ -436,6 +378,15 @@ export async function mountPortal(root) {
       return watch(
         await request("/operations/" + encodeURIComponent(returnedOperation)),
       );
+    // An uncertain POST keeps its UUID, even if the user opens checkout again.
+    if (journal?.command && !journal.operation_id) return send(journal.command);
+    if (shouldStartPayment && overview.replacement_action && overview.pending_operation_id) {
+      const purchase = purchasePresentation(
+        { ...overview, actions: [overview.replacement_action] }, currency, savedPrices(), false, checkoutContext,
+      );
+      if (purchase.canPay && !purchase.recurring)
+        return begin(purchase.action, purchase.offer.id, "SBP", overview.pending_operation_id);
+    }
     if (overview.pending_operation_id)
       return watch(
         await request(
@@ -443,13 +394,12 @@ export async function mountPortal(root) {
         ),
       );
     if (journal && typeof journal === "object") {
-      if (journal.operation_id)
+      if (journal.operation_id && !shouldStartPayment)
         return watch(
           await request(
             "/operations/" + encodeURIComponent(journal.operation_id),
           ),
         );
-      if (journal.command) return send(journal.command);
     }
     if (cancelRequested && overview.actions.includes("CANCEL")) {
       cancelRequested = false;
@@ -468,6 +418,7 @@ export async function mountPortal(root) {
     const planLabel =
       `${overview.plan.toLowerCase()} ${planEmoji[overview.plan] ?? ""}`.trim();
     const showPurchase =
+      !checkoutAvailable(checkoutContext) ||
       overview.new_contract_required ||
       overview.plan !== "PREMIUM" ||
       overview.actions.includes("RENEW");
@@ -492,7 +443,7 @@ export async function mountPortal(root) {
     if (
       overview.auto_renew &&
       overview.next_charge_at &&
-      overview.next_charge_price
+      overview.next_charge_price && checkoutAvailable(checkoutContext)
     )
       card.append(
         el(
@@ -538,7 +489,7 @@ export async function mountPortal(root) {
       button(t.cancelSubscription, () => begin("CANCEL", null, null)),
     );
   }
-  async function begin(action, offer_id, payment_route) {
+  async function begin(action, offer_id, payment_route, replaceOperation = null) {
     waitingSince = Date.now();
     redirectedOperation = null;
     returning = false;
@@ -552,6 +503,7 @@ export async function mountPortal(root) {
       request_id: crypto.randomUUID(),
       expected_revision: overview.revision,
       checkout_context: checkoutContext,
+      ...(replaceOperation ? { replace_operation_id: replaceOperation } : {}),
     };
     localStorage.setItem(journalKey(), JSON.stringify({ command })); // Before POST; a lost response reuses this exact key.
     await send(command);
@@ -573,6 +525,7 @@ export async function mountPortal(root) {
           "BILLING_ROUTE_UNAVAILABLE",
           "BILLING_PRICE_UNSUPPORTED",
           "BILLING_REGION_UNAVAILABLE",
+          "BILLING_REPLACEMENT_UNAVAILABLE",
         ].includes(error.code)
       ) {
         localStorage.removeItem(journalKey());
@@ -624,7 +577,7 @@ export async function mountPortal(root) {
         ),
       );
       root.append(el("p", t.returnApp));
-      returnToApp(!success);
+      returnToApp(true);
       const home = el("a", t.home, "portal-secondary");
       home.href = languagePrefix ? "/" + languagePrefix + "/" : "/";
       root.append(home);
@@ -667,6 +620,7 @@ export async function mountPortal(root) {
       root.append(link);
     }
     root.append(button(t.check, () => poll(operation.id)));
+    returnToApp();
     const current = generation;
     timer = setTimeout(() => {
       if (current === generation && !document.hidden && !locked)
@@ -697,6 +651,7 @@ export async function mountPortal(root) {
       if (operation?.status === "SUCCEEDED") {
         screen(t.success, t.successText);
         root.append(el("p", t.returnApp));
+        returnToApp(true);
         sessionStorage.removeItem("prettylisa.renewal");
         return;
       }
@@ -816,7 +771,7 @@ export async function mountPortal(root) {
           ? language
           : "en";
         if (chosen !== document.documentElement.lang.split("-")[0]) {
-          location.replace((chosen === "ru" ? "" : "/" + chosen) + "/account/" + (cancelRequested ? "?action=cancel" : ""));
+          location.replace((chosen === "ru" ? "" : "/" + chosen) + "/account/" + (cancelRequested ? "?action=cancel" : "") + (androidEntry && !directEntry ? "#client=android" : ""));
           return;
         }
       }

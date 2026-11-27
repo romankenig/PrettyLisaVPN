@@ -8,8 +8,12 @@ import {
   acquisitionPrices,
   acquisitionReferencePrices,
   formatMonthlyPrice,
-  purchasePresentation,
+  purchasePresentation as present,
 } from "../src/pricing.mjs";
+
+// Tests name the display context explicitly; selected currency is never authority.
+const purchasePresentation = (overview, currency, saved, stale, context = { language: "ru" }) =>
+  present(overview, currency, saved, stale, context);
 
 const catalog = (rub = 12345) => ({
   offers: [
@@ -51,7 +55,7 @@ test("purchase remains visible with reference prices without granting checkout a
       ["RUB", 39900],
       ["USD", 500],
     ]) {
-      const display = purchasePresentation(value, currency);
+      const display = purchasePresentation(value, currency, null, false, { language: currency === "RUB" ? "ru" : "en" });
       assert.equal(display.amount, amount);
       assert.equal(display.reference, true);
       assert.equal(display.canPay, false);
@@ -75,7 +79,7 @@ test("live checkout requires a fresh supported offer and explicit account capabi
       purchasePresentation({ ...value, ...changed }, "RUB").canPay,
       false,
     );
-  assert.equal(purchasePresentation(value, "USD").canPay, false);
+  assert.equal(purchasePresentation(value, "USD", null, false, { language: "en", initial_country: "DE" }).canPay, false);
   assert.equal(purchasePresentation(value, "RUB", null, true).canPay, false);
 });
 test("renewal keeps the immutable contract price and currency even when the catalog changes", () => {
@@ -103,7 +107,7 @@ test("a cached public price affects display only and never supplies an offer or 
   const display = purchasePresentation(null, "USD", {
     prices: { RUB: 45500, USD: 600 },
     original: {},
-  });
+  }, false, { language: "en" });
   assert.equal(display.amount, 600);
   assert.equal(display.canPay, false);
   assert.equal(display.offer, undefined);
@@ -214,6 +218,8 @@ test("one-time SBP accepts Russian language OR initial Russia and never accepts 
       initial_country,
     });
     assert.equal(display.canPay, allowed);
+    assert.equal(display.currency, allowed ? "RUB" : "USD");
+    assert.equal(display.amount, allowed ? 39900 : 500);
     assert.equal(display.recurring, false);
   }
   value.payment_routes[0].currencies = [];

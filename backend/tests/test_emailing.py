@@ -185,3 +185,29 @@ async def test_transport_enforces_total_send_timeout(monkeypatch):
         await transport.send(
             EmailMessage(), sender="sender@example.com", recipient="user@example.com"
         )
+
+
+async def test_payments_mailbox_is_separate_and_missing_secret_never_uses_auth(monkeypatch):
+    from pydantic import SecretStr
+
+    from prettylisavpn.emailing.timeweb import payments_email_provider
+
+    settings = Settings(_env_file=None, email_smtp_password=SecretStr("auth-fixture"))
+    assert payments_email_provider(settings) is None
+    settings.payments_smtp_password = SecretStr("payments-fixture")
+    send = AsyncMock()
+    monkeypatch.setattr(AiosmtplibTransport, "send", send)
+    provider = payments_email_provider(settings)
+    assert provider is not None
+    await provider.send(
+        OutboundEmail(
+            recipient="user@example.com",
+            subject="PrettyLisaVPN",
+            text_body="Renew",
+            html_body="<p>Renew</p>",
+        )
+    )
+    message = send.call_args.args[0]
+    assert "payments@prettylisavpn.com" in message["From"]
+    assert send.call_args.kwargs["sender"] == "payments@prettylisavpn.com"
+    assert settings.email_smtp_username == "auth@prettylisavpn.com"

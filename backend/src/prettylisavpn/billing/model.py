@@ -135,7 +135,7 @@ class BillingOperationRecord(Base):
             "uq_billing_operations_user_pending",
             "user_id",
             unique=True,
-            postgresql_where=text("status = 'PENDING'"),
+            postgresql_where=text("status = 'PENDING' AND superseded_at IS NULL"),
         ),
         Index(
             "ix_billing_operations_retry",
@@ -161,6 +161,10 @@ class BillingOperationRecord(Base):
     last_error: Mapped[str | None] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    superseded_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    applied_subscription_updated_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True)
+    )
 
 
 class CardlinkBillRecord(Base):

@@ -15,7 +15,7 @@ class Settings(BaseSettings):
     )
 
     application_name: str = Field(default="PrettyLisaVPN", min_length=1)
-    application_version: str = Field(default="1.0.4", min_length=1)
+    application_version: str = Field(default="1.1.0", min_length=1)
     demo_enabled: bool = False
     demo_identity_migration_enabled: bool = False
     demo_identity_secret: SecretStr | None = Field(default=None, min_length=32)
@@ -63,6 +63,7 @@ class Settings(BaseSettings):
     access_token_ttl_seconds: int = Field(default=900, ge=60, le=3600)
     refresh_token_ttl_seconds: int = Field(default=2592000, ge=3600, le=31536000)
     support_smtp_password: SecretStr | None = None
+    payments_smtp_password: SecretStr | None = None
     email_provider: Literal["timeweb"] = "timeweb"
     email_smtp_host: str = Field(default="smtp.timeweb.ru", min_length=1)
     email_smtp_port: int = Field(default=465, ge=1, le=65535)

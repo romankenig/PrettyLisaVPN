@@ -107,8 +107,8 @@ class ScreenModel(private val source: ScreenSource) : ViewModel() {
                 val publicEntry = "${BuildConfig.WEBSITE_BASE_URL}/account/#language=$language" + (initialCountry?.takeIf { it.matches(Regex("[A-Z]{2}")) }?.let { "&initial_country=$it" } ?: "")
                 val url = if (demo) publicEntry else source.billingPortal(language, initialCountry)
                 require(if (demo) url == publicEntry else validBillingPortal(url))
-                val action = if (cancel && !demo) "&action=cancel" else if (purchase) "&action=pay&client=android" else ""
-                if (owner == epoch) open(url + action)
+                val action = if (cancel && !demo) "&action=cancel" else if (purchase) "&action=pay" else ""
+                if (owner == epoch) open(url + action + "&client=android")
             } catch (failure: Exception) {
                 if (failure is CancellationException) throw failure
                 if (owner == epoch) {

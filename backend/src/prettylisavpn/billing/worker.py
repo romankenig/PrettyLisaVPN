@@ -6,7 +6,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Protocol
 from uuid import UUID, uuid4
 
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, true
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -28,6 +28,7 @@ from prettylisavpn.billing.provider import (
     recovery_provider_names,
     validate_provider,
 )
+from prettylisavpn.billing.renewal_lock import lock_renewal_delivery
 from prettylisavpn.connections import Postgres
 from prettylisavpn.subscriptions.domain import SubscriptionPlan, SubscriptionStatus
 from prettylisavpn.subscriptions.model import SubscriptionRecord
@@ -48,7 +49,7 @@ class BillingWorker:
         validate_provider(provider)
         self.postgres, self.provider, self.timeout = postgres, provider, timeout
 
-    async def process(self, operation_id: UUID) -> bool:
+    async def process(self, operation_id: UUID, *, force: bool = False) -> bool:
         if self.provider is None:
             return False
         now = datetime.now(UTC)
@@ -61,7 +62,7 @@ class BillingWorker:
                     BillingOperationRecord.provider_name.in_(
                         recovery_provider_names(self.provider)
                     ),
-                    BillingOperationRecord.next_attempt_at <= now,
+                    true() if force else BillingOperationRecord.next_attempt_at <= now,
                     or_(
                         BillingOperationRecord.lease_until.is_(None),
                         BillingOperationRecord.lease_until <= now,
@@ -101,6 +102,8 @@ class BillingWorker:
             ):
                 raise ValueError("Recurring was not accepted for this operation")
             async with self.postgres.session() as session, session.begin():
+                if result.status == "SUCCEEDED" and row.provider_name == "platega_one_time":
+                    await lock_renewal_delivery(session, row.user_id)
                 subscription = await session.scalar(
                     select(SubscriptionRecord)
                     .where(SubscriptionRecord.user_id == row.user_id)
@@ -114,6 +117,9 @@ class BillingWorker:
                 if current is None or current.status != "PENDING" or current.claim_token != claim:
                     return False
                 if result.status == "SUCCEEDED":
+                    chain_settlement = await self._same_replacement_chain(
+                        session, subscription, current
+                    )
                     account = await session.get(BillingAccountRecord, row.user_id)
                     cancel_same_authority = bool(
                         command.action == "CANCEL"
@@ -129,13 +135,22 @@ class BillingWorker:
                             subscription.updated_at.isoformat()
                             != current.quote["subscription_updated_at"]
                             and not cancel_same_authority
+                            and not chain_settlement
                         )
                     ):
                         current.last_error = "SUBSCRIPTION_CHANGED"
                         current.claim_token = current.lease_until = None
                         current.next_attempt_at = datetime.now(UTC) + timedelta(seconds=60)
                         return True
-                    await self._apply(session, subscription, current, command, result)
+                    await self._apply(
+                        session,
+                        subscription,
+                        current,
+                        command,
+                        result,
+                        preserve_contract=chain_settlement,
+                    )
+                    current.applied_subscription_updated_at = subscription.updated_at
                 current.status = result.status
                 current.redirect_url = redirect if result.status == "PENDING" else None
                 current.claim_token = current.lease_until = None
@@ -219,6 +234,8 @@ class BillingWorker:
         row: BillingOperationRecord,
         command: BillingCommand,
         result: ProviderResult,
+        *,
+        preserve_contract: bool = False,
     ) -> None:
         account = await session.get(BillingAccountRecord, row.user_id)
         if account is None:
@@ -226,7 +243,9 @@ class BillingWorker:
             session.add(account)
         now = datetime.now(UTC)
         if command.action in ("SUBSCRIBE", "RENEW"):
-            if command.action == "SUBSCRIBE" or account.contract_id is None:
+            if (
+                command.action == "SUBSCRIBE" and not preserve_contract
+            ) or account.contract_id is None:
                 offer = Offer.model_validate(row.quote["offer"])
                 contract = BillingContractRecord(
                     id=row.id,
@@ -277,6 +296,35 @@ class BillingWorker:
             SubscriptionStatus.ACTIVE if subscription.auto_renew else SubscriptionStatus.CANCELED
         )
         subscription.updated_at = now
+
+    @staticmethod
+    async def _same_replacement_chain(
+        session: AsyncSession,
+        subscription: SubscriptionRecord | None,
+        row: BillingOperationRecord,
+    ) -> bool:
+        if (
+            subscription is None
+            or row.provider_name != "platega_one_time"
+            or row.command.get("action") not in ("SUBSCRIBE", "RENEW")
+            or row.quote.get("recurring_supported") is not False
+        ):
+            return False
+        root = row.quote.get("replacement_root_id", str(row.id))
+        previous = await session.scalar(
+            select(BillingOperationRecord).where(
+                BillingOperationRecord.user_id == row.user_id,
+                BillingOperationRecord.provider_name == "platega_one_time",
+                BillingOperationRecord.status == "SUCCEEDED",
+                BillingOperationRecord.applied_subscription_updated_at == subscription.updated_at,
+            )
+        )
+        return bool(
+            previous
+            and previous.id != row.id
+            and previous.quote.get("subscription_id") == str(subscription.id)
+            and previous.quote.get("replacement_root_id", str(previous.id)) == root
+        )
 
     async def _defer(self, operation_id: UUID, claim: UUID | None, code: str) -> None:
         try:

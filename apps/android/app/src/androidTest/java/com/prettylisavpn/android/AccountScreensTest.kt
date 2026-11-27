@@ -31,6 +31,7 @@ class AccountScreensTest {
     private var limited=false
     private var limitReview=false
     private var billingFail=false
+    private var pendingPayment: String?=null
     private var renewalCanceled=false
     private var ackFail=false
     private var messages=false
@@ -84,7 +85,7 @@ class AccountScreensTest {
             return BillingOverview(revision,mode,true,plan.uppercase(java.util.Locale.ROOT),"ACTIVE","2030-01-01T00:00:00Z",premium,if(premium)"Test card" else null,if(premium)"RUB 100.00" else null,
                 routeIds.map { PaymentRoute(it,it,if(mode=="LIVE"&&it=="MIR")setOf("RUB")else emptySet(),emptySet()) },
                 listOf(AccountOffer("30000000-0000-0000-0000-000000000005",mapOf("RUB" to OfferPrice(offerRub,49900),"USD" to OfferPrice(500,700)))),
-                if(premium && !renewalCanceled)billingActions else setOf("SUBSCRIBE"),null,newContractRequired=!premium || renewalCanceled)
+                if(premium && !renewalCanceled)billingActions else setOf("SUBSCRIBE"),pendingPayment,newContractRequired=!premium || renewalCanceled)
         }
         override suspend fun billingPortal(token:String, language:String, initialCountry:String?):String {
             portals++;assertEquals("fake",token)
@@ -574,9 +575,11 @@ class AccountScreensTest {
         compose.runOnUiThread { plan="Free";model.load(Area.HOME) };waitFor("home-upgrade")
         billingFail=true
         click("tab_SETTINGS");click("settings-subscription");waitFor("billing-reference-prices")
-        compose.onNodeWithTag("billing-price").assertTextEquals("399 ₽")
-        click("billing-currency-USD")
         compose.onNodeWithTag("billing-price").assertTextEquals("${'$'}5")
+        compose.onNodeWithTag("plan-buy").assertIsNotEnabled()
+        compose.onNodeWithTag("billing-currency-USD").assertDoesNotExist()
+        click("language-picker");click("language-ru")
+        compose.onNodeWithTag("billing-price").assertTextEquals("399 ₽")
         for(kind in billingActions)compose.onNodeWithTag("live-pay-$kind").assertDoesNotExist()
         openWebsite("plan-buy");assertEquals(0,starts);screenshot("billing-reference-prices")
     }
@@ -661,7 +664,17 @@ class AccountScreensTest {
         screenshot("subscription-canceled-buy")
         click("language-picker");click("language-en")
     }
+    @Test fun pendingPaymentKeepsRenewEnabledAndCheckSeparate() {
+        pendingPayment=device
+        click("language-picker");click("language-ru")
+        click("tab_SETTINGS");click("settings-subscription");waitFor("live-check-payment")
+        compose.onNodeWithTag("plan-buy").assertIsEnabled()
+        openWebsite("live-check-payment")
+        openWebsite("plan-buy")
+        assertEquals(0,starts)
+    }
     @Test fun freeBuyOpensWebsiteForEveryProviderModeWithoutStartingPayment() {
+        click("language-picker");click("language-ru")
         plan="Free"
         click("tab_SETTINGS");click("settings-subscription");waitFor("plan-buy")
         for(provider in listOf("DISABLED","SANDBOX","LIVE")) {
@@ -673,6 +686,7 @@ class AccountScreensTest {
         screenshot("free-buy-website")
     }
     @Test fun failedPortalCanRetryWithoutNativeCheckout() {
+        click("language-picker");click("language-ru")
         plan="Free";portalFails=true
         click("tab_SETTINGS");click("settings-subscription");waitFor("plan-buy")
         click("plan-buy");idle()

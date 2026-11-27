@@ -61,7 +61,7 @@ from prettylisavpn.devices.domain import DeviceAccessLimitedError
 from prettylisavpn.devices.management import DeviceManagementHandler, DeviceManagementService
 from prettylisavpn.devices.router import router as devices_router
 from prettylisavpn.emailing.domain import EmailProvider, EmailProviderConfigurationError
-from prettylisavpn.emailing.timeweb import TimewebEmailProvider
+from prettylisavpn.emailing.timeweb import TimewebEmailProvider, payments_email_provider
 from prettylisavpn.fleet.domain import FleetError
 from prettylisavpn.fleet.router import router as fleet_router
 from prettylisavpn.fleet.service import FleetService
@@ -293,7 +293,7 @@ def create_app(
                         cast(Postgres, pg),
                         app.state.billing_operations,
                         app.state.billing,
-                        app.state.email_provider,
+                        payments_email_provider(config),
                         config.public_website_origin,
                     )
                     if isinstance(active_billing_provider, PlategaBillingProvider)

@@ -1,3 +1,42 @@
+export async function browserCheckoutContext() {
+  let country = null;
+  try {
+    country = localStorage.getItem("prettylisa.initial-country");
+  } catch {
+    /* Optional. */
+  }
+  if (!/^[A-Z]{2}$/.test(country ?? "")) {
+    country = null;
+    try {
+      const response = await fetch("https://ipinfo.io/json", {
+        credentials: "omit",
+        cache: "no-store",
+        redirect: "error",
+        signal: AbortSignal.timeout(4000),
+      });
+      const value = response.ok ? await response.json() : null;
+      if (
+        typeof value?.country === "string" &&
+        /^[A-Z]{2}$/.test(value.country)
+      ) {
+        country = value.country;
+        try {
+          localStorage.setItem("prettylisa.initial-country", country);
+        } catch {
+          /* Optional. */
+        }
+      }
+    } catch {
+      /* An unknown location never grants a Russian route. */
+    }
+  }
+  return { language: document.documentElement.lang, initial_country: country };
+}
+
+export function checkoutAvailable(context) {
+  return context?.language?.split("-")[0] === "ru" || context?.initial_country === "RU";
+}
+
 // The public catalog is informational. Checkout must quote the authenticated account again.
 export function acquisitionPrices(value) {
   const offer = value?.offers?.length === 1 ? value.offers[0] : null;
@@ -52,14 +91,13 @@ export function purchasePresentation(
   const validAmount = (value) =>
     Number.isSafeInteger(value) && value > 0 && value <= 1e12;
   const action = overview?.new_contract_required ? "SUBSCRIBE" : "RENEW";
-  const contract = action === "RENEW" && overview?.current_price;
+  const allowed = checkoutAvailable(context);
+  const currency = allowed ? "RUB" : "USD";
+  const contract = action === "RENEW" && overview?.current_price?.currency === currency && overview.current_price;
   const sbp = overview?.payment_routes?.find((route) => route.id === "SBP");
   const oneTime =
     sbp?.currencies?.includes("RUB") &&
     !sbp?.recurring_currencies?.includes("RUB");
-  const currency =
-    contract?.currency ??
-    (oneTime ? "RUB" : selectedCurrency === "USD" ? "USD" : "RUB");
   const offer = overview?.offers?.find((item) =>
     validAmount(item.prices?.[currency]?.amount_minor),
   );
@@ -76,6 +114,7 @@ export function purchasePresentation(
       ? (saved?.original[currency] ?? referenceOriginalPrices[currency])
       : offer?.prices[currency].original_amount_minor;
   const canPay =
+    allowed &&
     !reference &&
     !!offer?.id &&
     !!overview?.revision &&

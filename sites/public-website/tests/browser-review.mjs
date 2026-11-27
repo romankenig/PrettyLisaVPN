@@ -33,6 +33,7 @@ const errors = [];
 let oneTime = false;
 let holdRedirect = false;
 let holdCancellation = false;
+let replacementAction = null;
 const oneTimeURL = `https://checkout.provider.example/opaque?transaction=${operationID}&mh=${account}`;
 let checkoutContext = null;
 const overview = () => ({
@@ -61,6 +62,7 @@ const overview = () => ({
     next_charge_price:
       state === "ACTIVE" && !oneTime ? { amount_minor: 19900, currency: "RUB" } : null,
     new_contract_required: state !== "ACTIVE",
+    replacement_action: replacementAction,
     pending_operation_id:
       operation && status === "PENDING" ? operation.id : null,
     payment_routes: [
@@ -147,10 +149,10 @@ try {
         await page.locator('[data-reference-price="RUB"]').textContent(),
         /150/,
       );
-      assert.equal(await page.locator('[data-price="RUB"]').isVisible(), true);
+      assert.equal(await page.locator('[data-price="RUB"]').isVisible(), !language);
       assert.equal(
         await page.locator('[data-free-currency="RUB"]').isVisible(),
-        true,
+        !language,
       );
       assert.equal(await page.locator(".document-button").count(), 4);
       assert.equal(await page.locator(".device-pair").count(), 2);
@@ -182,13 +184,9 @@ try {
         await page
           .locator("#pricing")
           .screenshot({ path: `${output}/00-pricing-desktop.png` });
-      await page.getByText("$ USD", { exact: true }).click();
-      assert.equal(await page.locator('[data-price="USD"]').isVisible(), true);
-      assert.equal(await page.locator('[data-price="RUB"]').isVisible(), false);
-      assert.equal(
-        await page.locator('[data-free-currency="USD"]').isVisible(),
-        true,
-      );
+      assert.equal(await page.locator('[data-price="USD"]').isVisible(), !!language);
+      assert.equal(await page.locator('[data-buy]:visible').getAttribute('aria-disabled'), String(!!language));
+      assert.equal(await page.locator('.currency-switch').count(), 0);
       assert.match(
         await page.locator('[data-price="USD"]').textContent(),
         /7[.,]89/,
@@ -222,7 +220,7 @@ try {
   await page
     .locator("#pricing")
     .screenshot({ path: `${output}/00-pricing-offline.png` });
-  await page.getByText("$ USD", { exact: true }).click();
+  await page.goto(origin + "/en/");
   assert.match(await page.locator('[data-price="USD"]').textContent(), /5/);
   assert.match(
     await page.locator('[data-reference-price="USD"]').textContent(),
@@ -289,15 +287,14 @@ try {
   offersAvailable = false;
   catalogAvailable = false;
   await page.goto(origin + "/");
-  await page.getByText("$ USD", { exact: true }).click();
-  await page.locator('.price-option[data-currency="USD"] .button').click();
+  await page.locator('.price-option[data-currency="RUB"] .button').click();
   await page.getByLabel("Электронная почта").fill("subscriber@example.test");
   await page.getByRole("button", { name: "получить код" }).click();
   await page.getByLabel("Код из письма").fill("123456");
   await page.getByRole("button", { name: "войти", exact: true }).click();
   await page.locator("[data-payment-unavailable]").waitFor();
   assert.equal(new URL(page.url()).pathname, "/account/");
-  assert.equal(new URL(page.url()).searchParams.get("currency"), "USD");
+  assert.equal(new URL(page.url()).searchParams.get("currency"), "RUB");
   assert.equal(
     await page
       .getByRole("button", { name: "оплатить", exact: true })
@@ -357,7 +354,7 @@ try {
     ["LIVE", "USD"],
   ]) {
     providerMode = mode;
-    await page.goto(origin + "/account/?currency=" + currency);
+    await page.goto(origin + (currency === "USD" ? "/en" : "") + "/account/?currency=" + currency);
     await page.locator("[data-payment-unavailable]").waitFor();
     assert.equal(
       await page.locator("[data-purchase-offer] > .button").isDisabled(),
@@ -365,6 +362,7 @@ try {
     );
     assert.equal(commands.length, 0);
   }
+  await page.evaluate(() => localStorage.setItem("prettylisa.initial-country", "RU"));
   // Single Pay action opens the provider in the SAME tab; consent is on the offer.
   providerMode = "LIVE";
   let providerVisits = 0;
@@ -424,7 +422,7 @@ try {
   assert.equal(providerVisits, 1, "Back must not cause a redirect loop");
   assert.equal(
     await page
-      .getByRole("link", { name: "открыть оплату platega" })
+      .getByRole("link", { name: portalCopy.ru.openBank })
       .getAttribute("target"),
     null,
   );
@@ -567,7 +565,7 @@ try {
   await page
     .getByRole("button", { name: portalCopy.ru.retry, exact: true })
     .click();
-  // Lost POST response recovers the accepted operation and redirects without a new POST.
+  // A lost POST response retries the identical command, never a new payment UUID.
   state = "FREE";
   status = "PENDING";
   operation = null;
@@ -579,7 +577,8 @@ try {
   const afterLostResponse = commands.length;
   await page.reload();
   await page.waitForURL(checkoutURL);
-  assert.equal(commands.length, afterLostResponse);
+  assert.equal(commands.length, afterLostResponse + 1);
+  assert.deepEqual(commands.at(-1), commands.at(-2));
   await page.goto(origin + "/account/unavailable/");
   await page.getByRole("button", { name: "проверить оплату" }).waitFor();
   assert.equal(await page.locator("[data-payment-unavailable]").count(), 0);
@@ -598,7 +597,7 @@ try {
   await page.reload();
   await page.getByRole("button", { name: "проверить оплату" }).waitFor();
   assert.equal(
-    await page.getByRole("link", { name: "открыть оплату platega" }).count(),
+    await page.getByRole("link", { name: portalCopy.ru.openBank }).count(),
     0,
   );
   await page.getByRole("button", { name: "проверить оплату" }).click();
@@ -754,7 +753,7 @@ try {
     assert.equal(commands.at(-1).action, plan === "FREE" ? "SUBSCRIBE" : "RENEW");
     await page.goto(`${origin}/account/success/?operation=${operationID}`);
     await page.getByRole("heading", { name: portalCopy.ru.pending, exact: true }).waitFor();
-    assert.equal(await page.locator("[data-return-app]").count(), 0);
+    assert.equal(await page.locator("[data-return-app]").count(), 1);
     status = "SUCCEEDED";
     await page.getByRole("button", { name: portalCopy.ru.check, exact: true }).click();
     await page.locator("[data-return-app]").waitFor();
@@ -763,6 +762,43 @@ try {
     assert.equal(commands.length, before + 1);
     await page.screenshot({ path: `${output}/android-payment-success-${plan}.png`, fullPage: true });
   }
+  // Explicit Android retry replaces a known pending transaction, while check/reload does not.
+  state = "ACTIVE"; status = "PENDING"; replacementAction = "RENEW";
+  operation = { id: operationID, status, redirect_url: oneTimeURL };
+  await page.evaluate(id => {
+    localStorage.clear(); sessionStorage.clear();
+    localStorage.setItem("prettylisa.billing." + "11111111-1111-4111-8111-111111111111",
+      JSON.stringify({ operation_id: id, redirected: true }));
+  }, operationID);
+  const beforeReplacement = commands.length;
+  await page.goto(`${origin}/account/#handoff=${"a".repeat(43)}&action=pay&client=android`);
+  await page.waitForURL(oneTimeURL);
+  assert.equal(commands.length, beforeReplacement + 1);
+  assert.equal(commands.at(-1).replace_operation_id, operationID);
+  assert.notEqual(commands.at(-1).request_id, commands.at(-2).request_id);
+  await page.goto(`${origin}/account/`);
+  await page.getByRole("heading", { name: portalCopy.ru.pending, exact: true }).waitFor();
+  await page.reload();
+  await page.getByRole("heading", { name: portalCopy.ru.pending, exact: true }).waitFor();
+  assert.equal(commands.length, beforeReplacement + 1);
+  const visitsBeforeCheck = providerVisits;
+  await page.evaluate(() => {
+    localStorage.clear(); sessionStorage.clear();
+    sessionStorage.setItem("prettylisa.android-entry", JSON.stringify({ at: Date.now() }));
+  });
+  await page.goto(`${origin}/account/#handoff=${"a".repeat(43)}&client=android`);
+  await page.getByRole("heading", { name: portalCopy.ru.pending, exact: true }).waitFor();
+  assert.equal(await page.locator("[data-return-app]").count(), 1);
+  assert.equal(commands.length, beforeReplacement + 1);
+  assert.equal(providerVisits, visitsBeforeCheck);
+  replacementAction = null;
+  // A new Buy intent discards a terminal journal instead of showing the old failure first.
+  status = "FAILED"; operation = null; state = "FREE";
+  const beforeFresh = commands.length;
+  await page.goto(`${origin}/account/#handoff=${"a".repeat(43)}&action=pay&client=android`);
+  await page.getByRole("heading", { name: portalCopy.ru.failure, exact: true }).waitFor();
+  assert.equal(commands.length, beforeFresh + 1);
+  assert.equal(commands.at(-1).replace_operation_id, undefined);
   state = "FREE"; status = "PENDING"; operation = null; holdRedirect = true;
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
   await page.clock.install();
@@ -874,14 +910,10 @@ try {
       await page.goto(
         origin + (locale === "ru" ? "" : `/${locale}`) + "/download/chrome/",
       );
-      await page.locator("[data-release=chrome]:not([hidden])").waitFor();
-      assert.equal(await page.locator("[data-version]").textContent(), "0.3.0");
-      assert.equal(
-        await page.locator("a[download]").getAttribute("href"),
-        "/downloads/chrome-extension.zip",
-      );
-      assert.equal(await page.locator(".setup li").count(), 3);
-      assert.equal(await page.locator(".download-screen").count(), 0);
+      assert.equal(await page.locator("[data-release]").count(), 0);
+      assert.equal(await page.locator("a[download]").count(), 0);
+      assert.equal(await page.locator(".download-card button:disabled").count(), 1);
+      assert.equal(await page.locator(".setup li").count(), 0);
       assert.ok(
         await page.evaluate(
           () =>

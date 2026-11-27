@@ -70,8 +70,10 @@ async def test_upgrade_reconstructs_active_revoked_and_unsettled_authorities():
                 (users[2], None, "foreign-provider", "SUCCEEDED", "other-provider"),
             ]:
                 operation_id = uuid4()
-                session.add(
-                    BillingOperationRecord(
+                # Core INSERT names only legacy columns; the current ORM also has
+                # columns intentionally absent at migration 0025.
+                await session.execute(
+                    BillingOperationRecord.__table__.insert().values(
                         id=operation_id,
                         user_id=user,
                         request_id=uuid4(),

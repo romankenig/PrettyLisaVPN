@@ -264,3 +264,43 @@ def test_partial_external_mutation_is_not_a_clean_terminal_failure(status, mutat
     value = ProviderMandate(reference="partial", label="test") if mutation == "mandate" else True
     with pytest.raises(ValueError, match="mutation"):
         BillingWorker._validate_outcome(request, result.model_copy(update={mutation: value}))
+
+
+async def test_replacement_requires_purchase_and_keeps_legacy_request_fingerprint():
+    import hashlib
+    import json
+
+    original = command()
+    parsed = BillingCommand.model_validate(original)
+    expected = hashlib.sha256(
+        json.dumps(original, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    assert parsed.fingerprint() == expected
+    replaced = parsed.model_copy(update={"replace_operation_id": uuid4()})
+    assert replaced.fingerprint() != parsed.fingerprint()
+    with pytest.raises(ValidationError):
+        BillingCommand.model_validate(
+            command(
+                action="CANCEL", payment_route=None, offer_id=None, replace_operation_id=uuid4()
+            )
+        )
+
+
+async def test_replacement_chain_requires_applied_timestamp_and_same_subscription():
+    session = AsyncMock(spec=AsyncSession)
+    subscription = SubscriptionRecord(id=uuid4(), updated_at=datetime.now(UTC))
+    root = uuid4()
+    current = BillingOperationRecord(
+        id=uuid4(),
+        user_id=uuid4(),
+        provider_name="platega_one_time",
+        command={"action": "RENEW"},
+        quote={"replacement_root_id": str(root), "recurring_supported": False},
+    )
+    previous = BillingOperationRecord(id=root, quote={"subscription_id": str(subscription.id)})
+    session.scalar.return_value = previous
+    assert await BillingWorker._same_replacement_chain(session, subscription, current)
+    previous.quote = {"subscription_id": str(uuid4())}
+    assert not await BillingWorker._same_replacement_chain(session, subscription, current)
+    session.scalar.return_value = None
+    assert not await BillingWorker._same_replacement_chain(session, subscription, current)

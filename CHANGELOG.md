@@ -6,6 +6,25 @@
 
 ## Unreleased
 
+### Payment retry and subscription reminders — backend 1.1.0, Android 1.0.3, website 1.0.4
+
+- Продакшен, затем Тестовый контур. Android 1.0.2/code77 → 1.0.3/code78;
+  backend 1.0.4 → 1.1.0; website 1.0.3 → 1.0.4. Other clients/engine unchanged.
+- Keep Buy/Renew available for an unpaid operation; explicit retry verifies the
+  old receipt before creating a fresh transaction. Locally replaced transactions
+  remain reconcilable; each confirmed payment adds its own calendar month once.
+  Unknown create outcomes retain their original idempotency key. Migration 0058.
+- Enable payment and show RUB only for Russian language OR initial Russia;
+  otherwise show USD and disable purchase. Preserve the original direct country.
+- Bright app-return buttons, automatic verified-result return, stale-journal
+  recovery; no provider name on payment buttons. Remove “platega test”. Windows
+  and Chrome website downloads become “Soon”; Android remains available.
+- Three branded renewal emails from payments@prettylisavpn.com: 24 hours and
+  6 hours before expiry, then 1 hour after. Migration 0059 preserves old DAY
+  notices; period/stage deduplication and current-period checks suppress stale mail.
+- Calendar-month settlement preserves hour/minute/second and remaining paid time.
+  See [implementation, acceptance and rollout](docs/payment-retry-reminders-110.md).
+
 ### Scoped payment diagnostics — backend 1.0.4
 
 - Продакшен and Тестовый контур: backend 1.0.3 → 1.0.4; website 1.0.3 and

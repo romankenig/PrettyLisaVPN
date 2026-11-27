@@ -1,4 +1,14 @@
-# PrettyLisaVPN website · 1.0.3
+# PrettyLisaVPN website · 1.0.4
+
+Current behavior: Russian language or persisted initial country RU enables RUB
+checkout; other users see USD with payment unavailable. Explicit Android Buy/Renew
+can replace a verified unpaid operation, while Check operation only reads status.
+Result pages offer a prominent app return and one automatic return attempt.
+Payment buttons use generic labels without the provider name. Windows and Chrome
+downloads are marked Soon and are unavailable on the public website.
+See [payment and reminder handoff](../../docs/payment-retry-reminders-110.md).
+Validation includes 28 website unit tests and rendered payment/recovery scenarios.
+The milestone descriptions below retain historical context.
 
 Current production checkout uses one-time SBP. An explicit Android purchase intent
 starts hosted checkout immediately; ordinary account visits and recurring consent

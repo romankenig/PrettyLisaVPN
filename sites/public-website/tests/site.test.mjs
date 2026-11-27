@@ -111,14 +111,14 @@ test("billing preserves the published moderation layout and uses API-owned prici
   for (const language of languages) {
     const all = pages();
     const html = all.get(routeFor(language));
-    assert.match(html, /platega test/);
+    assert.doesNotMatch(html, /platega test/i);
     assert.equal((html.match(/class="document-button"/g) ?? []).length, 4);
     assert.match(html, /id="documents"/);
     assert.doesNotMatch(html, /183475316809|Кениг Роман|Roman Kenig/);
     assert.match(html, /android-home\.png/);
     assert.match(html, /data-price="RUB"/);
     assert.match(html, /data-price="USD"/);
-    assert.match(html, /name="currency" value="RUB" checked/);
+    assert.doesNotMatch(html, /name="currency"/);
     assert.match(html, /data-free-currency="RUB"/);
     assert.match(html, /data-free-currency="USD"/);
     const pricing = html.match(/<section class="pricing[\s\S]*?<\/section>/)[0];
@@ -127,7 +127,7 @@ test("billing preserves the published moderation layout and uses API-owned prici
     for (const currency of ["RUB", "USD"])
       assert.ok(
         pricing.includes(
-          `href="${routeFor(language, "/account/")}?currency=${currency}"`,
+          `data-buy="${routeFor(language, "/account/")}?currency=${currency}"`,
         ),
       );
     assert.ok(
