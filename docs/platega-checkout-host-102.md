@@ -1,5 +1,9 @@
 # Platega checkout host — backend and website 1.0.2
 
+Superseded by [1.0.3 documented checkout](platega-documented-checkout-103.md):
+GET success URLs must not be converted into checkout URLs. The following describes
+the historical 1.0.2 implementation, not the current contract.
+
 Owner-authorized **Продакшен** first and **Тестовый контур** synchronization.
 Backend and website 1.0.1 → 1.0.2 (compatible PATCH). Android remains
 1.0.2/code77, engine 0.9.2, other clients unchanged. No schema/API change.

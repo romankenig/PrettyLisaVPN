@@ -10,7 +10,11 @@ from sqlalchemy.exc import SQLAlchemyError
 from prettylisavpn.auth.session_service import AuthenticatedSessionHandler
 from prettylisavpn.billing.model import BillingOperationRecord
 from prettylisavpn.billing.operations_domain import BillingCommand, BillingOperation, ProviderResult
-from prettylisavpn.billing.platega_model import BillingRenewalNoticeRecord
+from prettylisavpn.billing.platega_model import (
+    BillingRenewalNoticeRecord,
+    PlategaAgreementRecord,
+    PlategaPaymentRecord,
+)
 from prettylisavpn.billing.provider import BillingProvider, validate_provider
 from prettylisavpn.billing.renewal_lock import lock_renewal_delivery
 from prettylisavpn.billing.service import BillingUnavailableError, read_context
@@ -254,7 +258,22 @@ class BillingOperationsService:
             )
             if row is None:
                 raise BillingOperationNotFoundError
-            return public_operation(row)
+            result = public_operation(row)
+            if row.status == "PENDING" and row.provider_name in ("platega", "platega_one_time"):
+                # During rolling deployment an old worker may still write a guessed
+                # URL into the operation cache. Only new POST provenance is public.
+                evidence: PlategaPaymentRecord | PlategaAgreementRecord | None
+                if row.provider_name == "platega_one_time":
+                    evidence = await session.get(PlategaPaymentRecord, row.id)
+                else:
+                    evidence = await session.get(PlategaAgreementRecord, row.id)
+                redirect = evidence.create_redirect_url if evidence else None
+                if redirect != row.redirect_url:
+                    redirect = None
+                if isinstance(evidence, PlategaPaymentRecord) and evidence.review_required:
+                    redirect = None
+                result = result.model_copy(update={"redirect_url": redirect})
+            return result
 
     async def get(self, token: str, operation_id: UUID) -> BillingOperation:
         identity = await self.auth.authenticate(token)

@@ -27,13 +27,17 @@ from prettylisavpn.billing.platega_api import (
     PlategaSubscription,
     PlategaUnavailable,
     description_for,
-    subscription_url,
 )
 from prettylisavpn.billing.platega_callbacks import InvalidPlategaCallback, PlategaCallbacks
 from prettylisavpn.billing.platega_model import PlategaAgreementRecord, PlategaChargeRecord
 from prettylisavpn.billing.service import BillingOverviewService
 from prettylisavpn.subscriptions.domain import SubscriptionPlan
 from prettylisavpn.subscriptions.model import SubscriptionRecord
+
+
+def subscription_url(identity):
+    return "https://checkout.provider.example/subscription/" + str(identity)
+
 
 access_state = _access_state
 pytestmark = [
@@ -179,7 +183,7 @@ async def paid(state, operation_id):
 async def subscribe(state):
     op = await state[5].start(state[2], await command(state))
     assert op.status == "PENDING" and op.redirect_url.startswith(
-        "https://pay.platega.io/subscription/"
+        "https://checkout.provider.example/subscription/"
     )
     payment, identity = await paid(state, op.id)
     await due(state[0], op.id)
@@ -195,7 +199,7 @@ async def test_lost_create_response_recovers_same_subscription_without_second_cr
     assert value.status == "PENDING" and value.redirect_url is None
     await due(state[0], value.id)
     recovered = await state[5].get(state[2], value.id)
-    assert recovered.redirect_url == subscription_url(next(iter(state[3].subscriptions)))
+    assert recovered.redirect_url is None
     assert state[3].creates == 1
     assert (await state[5].start(state[2], original)).id == value.id
 

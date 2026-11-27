@@ -1,6 +1,6 @@
 """Server-only Platega transport. A timeout never authorizes another create.
 
-Contract: docs.platega.io, monthly SBP subscriptions, reviewed 2026-11-06.
+Contract: docs.platega.com, payment/subscription API, reviewed 2026-11-27.
 Responses are reduced to business evidence; provider bodies/headers are never logged.
 """
 
@@ -10,15 +10,15 @@ import re
 from datetime import UTC, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Literal, Protocol
-from urllib.parse import parse_qs, urlsplit, urlunsplit
 from uuid import UUID
 
 import httpx
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, SecretStr
 
+from prettylisavpn.billing.operations_domain import safe_redirect
+
 logger = logging.getLogger(__name__)
-PLATEGA_QUERY_FORM_HOSTS = frozenset({"payment.platega.com", "platigate.net"})
-PLATEGA_REDIRECT_HOSTS = frozenset({"pay.platega.io", "payplatega.com"}) | PLATEGA_QUERY_FORM_HOSTS
+PLATEGA_API_ORIGIN = "https://api.payplatform.cc"
 
 
 def log_http_failure(status: int, content: bytes) -> None:
@@ -106,12 +106,11 @@ class PlategaPayment(Evidence):
     description: str | None = Field(default=None, repr=False)
     payload: str | None = Field(default=None, repr=False)
     payment_method: str | int | None = None
-    redirect_url: str | None = Field(default=None, repr=False)
 
 
 class CreatedSubscription(Evidence):
     id: UUID
-    redirect: str = Field(repr=False)
+    redirect: str | None = Field(default=None, repr=False)
 
 
 class CreatedPayment(Evidence):
@@ -143,41 +142,6 @@ class PlategaPort(Protocol):
 
 def description_for(operation_id: UUID) -> str:
     return "PrettyLisaVPN Premium / " + str(operation_id)
-
-
-def subscription_url(subscription_id: UUID) -> str:
-    return "https://pay.platega.io/subscription/" + str(subscription_id)
-
-
-def payment_checkout_url(value: object, payment_id: UUID, merchant_id: UUID) -> str | None:
-    """Recover the hosted /p form, never navigate to the provider's success page.
-
-    GET /transaction supplies payformSuccessUrl. Legacy /success/p/{id} and the
-    current query-based forms require this transaction and merchant.
-    Missing/unknown forms must not prevent settlement or authorize a second POST.
-    """
-    from prettylisavpn.billing.operations_domain import safe_redirect
-
-    if not isinstance(value, str):
-        return None
-    try:
-        safe_redirect(value, PLATEGA_REDIRECT_HOSTS)
-        url = urlsplit(value)
-        query = parse_qs(url.query, keep_blank_values=True, strict_parsing=True)
-        if url.hostname in PLATEGA_QUERY_FORM_HOSTS:
-            if url.path != "/success" or query != {
-                "id": [str(payment_id)],
-                "mh": [str(merchant_id)],
-            }:
-                return None
-            return urlunsplit((url.scheme, url.netloc, "/", url.query, ""))
-        if url.path != f"/success/p/{payment_id}" or parse_qs(
-            url.query, keep_blank_values=True, strict_parsing=True
-        ) != {"mh": [str(merchant_id)]}:
-            return None
-        return urlunsplit((url.scheme, url.netloc, f"/p/{payment_id}", url.query, ""))
-    except ValueError:
-        return None
 
 
 class PlategaAPI:
@@ -215,7 +179,7 @@ class PlategaAPI:
                 }
                 async with client.stream(
                     method,
-                    "https://app.platega.io" + path,
+                    PLATEGA_API_ORIGIN + path,
                     headers=headers,
                     json=body,
                     params=params,
@@ -276,10 +240,9 @@ class PlategaAPI:
                 UUID(value["merchantId"]) != self.merchant_id
                 or value["paymentMethod"] != "Subscription"
                 or str(value["status"]).upper() != "PENDING"
-                or value["redirect"] != subscription_url(identity)
             ):
                 raise ValueError
-            return CreatedSubscription(id=identity, redirect=value["redirect"])
+            return CreatedSubscription(id=identity, redirect=self._checkout(value))
         except (ValueError, KeyError, TypeError):
             raise PlategaUnavailable from None
 
@@ -329,13 +292,6 @@ class PlategaAPI:
                 description=value.get("description"),
                 payload=value.get("payload"),
                 payment_method=value.get("paymentMethod"),
-                redirect_url=(
-                    payment_checkout_url(
-                        value.get("payformSuccessUrl"), payment_id, self.merchant_id
-                    )
-                    if value["status"] == "PENDING" and value.get("paymentMethod") in ("SBPQR", 2)
-                    else None
-                ),
             )
         except (ValueError, KeyError, TypeError):
             raise PlategaUnavailable from None
@@ -368,8 +324,6 @@ class PlategaAPI:
             },
         )
         try:
-            from prettylisavpn.billing.operations_domain import safe_redirect
-
             if (
                 UUID(value["merchantId"]) != self.merchant_id
                 or value["paymentMethod"] != "SBPQR"
@@ -379,14 +333,17 @@ class PlategaAPI:
             identity = UUID(value["transactionId"])
         except (ValueError, KeyError, TypeError):
             raise PlategaUnavailable from None
-        # Retain the provider identity even if its checkout host/shape changes.
-        # Reconciliation can then recover the same payment without another POST.
+        return CreatedPayment(id=identity, redirect=self._checkout(value))
+
+    @staticmethod
+    def _checkout(value: dict[str, Any]) -> str | None:
+        # The documented POST redirect is opaque. GET success URLs are not checkout
+        # URLs. Keep the payment identity even when checkout is missing or unsafe.
+        raw = value.get("redirect")
         try:
-            raw = value.get("redirect")
-            redirect = safe_redirect(raw if isinstance(raw, str) else None, PLATEGA_REDIRECT_HOSTS)
-        except (ValueError, TypeError):
-            redirect = None
-        return CreatedPayment(id=identity, redirect=redirect)
+            return safe_redirect(raw if isinstance(raw, str) else None, None)
+        except ValueError:
+            return None
 
     async def cancel(self, subscription_id: UUID) -> None:
         value = await self._call("POST", "/subscription/" + str(subscription_id) + "/cancel")

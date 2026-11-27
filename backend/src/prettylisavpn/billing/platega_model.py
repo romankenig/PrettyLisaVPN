@@ -27,6 +27,7 @@ class PlategaAgreementRecord(Base):
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
     )
     provider_id: Mapped[UUID | None] = mapped_column(unique=True)
+    create_redirect_url: Mapped[str | None] = mapped_column(String(2048))
     create_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     first_payment_id: Mapped[UUID | None] = mapped_column(unique=True)
     state: Mapped[str | None] = mapped_column(String(32))
@@ -42,6 +43,9 @@ class PlategaPaymentRecord(Base):
     provider_id: Mapped[UUID | None] = mapped_column(unique=True)
     create_started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
     redirect_url: Mapped[str | None] = mapped_column(String(2048))
+    # Only the authenticated POST response may populate this field. Legacy URLs
+    # may have been reconstructed from GET payformSuccessUrl and cannot be reused.
+    create_redirect_url: Mapped[str | None] = mapped_column(String(2048))
     state: Mapped[str | None] = mapped_column(String(32))
     checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     review_required: Mapped[bool] = mapped_column(nullable=False, default=False)

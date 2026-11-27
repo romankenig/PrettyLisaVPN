@@ -5,7 +5,6 @@ from datetime import UTC, datetime, timedelta
 from prettylisavpn.billing.model import BillingOperationRecord
 from prettylisavpn.billing.operations_domain import ProviderRequest, ProviderResult, safe_redirect
 from prettylisavpn.billing.platega_api import (
-    PLATEGA_REDIRECT_HOSTS,
     PlategaCreateRejected,
     PlategaPort,
     PlategaUnavailable,
@@ -96,9 +95,10 @@ class PlategaOneTime:
                 if current is None or current.provider_id not in (None, provider_id):
                     raise PlategaUnavailable
                 current.provider_id = provider_id
-                current.redirect_url = safe_redirect(redirect, PLATEGA_REDIRECT_HOSTS)
+                current.create_redirect_url = safe_redirect(redirect, None)
+                current.redirect_url = current.create_redirect_url
         else:
-            provider_id, redirect = row.provider_id, row.redirect_url
+            provider_id, redirect = row.provider_id, row.create_redirect_url
         receipt = await self.api.payment(provider_id)
         if (
             receipt.id != provider_id
@@ -109,8 +109,7 @@ class PlategaOneTime:
             or receipt.payment_method not in ("SBPQR", 2)
         ):
             raise PlategaUnavailable
-        # Also repairs rows whose ID was recovered before checkout URLs were retained.
-        redirect = safe_redirect(redirect or receipt.redirect_url, PLATEGA_REDIRECT_HOSTS)
+        redirect = safe_redirect(redirect, None)
         async with self.postgres.session() as session, session.begin():
             current = await session.get(
                 PlategaPaymentRecord, request.operation_id, with_for_update=True
