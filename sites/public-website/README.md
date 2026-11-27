@@ -103,3 +103,12 @@ Only those exact files become public; dashboard authentication is preserved.
 See [handoff](../../docs/public-website-redesign.md) for versions, validation,
 commercial follow-up, publication evidence and rollback. Build identity records
 source SHA/run/attempt; live deployment evidence is separate and recorded in PR50.
+
+
+### Checkout URL contract (1.0.3)
+
+The portal opens the exact HTTPS redirect returned by its authenticated billing API.
+Provider domains are not a fixed list; no URL is constructed from a success-page
+address. Unknown checkout hosts are covered by `node tests/browser-review.mjs`
+using intercepted fixtures, without contacting a provider or charging a customer.
+See [the documented contract and release handoff](../../docs/platega-documented-checkout-103.md).
