@@ -80,7 +80,9 @@ def test_existing_command_fingerprint_is_unchanged():
     assert BillingCommand.model_validate(command).fingerprint() == expected
 
 
-@pytest.mark.parametrize("host", ["pay.platega.io", "payplatega.com", "payment.platega.com"])
+@pytest.mark.parametrize(
+    "host", ["pay.platega.io", "payplatega.com", "payment.platega.com", "platigate.net"]
+)
 async def test_one_time_transport_has_no_subscription_or_charge_interval(host):
     merchant, operation, account, transaction = uuid4(), uuid4(), uuid4(), uuid4()
 
@@ -114,6 +116,7 @@ async def test_one_time_transport_has_no_subscription_or_charge_interval(host):
     )
     created = await api.create_payment(operation, account, 39900, "payer@example.com")
     assert created.id == transaction
+    assert created.redirect == f"https://{host}/?token=test"
     assert "token=test" not in repr(created)
     # A worker on the other host must still return to the persisted admission origin.
     api.website_origin = "https://prettylisavpn.com"
@@ -144,6 +147,11 @@ async def test_one_time_transport_has_no_subscription_or_charge_interval(host):
         "https://payment.platega.com.evil.test/",
         "https://user@payment.platega.com/",
         "https://payment.platega.com:444/",
+        "https://platigate.net.evil.test/",
+        "http://platigate.net/",
+        "https://user@platigate.net/",
+        "https://platigate.net:444/",
+        "https://platigate.net/#secret",
         None,
     ],
 )
@@ -209,6 +217,14 @@ async def test_pending_payment_recovers_checkout_from_bound_success_route(host):
         "https://payment.platega.com/success?id={payment}&mh={merchant}&id={payment}",
         "https://payment.platega.com/success?id={payment}&mh={merchant}&return=https://evil.test",
         "https://payment.platega.com/success?id={payment}&mh={merchant}#fragment",
+        "https://platigate.net/success?id={other}&mh={merchant}",
+        "https://platigate.net/success?id={payment}&mh={other}",
+        "https://platigate.net/success?id={payment}&mh={merchant}&id={payment}",
+        "https://platigate.net/success?id={payment}&mh={merchant}&mh={merchant}",
+        "https://platigate.net/success?id={payment}&mh={merchant}&return=https://evil.test",
+        "https://platigate.net/success?id={payment}&mh={merchant}#fragment",
+        "https://platigate.net.evil.test/success?id={payment}&mh={merchant}",
+        "https://platigate.net/p/{payment}?mh={merchant}",
         "not a URL",
         "",
         None,
@@ -224,7 +240,8 @@ def test_checkout_recovery_never_guesses_unknown_or_mismatched_routes(template):
     assert payment_checkout_url(value, payment, merchant) is None
 
 
-async def test_current_platega_form_recovers_only_bound_pending_payment():
+@pytest.mark.parametrize("host", ["payment.platega.com", "platigate.net"])
+async def test_current_platega_form_recovers_only_bound_pending_payment(host):
     merchant, payment = uuid4(), uuid4()
     value = {
         "id": str(payment),
@@ -232,7 +249,7 @@ async def test_current_platega_form_recovers_only_bound_pending_payment():
         "status": "PENDING",
         "paymentDetails": {"amount": 399, "currency": "RUB"},
         "paymentMethod": "SBPQR",
-        "payformSuccessUrl": f"https://payment.platega.com/success?id={payment}&mh={merchant}",
+        "payformSuccessUrl": f"https://{host}/success?id={payment}&mh={merchant}",
     }
     api = PlategaAPI(
         merchant,
@@ -240,7 +257,7 @@ async def test_current_platega_form_recovers_only_bound_pending_payment():
         transport=httpx.MockTransport(lambda _: httpx.Response(200, json=value)),
     )
     assert (await api.payment(payment)).redirect_url == (
-        f"https://payment.platega.com/?id={payment}&mh={merchant}"
+        f"https://{host}/?id={payment}&mh={merchant}"
     )
     for status in ("CANCELED", "CONFIRMED"):
         value["status"] = status

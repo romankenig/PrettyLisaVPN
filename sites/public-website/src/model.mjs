@@ -1,5 +1,5 @@
 export const website = Object.freeze({
-  version: "1.0.1",
+  version: "1.0.2",
   reviewedOn: "2026-11-15",
   mode: "prelaunch",
   moderationMarker: "platega test",

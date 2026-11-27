@@ -45,7 +45,7 @@ const planEmoji = { DEMO: "⏳", FREE: "🕊️", PREMIUM: "⭐", PLATINUM: "�
 export function providerURL(raw) {
   const url = new URL(raw);
   if (
-    !["https://pay.platega.io", "https://payplatega.com", "https://payment.platega.com"].includes(
+    !["https://pay.platega.io", "https://payplatega.com", "https://payment.platega.com", "https://platigate.net"].includes(
       url.origin,
     ) ||
     url.username ||

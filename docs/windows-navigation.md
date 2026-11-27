@@ -1267,6 +1267,15 @@ show the existing document-open error. The old FAQ home/subscription links are
 replaced by instructions and public payment rules. No route or auth guard is added;
 no backend integration is pending. See [FAQ handoff](shared-faq.md).
 
+## Platega checkout host — website/backend 1.0.2
+
+Продакшен и Тестовый контур: Android 1.0.2 → «Купить»/«Продлить» → сайт →
+Platega теперь допускает точный origin `https://platigate.net`, возвращаемый API
+провайдера. Возврат в Android и подтверждение результата остаются прежними;
+Windows и остальные клиенты не изменяются. Backend интеграция реализована,
+фактические deploy и ручная оплата фиксируются отдельно в
+[handoff](platega-checkout-host-102.md).
+
 # Website recurring restoration — 0.7.3 / backend 0.54.5
 
 Test environment only; Windows and other client navigation/source versions are unchanged.
