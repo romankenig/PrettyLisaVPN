@@ -17,7 +17,6 @@
     <string name="ui_access_is_preserved_until_0_auto_renewal_will_stop_test_data_only">el acceso se conserva hasta %1$s. se detiene la renovación. solo datos de prueba.</string>
     <string name="ui_active_devices_0_5">dispositivos activos: %1$s / 5</string>
     <string name="ui_added_0">añadido: %1$s</string>
-    <string name="ui_an_operation_needs_confirmation_refresh_its_status_before_startin">un pago espera confirmación. comprueba su estado o crea un pago nuevo y usa solo el nuevo enlace.</string>
     <string name="ui_at_most_5_active_devices_per_account_dates_below_are_synthetic_ut">máximo 5 dispositivos activos por cuenta. fechas de prueba en UTC.</string>
     <string name="ui_auto_renewal_supported_by_this_test_route_cancellation_preserves_">este método de prueba permite renovación; cancelar conserva el acceso pagado.</string>
     <string name="ui_auto_renewal_0">renovación automática: %1$s</string>
@@ -95,7 +94,6 @@
     <string name="ui_change_email">cambiar correo</string>
     <string name="ui_change_method">cambiar método de pago</string>
     <string name="ui_change_payment_method">¿Cambiar método de pago?</string>
-    <string name="ui_check_operation">comprobar operación</string>
     <string name="ui_check_status">consultar estado</string>
     <string name="ui_check_test_status">comprobar estado de prueba</string>
     <string name="ui_close">cerrar</string>
