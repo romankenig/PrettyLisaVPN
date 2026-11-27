@@ -33,7 +33,7 @@ const errors = [];
 let oneTime = false;
 let holdRedirect = false;
 let holdCancellation = false;
-const oneTimeURL = `https://platigate.net/?id=${operationID}&mh=${account}`;
+const oneTimeURL = `https://checkout.provider.example/opaque?transaction=${operationID}&mh=${account}`;
 let checkoutContext = null;
 const overview = () => ({
   account_id: account,
@@ -370,7 +370,7 @@ try {
   let providerVisits = 0;
   const checkoutURL = "https://pay.platega.io/subscription/" + operationID;
   await page.route(
-    /^https:\/\/(pay\.platega\.io|payplatega\.com|payment\.platega\.com)\//,
+    /^https:\/\/(pay\.platega\.io|checkout\.provider\.example)\//,
     (route) => {
       providerVisits++;
       return route.fulfill({

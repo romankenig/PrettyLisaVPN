@@ -16,39 +16,19 @@ test("all six portal languages include recurring consent, cancellation and recov
   }
 });
 
-test("checkout links require the exact provider origin without credentials", () => {
-  assert.equal(providerURL("https://platigate.net/?id=abc&mh=merchant"),
-    "https://platigate.net/?id=abc&mh=merchant");
-  assert.equal(providerURL("https://payment.platega.com/?id=abc&mh=merchant"),
-    "https://payment.platega.com/?id=abc&mh=merchant");
-  assert.equal(
-    providerURL("https://pay.platega.io/subscription/abc"),
-    "https://pay.platega.io/subscription/abc",
-  );
-  assert.equal(
-    providerURL("https://payplatega.com/p/abc?mh=merchant"),
-    "https://payplatega.com/p/abc?mh=merchant",
-  );
+test("authenticated API checkout URLs remain opaque and HTTPS", () => {
   for (const value of [
-    "http://pay.platega.io/pay",
-    "https://pay.platega.io.evil.test/pay",
-    "https://secret@pay.platega.io/pay",
-    "javascript:alert(1)",
-    "https://pay.platega.io/pay#token",
-    "https://payplatega.com.evil.test/pay",
-    "http://payplatega.com/pay",
-    "https://secret@payplatega.com/pay",
-    "https://payplatega.com:444/pay",
-    "https://payment.platega.com.evil.test/pay",
-    "https://secret@payment.platega.com/pay",
-    "https://payment.platega.com:444/pay",
-    "https://platigate.net.evil.test/pay",
-    "http://platigate.net/pay",
-    "https://secret@platigate.net/pay",
-    "https://platigate.net:444/pay",
-    "https://platigate.net/pay#token",
-  ])
-    assert.throws(() => providerURL(value));
+    "https://checkout.provider.example/pay/%2f?z=1&a=two%20words",
+    "https://platigate.net/?id=abc&mh=merchant",
+    "https://pay.platega.io?token=opaque",
+  ]) assert.equal(providerURL(value), value);
+  for (const value of [
+    "http://checkout.provider.example/pay", "javascript:alert(1)",
+    "https://secret@checkout.provider.example/pay", "https://checkout.provider.example:444/pay",
+    "https://checkout.provider.example/pay#token", "https:///checkout.provider.example/pay",
+    "https://checkout.provider.example/\nsecret", " https://checkout.provider.example/",
+    "https://checkout.provider.example/\\other", "/relative", null, 42,
+  ]) assert.throws(() => providerURL(value));
 });
 
 test("return pages load the authenticated portal rather than assert payment success", () => {

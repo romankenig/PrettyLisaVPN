@@ -1313,3 +1313,16 @@ macOS 0.6.0 — раздел «Расширенные настройки» на 
 фиксируется в [handoff](android-production-101.md). Совпадение названия модели
 не запускает объединение автоматически. Внешний кабинет подписки использует
 переносимую версию сайта 1.0.0 и её подтверждения продления/отмены.
+
+
+## Platega redirect contract — backend/site 1.0.3 (2026-11-27)
+
+Продакшен and Тестовый контур. Android 1.0.2/code77 still opens the authenticated
+website from Buy/Renew; no client source changes. The website now uses the exact
+POST-returned HTTPS checkout URL supplied by its authenticated billing API, with
+no fixed provider-domain list and no URL reconstruction. Missing/unproven links
+use the existing bounded waiting/error/return flow, preserving the operation ID.
+Success still requires verified server settlement; browser return alone never
+unlocks Premium. Legacy Windows direct-provider host restrictions are unchanged;
+this task changes Android → website navigation only. Implementation/test evidence
+and actual deployment are distinguished in [the handoff](platega-documented-checkout-103.md).

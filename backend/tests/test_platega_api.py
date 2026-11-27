@@ -15,8 +15,12 @@ from prettylisavpn.billing.platega_api import (
     PlategaUnavailable,
     description_for,
     minor_units,
-    subscription_url,
 )
+
+
+def subscription_url(identity):
+    return "https://checkout.provider.example/subscription/" + str(identity)
+
 
 MERCHANT = UUID("11111111-1111-4111-8111-111111111111")
 SUBSCRIPTION = UUID("22222222-2222-4222-8222-222222222222")
@@ -103,7 +107,7 @@ async def test_create_uses_monthly_sbp_and_database_quote_not_client_money(origi
 
     def handler(request):
         calls.append(request)
-        assert str(request.url) == "https://app.platega.io/transaction/process"
+        assert str(request.url) == "https://api.payplatform.cc/transaction/process"
         assert request.headers["X-MerchantId"] == str(MERCHANT)
         assert request.headers["X-Secret"] == SECRET
         assert json.loads(request.content) == {
@@ -170,11 +174,11 @@ async def test_subscription_schedule_is_authoritative_and_separate_from_paid_con
     "mutation",
     [
         {"merchantId": str(uuid4())},
-        {"redirect": "https://evil.example/collect"},
-        {"redirect": "https://pay.platega.io/subscription/" + str(uuid4())},
+        {"paymentMethod": "SBPQR"},
+        {"status": "CONFIRMED"},
     ],
 )
-async def test_create_rejects_cross_merchant_or_changed_redirect(mutation):
+async def test_create_rejects_inconsistent_subscription_binding(mutation):
     value = {
         "transactionId": str(SUBSCRIPTION),
         "merchantId": str(MERCHANT),
@@ -321,3 +325,18 @@ async def test_unrecognized_or_contradictory_create_failures_remain_unknown(stat
 def test_checkout_cannot_send_return_to_untrusted_origin(origin):
     with pytest.raises(ValueError, match="return origin"):
         PlategaAPI(MERCHANT, SecretStr(SECRET), website_origin=origin)
+
+
+@pytest.mark.parametrize("redirect", [None, "javascript:bad", "https://user@provider.example/pay"])
+async def test_subscription_keeps_provider_id_without_usable_redirect(redirect):
+    value = {
+        "transactionId": str(SUBSCRIPTION),
+        "merchantId": str(MERCHANT),
+        "paymentMethod": "Subscription",
+        "status": "PENDING",
+        "redirect": redirect,
+    }
+    created = await api(lambda _: httpx.Response(200, json=value)).create(
+        uuid4(), 19900, "payer@example.com"
+    )
+    assert created.id == SUBSCRIPTION and created.redirect is None

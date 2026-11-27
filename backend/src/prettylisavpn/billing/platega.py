@@ -17,15 +17,14 @@ from prettylisavpn.billing.operations_domain import (
     ProviderRequest,
     ProviderResult,
     next_month,
+    safe_redirect,
 )
 from prettylisavpn.billing.platega_api import (
-    PLATEGA_REDIRECT_HOSTS,
     PlategaCreateRejected,
     PlategaPort,
     PlategaSubscription,
     PlategaUnavailable,
     description_for,
-    subscription_url,
 )
 from prettylisavpn.billing.platega_model import PlategaAgreementRecord, PlategaChargeRecord
 from prettylisavpn.billing.platega_one_time import PlategaOneTime
@@ -42,7 +41,7 @@ class PlategaBillingProvider:
     capabilities: tuple[RouteCapability, ...] = (
         RouteCapability(id="SBP", currencies=("RUB",), recurring_currencies=("RUB",)),
     )
-    redirect_hosts: frozenset[str] = PLATEGA_REDIRECT_HOSTS
+    redirect_hosts: frozenset[str] | None = None
 
     def __init__(
         self,
@@ -132,14 +131,14 @@ class PlategaBillingProvider:
                         rejected.state = "CreateRejected"
                         rejected.checked_at = datetime.now(UTC)
                     return ProviderResult(operation_id=request.operation_id, status="FAILED")
-                provider_id = created.id
+                provider_id, redirect = created.id, created.redirect
             else:
                 matches = await self.api.recover(
                     request.operation_id, row.create_started_at - timedelta(minutes=5)
                 )
                 if len(matches) != 1:
                     return ProviderResult(operation_id=request.operation_id, status="PENDING")
-                provider_id = matches[0].id
+                provider_id, redirect = matches[0].id, None
             async with self.postgres.session() as session, session.begin():
                 current = await session.get(
                     PlategaAgreementRecord, request.operation_id, with_for_update=True
@@ -147,6 +146,7 @@ class PlategaBillingProvider:
                 if current is None or current.provider_id not in (None, provider_id):
                     raise ValueError("Provider binding changed")
                 current.provider_id = provider_id
+                current.create_redirect_url = safe_redirect(redirect, None)
         else:
             provider_id = row.provider_id
         authority = await self.refresh_agreement(request.operation_id)
@@ -196,8 +196,8 @@ class PlategaBillingProvider:
         return ProviderResult(
             operation_id=request.operation_id,
             status="PENDING",
-            redirect_url=subscription_url(provider_id)
-            if authority.status == "PendingAgreement"
+            redirect_url=row.create_redirect_url
+            if row and authority.status == "PendingAgreement"
             else None,
         )
 

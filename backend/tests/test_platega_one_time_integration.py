@@ -48,7 +48,6 @@ class PaymentsAPI(ProviderAPI):
             description=description_for(operation),
             payload=str(operation),
             payment_method="SBPQR",
-            redirect_url="https://payplatega.com/p/" + str(identity) + "?mh=" + str(account),
         )
         if self.lose_create_response:
             raise PlategaUnavailable
@@ -56,7 +55,7 @@ class PaymentsAPI(ProviderAPI):
             id=identity,
             redirect=None
             if getattr(self, "omit_create_link", False)
-            else self.payments[identity].redirect_url,
+            else "https://checkout.provider.example/pay/%2f?z=1&a=two%20words",
         )
 
 
@@ -276,7 +275,7 @@ async def test_lost_post_recovers_same_payment_without_creating_again(state):
     assert op.status == "PENDING" and op.redirect_url is None
     await due(state[0], op.id)
     recovered = await state[5].get(state[2], op.id)
-    assert recovered.redirect_url == next(iter(state[3].payments.values())).redirect_url
+    assert recovered.redirect_url is None
     assert recovered.status == "PENDING"
     assert (await state[6].overview(state[2])).plan.value == "FREE"
     await confirm(state, op)
@@ -297,7 +296,7 @@ async def test_create_without_link_preserves_id_through_receipt_timeout(state):
     api.recover_payments = AsyncMock(side_effect=AssertionError("ID must already be retained"))
     await due(state[0], op.id)
     restored = await state[5].get(state[2], op.id)
-    assert restored.status == "PENDING" and restored.redirect_url
+    assert restored.status == "PENDING" and restored.redirect_url is None
     assert api.creates == 1
     assert (await state[5].start(state[2], purchase)).id == op.id
 
@@ -317,6 +316,40 @@ async def test_existing_pending_payment_with_missing_redirect_is_repaired(state)
     assert state[3].creates == 1
     async with state[0].session() as session:
         assert (await session.get(PlategaPaymentRecord, op.id)).redirect_url == expected
+
+
+@pytest.mark.parametrize("worker_due", [False, True])
+async def test_legacy_guessed_checkout_is_hidden_even_during_rolling_deploy(state, worker_due):
+    from prettylisavpn.billing.model import BillingOperationRecord
+
+    purchase = await command(state)
+    op = await state[5].start(state[2], purchase)
+    async with state[0].session() as session, session.begin():
+        payment = await session.get(PlategaPaymentRecord, op.id)
+        operation = await session.get(BillingOperationRecord, op.id)
+        payment.create_redirect_url = None  # pre-migration provenance is unknown
+        payment.redirect_url = operation.redirect_url = "https://legacy.example/guessed"
+    if worker_due:
+        await due(state[0], op.id)
+    restored = await state[5].get(state[2], op.id)
+    assert restored.status == "PENDING" and restored.redirect_url is None
+    assert (await state[5].start(state[2], purchase)).id == op.id
+    await confirm(state, op)
+    assert state[3].creates == 1
+
+
+async def test_opaque_create_redirect_survives_restart_and_cache_repair(state):
+    from prettylisavpn.billing.operations import BillingOperationsService
+
+    purchase = await command(state)
+    op = await state[5].start(state[2], purchase)
+    expected = "https://checkout.provider.example/pay/%2f?z=1&a=two%20words"
+    assert op.redirect_url == expected
+    service = BillingOperationsService(state[0], state[5].auth, state[4])
+    await due(state[0], op.id)
+    assert (await service.get(state[2], op.id)).redirect_url == expected
+    assert (await service.start(state[2], purchase)).redirect_url == expected
+    assert state[3].creates == 1
 
 
 @pytest.mark.parametrize("language,country", [("en", None), ("de", "DE")])

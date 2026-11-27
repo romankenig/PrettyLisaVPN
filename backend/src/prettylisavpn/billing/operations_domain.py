@@ -107,15 +107,17 @@ class ProviderResult(StrictModel):
     redirect_url: str | None = Field(default=None, max_length=2048, repr=False)
 
 
-def safe_redirect(value: str | None, allowed_hosts: frozenset[str]) -> str | None:
+def safe_redirect(value: str | None, allowed_hosts: frozenset[str] | None) -> str | None:
+    """Validate without rewriting. None trusts the authenticated provider's host."""
     if value is None:
         return None
-    if len(value) > 2048 or any(ord(c) <= 32 or ord(c) == 127 for c in value):
+    if len(value) > 2048 or "\\" in value or any(ord(c) <= 32 or ord(c) == 127 for c in value):
         raise ValueError("Unsafe redirect")
     parsed = urlsplit(value)
     if (
         parsed.scheme != "https"
-        or parsed.hostname not in allowed_hosts
+        or not parsed.hostname
+        or (allowed_hosts is not None and parsed.hostname not in allowed_hosts)
         or parsed.port not in (None, 443)
         or parsed.username is not None
         or parsed.password is not None

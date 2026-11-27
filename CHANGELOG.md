@@ -6,6 +6,19 @@
 
 ## Unreleased
 
+### Documented Platega redirects — backend / website 1.0.3
+
+- Продакшен and Тестовый контур: backend/site 1.0.2 → 1.0.3; Android remains
+  1.0.2/code77, other clients and engine unchanged.
+- Use the documented `https://api.payplatform.cc` API origin. Forward only the
+  exact HTTPS `redirect` from authenticated POST creation; accept provider-chosen
+  checkout domains without rewriting paths, tokens or query ordering.
+- Remove guessed checkout links from GET `payformSuccessUrl` and subscription IDs.
+  Migration 0057 records POST provenance and hides legacy unproven links while
+  retaining payment identities, request fences, callbacks and paid entitlements.
+- Missing links never authorize another charge. Browser security warnings remain
+  enforced. See [handoff and contract audit](docs/platega-documented-checkout-103.md).
+
 ### Platega checkout host recovery — backend / website 1.0.2
 
 - Production and testing: backend/site 1.0.1 → 1.0.2. Android 1.0.2/code77,

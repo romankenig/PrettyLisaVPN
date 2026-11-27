@@ -26,7 +26,9 @@ class BillingProvider(Protocol):
     sandbox: bool
     routes: frozenset[PaymentRoute]
     capabilities: tuple[RouteCapability, ...]
-    redirect_hosts: frozenset[str]
+
+    @property
+    def redirect_hosts(self) -> frozenset[str] | None: ...
 
     def supports(self, action: Action, route: PaymentRoute | None, currency: Currency) -> bool: ...
 

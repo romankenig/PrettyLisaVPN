@@ -42,19 +42,15 @@ async function browserCheckoutContext() {
 
 const planEmoji = { DEMO: "⏳", FREE: "🕊️", PREMIUM: "⭐", PLATINUM: "💎" };
 
+// Only use redirect_url from the authenticated billing API, never a URL parameter.
 export function providerURL(raw) {
-  const url = new URL(raw);
-  if (
-    !["https://pay.platega.io", "https://payplatega.com", "https://payment.platega.com", "https://platigate.net"].includes(
-      url.origin,
-    ) ||
-    url.username ||
-    url.password ||
-    url.hash ||
-    raw.length > 2048
-  )
+  if (typeof raw !== "string" || raw.length > 2048 || /[\u0000-\u0020\u007f\\]/.test(raw))
     throw new Error("PAYMENT_URL_NOT_ALLOWED");
-  return url.href;
+  const url = new URL(raw);
+  if (!/^https:\/\/[^/]/i.test(raw) || url.protocol !== "https:" || !url.hostname ||
+      url.port || url.username || url.password || url.hash)
+    throw new Error("PAYMENT_URL_NOT_ALLOWED");
+  return raw;
 }
 
 export async function mountPortal(root) {
