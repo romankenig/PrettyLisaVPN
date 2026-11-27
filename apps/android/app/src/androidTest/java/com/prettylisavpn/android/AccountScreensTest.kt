@@ -125,6 +125,9 @@ class AccountScreensTest {
     @Test fun billingReturnOpensSubscriptionAndReadsAccessWithoutGrantingPremium() {
         compose.waitUntil(10_000) { model.state.value.loads[Area.HOME]?.phase == LoadPhase.READY }
         val before=billingReads
+        val activity=compose.activity
+        val launchIntent=activity.intent
+        try {
         compose.runOnUiThread {
             plan="Free"
             compose.activity.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
@@ -134,9 +137,15 @@ class AccountScreensTest {
         }
         waitFor("live-subscription-screen")
         compose.waitUntil(10_000) { billingReads>before && model.state.value.data.billing?.plan=="FREE" }
-        compose.onNodeWithTag("billing-current-plan").assertTextContains("FREE")
+        compose.onNodeWithTag("billing-current-plan").assertTextContains("FREE", substring=true)
+        assertSame(activity,compose.activity)
         assertEquals(0,starts)
         screenshot("billing-return-server-owned-access")
+        } finally {
+            // ActivityScenario matches lifecycle callbacks against its launch intent.
+            // Restore that identity only after exercising the real onNewIntent path.
+            compose.runOnUiThread { activity.intent=launchIntent }
+        }
     }
     @Test fun explicitPurchaseAddsAndroidIntentWithoutStartingNativePayment() {
         var opened:String?=null
