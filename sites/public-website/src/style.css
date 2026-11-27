@@ -395,15 +395,6 @@ a:hover {
   line-height: 1.2;
   margin: 25px 0 14px;
 }
-.free-price [data-free-currency="USD"] {
-  display: none;
-}
-.plans:has(input[value="USD"]:checked) [data-free-currency="RUB"] {
-  display: none;
-}
-.plans:has(input[value="USD"]:checked) [data-free-currency="USD"] {
-  display: inline;
-}
 .free-plan .text-link {
   display: inline-flex;
   margin-top: 26px;
@@ -1522,3 +1513,9 @@ a:hover {
 .portal-days-left { font-weight: 700; }
 .portal .portal-danger { color: #c82b28; border-color: #c82b28; background: #fff; }
 .portal-purchase-compact .portal-price-note, .portal-purchase-compact .portal-price s { color: #5b5b5b; }
+
+/* Keep the app return visible and distinct from secondary payment controls. */
+.portal .portal-return-app { display: flex; width: 100%; min-height: 60px; margin: 24px 0 12px; background: #5f22d9; color: #fff; font-weight: 700; border: 2px solid #2c016d; box-shadow: 0 4px 0 #2c016d; }
+.portal .portal-return-app:hover { background: #2c016d; color: #fff; }
+
+.button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; pointer-events: none; }

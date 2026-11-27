@@ -120,3 +120,19 @@ class TimewebEmailProvider:
             raise EmailProviderUnavailableError("Email provider is unavailable") from None
         except SMTPException:
             raise EmailDeliveryError("Email provider rejected delivery") from None
+
+
+def payments_email_provider(settings: Settings) -> TimewebEmailProvider | None:
+    password = settings.payments_smtp_password
+    if password is None or not password.get_secret_value():
+        return None
+    return TimewebEmailProvider.from_settings(
+        settings.model_copy(
+            update={
+                "email_smtp_username": "payments@prettylisavpn.com",
+                "email_from_address": "payments@prettylisavpn.com",
+                "email_from_name": "PrettyLisaVPN",
+                "email_smtp_password": password,
+            }
+        )
+    )

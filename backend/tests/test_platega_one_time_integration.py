@@ -639,3 +639,216 @@ async def test_shared_database_fences_old_workers_and_preserves_checkout_origin(
         state[0], state[5], state[6], right_mailer, "https://test.prettylisavpn.com"
     ).run_once(now)
     right_mailer.send.assert_awaited_once()
+
+
+async def replacement_command(state, previous):
+    view = await state[6].overview(state[2])
+    assert view.replacement_action in ("SUBSCRIBE", "RENEW")
+    return (await command(state)).model_copy(update={"replace_operation_id": previous.id})
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+async def test_explicit_replacement_keeps_old_receipt_and_each_payment_grants_month(state, reverse):
+    from prettylisavpn.billing.model import BillingOperationRecord
+
+    old = await state[5].start(state[2], await command(state))
+    retry = await replacement_command(state, old)
+    new = await state[5].start(state[2], retry)
+    assert new.id != old.id and state[3].creates == 2
+    assert (await state[5].start(state[2], retry)).id == new.id
+    assert state[3].creates == 2
+    async with state[0].session() as session:
+        replaced = await session.get(BillingOperationRecord, old.id)
+        assert replaced.status == "PENDING" and replaced.superseded_at is not None
+    assert (await state[6].overview(state[2])).pending_operation_id == new.id
+    first, second = (new, old) if reverse else (old, new)
+    await confirm(state, first)
+    first_projection = await projection(state)
+    await confirm(state, second)
+    after = await projection(state)
+    assert after[0] == next_month(first_projection[0])
+    assert after[2] == first_projection[2]  # Late receipt never replaces accepted contract price.
+    await confirm(state, first)
+    await confirm(state, second)
+    assert await projection(state) == after
+    assert (await state[6].overview(state[2])).pending_operation_id is None
+
+
+async def test_replacement_of_renewal_preserves_paid_time_and_contract(state):
+    paid = await state[5].start(state[2], await command(state))
+    await confirm(state, paid)
+    before = await projection(state)
+    old = await state[5].start(state[2], await command(state))
+    new = await state[5].start(state[2], await replacement_command(state, old))
+    await confirm(state, new)
+    await confirm(state, old)
+    after = await projection(state)
+    assert after[0] == next_month(next_month(before[0])) and after[2] == before[2]
+
+
+async def test_replacement_resolves_paid_race_without_creating_another_payment(state):
+    old = await state[5].start(state[2], await command(state))
+    retry = await replacement_command(state, old)
+    async with state[0].session() as session:
+        receipt = await session.get(PlategaPaymentRecord, old.id)
+    state[3].payments[receipt.provider_id] = (
+        state[3].payments[receipt.provider_id].model_copy(update={"status": "CONFIRMED"})
+    )
+    result = await state[5].start(state[2], retry)
+    assert result.id == old.id and result.status == "SUCCEEDED" and state[3].creates == 1
+
+
+@pytest.mark.parametrize("unknown", ["lost_create", "get_error", "review", "lease"])
+async def test_unknown_outcome_never_admits_a_new_payment(state, unknown):
+    from prettylisavpn.billing.model import BillingOperationRecord
+
+    state[3].lose_create_response = unknown == "lost_create"
+    old = await state[5].start(state[2], await command(state))
+    retry = await replacement_command(state, old)
+    if unknown == "lost_create":
+        state[3].recover_payments = AsyncMock(return_value=[])
+    elif unknown == "get_error":
+        state[3].payment = AsyncMock(side_effect=PlategaUnavailable)
+    else:
+        async with state[0].session() as session, session.begin():
+            if unknown == "review":
+                row = await session.get(PlategaPaymentRecord, old.id)
+                row.review_required = True
+            else:
+                row = await session.get(BillingOperationRecord, old.id)
+                row.lease_until = datetime.now(UTC) + timedelta(minutes=1)
+    with pytest.raises(BillingConflictError, match="") as error:
+        await state[5].start(state[2], retry)
+    assert error.value.code == "BILLING_REPLACEMENT_UNAVAILABLE"
+    assert state[3].creates == 1
+    async with state[0].session() as session:
+        row = await session.get(BillingOperationRecord, old.id)
+        assert row.superseded_at is None and row.status == "PENDING"
+
+
+async def test_replacement_race_has_only_one_current_payment_and_keeps_request_identity(state):
+    from prettylisavpn.billing.model import BillingOperationRecord
+
+    old = await state[5].start(state[2], await command(state))
+    retry = await replacement_command(state, old)
+    results = await asyncio.gather(
+        state[5].start(state[2], retry),
+        state[5].start(state[2], retry.model_copy(update={"request_id": uuid4()})),
+        return_exceptions=True,
+    )
+    assert sum(not isinstance(result, Exception) for result in results) == 1
+    assert state[3].creates == 2
+    with pytest.raises(BillingConflictError):
+        await state[5].start(state[2], retry.model_copy(update={"request_id": uuid4()}))
+    async with state[0].session() as session:
+        active = list(
+            await session.scalars(
+                select(BillingOperationRecord).where(
+                    BillingOperationRecord.user_id == state[1],
+                    BillingOperationRecord.status == "PENDING",
+                    BillingOperationRecord.superseded_at.is_(None),
+                )
+            )
+        )
+        assert len(active) == 1
+
+
+async def test_replaced_payment_does_not_overwrite_manual_subscription_change(state):
+    from prettylisavpn.billing.model import BillingOperationRecord
+
+    old = await state[5].start(state[2], await command(state))
+    new = await state[5].start(state[2], await replacement_command(state, old))
+    await confirm(state, new)
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        subscription.current_period_end += timedelta(days=3)
+        subscription.updated_at = datetime.now(UTC)
+        receipt = await session.get(PlategaPaymentRecord, old.id)
+    before = await projection(state)
+    state[3].payments[receipt.provider_id] = (
+        state[3].payments[receipt.provider_id].model_copy(update={"status": "CONFIRMED"})
+    )
+    await due(state[0], old.id)
+    assert (await state[5].get(state[2], old.id)).status == "PENDING"
+    assert await projection(state) == before
+    async with state[0].session() as session:
+        row = await session.get(BillingOperationRecord, old.id)
+        assert row.last_error == "SUBSCRIPTION_CHANGED"
+
+
+async def test_replacement_cannot_cross_accounts_or_reuse_a_key_for_another_command(state):
+    from prettylisavpn.billing.operations import BillingOperationNotFoundError
+
+    old = await state[5].start(state[2], await command(state))
+    retry = await replacement_command(state, old)
+    with pytest.raises(BillingOperationNotFoundError):
+        await state[5].start_for_account(uuid4(), retry)
+    new = await state[5].start(state[2], retry)
+    with pytest.raises(BillingConflictError) as error:
+        await state[5].start(state[2], retry.model_copy(update={"replace_operation_id": new.id}))
+    assert error.value.code == "BILLING_IDEMPOTENCY_CONFLICT"
+    assert state[3].creates == 2
+
+
+async def test_three_reminders_fire_at_exact_offsets_once_and_expired_link_can_renew(state):
+    op = await state[5].start(state[2], await command(state))
+    await confirm(state, op)
+    now = datetime.now(UTC)
+    end = now + timedelta(hours=25)
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        subscription.current_period_end = end
+    email = AsyncMock()
+    reminders = BillingRenewals(
+        state[0], state[5], state[6], email, "https://test.prettylisavpn.com"
+    )
+    for offset, expected in [(-24, 1), (-6, 2), (1, 3)]:
+        due_at = end + timedelta(hours=offset)
+        await reminders.run_once(due_at - timedelta(microseconds=1))
+        assert email.send.await_count == expected - 1
+        await asyncio.gather(reminders.run_once(due_at), reminders.run_once(due_at))
+        await reminders.run_once(due_at + timedelta(seconds=30))
+        assert email.send.await_count == expected
+    subjects = [call.args[0].subject for call in email.send.await_args_list]
+    assert len(set(subjects)) == 3
+    async with state[0].session() as session:
+        notices = list(
+            await session.scalars(
+                select(BillingRenewalNoticeRecord).where(
+                    BillingRenewalNoticeRecord.user_id == state[1]
+                )
+            )
+        )
+    assert {n.stage for n in notices} == {"DAY", "SIX_HOURS", "EXPIRED"}
+    assert all(n.sent_at for n in notices)
+    expired = next(n for n in notices if n.stage == "EXPIRED")
+    assert (await reminders.resolve(expired.token))["available"]
+    await reminders.run_once(end + timedelta(days=1))
+    assert email.send.await_count == 3
+
+
+async def test_renewal_suppresses_six_hour_and_expired_messages_for_old_period(state):
+    op = await state[5].start(state[2], await command(state))
+    await confirm(state, op)
+    now = datetime.now(UTC)
+    end = now + timedelta(hours=24)
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        subscription.current_period_end = end
+    email = AsyncMock()
+    reminders = BillingRenewals(
+        state[0], state[5], state[6], email, "https://test.prettylisavpn.com"
+    )
+    await reminders.run_once(now)
+    renewed = await state[5].start(state[2], await command(state))
+    await confirm(state, renewed)
+    await reminders.run_once(end - timedelta(hours=6))
+    await reminders.run_once(end + timedelta(hours=1))
+    assert email.send.await_count == 1
+    assert (await projection(state))[0] == next_month(end)

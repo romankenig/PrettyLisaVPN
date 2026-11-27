@@ -1,8 +1,7 @@
 export const website = Object.freeze({
-  version: "1.0.3",
+  version: "1.0.4",
   reviewedOn: "2026-11-15",
   mode: "prelaunch",
-  moderationMarker: "platega test",
   seller: Object.freeze({ email: "help@prettylisavpn.com" }),
   period: "CALENDAR_MONTH",
   renewal: "MONTHLY_SUBSCRIPTION",

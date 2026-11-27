@@ -63,6 +63,7 @@ export async function build() {
     await writeFile(target, html);
   }
   const sources = {
+    "brand-mark.png": "../../apps/apple/Resources-iOS/Assets.xcassets/BrandMark.imageset/mark.png",
     "lock.svg": "../../apps/windows/src/assets/lock.svg",
     "Rubik.ttf": "../../apps/apple/Resources-iOS/Fonts/Rubik.ttf",
     "OFL.txt": "../../apps/windows/public/fonts/rubik/OFL.txt",

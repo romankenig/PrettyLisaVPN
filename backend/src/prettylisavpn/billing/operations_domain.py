@@ -22,6 +22,7 @@ OperationStatus = Literal["PENDING", "SUCCEEDED", "FAILED", "CANCELED"]
 class BillingCommand(StrictModel):
     checkout_context: CheckoutContext | None = None
     renewal_notice_id: UUID | None = None
+    replace_operation_id: UUID | None = None
     action: Action
     payment_route: PaymentRoute | None
     request_id: UUID
@@ -34,6 +35,8 @@ class BillingCommand(StrictModel):
         purchase = self.action in ("SUBSCRIBE", "RENEW")
         if purchase != (self.offer_id is not None) or purchase != (self.payment_route is not None):
             raise ValueError("Invalid action fields")
+        if self.replace_operation_id is not None and (not purchase or self.renewal_notice_id):
+            raise ValueError("Only an explicit purchase can replace an unpaid operation")
         return self
 
     def fingerprint(self) -> str:
@@ -43,7 +46,7 @@ class BillingCommand(StrictModel):
                     mode="json",
                     exclude={
                         key
-                        for key in ("checkout_context", "renewal_notice_id")
+                        for key in ("checkout_context", "renewal_notice_id", "replace_operation_id")
                         if getattr(self, key) is None
                     },
                 ),

@@ -89,6 +89,9 @@ class BillingRenewalNoticeRecord(Base):
     )
     contract_id: Mapped[UUID] = mapped_column(ForeignKey("billing_contracts.id"), nullable=False)
     paid_until: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    stage: Mapped[str] = mapped_column(
+        String(16), nullable=False, default="DAY", server_default="DAY"
+    )
     token: Mapped[str] = mapped_column(String(43), unique=True, nullable=False)
     language: Mapped[str] = mapped_column(String(35), nullable=False)
     initial_country: Mapped[str | None] = mapped_column(String(2))
@@ -101,6 +104,7 @@ class BillingRenewalNoticeRecord(Base):
     attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     __table_args__ = (
         Index("ix_billing_renewal_due", "next_attempt_at"),
-        UniqueConstraint("contract_id", "paid_until", name="uq_billing_renewal_period"),
+        UniqueConstraint("contract_id", "paid_until", "stage", name="uq_billing_renewal_period"),
+        CheckConstraint("stage IN ('DAY','SIX_HOURS','EXPIRED')", name="ck_billing_renewal_stage"),
         CheckConstraint("attempts >= 0", name="ck_billing_renewal_attempts"),
     )

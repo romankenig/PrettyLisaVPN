@@ -71,7 +71,7 @@ export const portalCopy = {
     pending: "bestätigung ausstehend",
     pendingText:
       "schließen sie die zahlung bei platega ab und kehren sie zurück. wir prüfen das ergebnis automatisch. das schließen dieser seite storniert die zahlung nicht.",
-    openBank: "platega-zahlung öffnen",
+    openBank: "bezahlen",
     check: "zahlung prüfen",
     pendingError:
       "die bestätigung dauert länger. wir prüfen dieselbe zahlung; keine neue abbuchung wurde erstellt.",
@@ -158,7 +158,7 @@ export const portalCopy = {
     pending: "en attente de confirmation",
     pendingText:
       "terminez le paiement chez platega puis revenez ici. nous vérifierons automatiquement le résultat. fermer cette page n’annule pas le paiement.",
-    openBank: "ouvrir le paiement platega",
+    openBank: "payer",
     check: "vérifier le paiement",
     pendingError:
       "la confirmation prend plus de temps. nous vérifions le même paiement ; aucun nouveau prélèvement n’a été créé.",
@@ -246,7 +246,7 @@ export const portalCopy = {
     pending: "esperando confirmación",
     pendingText:
       "completa el pago con platega y vuelve aquí. verificaremos el resultado automáticamente. cerrar esta página no cancela el pago.",
-    openBank: "abrir pago de platega",
+    openBank: "pagar",
     check: "comprobar pago",
     pendingError:
       "la confirmación tarda más de lo previsto. comprobamos el mismo pago; no se ha creado un nuevo cobro.",
@@ -325,7 +325,7 @@ export const portalCopy = {
     pending: "等待确认",
     pendingText:
       "请在 platega 完成付款后返回。我们会自动核实结果，关闭此页面不会取消付款。",
-    openBank: "打开 platega 付款页面",
+    openBank: "付款",
     check: "检查付款状态",
     pendingError: "确认需要更长时间。正在核查同一笔付款，未创建新的扣款。",
     success: "已完成",
@@ -407,7 +407,7 @@ export const portalCopy = {
     pending: "waiting for confirmation",
     pendingText:
       "complete the payment with platega, then return here. we will verify the result automatically. closing this page does not cancel your payment.",
-    openBank: "open platega payment",
+    openBank: "pay",
     check: "check payment status",
     pendingError:
       "confirmation is taking longer. we are checking the same payment; no new charge has been created.",
@@ -495,7 +495,7 @@ export const portalCopy = {
     pending: "ждём подтверждения",
     pendingText:
       "завершите оплату у platega и вернитесь сюда. мы автоматически проверим результат. закрытие страницы не отменяет платёж.",
-    openBank: "открыть оплату platega",
+    openBank: "оплатить",
     check: "проверить оплату",
     pendingError:
       "подтверждение задерживается. проверяем тот же платёж, новое списание не создаётся.",

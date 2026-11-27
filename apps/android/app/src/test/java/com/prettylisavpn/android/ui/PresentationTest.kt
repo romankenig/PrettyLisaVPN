@@ -8,6 +8,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PresentationTest {
+    @Test fun paymentAndPriceUseLanguageOrFirstCountry() {
+        for (language in listOf("ru", "en", "ru-RU")) for (country in listOf("RU", "DE", null)) {
+            val allowed = language.startsWith("ru") || country == "RU"
+            assertEquals(allowed, billingAvailable(language, country))
+            assertEquals(if (allowed) "RUB" else "USD", billingCurrency(language, country))
+        }
+    }
+
     @Test fun billingRetainsFirstDirectCountry() {
         assertNull(firstBillingCountry(null, "Russia"))
         assertEquals("RU", firstBillingCountry(null, "RU"))

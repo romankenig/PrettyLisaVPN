@@ -1326,3 +1326,20 @@ Success still requires verified server settlement; browser return alone never
 unlocks Premium. Legacy Windows direct-provider host restrictions are unchanged;
 this task changes Android → website navigation only. Implementation/test evidence
 and actual deployment are distinguished in [the handoff](platega-documented-checkout-103.md).
+
+
+## Android payment retry and return — 1.0.3 (2026-11-27)
+
+Продакшен, затем Тестовый контур. Windows client behavior is unchanged.
+Android Buy/Renew opens the authenticated website with `action=pay&client=android`;
+Check operation opens the same account without a purchase intent. A pending
+transaction does not disable Buy/Renew. Payment and RUB display require Russian
+language OR the persisted initial direct country RU; otherwise USD and a disabled
+purchase button. VPN exit country never substitutes for the initial observation.
+Website explicit retry uses `replace_operation_id`; unknown POST recovery reuses
+its saved request UUID. Ordinary refresh/return never requests replacement.
+Success/failure provide a full-width purple app-return button and one automatic
+intent attempt after 5 seconds; pending pages offer manual return. No browser
+security warning is bypassed. The app refreshes subscription state on resume.
+Backend integration is implemented in 1.1.0; real deploy/CI receipts are recorded
+in [the task handoff](payment-retry-reminders-110.md), separately from fixtures.

@@ -10,8 +10,8 @@ export const languageFlags = {
 export const legalKeys = ["terms", "privacy", "refunds", "payments"];
 export const platforms = [
   { id: "android", file: "android.apk", stores: ["google", "rustore"] },
-  { id: "windows", file: "windows.exe", stores: ["microsoft"] },
-  { id: "chrome", file: "chrome-extension.zip", stores: ["chrome"] },
+  { id: "windows", stores: ["microsoft"] },
+  { id: "chrome", stores: ["chrome"] },
   { id: "android-tv", stores: ["google"] },
   { id: "ios", stores: ["apple"] },
   { id: "macos", stores: ["apple"] },

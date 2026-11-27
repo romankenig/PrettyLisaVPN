@@ -89,7 +89,8 @@ async def read_context(
             .outerjoin(
                 BillingOperationRecord,
                 (BillingOperationRecord.user_id == SubscriptionRecord.user_id)
-                & (BillingOperationRecord.status == "PENDING"),
+                & (BillingOperationRecord.status == "PENDING")
+                & BillingOperationRecord.superseded_at.is_(None),
             )
             .where(SubscriptionRecord.user_id == user_id)
         )
@@ -170,7 +171,7 @@ async def read_context(
             )
         )
     )
-    if provider and not pending and not foreign_mandate:
+    if provider and not foreign_mandate:
         if (
             (ours and subscription.auto_renew)
             or (one_time_contract and account and account.renewal_canceled_at is None)
@@ -201,6 +202,14 @@ async def read_context(
                     )
                 ):
                     actions.append("CHANGE_METHOD")
+    replacement_action = (
+        cast(Literal["SUBSCRIBE", "RENEW"], purchase_action)
+        if pending
+        and pending.provider_name == "platega_one_time"
+        and pending.command.get("action") in ("SUBSCRIBE", "RENEW")
+        and purchase_action in actions
+        else None
+    )
     overview = overview_for(
         subscription,
         catalog,
@@ -212,7 +221,8 @@ async def read_context(
         else None,
         contract_offer=offer,
         pending_id=pending.id if pending else None,
-        actions=actions,
+        replacement_action=replacement_action,
+        actions=[] if pending else actions,
         payment_method=method,
         operations_available=provider is not None or pending is not None,
         provider_mode="SANDBOX"
