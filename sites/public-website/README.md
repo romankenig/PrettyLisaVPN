@@ -1,4 +1,11 @@
-# PrettyLisaVPN website · 0.7.4
+# PrettyLisaVPN website · 1.0.1
+
+Current production checkout uses one-time SBP. An explicit Android purchase intent
+starts hosted checkout immediately; ordinary account visits and recurring consent
+remain interactive. Missing-link/confirmation waits are bounded, with recovery of
+the same operation and an Android return button. See the
+[current handoff](../../docs/android-direct-checkout-102.md). The next sections
+describe earlier milestones and do not supersede the current one-time contract.
 
 Test restoration: monthly recurring SBP opens directly in the same tab after
 inline consent. Return pages recover the authenticated operation after refresh/login

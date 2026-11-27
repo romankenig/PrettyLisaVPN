@@ -1,5 +1,12 @@
 # PrettyLisaVPN Android
 
+Current checkout task: **1.0.2/code77**, production first. Buy/Renew opens hosted
+checkout; a fixed package-specific return link opens Subscription and reloads
+server-owned access. Existing release signing identity and managed engine 0.9.2
+are preserved. See [implementation and manual acceptance](../../docs/android-direct-checkout-102.md).
+The release/CI receipt in that task's PR records actual publication. The following
+sections are historical milestones, not the current VPN implementation.
+
 Android 0.11.0 (versionCode 19) is a single APK with no VPN engine, Binder companion,
 VpnService, native tunnel library, VPN consent or foreground-service permission.
 Connect invokes 14 adapters in order; each currently delays three seconds and fails.
