@@ -1,4 +1,4 @@
-# PrettyLisaVPN website · 1.0.1
+# PrettyLisaVPN website · 1.0.2
 
 Current production checkout uses one-time SBP. An explicit Android purchase intent
 starts hosted checkout immediately; ordinary account visits and recurring consent

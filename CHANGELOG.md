@@ -6,6 +6,18 @@
 
 ## Unreleased
 
+### Platega checkout host recovery — backend / website 1.0.2
+
+- Production and testing: backend/site 1.0.1 → 1.0.2. Android 1.0.2/code77,
+  managed engine 0.9.2 and other clients remain unchanged.
+- Accept the exact `platigate.net` checkout origin returned by the authenticated
+  provider API. Recover its query-based form only for matching transaction and
+  merchant IDs; reject lookalike hosts, unsafe origins and extra query parameters.
+- Preserve existing payment IDs, pending recovery and server-owned settlement.
+  The website can now follow this provider link without blocking on preparation.
+- Verification and actual deployment/phone evidence are tracked in
+  [the checkout host handoff](docs/platega-checkout-host-102.md).
+
 ### Direct Android checkout — Android 1.0.2 / backend 1.0.1 / website 1.0.1
 
 - Production first, then synchronize testing after publication and PR merge, as

@@ -17,7 +17,8 @@ import httpx
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, SecretStr
 
 logger = logging.getLogger(__name__)
-PLATEGA_REDIRECT_HOSTS = frozenset({"pay.platega.io", "payplatega.com", "payment.platega.com"})
+PLATEGA_QUERY_FORM_HOSTS = frozenset({"payment.platega.com", "platigate.net"})
+PLATEGA_REDIRECT_HOSTS = frozenset({"pay.platega.io", "payplatega.com"}) | PLATEGA_QUERY_FORM_HOSTS
 
 
 def log_http_failure(status: int, content: bytes) -> None:
@@ -152,7 +153,7 @@ def payment_checkout_url(value: object, payment_id: UUID, merchant_id: UUID) -> 
     """Recover the hosted /p form, never navigate to the provider's success page.
 
     GET /transaction supplies payformSuccessUrl. Legacy /success/p/{id} and the
-    current payment.platega.com/success?id= form require this transaction and merchant.
+    current query-based forms require this transaction and merchant.
     Missing/unknown forms must not prevent settlement or authorize a second POST.
     """
     from prettylisavpn.billing.operations_domain import safe_redirect
@@ -163,7 +164,7 @@ def payment_checkout_url(value: object, payment_id: UUID, merchant_id: UUID) -> 
         safe_redirect(value, PLATEGA_REDIRECT_HOSTS)
         url = urlsplit(value)
         query = parse_qs(url.query, keep_blank_values=True, strict_parsing=True)
-        if url.hostname == "payment.platega.com":
+        if url.hostname in PLATEGA_QUERY_FORM_HOSTS:
             if url.path != "/success" or query != {
                 "id": [str(payment_id)],
                 "mh": [str(merchant_id)],

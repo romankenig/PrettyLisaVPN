@@ -17,6 +17,8 @@ test("all six portal languages include recurring consent, cancellation and recov
 });
 
 test("checkout links require the exact provider origin without credentials", () => {
+  assert.equal(providerURL("https://platigate.net/?id=abc&mh=merchant"),
+    "https://platigate.net/?id=abc&mh=merchant");
   assert.equal(providerURL("https://payment.platega.com/?id=abc&mh=merchant"),
     "https://payment.platega.com/?id=abc&mh=merchant");
   assert.equal(
@@ -40,6 +42,11 @@ test("checkout links require the exact provider origin without credentials", () 
     "https://payment.platega.com.evil.test/pay",
     "https://secret@payment.platega.com/pay",
     "https://payment.platega.com:444/pay",
+    "https://platigate.net.evil.test/pay",
+    "http://platigate.net/pay",
+    "https://secret@platigate.net/pay",
+    "https://platigate.net:444/pay",
+    "https://platigate.net/pay#token",
   ])
     assert.throws(() => providerURL(value));
 });

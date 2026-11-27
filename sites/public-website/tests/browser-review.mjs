@@ -33,7 +33,7 @@ const errors = [];
 let oneTime = false;
 let holdRedirect = false;
 let holdCancellation = false;
-const oneTimeURL = `https://payment.platega.com/?id=${operationID}&mh=${account}`;
+const oneTimeURL = `https://platigate.net/?id=${operationID}&mh=${account}`;
 let checkoutContext = null;
 const overview = () => ({
   account_id: account,
