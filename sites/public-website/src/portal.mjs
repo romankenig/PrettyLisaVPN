@@ -331,19 +331,31 @@ export async function mountPortal(root) {
     root.append(layout);
   }
   const journalKey = () => "prettylisa.billing." + account;
+  const rejectedPurchase = error => error.status === 409 && [
+    "BILLING_REVISION_CHANGED", "BILLING_ACTION_UNAVAILABLE",
+    "BILLING_ROUTE_UNAVAILABLE", "BILLING_PRICE_UNSUPPORTED",
+    "BILLING_REGION_UNAVAILABLE", "BILLING_REPLACEMENT_UNAVAILABLE",
+    "BILLING_OPERATION_IN_PROGRESS",
+  ].includes(error.code);
   const purchaseOverview = () => overview?.replacement_action
     ? { ...overview, actions: [overview.replacement_action] } : overview;
   async function startPurchase(journal = null) {
     clearTimeout(timer);
+    generation++;
     checkoutOperation = null;
     journal ??= JSON.parse(localStorage.getItem(journalKey()) ?? "null");
     // Recover an uncertain POST using its exact UUID before replacing an unpaid
     // receipt. Never navigate to the recovered checkout on a fresh pay action.
     if (journal?.command && !journal.operation_id) {
-      const recovered = await request("/operations", journal.command);
-      localStorage.setItem(journalKey(), JSON.stringify({ operation_id: recovered.id }));
-      if (recovered.status === "SUCCEEDED" && journal.command.action !== "CANCEL")
-        return watch(recovered);
+      try {
+        const recovered = await request("/operations", journal.command);
+        localStorage.setItem(journalKey(), JSON.stringify({ operation_id: recovered.id }));
+        if (recovered.status === "SUCCEEDED" && journal.command.action !== "CANCEL")
+          return watch(recovered);
+      } catch (error) {
+        if (!rejectedPurchase(error)) throw error;
+        localStorage.removeItem(journalKey());
+      }
     }
     const value = await request("/overview");
     overview = value.billing;
@@ -541,17 +553,7 @@ export async function mountPortal(root) {
       );
       await watch(operation);
     } catch (error) {
-      if (
-        error.status === 409 &&
-        [
-          "BILLING_REVISION_CHANGED",
-          "BILLING_ACTION_UNAVAILABLE",
-          "BILLING_ROUTE_UNAVAILABLE",
-          "BILLING_PRICE_UNSUPPORTED",
-          "BILLING_REGION_UNAVAILABLE",
-          "BILLING_REPLACEMENT_UNAVAILABLE",
-        ].includes(error.code)
-      ) {
+      if (rejectedPurchase(error)) {
         localStorage.removeItem(journalKey());
         await load();
       }
@@ -644,9 +646,12 @@ export async function mountPortal(root) {
     }, 3000);
   }
   async function poll(id) {
+    const current = generation;
     try {
-      await watch(await request("/operations/" + encodeURIComponent(id)));
+      const operation = await request("/operations/" + encodeURIComponent(id));
+      if (current === generation) await watch(operation);
     } catch (error) {
+      if (current !== generation) return;
       if (error.code === "AUTH_INVALID") login();
       else if (androidReturn) checkoutError(t.pendingError, { id });
       else {
@@ -664,6 +669,7 @@ export async function mountPortal(root) {
     });
     const pay = async () => {
       clearTimeout(timer);
+      generation++;
       if (journal.request_pending) {
         const recovered = await submit();
         journal.request_pending = false;
@@ -684,10 +690,13 @@ export async function mountPortal(root) {
       await show(result);
     };
     const show = async (submitted = null) => {
+      const current = generation;
       const value = await request("/renewals/resolve", {
         token: journal.token,
       });
+      if (current !== generation) return;
       const operation = submitted ?? (checkoutRequested && !journal.redirected ? await submit() : value.operation);
+      if (current !== generation) return;
       if (operation?.status === "SUCCEEDED") {
         screen(t.success, t.successText);
         root.append(el("p", t.returnApp));

@@ -186,7 +186,8 @@ class AccountScreensTest {
             compose.onNodeWithTag("purchase-unavailable").assertDoesNotExist()
         } finally { instrumentation.removeMonitor(monitor) }
     }
-    private fun waitFor(tag:String)=compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    // onNewIntent briefly detaches Compose roots while the existing activity resumes.
+    private fun waitFor(tag:String)=compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
     private fun click(tag:String) {
         if(compose.onAllNodes(hasTestTag(tag) and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithTag(tag).performScrollTo()
         compose.waitForIdle();InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(300,5000)

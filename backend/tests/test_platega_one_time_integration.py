@@ -502,6 +502,18 @@ async def test_reminder_new_request_replaces_unpaid_but_retry_keeps_receipt(stat
     replay = await reminders.pay(notice.token, first_request)
     assert replay.id == old.id and replay.redirect_url is None
     assert state[3].creates == 3
+    await reminders.run_once(now + timedelta(hours=17))
+    async with state[0].session() as session:
+        second_notice = await session.scalar(
+            select(BillingRenewalNoticeRecord).where(
+                BillingRenewalNoticeRecord.user_id == state[1],
+                BillingRenewalNoticeRecord.id != notice.id,
+            )
+        )
+    with pytest.raises(BillingConflictError) as conflict:
+        await reminders.pay(second_notice.token, second_request)
+    assert conflict.value.code == "BILLING_IDEMPOTENCY_CONFLICT"
+    assert state[3].creates == 3
     before = await projection(state)
     await confirm(state, new)
     await confirm(state, old)

@@ -8,7 +8,7 @@ export async function reviewFreshCheckout(browser, origin) {
   const page = await context.newPage();
   const t = portalCopy.ru, account = randomUUID(), offer = randomUUID();
   const records = new Map(), requests = new Map(), commands = [], visits = [];
-  let current = null, lost = false, renewal = false;
+  let current = null, lost = false, renewal = false, rejectRequest = null;
   const create = () => {
     const id = randomUUID();
     const result = { id, status: "PENDING", redirect_url: `https://checkout.provider.example/pay/${id}` };
@@ -42,6 +42,8 @@ export async function reviewFreshCheckout(browser, origin) {
     if (path === "/operations" || path === "/renewals/pay") {
       const command = route.request().postDataJSON();
       commands.push(command);
+      if (command.request_id === rejectRequest)
+        return route.fulfill({ status: 409, json: { error: { code: "BILLING_REVISION_CHANGED" } } });
       let result = requests.get(command.request_id);
       if (!result) {
         if (current && !renewal) assert.equal(command.replace_operation_id, current.id);
@@ -92,6 +94,20 @@ export async function reviewFreshCheckout(browser, origin) {
     await page.getByRole("button", { name: t.check, exact: true }).click();
     assert.equal(commands.length, before + 2);
     assert.equal(await page.locator('a[href^="https://checkout.provider.example"]').count(), 0);
+
+    // A definitively rejected old request does not trap a fresh native action.
+    rejectRequest = randomUUID();
+    await page.evaluate(({ account, request_id }) => {
+      localStorage.setItem("prettylisa.billing." + account, JSON.stringify({ command: {
+        request_id, action: "RENEW", expected_revision: "stale",
+      } }));
+    }, { account, request_id: rejectRequest });
+    const beforeRejected = commands.length;
+    await page.goto(origin + "/account/#action=pay&client=android");
+    await page.waitForURL("https://checkout.provider.example/**");
+    assert.equal(commands[beforeRejected].request_id, rejectRequest);
+    assert.equal(commands.length, beforeRejected + 2);
+    assert.notEqual(commands.at(-1).request_id, rejectRequest);
 
     // Reminder GET/refresh never resumes an old checkout. Each explicit Pay
     // submits a new request, while a lost POST still recovers its durable UUID.
