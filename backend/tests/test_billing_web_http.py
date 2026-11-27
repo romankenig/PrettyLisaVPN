@@ -198,7 +198,9 @@ def test_platega_callback_auth_body_limit_and_disabled():
 
     app = FastAPI()
     app.include_router(callbacks)
-    handler = SimpleNamespace(authenticated=Mock(return_value=False), accept=AsyncMock())
+    handler = SimpleNamespace(
+        authenticated=Mock(return_value=False), accept=AsyncMock(), record_callback=AsyncMock()
+    )
     with TestClient(app) as client:
         path = "/api/payments/platega/callback"
         assert client.post(path, json={}).status_code == 503
@@ -213,8 +215,10 @@ def test_platega_callback_auth_body_limit_and_disabled():
             ).status_code
             == 413
         )
+        handler.record_callback.assert_not_awaited()
         assert client.post(path, json={}).status_code == 200
         handler.accept.assert_awaited_once()
+        handler.record_callback.assert_awaited_once_with(b"{}", 200)
 
 
 def test_portal_passes_app_locale_and_initial_country_without_putting_them_in_url(web):

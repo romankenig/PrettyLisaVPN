@@ -37,6 +37,7 @@ from prettylisavpn.billing.platega import PlategaBillingProvider
 from prettylisavpn.billing.platega_api import PlategaAPI
 from prettylisavpn.billing.platega_callbacks import PlategaCallbacks
 from prettylisavpn.billing.platega_routes import router as platega_router
+from prettylisavpn.billing.platega_trace import PlategaTrace
 from prettylisavpn.billing.provider import BillingProvider, validate_provider
 from prettylisavpn.billing.public_catalog import PublicCatalogService
 from prettylisavpn.billing.public_routes import router as payment_public_router
@@ -191,6 +192,11 @@ def create_app(
                     and config.platega_secret is not None
                     else None
                 )
+                if isinstance(active_billing_provider, PlategaBillingProvider):
+                    trace = PlategaTrace(cast(Valkey, cache).client, config.public_website_origin)
+                    active_billing_provider.trace = trace
+                    if app.state.platega_callbacks is not None:
+                        app.state.platega_callbacks.trace = trace
                 if cardlink_callbacks is None and config.cardlink_api_token is not None:
                     app.state.cardlink_callbacks = CardlinkCallbacks(
                         config.cardlink_api_token,

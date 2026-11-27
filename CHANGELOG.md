@@ -6,6 +6,16 @@
 
 ## Unreleased
 
+### Scoped payment diagnostics — backend 1.0.4
+
+- Продакшен and Тестовый контур: backend 1.0.3 → 1.0.4; website 1.0.3 and
+  Android 1.0.2/code77 unchanged. Payment behavior and schema unchanged.
+- Add server-only, expiring account-scoped Platega request/response diagnostics.
+  Mask secrets, customer data and checkout capabilities before private storage;
+  cap retention/volume and isolate diagnostic failures from payment processing.
+- Include authenticated one-time callback results; no browser traffic capture.
+  See [scope, activation and acceptance](docs/platega-payment-trace-104.md).
+
 ### Documented Platega redirects — backend / website 1.0.3
 
 - Продакшен and Тестовый контур: backend/site 1.0.2 → 1.0.3; Android remains
