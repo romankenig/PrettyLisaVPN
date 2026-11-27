@@ -70,12 +70,15 @@ No tracking pixel or per-user asset URL. Mail clients may use fallback font/bloc
 
 Implementation in progress; no publication claim in this source document.
 Local focused Python suite: 166 passed; mypy: 162 source files; Ruff check/format
-passed. Website: 27 unit tests and rendered browser scenarios passed, including
+passed. Website: 28 unit tests and rendered browser scenarios passed, including
 explicit pending replacement, stale terminal journals and lost-response UUID reuse.
 Three email templates rendered at 360/800px without horizontal overflow; SMTP
 authentication verified for the dedicated mailbox without sending a test email. Windows cannot execute Linux deployment shell tests; CI must verify them
 against real PostgreSQL/Valkey and Caddy containers. Android instrumentation and
 signed release provenance must be verified on the exact product SHA.
+The account instrumentation suite now has 32 tests, including pending-payment
+Buy/Renew and separate Check operation. The emulator acceptance script must require
+all 32 successes; its previous hardcoded count of 31 rejected a passing suite.
 
 Before migration: fresh native PostgreSQL backup, verify restore listing; no data
 rollback over later payments. Downgrades refuse to discard replacement or staged

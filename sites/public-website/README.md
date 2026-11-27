@@ -7,6 +7,7 @@ Result pages offer a prominent app return and one automatic return attempt.
 Payment buttons use generic labels without the provider name. Windows and Chrome
 downloads are marked Soon and are unavailable on the public website.
 See [payment and reminder handoff](../../docs/payment-retry-reminders-110.md).
+Validation includes 28 website unit tests and rendered payment/recovery scenarios.
 The milestone descriptions below retain historical context.
 
 Current production checkout uses one-time SBP. An explicit Android purchase intent
