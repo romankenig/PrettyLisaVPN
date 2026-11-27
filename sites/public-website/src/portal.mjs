@@ -24,11 +24,13 @@ export async function mountPortal(root) {
   const t = portalCopy[document.documentElement.lang] ?? portalCopy.en;
   const api = "/api/web/billing";
   const entryParams = new URLSearchParams(location.hash.slice(1));
-  const directEntry = entryParams.get("action") === "pay" && entryParams.get("client") === "android";
+  const androidEntry = entryParams.get("client") === "android";
+  const directEntry = entryParams.get("action") === "pay" && androidEntry;
   const entryKey = "prettylisa.android-entry";
   const returnKey = "prettylisa.android-return";
-  let autoPay = false, androidReturn = directEntry || /Android/i.test(navigator.userAgent), returnTimer, waitingSince = Date.now();
+  let autoPay = false, androidReturn = androidEntry || /Android/i.test(navigator.userAgent), returnTimer, waitingSince = Date.now();
   try {
+    if (androidEntry && !directEntry) sessionStorage.removeItem(entryKey);
     if (directEntry) sessionStorage.setItem(entryKey, JSON.stringify({ at: Date.now() }));
     const entry = JSON.parse(sessionStorage.getItem(entryKey) ?? "null");
     autoPay = !!entry && Date.now() >= entry.at && Date.now() - entry.at < 600000;
@@ -79,7 +81,7 @@ export async function mountPortal(root) {
     !isPaymentUnavailable() &&
     [accountPath + "success/", accountPath + "failure/"].includes(
       location.pathname,
-    );
+    ) || (androidEntry && !directEntry && !cancelRequested);
   const candidate = new URLSearchParams(location.search).get("operation");
   let returnedOperation =
     returning &&
@@ -345,8 +347,8 @@ export async function mountPortal(root) {
     accountEmail = value.email;
     overview = value.billing;
     try {
-      if (autoPay) sessionStorage.setItem(returnKey, account);
-      androidReturn = sessionStorage.getItem(returnKey) === account;
+      if (androidEntry || autoPay) sessionStorage.setItem(returnKey, account);
+      androidReturn = sessionStorage.getItem(returnKey) === account || /Android/i.test(navigator.userAgent);
     } catch { /* Return navigation never controls billing authorization. */ }
     const shouldStartPayment = autoPay;
     autoPay = false;
@@ -769,7 +771,7 @@ export async function mountPortal(root) {
           ? language
           : "en";
         if (chosen !== document.documentElement.lang.split("-")[0]) {
-          location.replace((chosen === "ru" ? "" : "/" + chosen) + "/account/" + (cancelRequested ? "?action=cancel" : ""));
+          location.replace((chosen === "ru" ? "" : "/" + chosen) + "/account/" + (cancelRequested ? "?action=cancel" : "") + (androidEntry && !directEntry ? "#client=android" : ""));
           return;
         }
       }

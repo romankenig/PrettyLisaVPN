@@ -18,7 +18,7 @@
     <string name="ui_access_is_preserved_until_0_auto_renewal_will_stop_test_data_only">access is preserved until %1$s. auto-renewal will stop. test data only.</string>
     <string name="ui_active_devices_0_5">active devices: %1$s / 5</string>
     <string name="ui_added_0">added: %1$s</string>
-    <string name="ui_an_operation_needs_confirmation_refresh_its_status_before_startin">an operation needs confirmation. refresh its status before starting another.</string>
+    <string name="ui_an_operation_needs_confirmation_refresh_its_status_before_startin">a payment is awaiting confirmation. check its status, or create a new payment and use only the new link.</string>
     <string name="ui_at_most_5_active_devices_per_account_dates_below_are_synthetic_ut">at most 5 active devices per account. dates below are synthetic UTC data.</string>
     <string name="ui_auto_renewal_supported_by_this_test_route_cancellation_preserves_">auto-renewal supported by this test route; cancellation preserves paid access.</string>
     <string name="ui_auto_renewal_0">auto-renewal: %1$s</string>

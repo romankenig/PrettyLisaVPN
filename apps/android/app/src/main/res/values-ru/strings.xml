@@ -17,7 +17,7 @@
     <string name="ui_access_is_preserved_until_0_auto_renewal_will_stop_test_data_only">доступ сохранится до %1$s. автопродление прекратится. только тестовые данные.</string>
     <string name="ui_active_devices_0_5">активных устройств: %1$s / 5</string>
     <string name="ui_added_0">добавлено: %1$s</string>
-    <string name="ui_an_operation_needs_confirmation_refresh_its_status_before_startin">операция ожидает подтверждения. обновите её статус перед новой.</string>
+    <string name="ui_an_operation_needs_confirmation_refresh_its_status_before_startin">оплата ожидает подтверждения. проверьте её статус или создайте новую оплату и используйте только новую ссылку.</string>
     <string name="ui_at_most_5_active_devices_per_account_dates_below_are_synthetic_ut">не более 5 активных устройств. даты ниже — тестовые данные UTC.</string>
     <string name="ui_auto_renewal_supported_by_this_test_route_cancellation_preserves_">тестовый способ поддерживает автопродление; отмена сохраняет оплаченный доступ.</string>
     <string name="ui_auto_renewal_0">автопродление: %1$s</string>

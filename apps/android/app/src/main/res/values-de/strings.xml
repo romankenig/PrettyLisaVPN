@@ -17,7 +17,7 @@
     <string name="ui_access_is_preserved_until_0_auto_renewal_will_stop_test_data_only">zugriff bleibt bis %1$s erhalten. automatische Verlängerung endet. nur Testdaten.</string>
     <string name="ui_active_devices_0_5">aktive Geräte: %1$s / 5</string>
     <string name="ui_added_0">hinzugefügt: %1$s</string>
-    <string name="ui_an_operation_needs_confirmation_refresh_its_status_before_startin">eine Aktion wartet auf Bestätigung. aktualisiere ihren Status, bevor du eine neue startest.</string>
+    <string name="ui_an_operation_needs_confirmation_refresh_its_status_before_startin">eine Zahlung wartet auf Bestätigung. prüfe den Status oder erstelle eine neue Zahlung und nutze nur den neuen Link.</string>
     <string name="ui_at_most_5_active_devices_per_account_dates_below_are_synthetic_ut">höchstens 5 aktive Geräte je Konto. die UTC-Daten unten sind Testdaten.</string>
     <string name="ui_auto_renewal_supported_by_this_test_route_cancellation_preserves_">dieser Testweg unterstützt Verlängerung; Kündigung erhält bezahlten Zugriff.</string>
     <string name="ui_auto_renewal_0">automatische Verlängerung: %1$s</string>

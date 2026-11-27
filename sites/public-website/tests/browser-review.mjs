@@ -781,6 +781,16 @@ try {
   await page.reload();
   await page.getByRole("heading", { name: portalCopy.ru.pending, exact: true }).waitFor();
   assert.equal(commands.length, beforeReplacement + 1);
+  const visitsBeforeCheck = providerVisits;
+  await page.evaluate(() => {
+    localStorage.clear(); sessionStorage.clear();
+    sessionStorage.setItem("prettylisa.android-entry", JSON.stringify({ at: Date.now() }));
+  });
+  await page.goto(`${origin}/account/#handoff=${"a".repeat(43)}&client=android`);
+  await page.getByRole("heading", { name: portalCopy.ru.pending, exact: true }).waitFor();
+  assert.equal(await page.locator("[data-return-app]").count(), 1);
+  assert.equal(commands.length, beforeReplacement + 1);
+  assert.equal(providerVisits, visitsBeforeCheck);
   replacementAction = null;
   // A new Buy intent discards a terminal journal instead of showing the old failure first.
   status = "FAILED"; operation = null; state = "FREE";

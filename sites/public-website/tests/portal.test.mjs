@@ -44,3 +44,10 @@ test("return pages load the authenticated portal rather than assert payment succ
     assert.ok(!html.includes("card_number"));
   }
 });
+
+
+test("payment buttons never name the external provider", () => {
+  for (const copy of Object.values(portalCopy))
+    for (const key of ["pay", "buy", "renew", "openBank", "returnAppButton"])
+      assert.doesNotMatch(copy[key], /platega/i);
+});

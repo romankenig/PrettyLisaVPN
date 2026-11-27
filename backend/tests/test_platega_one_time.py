@@ -245,3 +245,25 @@ def test_month_preserves_1735_and_rolls_short_month_without_midnight():
     assert next_month(datetime(2027, 1, 31, 14, 35, tzinfo=UTC)) == datetime(
         2027, 2, 28, 14, 35, tzinfo=UTC
     )
+
+
+@pytest.mark.parametrize(
+    "hours,stage",
+    [
+        (-25, None),
+        (-24, "DAY"),
+        (-7, "DAY"),
+        (-6, "SIX_HOURS"),
+        (-1, "SIX_HOURS"),
+        (0, None),
+        (0.5, None),
+        (1, "EXPIRED"),
+        (24, "EXPIRED"),
+        (168, None),
+    ],
+)
+def test_reminder_stage_boundaries_never_send_early_or_replay_stale_stages(hours, stage):
+    from prettylisavpn.billing.renewals import notice_stage
+
+    end = datetime(2026, 11, 28, 16, tzinfo=UTC)
+    assert notice_stage(end, end + timedelta(hours=hours)) == stage
