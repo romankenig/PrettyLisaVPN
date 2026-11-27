@@ -9,7 +9,7 @@ from pydantic import SecretStr
 from prettylisavpn.billing.checkout_context import CheckoutContext
 from prettylisavpn.billing.model import BillingAccountRecord
 from prettylisavpn.billing.operations_domain import BillingCommand
-from prettylisavpn.billing.platega_api import PlategaAPI, PlategaUnavailable, description_for
+from prettylisavpn.billing.platega_api import PlategaAPI, description_for
 from prettylisavpn.billing.platega_model import BillingRenewalNoticeRecord
 from prettylisavpn.billing.renewals import reminder_email, renewal_notice_current
 from prettylisavpn.subscriptions.domain import SubscriptionPlan, SubscriptionStatus
@@ -80,7 +80,7 @@ def test_existing_command_fingerprint_is_unchanged():
     assert BillingCommand.model_validate(command).fingerprint() == expected
 
 
-@pytest.mark.parametrize("host", ["pay.platega.io", "payplatega.com"])
+@pytest.mark.parametrize("host", ["pay.platega.io", "payplatega.com", "payment.platega.com"])
 async def test_one_time_transport_has_no_subscription_or_charge_interval(host):
     merchant, operation, account, transaction = uuid4(), uuid4(), uuid4(), uuid4()
 
@@ -141,6 +141,10 @@ async def test_one_time_transport_has_no_subscription_or_charge_interval(host):
         "http://payplatega.com/",
         "https://user@payplatega.com/",
         "https://payplatega.com:444/",
+        "https://payment.platega.com.evil.test/",
+        "https://user@payment.platega.com/",
+        "https://payment.platega.com:444/",
+        None,
     ],
 )
 async def test_one_time_transport_rejects_untrusted_redirect(redirect):
@@ -161,8 +165,8 @@ async def test_one_time_transport_rejects_untrusted_redirect(redirect):
             )
         ),
     )
-    with pytest.raises(PlategaUnavailable):
-        await api.create_payment(uuid4(), uuid4(), 39900, "payer@example.com")
+    result = await api.create_payment(uuid4(), uuid4(), 39900, "payer@example.com")
+    assert result.id and result.redirect is None
 
 
 @pytest.mark.parametrize("host", ["pay.platega.io", "payplatega.com"])
@@ -200,6 +204,11 @@ async def test_pending_payment_recovers_checkout_from_bound_success_route(host):
         "https://payplatega.com/success/p/{payment}?mh={merchant}#fragment",
         "https://payplatega.com/success",
         "https://payplatega.com/p/{payment}?mh={merchant}",
+        "https://payment.platega.com/success?id={other}&mh={merchant}",
+        "https://payment.platega.com/success?id={payment}&mh={other}",
+        "https://payment.platega.com/success?id={payment}&mh={merchant}&id={payment}",
+        "https://payment.platega.com/success?id={payment}&mh={merchant}&return=https://evil.test",
+        "https://payment.platega.com/success?id={payment}&mh={merchant}#fragment",
         "not a URL",
         "",
         None,
@@ -213,6 +222,29 @@ def test_checkout_recovery_never_guesses_unknown_or_mismatched_routes(template):
         template.format(payment=payment, merchant=merchant, other=uuid4()) if template else template
     )
     assert payment_checkout_url(value, payment, merchant) is None
+
+
+async def test_current_platega_form_recovers_only_bound_pending_payment():
+    merchant, payment = uuid4(), uuid4()
+    value = {
+        "id": str(payment),
+        "mechantId": str(merchant),
+        "status": "PENDING",
+        "paymentDetails": {"amount": 399, "currency": "RUB"},
+        "paymentMethod": "SBPQR",
+        "payformSuccessUrl": f"https://payment.platega.com/success?id={payment}&mh={merchant}",
+    }
+    api = PlategaAPI(
+        merchant,
+        SecretStr("unit-test-secret-not-real"),
+        transport=httpx.MockTransport(lambda _: httpx.Response(200, json=value)),
+    )
+    assert (await api.payment(payment)).redirect_url == (
+        f"https://payment.platega.com/?id={payment}&mh={merchant}"
+    )
+    for status in ("CANCELED", "CONFIRMED"):
+        value["status"] = status
+        assert (await api.payment(payment)).redirect_url is None
 
 
 @pytest.mark.parametrize("language", ["ru", "en"])

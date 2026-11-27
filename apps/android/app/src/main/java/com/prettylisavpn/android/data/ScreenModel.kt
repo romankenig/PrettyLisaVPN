@@ -30,6 +30,10 @@ class ScreenModel(private val source: ScreenSource) : ViewModel() {
     private var epoch = 0
     var emailDraft = ""
     var afterLoginSubscription = false
+    private val billingReturn = MutableStateFlow(false)
+    val billingReturnRequested = billingReturn.asStateFlow()
+    fun requestBillingReturn() { billingReturn.value = true }
+    fun consumeBillingReturn() { billingReturn.value = false; load(Area.BILLING) }
     val resendAtMillis: Long get() = mutable.value.resendAtMillis
     init { if (!fixture) load(Area.SESSION) }
     fun load(area: Area): kotlinx.coroutines.Job? {
@@ -92,7 +96,7 @@ class ScreenModel(private val source: ScreenSource) : ViewModel() {
             }
         }
     }
-    fun openBillingPortal(language: String = "en", initialCountry: String? = null, cancel: Boolean = false, open: (String) -> Unit) {
+    fun openBillingPortal(language: String = "en", initialCountry: String? = null, cancel: Boolean = false, purchase: Boolean = false, open: (String) -> Unit) {
         if (fixture || mutable.value.busy) return
         val owner = epoch
         mutable.value = mutable.value.copy(busy = true, error = null)
@@ -103,7 +107,8 @@ class ScreenModel(private val source: ScreenSource) : ViewModel() {
                 val publicEntry = "${BuildConfig.WEBSITE_BASE_URL}/account/#language=$language" + (initialCountry?.takeIf { it.matches(Regex("[A-Z]{2}")) }?.let { "&initial_country=$it" } ?: "")
                 val url = if (demo) publicEntry else source.billingPortal(language, initialCountry)
                 require(if (demo) url == publicEntry else validBillingPortal(url))
-                if (owner == epoch) open(url + if (cancel && !demo) "&action=cancel" else "")
+                val action = if (cancel && !demo) "&action=cancel" else if (purchase) "&action=pay&client=android" else ""
+                if (owner == epoch) open(url + action)
             } catch (failure: Exception) {
                 if (failure is CancellationException) throw failure
                 if (owner == epoch) {

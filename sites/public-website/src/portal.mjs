@@ -45,7 +45,7 @@ const planEmoji = { DEMO: "⏳", FREE: "🕊️", PREMIUM: "⭐", PLATINUM: "�
 export function providerURL(raw) {
   const url = new URL(raw);
   if (
-    !["https://pay.platega.io", "https://payplatega.com"].includes(
+    !["https://pay.platega.io", "https://payplatega.com", "https://payment.platega.com"].includes(
       url.origin,
     ) ||
     url.username ||
@@ -60,6 +60,18 @@ export function providerURL(raw) {
 export async function mountPortal(root) {
   const t = portalCopy[document.documentElement.lang] ?? portalCopy.en;
   const api = "/api/web/billing";
+  const entryParams = new URLSearchParams(location.hash.slice(1));
+  const directEntry = entryParams.get("action") === "pay" && entryParams.get("client") === "android";
+  const entryKey = "prettylisa.android-entry";
+  const returnKey = "prettylisa.android-return";
+  let autoPay = false, androidReturn = directEntry, returnTimer, waitingSince = Date.now();
+  try {
+    if (directEntry) sessionStorage.setItem(entryKey, JSON.stringify({ at: Date.now() }));
+    const entry = JSON.parse(sessionStorage.getItem(entryKey) ?? "null");
+    autoPay = !!entry && Date.now() >= entry.at && Date.now() - entry.at < 600000;
+    androidReturn ||= autoPay;
+    if (!autoPay) sessionStorage.removeItem(entryKey);
+  } catch { /* Without recovery storage, do not automatically create a payment. */ }
   let checkoutContext = {
     language: document.documentElement.lang,
     initial_country: null,
@@ -161,6 +173,8 @@ export async function mountPortal(root) {
       await action();
     } catch (error) {
       if (error.code === "AUTH_INVALID") login();
+      else if (androidReturn && error.code !== "otp_invalid" && error.status !== 429)
+        checkoutError(t.pendingError);
       else
         notify(
           error.code === "otp_invalid"
@@ -195,11 +209,37 @@ export async function mountPortal(root) {
   }
   function screen(title, text) {
     clearTimeout(timer);
+    clearTimeout(returnTimer);
     generation++;
     root.replaceChildren(el("h1", title));
     if (text) root.append(el("p", text, "portal-lead"));
     if (account && accountEmail)
       root.append(el("p", accountEmail, "portal-account"));
+  }
+  function returnToApp(automatic = false) {
+    if (!androidReturn) return;
+    const testing = location.hostname === "test.prettylisavpn.com";
+    const scheme = testing ? "prettylisavpn-test" : "prettylisavpn";
+    const app = testing ? "com.prettylisavpn.android.dev" : "com.prettylisavpn.android";
+    const target = `intent://billing/return#Intent;scheme=${scheme};package=${app};end`;
+    const link = el("a", t.returnAppButton, "button");
+    link.href = target;
+    link.dataset.returnApp = "";
+    root.append(link);
+    if (automatic) {
+      root.append(el("p", t.returnAppCountdown, "portal-lead"));
+      returnTimer = setTimeout(() => { location.assign(target); }, 5000);
+    }
+  }
+  function checkoutError(message, operation = null) {
+    screen(t.failure, message);
+    history.replaceState(null, "", accountPath + "failure/" + (operation ? "?operation=" + operation.id : ""));
+    // A UI timeout does not cancel an uncertain payment or discard its request UUID.
+    root.append(button(t.check, () => {
+      waitingSince = Date.now();
+      return operation ? poll(operation.id) : load();
+    }));
+    returnToApp(true);
   }
   function purchaseCard({ signedIn = false, stale = false, compact = false } = {}) {
     const p = purchasePresentation(
@@ -352,6 +392,7 @@ export async function mountPortal(root) {
       value = await request("/overview");
     } catch (error) {
       if (error.code === "AUTH_INVALID") throw error;
+      if (androidReturn) return checkoutError(t.error);
       screen(t.title, t.error);
       if (overview?.current_price)
         root.append(
@@ -367,6 +408,13 @@ export async function mountPortal(root) {
     account = value.account_id;
     accountEmail = value.email;
     overview = value.billing;
+    try {
+      if (autoPay) sessionStorage.setItem(returnKey, account);
+      androidReturn = sessionStorage.getItem(returnKey) === account;
+    } catch { /* Return navigation never controls billing authorization. */ }
+    const shouldStartPayment = autoPay;
+    autoPay = false;
+    sessionStorage.removeItem(entryKey);
     if (value.checkout_context) checkoutContext = value.checkout_context;
     else if (!countryChecked) {
       checkoutContext = await browserCheckoutContext();
@@ -412,6 +460,12 @@ export async function mountPortal(root) {
       return cancel();
     }
     cancelRequested = false;
+    if (shouldStartPayment) {
+      const purchase = purchasePresentation(overview, currency, savedPrices(), false, checkoutContext);
+      // Existing recurring contracts still require their explicit consent screen.
+      if (purchase.canPay && !purchase.recurring) return begin(purchase.action, purchase.offer.id, "SBP");
+      if (!purchase.recurring) return checkoutError(t.paymentUnavailableTitle);
+    }
     summary();
   }
   function summary() {
@@ -489,6 +543,7 @@ export async function mountPortal(root) {
     );
   }
   async function begin(action, offer_id, payment_route) {
+    waitingSince = Date.now();
     redirectedOperation = null;
     returning = false;
     returnedOperation = null;
@@ -573,6 +628,7 @@ export async function mountPortal(root) {
         ),
       );
       root.append(el("p", t.returnApp));
+      returnToApp(!success);
       const home = el("a", t.home, "portal-secondary");
       home.href = languagePrefix ? "/" + languagePrefix + "/" : "/";
       root.append(home);
@@ -595,6 +651,9 @@ export async function mountPortal(root) {
     const visitedProvider = returning || redirectedOperation === operation.id;
     // Canceling an existing recurring agreement requires no checkout navigation.
     const awaitingConfirmation = visitedProvider || overview.auto_renew;
+    if (Date.now() - waitingSince >= (awaitingConfirmation ? 90000 : 30000)) {
+      return checkoutError(awaitingConfirmation ? t.pendingError : t.checkoutLinkError, operation);
+    }
     screen(
       awaitingConfirmation ? t.pending : t.preparing,
       awaitingConfirmation ? t.pendingText : t.preparingText,

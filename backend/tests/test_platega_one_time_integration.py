@@ -16,7 +16,7 @@ from prettylisavpn.billing.checkout_context import CheckoutContext
 from prettylisavpn.billing.operations import BillingConflictError
 from prettylisavpn.billing.operations_domain import BillingCommand, next_month
 from prettylisavpn.billing.platega_api import (
-    CreatedSubscription,
+    CreatedPayment,
     PlategaPayment,
     PlategaUnavailable,
     description_for,
@@ -52,7 +52,12 @@ class PaymentsAPI(ProviderAPI):
         )
         if self.lose_create_response:
             raise PlategaUnavailable
-        return CreatedSubscription(id=identity, redirect=self.payments[identity].redirect_url)
+        return CreatedPayment(
+            id=identity,
+            redirect=None
+            if getattr(self, "omit_create_link", False)
+            else self.payments[identity].redirect_url,
+        )
 
 
 @pytest.fixture
@@ -276,6 +281,25 @@ async def test_lost_post_recovers_same_payment_without_creating_again(state):
     assert (await state[6].overview(state[2])).plan.value == "FREE"
     await confirm(state, op)
     assert state[3].creates == 1
+
+
+async def test_create_without_link_preserves_id_through_receipt_timeout(state):
+    api = state[3]
+    api.omit_create_link = True
+    original_read = api.payment
+    api.payment = AsyncMock(side_effect=PlategaUnavailable)
+    purchase = await command(state)
+    op = await state[5].start(state[2], purchase)
+    assert op.status == "PENDING" and op.redirect_url is None
+    async with state[0].session() as session:
+        assert (await session.get(PlategaPaymentRecord, op.id)).provider_id is not None
+    api.payment = original_read
+    api.recover_payments = AsyncMock(side_effect=AssertionError("ID must already be retained"))
+    await due(state[0], op.id)
+    restored = await state[5].get(state[2], op.id)
+    assert restored.status == "PENDING" and restored.redirect_url
+    assert api.creates == 1
+    assert (await state[5].start(state[2], purchase)).id == op.id
 
 
 async def test_existing_pending_payment_with_missing_redirect_is_repaired(state):

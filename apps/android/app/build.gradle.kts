@@ -50,12 +50,14 @@ android {
         applicationId = "com.prettylisavpn.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 76
-        versionName = "1.0.1"
+        versionCode = 77
+        versionName = "1.0.2"
         testInstrumentationRunner = "com.prettylisavpn.android.AcceptanceRunner"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "WEBSITE_BASE_URL", "\"$websiteBaseUrl\"")
         buildConfigField("String", "SOURCE_SHA", "\"$sourceSha\"")
+        buildConfigField("String", "BILLING_RETURN_SCHEME", "\"prettylisavpn-test\"")
+        manifestPlaceholders["billingReturnScheme"] = "prettylisavpn-test"
     }
     // Public development key only. Never use this identity for release signing.
     signingConfigs {
@@ -79,6 +81,8 @@ android {
         }
         release {
             isDebuggable = false
+            buildConfigField("String", "BILLING_RETURN_SCHEME", "\"prettylisavpn\"")
+            manifestPlaceholders["billingReturnScheme"] = "prettylisavpn"
             buildConfigField("String", "API_BASE_URL", "\"https://api.prettylisavpn.com\"")
             buildConfigField("String", "WEBSITE_BASE_URL", "\"https://prettylisavpn.com\"")
             if (!releaseVerificationOnly) signingConfig = signingConfigs.getByName("privateRelease")

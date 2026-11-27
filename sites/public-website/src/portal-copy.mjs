@@ -1,5 +1,8 @@
 export const portalCopy = {
   de: {
+    returnAppButton: "Zurück zur App",
+    returnAppCountdown: "Die App wird in 5 Sekunden geöffnet. Falls der Browser dies verhindert, tippen Sie auf die Schaltfläche.",
+    checkoutLinkError: "Der Zahlungslink ist noch nicht verfügbar. Wir prüfen dieselbe Zahlung weiter; es wird keine zweite erstellt.",
     cancelSubscription: "Abonnement kündigen",
     buy: "kaufen",
     renew: "verlängern",
@@ -86,6 +89,9 @@ export const portalCopy = {
     traffic: "gesamter oder ausgewählter Datenverkehr",
   },
   fr: {
+    returnAppButton: "Revenir à l’application",
+    returnAppCountdown: "L’application s’ouvrira dans 5 secondes. Si le navigateur bloque le retour, utilisez le bouton.",
+    checkoutLinkError: "Le lien de paiement est indisponible. Nous continuons à vérifier ce paiement sans en créer un autre.",
     cancelSubscription: "résilier l’abonnement",
     buy: "acheter",
     renew: "renouveler",
@@ -170,6 +176,9 @@ export const portalCopy = {
     traffic: "tout le trafic ou une sélection",
   },
   es: {
+    returnAppButton: "Volver a la aplicación",
+    returnAppCountdown: "La aplicación se abrirá en 5 segundos. Si el navegador lo impide, pulse el botón.",
+    checkoutLinkError: "El enlace de pago aún no está disponible. Seguimos comprobando el mismo pago sin crear otro.",
     cancelSubscription: "cancelar suscripción",
     buy: "comprar",
     renew: "renovar",
@@ -255,6 +264,9 @@ export const portalCopy = {
     traffic: "todo el tráfico o solo el elegido",
   },
   "zh-CN": {
+    returnAppButton: "返回应用",
+    returnAppCountdown: "将在 5 秒后打开应用。如果浏览器阻止跳转，请点击按钮。",
+    checkoutLinkError: "暂时无法获取付款链接。我们将继续检查此笔付款，不会重复创建付款。",
     cancelSubscription: "取消订阅",
     buy: "购买",
     renew: "续订",
@@ -327,6 +339,9 @@ export const portalCopy = {
     traffic: "全部流量或所选流量",
   },
   en: {
+    returnAppButton: "Return to the app",
+    returnAppCountdown: "Opening the app in 5 seconds. If your browser blocks this, use the button.",
+    checkoutLinkError: "The payment link is not available yet. We will keep checking this payment without creating another one.",
     cancelSubscription: "cancel subscription",
     buy: "buy",
     renew: "renew",
@@ -410,6 +425,9 @@ export const portalCopy = {
     traffic: "all or selected traffic",
   },
   ru: {
+    returnAppButton: "Вернуться в приложение",
+    returnAppCountdown: "Вернёмся в приложение через 5 секунд. Если браузер заблокирует переход, нажмите кнопку.",
+    checkoutLinkError: "Не удалось получить ссылку на оплату. Продолжаем проверять эту операцию; повторный платёж не создаём.",
     cancelSubscription: "отменить подписку",
     buy: "купить",
     renew: "продлить",

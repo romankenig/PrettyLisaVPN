@@ -43,6 +43,13 @@ internal fun LiveAccountScreens(model: ScreenModel, messageBlocked: Boolean = fa
         return
     }
     val nav = rememberNavController()
+    val billingReturn by model.billingReturnRequested.collectAsState()
+    LaunchedEffect(billingReturn) {
+        if (billingReturn) {
+            nav.navigate("SUBSCRIPTION") { launchSingleTop = true }
+            model.consumeBillingReturn()
+        }
+    }
     val entry by nav.currentBackStackEntryAsState()
     val route = entry?.destination?.route ?: "HOME"
     val demo = state.data.plan.equals("Demo", ignoreCase = true)
@@ -205,7 +212,7 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
     LaunchedEffect(Unit) { while (true) { now = java.time.Instant.now(); kotlinx.coroutines.delay(60_000) } }
     val presentation = LocalPresentation.current
     fun openPortal(cancel: Boolean = false) {
-        model.openBillingPortal(language.code, presentation.initialBillingCountry, cancel) { url ->
+        model.openBillingPortal(language.code, presentation.initialBillingCountry, cancel, purchase = !cancel) { url ->
             context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
         }
     }
@@ -230,7 +237,7 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
                 price?.let { (code, amount) ->
                     SubscriptionDetail(tr(R.string.subscription_per_month), subscriptionMoney(amount.amount, code, locale), "billing-summary-price")
                 }
-                BrandActionButton(tr(if (showOffer) R.string.plan_buy else R.string.ui_renew), { openPortal() },
+                BrandActionButton(tr(if (activePremium(currentPlan, billing.paidUntil, now)) R.string.ui_renew else R.string.plan_buy), { openPortal() },
                     Modifier.testTag("plan-buy"), enabled = !state.busy && !state.data.paymentPending && !model.fixture)
                 if (billing.permits("CANCEL")) SubscriptionManageButton(tr(R.string.subscription_cancel), { openPortal(true) },
                     "billing-cancel", !state.busy && !state.data.paymentPending && !model.fixture, danger = true)
@@ -241,7 +248,7 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
                 note = if (!showOffer) (if (contract != null) tr(R.string.billing_fixed_price) else tr(R.string.subscription_price_unconfirmed))
                     else if (billing == null) tr(R.string.billing_reference_prices) else if (currentPlan == "PREMIUM") tr(R.string.billing_resubscribe) else null,
                 featured = true, current = currentPlan == "PREMIUM") {
-                    BrandActionButton(tr(if (showOffer) R.string.plan_buy else R.string.ui_renew), { openPortal() },
+                    BrandActionButton(tr(if (activePremium(currentPlan, billing?.paidUntil, now)) R.string.ui_renew else R.string.plan_buy), { openPortal() },
                         Modifier.testTag("plan-buy"), enabled = !state.busy && !model.fixture)
                 }
             if (currentPlan != "PREMIUM") {
