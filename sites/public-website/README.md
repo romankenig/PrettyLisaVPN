@@ -7,7 +7,8 @@ the same operation and an Android return button. See the
 [current handoff](../../docs/android-direct-checkout-102.md). The next sections
 describe earlier milestones and do not supersede the current one-time contract.
 Browser acceptance covers automatic Android Buy/Renew, the current Platega host,
-30-second missing-link recovery without a second operation, and verified return.
+30-second missing-link recovery, failed status requests followed by retry of the
+same operation without a second purchase, and verified return.
 Physical-device acceptance of browser-to-app links remains a separate release check.
 
 Test restoration: monthly recurring SBP opens directly in the same tab after
