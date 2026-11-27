@@ -122,3 +122,13 @@ Provider domains are not a fixed list; no URL is constructed from a success-page
 address. Unknown checkout hosts are covered by `node tests/browser-review.mjs`
 using intercepted fixtures, without contacting a provider or charging a customer.
 See [the documented contract and release handoff](../../docs/platega-documented-checkout-103.md).
+
+### Fresh purchase actions (1.0.5)
+
+Buy/Renew/Pay starts a fresh checkout, including Android handoffs and reminder
+links. Recover uncertain POSTs with their original request UUID before replacing
+a known unpaid receipt. Account reload and status checks never reopen old provider
+links. The UI uses ordinary payment labels without link-replacement explanations.
+`node tests/browser-review.mjs` also runs `fresh-checkout-review.mjs`, with distinct
+mock receipt URLs, lost responses and rejected-request recovery. No live charge
+is made by these tests. See [handoff](../../docs/fresh-checkout-111.md).

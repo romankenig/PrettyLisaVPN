@@ -107,7 +107,9 @@ class BillingRenewals:
                 "operation": {
                     "id": str(operation.id),
                     "status": operation.status,
-                    "redirect_url": operation.redirect_url,
+                    # Resolving a reminder reports status; checkout navigation is
+                    # authorized only by a payment POST with its durable request ID.
+                    "redirect_url": None,
                 }
                 if operation
                 else None,
@@ -115,12 +117,29 @@ class BillingRenewals:
 
     async def pay(self, token: str, request_id: UUID) -> BillingOperation:
         notice = await self._notice(token)
+        async with self.postgres.session() as session:
+            existing = await session.scalar(
+                select(BillingOperationRecord).where(
+                    BillingOperationRecord.user_id == notice.user_id,
+                    BillingOperationRecord.request_id == request_id,
+                )
+            )
+            if existing is not None:
+                if existing.command.get("renewal_notice_id") != str(notice.id):
+                    raise BillingConflictError("BILLING_IDEMPOTENCY_CONFLICT")
+                command = BillingCommand.model_validate(existing.command)
+            else:
+                command = None
+        if command is not None:
+            return await self.operations.start_for_account(notice.user_id, command)
         if notice.operation_id:
             previous = await self.operations.get_for_account(notice.user_id, notice.operation_id)
-            if previous.status in ("PENDING", "SUCCEEDED"):
+            if previous.status == "SUCCEEDED":
                 return previous
         overview = await self.overview.overview_for_account(notice.user_id)
-        if "RENEW" not in overview.actions or not overview.offers:
+        if (
+            "RENEW" not in overview.actions and overview.replacement_action != "RENEW"
+        ) or not overview.offers:
             raise BillingConflictError("BILLING_RENEWAL_UNAVAILABLE")
         return await self.operations.start_for_account(
             notice.user_id,
@@ -135,6 +154,7 @@ class BillingRenewals:
                     language=notice.language, initial_country=notice.initial_country
                 ),
                 renewal_notice_id=notice.id,
+                replace_operation_id=overview.pending_operation_id,
             ),
         )
 

@@ -463,6 +463,64 @@ async def test_unpaid_expiry_is_free_and_keeps_locked_price(state):
     assert "RENEW" in current.actions and not current.auto_renew
 
 
+@pytest.mark.parametrize("unknown", [False, True])
+async def test_reminder_new_request_replaces_unpaid_but_retry_keeps_receipt(state, unknown):
+    paid = await state[5].start(state[2], await command(state))
+    await confirm(state, paid)
+    now = datetime.now(UTC)
+    async with state[0].session() as session, session.begin():
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == state[1])
+        )
+        subscription.current_period_end = now + timedelta(hours=23)
+    reminders = BillingRenewals(
+        state[0], state[5], state[6], AsyncMock(), "https://test.prettylisavpn.com"
+    )
+    await reminders.run_once(now)
+    async with state[0].session() as session:
+        notice = await session.scalar(
+            select(BillingRenewalNoticeRecord).where(BillingRenewalNoticeRecord.user_id == state[1])
+        )
+    first_request = uuid4()
+    state[3].lose_create_response = unknown
+    old = await reminders.pay(notice.token, first_request)
+    assert state[3].creates == 2
+    resolved = await reminders.resolve(notice.token)
+    assert resolved["operation"]["redirect_url"] is None
+    if unknown:
+        state[3].recover_payments = AsyncMock(return_value=[])
+        with pytest.raises(BillingConflictError) as error:
+            await reminders.pay(notice.token, uuid4())
+        assert error.value.code == "BILLING_REPLACEMENT_UNAVAILABLE"
+        assert state[3].creates == 2
+        assert (await reminders.pay(notice.token, first_request)).id == old.id
+        return
+    second_request = uuid4()
+    new = await reminders.pay(notice.token, second_request)
+    assert new.id != old.id and new.redirect_url and state[3].creates == 3
+    assert (await reminders.pay(notice.token, second_request)).id == new.id
+    replay = await reminders.pay(notice.token, first_request)
+    assert replay.id == old.id and replay.redirect_url is None
+    assert state[3].creates == 3
+    await reminders.run_once(now + timedelta(hours=17))
+    async with state[0].session() as session:
+        second_notice = await session.scalar(
+            select(BillingRenewalNoticeRecord).where(
+                BillingRenewalNoticeRecord.user_id == state[1],
+                BillingRenewalNoticeRecord.id != notice.id,
+            )
+        )
+    with pytest.raises(BillingConflictError) as conflict:
+        await reminders.pay(second_notice.token, second_request)
+    assert conflict.value.code == "BILLING_IDEMPOTENCY_CONFLICT"
+    assert state[3].creates == 3
+    before = await projection(state)
+    await confirm(state, new)
+    await confirm(state, old)
+    assert (await projection(state))[0] == next_month(next_month(before[0]))
+    assert (await reminders.pay(notice.token, uuid4())).id == new.id
+
+
 async def test_failed_email_retries_same_notice_and_stale_notice_cannot_purchase(state):
     from prettylisavpn.emailing.domain import EmailProviderUnavailableError
 
@@ -651,10 +709,15 @@ async def replacement_command(state, previous):
 async def test_explicit_replacement_keeps_old_receipt_and_each_payment_grants_month(state, reverse):
     from prettylisavpn.billing.model import BillingOperationRecord
 
-    old = await state[5].start(state[2], await command(state))
+    original = await command(state)
+    old = await state[5].start(state[2], original)
+    assert old.redirect_url
     retry = await replacement_command(state, old)
     new = await state[5].start(state[2], retry)
     assert new.id != old.id and state[3].creates == 2
+    assert new.redirect_url
+    assert (await state[5].get(state[2], old.id)).redirect_url is None
+    assert (await state[5].start(state[2], original)).redirect_url is None
     assert (await state[5].start(state[2], retry)).id == new.id
     assert state[3].creates == 2
     async with state[0].session() as session:

@@ -6,6 +6,20 @@
 
 ## Unreleased
 
+### Fresh checkout navigation — Android 1.0.4, backend 1.1.1, website 1.0.5
+
+- Продакшен, затем Тестовый контур. Android 1.0.3/code78 → 1.0.4/code79,
+  backend 1.1.0 → 1.1.1, website 1.0.4 → 1.0.5; engine/other clients unchanged.
+- Buy/Renew and reminder Pay create a fresh checkout for each explicit purchase.
+  Recover uncertain requests with their original UUID before replacing an unpaid
+  receipt; never navigate to the recovered old link on a fresh purchase action.
+- Status reads and browser refresh do not reopen provider links. Superseded
+  operation URLs are withheld, including idempotent replay; late confirmed
+  receipts still settle exactly once. No refund API or schema change.
+- Remove Android's separate old-payment action and pending-operation explanation.
+  Keep ordinary payment labels and region rules; cancellation changes deferred.
+- See [implementation and release evidence](docs/fresh-checkout-111.md).
+
 ### Payment retry and subscription reminders — backend 1.1.0, Android 1.0.3, website 1.0.4
 
 - Продакшен, затем Тестовый контур. Android 1.0.2/code77 → 1.0.3/code78;

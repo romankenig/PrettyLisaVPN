@@ -376,3 +376,13 @@ Overview owns route currencies/recurring support and provider mode. Windows requ
 explicit LIVE, operations availability and account actions; sandbox/legacy responses
 stay read-only. No real provider is configured. See docs/subscriptions-ui.md and
 docs/windows-navigation.md (repository root) for API/UI and native validation rules.
+
+## Fresh one-time checkout — backend 1.1.1
+
+An explicit purchase may replace a verified unpaid operation using
+`replace_operation_id`. Reuse the original request UUID for uncertain HTTP retries;
+never infer failure from a timeout. Superseded operation URLs are withheld, while
+late confirmed receipts remain reconcilable. Reminder payment requests use the
+same replacement/idempotency rules; reminder resolution reports status only.
+See [fresh checkout handoff](../docs/fresh-checkout-111.md) for compatibility,
+production-first rollout and the distinction between local supersession and refund.

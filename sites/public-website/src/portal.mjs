@@ -63,6 +63,7 @@ export async function mountPortal(root) {
     overview,
     timer,
     redirectedOperation,
+    checkoutOperation,
     generation = 0,
     locked = false;
   let cancelRequested = new URLSearchParams(location.hash.slice(1)).get("action") === "cancel" || new URLSearchParams(location.search).get("action") === "cancel";
@@ -197,6 +198,7 @@ export async function mountPortal(root) {
     }
   }
   function checkoutError(message, operation = null) {
+    checkoutOperation = null;
     screen(t.failure, message);
     history.replaceState(null, "", accountPath + "failure/" + (operation ? "?operation=" + operation.id : ""));
     // A UI timeout does not cancel an uncertain payment or discard its request UUID.
@@ -208,7 +210,7 @@ export async function mountPortal(root) {
   }
   function purchaseCard({ signedIn = false, stale = false, compact = false } = {}) {
     const p = purchasePresentation(
-      overview,
+      purchaseOverview(),
       currency,
       savedPrices(),
       stale,
@@ -254,7 +256,7 @@ export async function mountPortal(root) {
     row.append(price);
     card.append(row);
     if (signedIn) {
-      const pay = button(compact ? (p.action === "RENEW" ? t.renew : t.buy) : t.pay, () => begin(p.action, p.offer.id, "SBP"), true);
+      const pay = button(compact ? (p.action === "RENEW" ? t.renew : t.buy) : t.pay, () => startPurchase(), true);
       pay.disabled = true;
       if (p.canPay && !p.recurring) {
         pay.disabled = false;
@@ -329,6 +331,39 @@ export async function mountPortal(root) {
     root.append(layout);
   }
   const journalKey = () => "prettylisa.billing." + account;
+  const rejectedPurchase = error => error.status === 409 && [
+    "BILLING_REVISION_CHANGED", "BILLING_ACTION_UNAVAILABLE",
+    "BILLING_ROUTE_UNAVAILABLE", "BILLING_PRICE_UNSUPPORTED",
+    "BILLING_REGION_UNAVAILABLE", "BILLING_REPLACEMENT_UNAVAILABLE",
+    "BILLING_OPERATION_IN_PROGRESS",
+  ].includes(error.code);
+  const purchaseOverview = () => overview?.replacement_action
+    ? { ...overview, actions: [overview.replacement_action] } : overview;
+  async function startPurchase(journal = null) {
+    clearTimeout(timer);
+    generation++;
+    checkoutOperation = null;
+    journal ??= JSON.parse(localStorage.getItem(journalKey()) ?? "null");
+    // Recover an uncertain POST using its exact UUID before replacing an unpaid
+    // receipt. Never navigate to the recovered checkout on a fresh pay action.
+    if (journal?.command && !journal.operation_id) {
+      try {
+        const recovered = await request("/operations", journal.command);
+        localStorage.setItem(journalKey(), JSON.stringify({ operation_id: recovered.id }));
+        if (recovered.status === "SUCCEEDED" && journal.command.action !== "CANCEL")
+          return watch(recovered);
+      } catch (error) {
+        if (!rejectedPurchase(error)) throw error;
+        localStorage.removeItem(journalKey());
+      }
+    }
+    const value = await request("/overview");
+    overview = value.billing;
+    if (value.checkout_context) checkoutContext = value.checkout_context;
+    const p = purchasePresentation(purchaseOverview(), currency, savedPrices(), false, checkoutContext);
+    if (!p.canPay) return checkoutError(t.paymentUnavailableTitle);
+    return begin(p.action, p.offer.id, "SBP", overview.pending_operation_id);
+  }
   async function load() {
     let value;
     try {
@@ -378,23 +413,21 @@ export async function mountPortal(root) {
       return watch(
         await request("/operations/" + encodeURIComponent(returnedOperation)),
       );
-    // An uncertain POST keeps its UUID, even if the user opens checkout again.
-    if (journal?.command && !journal.operation_id) return send(journal.command);
-    if (shouldStartPayment && overview.replacement_action && overview.pending_operation_id) {
-      const purchase = purchasePresentation(
-        { ...overview, actions: [overview.replacement_action] }, currency, savedPrices(), false, checkoutContext,
-      );
-      if (purchase.canPay && !purchase.recurring)
-        return begin(purchase.action, purchase.offer.id, "SBP", overview.pending_operation_id);
+    if (shouldStartPayment) {
+      const p = purchasePresentation(purchaseOverview(), currency, savedPrices(), false, checkoutContext);
+      if (!p.recurring) return startPurchase(journal);
     }
-    if (overview.pending_operation_id)
+    // Refreshing an interrupted POST is still the same accepted payment intent.
+    if (journal?.command && !journal.operation_id) return send(journal.command);
+    const statusOnly = returning || purchasePresentation(overview, currency, null, false, checkoutContext).recurring;
+    if (statusOnly && overview.pending_operation_id)
       return watch(
         await request(
           "/operations/" + encodeURIComponent(overview.pending_operation_id),
         ),
       );
     if (journal && typeof journal === "object") {
-      if (journal.operation_id && !shouldStartPayment)
+      if (statusOnly && journal.operation_id && !shouldStartPayment)
         return watch(
           await request(
             "/operations/" + encodeURIComponent(journal.operation_id),
@@ -421,6 +454,7 @@ export async function mountPortal(root) {
       !checkoutAvailable(checkoutContext) ||
       overview.new_contract_required ||
       overview.plan !== "PREMIUM" ||
+      overview.replacement_action ||
       overview.actions.includes("RENEW");
     screen(t.title, showPurchase ? null : t.fixedPrice);
     const card = el("section", null, "portal-plan");
@@ -492,6 +526,7 @@ export async function mountPortal(root) {
   async function begin(action, offer_id, payment_route, replaceOperation = null) {
     waitingSince = Date.now();
     redirectedOperation = null;
+    checkoutOperation = null;
     returning = false;
     returnedOperation = null;
     history.replaceState(null, "", accountPath + "?currency=" + currency);
@@ -511,23 +546,14 @@ export async function mountPortal(root) {
   async function send(command) {
     try {
       const operation = await request("/operations", command);
+      checkoutOperation = command.action === "CANCEL" ? null : operation.id;
       localStorage.setItem(
         journalKey(),
         JSON.stringify({ operation_id: operation.id }),
       );
       await watch(operation);
     } catch (error) {
-      if (
-        error.status === 409 &&
-        [
-          "BILLING_REVISION_CHANGED",
-          "BILLING_ACTION_UNAVAILABLE",
-          "BILLING_ROUTE_UNAVAILABLE",
-          "BILLING_PRICE_UNSUPPORTED",
-          "BILLING_REGION_UNAVAILABLE",
-          "BILLING_REPLACEMENT_UNAVAILABLE",
-        ].includes(error.code)
-      ) {
+      if (rejectedPurchase(error)) {
         localStorage.removeItem(journalKey());
         await load();
       }
@@ -585,6 +611,7 @@ export async function mountPortal(root) {
     }
     if (
       !returning &&
+      checkoutOperation === operation.id &&
       operation.redirect_url &&
       redirectedOperation !== operation.id
     ) {
@@ -607,18 +634,8 @@ export async function mountPortal(root) {
       awaitingConfirmation ? t.pending : t.preparing,
       awaitingConfirmation ? t.pendingText : t.preparingText,
     );
-    if (operation.redirect_url) {
-      const link = el("a", t.openBank, "button");
-      link.href = providerURL(operation.redirect_url);
-      link.rel = "noreferrer";
-      link.addEventListener("click", () => {
-        localStorage.setItem(
-          journalKey(),
-          JSON.stringify({ operation_id: operation.id, redirected: true }),
-        );
-      });
-      root.append(link);
-    }
+    if (checkoutAvailable(checkoutContext) && !overview.auto_renew)
+      root.append(button(t.pay, () => startPurchase(), true));
     root.append(button(t.check, () => poll(operation.id)));
     returnToApp();
     const current = generation;
@@ -629,9 +646,12 @@ export async function mountPortal(root) {
     }, 3000);
   }
   async function poll(id) {
+    const current = generation;
     try {
-      await watch(await request("/operations/" + encodeURIComponent(id)));
+      const operation = await request("/operations/" + encodeURIComponent(id));
+      if (current === generation) await watch(operation);
     } catch (error) {
+      if (current !== generation) return;
       if (error.code === "AUTH_INVALID") login();
       else if (androidReturn) checkoutError(t.pendingError, { id });
       else {
@@ -643,11 +663,40 @@ export async function mountPortal(root) {
   async function renewalFlow(journal) {
     const save = () =>
       sessionStorage.setItem("prettylisa.renewal", JSON.stringify(journal));
-    const show = async () => {
+    let checkoutRequested = false;
+    const submit = () => request("/renewals/pay", {
+      token: journal.token, request_id: journal.request_id,
+    });
+    const pay = async () => {
+      clearTimeout(timer);
+      generation++;
+      if (journal.request_pending) {
+        const recovered = await submit();
+        journal.request_pending = false;
+        journal.operation_id = recovered.id;
+        save();
+        if (recovered.status === "SUCCEEDED") return show();
+      }
+      journal.request_id = crypto.randomUUID();
+      journal.request_pending = true;
+      journal.redirected = false;
+      returning = false;
+      save();
+      const result = await submit();
+      journal.request_pending = false;
+      journal.operation_id = result.id;
+      checkoutRequested = true;
+      save();
+      await show(result);
+    };
+    const show = async (submitted = null) => {
+      const current = generation;
       const value = await request("/renewals/resolve", {
         token: journal.token,
       });
-      const operation = value.operation;
+      if (current !== generation) return;
+      const operation = submitted ?? (checkoutRequested && !journal.redirected ? await submit() : value.operation);
+      if (current !== generation) return;
       if (operation?.status === "SUCCEEDED") {
         screen(t.success, t.successText);
         root.append(el("p", t.returnApp));
@@ -658,7 +707,7 @@ export async function mountPortal(root) {
       if (operation?.status === "PENDING") {
         journal.operation_id = operation.id;
         save();
-        if (operation.redirect_url && !journal.redirected && !returning) {
+        if (checkoutRequested && operation.redirect_url && !journal.redirected && !returning) {
           journal.redirected = true;
           save();
           location.assign(providerURL(operation.redirect_url));
@@ -669,16 +718,7 @@ export async function mountPortal(root) {
           visitedProvider ? t.pending : t.preparing,
           visitedProvider ? t.pendingText : t.preparingText,
         );
-        if (operation.redirect_url) {
-          const link = el("a", t.openBank, "button");
-          link.href = providerURL(operation.redirect_url);
-          link.rel = "noreferrer";
-          link.addEventListener("click", () => {
-            journal.redirected = true;
-            save();
-          });
-          root.append(link);
-        }
+        if (value.available) root.append(button(t.pay, pay, true));
         root.append(button(t.check, show));
         timer = setTimeout(() => {
           if (!document.hidden && !locked) void guard(show);
@@ -693,20 +733,8 @@ export async function mountPortal(root) {
       if (value.available)
         root.append(
           button(
-            operation ? t.retry : t.pay,
-            async () => {
-              if (operation) journal.request_id = crypto.randomUUID();
-              journal.redirected = false;
-              returning = false;
-              save(); // A lost HTTP response reuses this request and the server-owned notice.
-              const result = await request("/renewals/pay", {
-                token: journal.token,
-                request_id: journal.request_id,
-              });
-              journal.operation_id = result.id;
-              save();
-              await show();
-            },
+            t.pay,
+            pay,
             true,
           ),
         );

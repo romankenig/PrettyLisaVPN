@@ -278,6 +278,10 @@ async def test_replacement_requires_purchase_and_keeps_legacy_request_fingerprin
     assert parsed.fingerprint() == expected
     replaced = parsed.model_copy(update={"replace_operation_id": uuid4()})
     assert replaced.fingerprint() != parsed.fingerprint()
+    renewal = BillingCommand.model_validate(
+        command(action="RENEW", renewal_notice_id=uuid4(), replace_operation_id=uuid4())
+    )
+    assert renewal.replace_operation_id and renewal.renewal_notice_id
     with pytest.raises(ValidationError):
         BillingCommand.model_validate(
             command(

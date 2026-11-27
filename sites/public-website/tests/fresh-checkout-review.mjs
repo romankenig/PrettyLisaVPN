@@ -1,0 +1,137 @@
+import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
+import { portalCopy } from "../src/portal-copy.mjs";
+
+// Distinct mock receipts/URLs make stale navigation observable. No live provider.
+export async function reviewFreshCheckout(browser, origin) {
+  const context = await browser.newContext({ locale: "ru-RU" });
+  const page = await context.newPage();
+  const t = portalCopy.ru, account = randomUUID(), offer = randomUUID();
+  const records = new Map(), requests = new Map(), commands = [], visits = [];
+  let current = null, lost = false, renewal = false, rejectRequest = null;
+  const create = () => {
+    const id = randomUUID();
+    const result = { id, status: "PENDING", redirect_url: `https://checkout.provider.example/pay/${id}` };
+    records.set(id, result);
+    return result;
+  };
+  const billing = () => ({
+    revision: "revision", provider_mode: "LIVE", payment_operations_available: true,
+    plan: "PREMIUM", status: "ACTIVE", auto_renew: false,
+    paid_until: "2030-12-06T10:35:00Z", current_price: { amount_minor: 39900, currency: "RUB" },
+    new_contract_required: false, pending_operation_id: current?.id ?? null,
+    replacement_action: current ? "RENEW" : null, actions: current ? [] : ["RENEW"],
+    payment_routes: [{ id: "SBP", currencies: ["RUB"], recurring_currencies: [] }],
+    offers: [{ id: offer, prices: { RUB: { amount_minor: 39900 } } }],
+  });
+  await page.route("https://checkout.provider.example/**", route => {
+    visits.push(route.request().url());
+    return route.fulfill({ contentType: "text/html", body: "Mock payment" });
+  });
+  await page.route("**/api/web/billing/**", async route => {
+    const path = new URL(route.request().url()).pathname.split("/api/web/billing")[1];
+    const reply = json => route.fulfill({ json });
+    if (path === "/overview") return reply({ account_id: account, email: "fixture@example.test",
+      checkout_context: { language: "ru", initial_country: "RU" }, billing: billing() });
+    if (path === "/exchange") return reply({ status: "authenticated" });
+    if (path.startsWith("/operations/")) return reply(records.get(path.split("/").at(-1)));
+    if (path === "/renewals/resolve") return reply({
+      amount_minor: 39900, currency: "RUB", paid_until: "2030-12-06T10:35:00Z",
+      available: true, operation: current ? { ...current, redirect_url: null } : null,
+    });
+    if (path === "/operations" || path === "/renewals/pay") {
+      const command = route.request().postDataJSON();
+      commands.push(command);
+      if (command.request_id === rejectRequest)
+        return route.fulfill({ status: 409, json: { error: { code: "BILLING_REVISION_CHANGED" } } });
+      let result = requests.get(command.request_id);
+      if (!result) {
+        if (current && !renewal) assert.equal(command.replace_operation_id, current.id);
+        if (current) current.redirect_url = null;
+        result = current = create();
+        requests.set(command.request_id, result);
+      }
+      if (lost) { lost = false; return route.abort("failed"); }
+      return reply(result);
+    }
+    return route.fulfill({ status: 404, json: {} });
+  });
+  try {
+    current = create();
+    const oldURL = current.redirect_url;
+    await page.goto(origin + "/account/");
+    await page.getByRole("button", { name: t.renew, exact: true }).waitFor();
+    await page.reload();
+    await page.getByRole("button", { name: t.renew, exact: true }).click();
+    await page.waitForURL("https://checkout.provider.example/**");
+    assert.notEqual(page.url(), oldURL);
+    assert.equal(commands.length, 1);
+    assert.equal(visits.length, 1);
+    const first = current;
+    await page.goto(origin + "/account/#action=pay&client=android");
+    await page.waitForURL("https://checkout.provider.example/**");
+    assert.notEqual(current.id, first.id);
+    assert.equal(commands.at(-1).replace_operation_id, first.id);
+    assert.equal(visits.includes(oldURL), false);
+
+    // A lost response is recovered under the SAME UUID before a fresh click
+    // creates its replacement; the recovered old URL must never be visited.
+    await page.goto(origin + "/account/");
+    lost = true;
+    await page.getByRole("button", { name: t.renew, exact: true }).click();
+    await page.getByRole("heading", { name: t.failure, exact: true }).waitFor();
+    const uncertain = current, uncertainCommand = commands.at(-1);
+    const before = commands.length;
+    await page.goto(origin + "/account/#action=pay&client=android");
+    await page.waitForURL("https://checkout.provider.example/**");
+    assert.deepEqual(commands[before], uncertainCommand);
+    assert.equal(commands.length, before + 2);
+    assert.equal(commands.at(-1).replace_operation_id, uncertain.id);
+    assert.notEqual(commands.at(-1).request_id, uncertainCommand.request_id);
+    assert.equal(visits.some(url => url.endsWith(uncertain.id)), false);
+
+    await page.goto(origin + `/account/success/?operation=${current.id}`);
+    await page.getByRole("button", { name: t.check, exact: true }).click();
+    assert.equal(commands.length, before + 2);
+    assert.equal(await page.locator('a[href^="https://checkout.provider.example"]').count(), 0);
+
+    // A definitively rejected old request does not trap a fresh native action.
+    rejectRequest = randomUUID();
+    await page.evaluate(({ account, request_id }) => {
+      localStorage.setItem("prettylisa.billing." + account, JSON.stringify({ command: {
+        request_id, action: "RENEW", expected_revision: "stale",
+      } }));
+    }, { account, request_id: rejectRequest });
+    const beforeRejected = commands.length;
+    await page.goto(origin + "/account/#action=pay&client=android");
+    await page.waitForURL("https://checkout.provider.example/**");
+    assert.equal(commands[beforeRejected].request_id, rejectRequest);
+    assert.equal(commands.length, beforeRejected + 2);
+    assert.notEqual(commands.at(-1).request_id, rejectRequest);
+
+    // Reminder GET/refresh never resumes an old checkout. Each explicit Pay
+    // submits a new request, while a lost POST still recovers its durable UUID.
+    renewal = true;
+    const token = "r".repeat(43), beforeRenewal = commands.length;
+    await page.goto(origin + `/account/#renewal=${token}`);
+    await page.getByRole("button", { name: t.pay, exact: true }).waitFor();
+    await page.reload();
+    await page.getByRole("button", { name: t.pay, exact: true }).click();
+    await page.waitForURL("https://checkout.provider.example/**");
+    const renewed = current;
+    assert.equal(commands.length, beforeRenewal + 1);
+    await page.goto(origin + `/account/#renewal=${token}`);
+    lost = true;
+    await page.getByRole("button", { name: t.pay, exact: true }).click();
+    await page.getByRole("alert").waitFor();
+    const lostRenewal = current, lostRequest = commands.at(-1);
+    await page.reload();
+    await page.getByRole("button", { name: t.pay, exact: true }).click();
+    await page.waitForURL("https://checkout.provider.example/**");
+    assert.deepEqual(commands.at(-2), lostRequest);
+    assert.notEqual(commands.at(-1).request_id, lostRequest.request_id);
+    assert.notEqual(current.id, renewed.id);
+    assert.equal(visits.some(url => url.endsWith(lostRenewal.id)), false);
+    console.log("Fresh checkout: website, Android entry, reminders, lost responses and status-only returns passed.");
+  } finally { await context.close(); }
+}

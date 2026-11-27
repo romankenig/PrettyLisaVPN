@@ -186,7 +186,8 @@ class AccountScreensTest {
             compose.onNodeWithTag("purchase-unavailable").assertDoesNotExist()
         } finally { instrumentation.removeMonitor(monitor) }
     }
-    private fun waitFor(tag:String)=compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes().isNotEmpty() }
+    // onNewIntent briefly detaches Compose roots while the existing activity resumes.
+    private fun waitFor(tag:String)=compose.waitUntil(10_000) { compose.onAllNodesWithTag(tag).fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty() }
     private fun click(tag:String) {
         if(compose.onAllNodes(hasTestTag(tag) and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().isNotEmpty()) compose.onNodeWithTag(tag).performScrollTo()
         compose.waitForIdle();InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(300,5000)
@@ -664,12 +665,12 @@ class AccountScreensTest {
         screenshot("subscription-canceled-buy")
         click("language-picker");click("language-en")
     }
-    @Test fun pendingPaymentKeepsRenewEnabledAndCheckSeparate() {
+    @Test fun pendingPaymentKeepsRenewEnabledWithoutOldCheckoutAction() {
         pendingPayment=device
         click("language-picker");click("language-ru")
-        click("tab_SETTINGS");click("settings-subscription");waitFor("live-check-payment")
+        click("tab_SETTINGS");click("settings-subscription");waitFor("plan-buy")
         compose.onNodeWithTag("plan-buy").assertIsEnabled()
-        openWebsite("live-check-payment")
+        compose.onNodeWithTag("live-check-payment").assertDoesNotExist()
         openWebsite("plan-buy")
         assertEquals(0,starts)
     }
