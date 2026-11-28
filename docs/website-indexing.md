@@ -8,6 +8,10 @@ Website **1.0.5 → 1.0.6** is explicitly approved. Backend and clients are unch
 no billing, authentication, database or client-download publication is involved.
 Shared repository proxy configuration also preserves **Тестовый контур** exclusion;
 changing source configuration does not itself mean either environment is deployed.
+The owner also requested synchronizing the test website with production. Publish
+the same successful website CI artifact and proxy source to both hosts, preserving
+the test hostname/environment and its robots/noindex exclusion. Test and production
+backend, databases, credentials and client downloads remain separate and unchanged.
 
 Baseline observed on production: website source
 `f0080b1a35353b5e6405bbf421ebd4d5b39d51fa`, build run **46036019296 / 1**, version
@@ -63,6 +67,16 @@ closed for accidental static-host previews; production Caddy does not read it.
 
 Account login and confirmation tokens must come from the owner's actual accounts.
 Do not invent tokens or verify ownership under a different account.
+
+On 2026-11-28 the owner supplied the Yandex HTML verification file
+`yandex_457093ed2da9a3f7.html` with body `Verification: 457093ed2da9a3f7`.
+It is retained verbatim under `sites/public-website/public/`, copied by the build,
+and served through Caddy's exact GET/HEAD allowlist. This public verification token
+is not a secret. The file stays out of the sitemap and retains the service-file
+noindex header. Website remains 1.0.6 as part of this same indexing/setup task;
+backend and clients are unchanged. The final PR records its own successful build
+and production/standby verification, separately from the initial indexing build.
+Do not remove the file after confirmation: Yandex may recheck ownership.
 
 1. Google Search Console: add Domain property `prettylisavpn.com` and obtain the
    exact DNS TXT value. Add it to the existing DNS zone without replacing other

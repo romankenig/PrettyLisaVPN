@@ -15,6 +15,10 @@
   for account, payment, upcoming-platform and operational pages.
 - Keep preview/test hosts excluded through robots.txt and HTTP headers. Preserve
   the public-file allowlist and existing private dashboard boundary.
+- Include the owner-supplied Yandex Webmaster HTML verification file in website
+  builds and allow its exact GET/HEAD path through Caddy; keep it out of the sitemap.
+- Synchronize the approved website build and proxy routes with the test environment
+  while preserving the test domain's indexing exclusion and isolated configuration.
 - See [indexing and webmaster setup](docs/website-indexing.md) for publication,
   verification and the remaining account-owned Search Console/Webmaster steps.
 

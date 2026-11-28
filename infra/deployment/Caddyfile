@@ -102,7 +102,7 @@ Disallow: /
 	redir @old_setup /#download 308
 	@website {
 		method GET HEAD
-		path / /account /account/* /en /en/* /de /de/* /fr /fr/* /es /es/* /zh /zh/* /download /download/* /legal /legal/* /404 /404/* /assets/* /robots.txt /sitemap.xml /build-identity.json /shop-verification-xO2ZZeK02A.txt
+		path / /account /account/* /en /en/* /de /de/* /fr /fr/* /es /es/* /zh /zh/* /download /download/* /legal /legal/* /404 /404/* /assets/* /robots.txt /sitemap.xml /build-identity.json /shop-verification-xO2ZZeK02A.txt /yandex_457093ed2da9a3f7.html
 	}
 	handle @website {
 		root * /srv/public-website/current

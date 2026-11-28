@@ -60,7 +60,7 @@ test("search includes only public localized pages with self-canonical URLs", () 
   );
   assert.doesNotMatch(
     sitemap(),
-    /account|404|windows|chrome|build-identity|lastmod/,
+    /account|404|windows|chrome|build-identity|lastmod|yandex_/,
   );
   assert.doesNotMatch(publicRobots, /^Disallow: \/$/m);
   assert.match(
@@ -502,6 +502,20 @@ test("clean build removes stale routes and HTTP serves localized assets without 
     (await verification.text()).trim(),
     "shop-verification-xO2ZZeK02A",
   );
+  const yandexVerification = await fetch(
+    origin + "/yandex_457093ed2da9a3f7.html",
+  );
+  assert.equal(yandexVerification.status, 200);
+  assert.match(yandexVerification.headers.get("content-type"), /^text\/html/);
+  const yandexHtml = await yandexVerification.text();
+  assert.equal(
+    yandexHtml,
+    await readFile(
+      path.join(root, "public/yandex_457093ed2da9a3f7.html"),
+      "utf8",
+    ),
+  );
+  assert.match(yandexHtml, /<body>Verification: 457093ed2da9a3f7<\/body>/);
   const identity = await (await fetch(origin + "/build-identity.json")).json();
   assert.equal(
     identity.version,

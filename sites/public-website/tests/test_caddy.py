@@ -205,6 +205,23 @@ class PublicWebsiteTests(unittest.TestCase):
         for route in ("/", "/en/", "/download/android/", "/sitemap.xml"):
             self.assertIn("noindex, nofollow", self.request(route, host).stderr)
 
+    def test_yandex_ownership_verification(self):
+        route = "/yandex_457093ed2da9a3f7.html"
+        host = "--header=Host: prettylisavpn.com"
+        expected = (self.dist / route.lstrip("/")).read_text()
+        result = self.request(route, host)
+        self.assertIn("200 OK", result.stderr)
+        self.assertIn("Content-Type: text/html", result.stderr)
+        self.assertIn("noindex, nofollow", result.stderr)
+        self.assertEqual(result.stdout, expected)
+        self.assertIn("<body>Verification: 457093ed2da9a3f7</body>", result.stdout)
+        self.assertIn("200 OK", self.request(route, host, "--spider").stderr)
+        self.assertIn(
+            "404 Not Found", self.request(route, host, "--post-data=unused").stderr
+        )
+        for other in ("/yandex_wrong.html", "/public" + route):
+            self.assertIn("404 Not Found", self.request(other, host).stderr)
+
     def test_cardlink_merchant_verification(self):
         result = self.request("/shop-verification-xO2ZZeK02A.txt")
         self.assertIn("200 OK", result.stderr)

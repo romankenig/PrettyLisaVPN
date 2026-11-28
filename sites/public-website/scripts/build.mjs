@@ -42,6 +42,10 @@ export async function build() {
     path.join(root, "public/shop-verification-xO2ZZeK02A.txt"),
     path.join(dist, "shop-verification-xO2ZZeK02A.txt"),
   );
+  await copyFile(
+    path.join(root, "public/yandex_457093ed2da9a3f7.html"),
+    path.join(dist, "yandex_457093ed2da9a3f7.html"),
+  );
   await writeFile(
     path.join(dist, "build-identity.json"),
     JSON.stringify(
