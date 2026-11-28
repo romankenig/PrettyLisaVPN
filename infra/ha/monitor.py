@@ -18,8 +18,28 @@ from typing import Any
 
 from http_history import HISTORY_HOURS, HOUR, HttpHistory, empty_counts, iso, write_snapshot
 from http_probe import ADDRESSES, HOSTS, probe
+from incidents import Incidents, backup_summary
 
 ROOT = Path("/opt/prettylisavpn-ha/monitoring")
+
+
+def backup_fields(value: object) -> dict[str, Any]:
+    if not isinstance(value, dict):
+        return {}
+    allowed = {
+        "state",
+        "source_node",
+        "stored_on",
+        "id",
+        "created_at",
+        "verified_at",
+        "last_success_at",
+    }
+    return {
+        key: item
+        for key, item in value.items()
+        if key in allowed and isinstance(item, str) and len(item) <= 100
+    }
 
 
 def read_json(url: str) -> dict[str, Any]:
@@ -63,6 +83,16 @@ def origin_sample(node: str, history: HttpHistory, now: float) -> dict[str, Any]
         ready=ready,
         backend_version=version,
     )
+    for field, filename in [
+        ("backup_local", "status.json"),
+        ("backup_offsite", "offsite-status.json"),
+    ]:
+        try:
+            result[field] = backup_fields(
+                json.loads((ROOT.parent / "backups" / filename).read_text())
+            )
+        except (OSError, ValueError):
+            result[field] = {}
     return {"schema_version": 1, "generated_at": iso(now), "node": result}
 
 
@@ -119,6 +149,8 @@ def validated_origin(value: dict[str, Any], node: str, now: float) -> dict[str, 
         "ready": row["ready"],
         "backend_version": version,
         "hours": cleaned,
+        "backup_local": backup_fields(row.get("backup_local")),
+        "backup_offsite": backup_fields(row.get("backup_offsite")),
     }
 
 
@@ -210,6 +242,7 @@ def origin_loop(node: str) -> None:
 
 def edge_loop() -> None:
     history = HttpHistory(ROOT / "probes.sqlite")
+    incidents = Incidents(ROOT / "incidents.sqlite")
     origins: dict[str, Any] = {}
     saved = ROOT / "origins.json"
     if saved.exists():
@@ -240,9 +273,11 @@ def edge_loop() -> None:
             for row in origins.values():
                 row["hours"] = [hour for hour in row["hours"] if hour["at"] >= cutoff]
             write_snapshot(saved, origins)
-            write_snapshot(
-                ROOT / "availability.json", merge(history.snapshot(time.time()), origins)
-            )
+            published_at = time.time()
+            snapshot = merge(history.snapshot(published_at), origins)
+            snapshot["backup"] = backup_summary(origins, published_at)
+            snapshot["events"] = incidents.update(snapshot, published_at)
+            write_snapshot(ROOT / "availability.json", snapshot)
             time.sleep(10)
 
 

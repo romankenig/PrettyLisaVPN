@@ -1,0 +1,18 @@
+[Unit]
+Description=PrettyLisaVPN durable infrastructure email alerts
+After=network-online.target prettylisavpn-ha-monitor.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/prettylisavpn-ha/bin/incidents.py --config /opt/prettylisavpn-ha/alerts.json
+Restart=always
+RestartSec=10
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/prettylisavpn-ha/monitoring
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

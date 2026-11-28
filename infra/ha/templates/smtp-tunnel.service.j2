@@ -1,0 +1,17 @@
+[Unit]
+Description=PrettyLisaVPN restricted encrypted SMTP egress via existing test host
+After=network-online.target wg-quick@wg-ha.service
+Requires=wg-quick@wg-ha.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ssh -NT -i /etc/prettylisavpn-ha-mail/key -o UserKnownHostsFile=/etc/prettylisavpn-ha-mail/known_hosts -o StrictHostKeyChecking=yes -o BatchMode=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=10 -o ServerAliveCountMax=2 -o ConnectTimeout=5 -L 127.0.0.1:1465:smtp.timeweb.ru:465 -L {{ ha_ip }}:1465:smtp.timeweb.ru:465 ha-mail@5.129.211.150
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

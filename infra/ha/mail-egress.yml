@@ -1,0 +1,90 @@
+---
+- name: Prepare fixed SMTP egress clients without changing application credentials
+  hosts: ha_data
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Create private tunnel identity
+      ansible.builtin.file:
+        path: /etc/prettylisavpn-ha-mail
+        state: directory
+        mode: '0700'
+    - name: Generate dedicated forwarding-only key
+      ansible.builtin.command:
+        argv: [ssh-keygen, -q, -t, ed25519, -N, '', -C, PrettyLisaVPN-SMTP-only, -f, /etc/prettylisavpn-ha-mail/key]
+        creates: /etc/prettylisavpn-ha-mail/key
+      no_log: true
+    - name: Read public client identity
+      ansible.builtin.slurp:
+        src: /etc/prettylisavpn-ha-mail/key.pub
+      register: mail_tunnel_key
+- name: Restrict existing test host forwarding to the existing SMTP service
+  hosts: ha_mail_egress
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Verify approved existing host
+      ansible.builtin.assert:
+        that:
+          - ansible_host == '5.129.211.150'
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+    - name: Read host identity over pinned administrative connection
+      ansible.builtin.slurp:
+        src: /etc/ssh/ssh_host_ed25519_key.pub
+      register: mail_egress_host_key
+    - name: Create dedicated unprivileged forwarding-only identity
+      ansible.builtin.user:
+        name: ha-mail
+        system: true
+        home: /var/lib/prettylisavpn-ha-mail
+        shell: /usr/sbin/nologin
+        create_home: true
+    - name: Create private authorized key directory
+      ansible.builtin.file:
+        path: /var/lib/prettylisavpn-ha-mail/.ssh
+        state: directory
+        owner: ha-mail
+        group: ha-mail
+        mode: '0700'
+    - name: Disable shell and reverse forwarding for this identity only
+      ansible.builtin.copy:
+        src: smtp-egress.sshd
+        dest: /etc/ssh/sshd_config.d/60-prettylisavpn-ha-mail.conf
+        mode: '0644'
+    - name: Allow only SMTP forwarding from known clients, with no shell or remote listeners
+      ansible.builtin.lineinfile:
+        path: /var/lib/prettylisavpn-ha-mail/.ssh/authorized_keys
+        create: true
+        owner: ha-mail
+        group: ha-mail
+        mode: '0600'
+        line: 'from="{{ hostvars[item].ansible_host }}",restrict,port-forwarding,permitopen="smtp.timeweb.ru:465",command="/usr/bin/false" {{ hostvars[item].mail_tunnel_key.content | b64decode | trim }}'
+      loop: '{{ groups["ha_data"] }}'
+    - name: Validate SSH configuration before reloading
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+    - name: Reload validated SSH configuration without dropping sessions
+      ansible.builtin.systemd_service:
+        name: ssh
+        state: reloaded
+- name: Run fixed SMTP tunnels independently of application ownership
+  hosts: ha_data
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Pin the existing egress host identity
+      ansible.builtin.copy:
+        dest: /etc/prettylisavpn-ha-mail/known_hosts
+        mode: '0600'
+        content: '5.129.211.150 {{ hostvars[groups["ha_mail_egress"][0]].mail_egress_host_key.content | b64decode | trim }}'
+    - name: Install fixed tunnel service
+      ansible.builtin.template:
+        src: templates/smtp-tunnel.service.j2
+        dest: /etc/systemd/system/prettylisavpn-ha-smtp-tunnel.service
+        mode: '0644'
+    - name: Enable tunnel without modifying test or production applications
+      ansible.builtin.systemd_service:
+        name: prettylisavpn-ha-smtp-tunnel
+        enabled: true
+        state: started
+        daemon_reload: true

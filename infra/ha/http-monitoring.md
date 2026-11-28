@@ -3,7 +3,8 @@
 ## Scope and release boundary
 
 Тестовый контур: running candidate origin/edge collectors and dashboard **0.19.0**
-source (approved from 0.18.1). Продакшен: UI publication and cutover are pending. Backend **1.2.0**,
+source (approved from 0.18.1). Продакшен: UI and regular snapshot delivery are published;
+application/data cutover remains pending. Backend **1.2.0**,
 clients and business schema are unchanged. This is part of the already approved
 HA migration, not a new backend release or an implicit application mirror.
 
@@ -38,8 +39,8 @@ bounded. No OTP, payment, account mutation or support message is sent.
 
 HTTP evidence alone cannot establish the authoritative writer, replication lag,
 backup validity or whether automatic failover is enabled. The edge joins current
-candidate coordinator/readiness evidence from each node. Replication lag, backups
-and automatic-failover certification still remain null/UNKNOWN. Backend versions
+candidate coordinator/readiness and independently verified offsite-backup evidence.
+Replication lag and automatic-failover certification still remain null/UNKNOWN. Backend versions
 come from each active origin's actual `/version`, never package manifests.
 The dashboard expires current-state evidence after 120 seconds and retains only
 historical counts on stale snapshots or fetch errors.
@@ -88,16 +89,16 @@ systemd services collect and atomically publish merged snapshots on the edge.
 The leader API/website and reserve website pass real HTTPS semantic probes; reserve
 API is inactive and returns 502 until promoted. Candidate evidence is explicitly
 labelled `deployment_phase: rehearsal`. Monitoring-only SSH snapshot consumption
-and UI publication are prepared but not yet installed on the existing dashboard.
+and dashboard 0.19.0 are now deployed on the existing production dashboard.
+Exact build, served assets, encrypted restore, ingress and SMTP acceptance are
+recorded in [operations evidence](operations-evidence.md).
 
-Before production use, finish backup/incident evidence and SMTP notification,
-then verify both origins and the ordinary public route,
+Before production cutover, finish the remaining acceptance gates and verify the ordinary public route,
 including authentication, stale/unreachable origins, no duplicate probe counts
-and no private fields. Then deploy the matching dashboard artifact and record its
-source/build SHA, run/attempt and actual served assets. No production monitoring
-build or delivery is claimed by the local fixture build.
+and no private fields. The published page currently presents candidate evidence;
+it does not establish production failover readiness.
 
-SMTP alerts to help@prettylisavpn.com, durable incident events, the private dashboard
-publisher and the final real-application whole-primary outage test remain part of
-the wider [HA acceptance](README.md#owner-requested-final-application-acceptance).
+SMTP alerts to help@prettylisavpn.com, durable incident events and the dashboard
+publisher are running. The final real-application whole-primary outage test remains
+part of [HA acceptance](README.md#owner-requested-final-application-acceptance).
 The denied fault tests are not rerun or moved into CI by this monitoring change.

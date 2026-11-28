@@ -134,6 +134,17 @@ class BootstrapTests(unittest.TestCase):
         self.assertIn("api.prettylisavpn.com.crt", value)
         self.assertIn("handle /_ha/ready", value)
 
+    def test_candidate_ingress_checks_authority_and_never_retries_requests(self) -> None:
+        value = self.environment.get_template("ingress.Caddyfile.j2").render()
+        self.assertIn("lb_try_duration 0s", value)
+        self.assertIn("health_uri /_ha/ready", value)
+        self.assertIn("health_passes 2", value)
+        self.assertIn("health_fails 2", value)
+        self.assertIn("tls_server_name {args[0]}", value)
+        self.assertNotIn("tls_insecure_skip_verify", value)
+        self.assertEqual(value.count("bind 127.0.0.1 10.77.29.3"), 2)
+        self.assertIn("api.prettylisavpn.com:18443", value)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,0 +1,15 @@
+[Unit]
+Description=PrettyLisaVPN encrypted offsite backup verification
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/prettylisavpn-ha/bin/backup_copy.py --node {{ ha_node_id }}
+TimeoutStartSec=300
+UMask=0077
+Nice=10
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/prettylisavpn-ha/backups
+ProtectHome=true
+PrivateTmp=true

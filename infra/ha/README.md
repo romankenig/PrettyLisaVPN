@@ -118,7 +118,7 @@ does not validate this different authority mechanism.
 The dashboard 0.19.0 HTTP page and private read-only route are prepared, and the
 origin/edge monitoring pipeline is running on the isolated candidates; see the
 [monitoring contract and deployment boundary](http-monitoring.md). Publishing its
-explicitly labelled test evidence in the live dashboard is still pending and
+explicitly labelled test evidence in the live dashboard is now complete and
 does not complete the following cutover requirements.
 
 Complete isolated fault/fencing tests, Valkey leader coordination and application
@@ -128,6 +128,11 @@ ingress, application/client acceptance, then the final write freeze/import and
 verified cutover/rollback procedure. Preserve current production until these checks
 are complete. Future backend changes must use the owner's
 [five-option deployment scope selection](../../docs/production-standby.md#owner-selection-before-future-backend-updates).
+
+Candidate ownership, private ingress, encrypted offsite backup/restore, durable
+events, SMTP acceptance and live dashboard delivery have since been implemented.
+See [observed operations and remaining gates](operations-evidence.md) for exact
+deployment boundaries; those normal-path checks do not replace fault/fencing tests.
 
 ## Owner-requested final application acceptance
 

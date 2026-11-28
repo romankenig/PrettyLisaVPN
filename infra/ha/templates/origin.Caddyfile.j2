@@ -34,6 +34,12 @@ https://prettylisavpn.com {
 	bind {{ ha_ip }}
 	tls /etc/caddy/tls/prettylisavpn.com.crt /etc/caddy/tls/prettylisavpn.com.key
 	import ha_http_observations website
-	root * /srv/website
-	file_server
+	handle /_ha/ready {
+		rewrite * /active
+		reverse_proxy {{ ha_ip }}:18091
+	}
+	handle {
+		root * /srv/website
+		file_server
+	}
 }

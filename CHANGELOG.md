@@ -19,15 +19,17 @@
   backend image are installed; application activation follows the candidate
   PostgreSQL owner and Valkey role. Only synthetic data and disabled external
   actions are used. The page explicitly distinguishes rehearsal evidence.
-- Продакшен: dashboard publication, backup events, alerts and cutover remain pending; local
-  synthetic UI checks do not establish production availability. See the
+- Продакшен: dashboard 0.19.0 and regular private snapshot delivery are published.
+  Encrypted offsite backups, synthetic restore, persistent incident events and
+  SMTP notification are verified; independent private ingress serves candidate API/site.
+  Production API/data cutover and fault/fencing acceptance remain pending. See the
   [contract, validation and handoff](infra/ha/http-monitoring.md).
 
 ### HA authority candidate — version unchanged
 
 - Тестовый контур: prepare a three-member private mTLS quorum and a Patroni-managed
   PostgreSQL pair on the approved new hosts. Synchronous streaming and a synthetic
-  replicated write were observed; Valkey remains deliberately read-only.
+  replicated write were observed; Valkey/application ownership follows Patroni.
 - Продакшен: authorized cutover is still pending. The execution tool rejected
   fault tests with `blocked by policy`; the responsible policy is not identified.
   No failover/fencing completion or production readiness is claimed. The owner

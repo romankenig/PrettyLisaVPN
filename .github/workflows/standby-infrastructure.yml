@@ -45,7 +45,7 @@ jobs:
           uv run --project backend ruff check --config backend/pyproject.toml infra/standby infra/data-rehearsal infra/ha
           uv run --project backend mypy --strict --platform linux infra/standby/mirror.py
           uv run --project backend mypy --strict --platform linux infra/data-rehearsal/verify.py
-          uv run --project backend mypy --strict --platform linux infra/ha/http_history.py infra/ha/http_probe.py infra/ha/node_guard.py infra/ha/monitor.py infra/ha/pull_snapshot.py
+          uv run --project backend mypy --strict --platform linux infra/ha/http_history.py infra/ha/http_probe.py infra/ha/node_guard.py infra/ha/monitor.py infra/ha/pull_snapshot.py infra/ha/backup.py infra/ha/backup_copy.py infra/ha/incidents.py
       - name: Test integrity, restricted copies and inactive standby
         run: |
           python -m unittest discover -s infra/standby -p 'test_*.py' -v
@@ -65,4 +65,8 @@ jobs:
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/monitor.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/origin.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/dashboard-consumer.yml --syntax-check
+          uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/backups.yml --syntax-check
+          uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/alerts.yml --syntax-check
+          uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/ingress.yml --syntax-check
+          uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/mail-egress.yml --syntax-check
           systemd-analyze verify infra/standby/*.service infra/standby/*.timer
