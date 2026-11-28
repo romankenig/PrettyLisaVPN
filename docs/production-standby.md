@@ -1,5 +1,11 @@
 # Production standby: deployed mirroring, takeover pending
 
+> Historical shared-storage design below. On 2026-11-28 the owner approved
+> preparing self-managed PostgreSQL/Valkey with an independent Netcup replica.
+> See [the isolated rehearsal and migration handoff](self-managed-data-rehearsal.md).
+> This supersedes the earlier prohibition on additional databases for the new
+> rehearsal only; the production mirror and live routes have not been switched.
+
 ## Scope and current state
 
 **Продакшен**, authorized by the owner. Backend, website and client versions are

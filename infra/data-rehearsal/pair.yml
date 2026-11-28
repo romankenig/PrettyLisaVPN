@@ -1,0 +1,348 @@
+---
+# Synthetic rehearsal only. No production endpoints, credentials or application.
+- name: Prepare an encrypted isolated database pair
+  hosts: data_rehearsal
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  vars:
+    rehearsal_root: /opt/prettylisavpn-data-rehearsal
+  tasks:
+    - name: Validate the explicitly selected two-node rehearsal
+      ansible.builtin.assert:
+        that:
+          - rehearsal_only | default(false) | bool
+          - groups['data_rehearsal'] | length == 2
+          - groups['data_rehearsal_primary'] | length == 1
+          - groups['data_rehearsal_replica'] | length == 1
+          - rehearsal_role in ['primary', 'replica']
+          - (rehearsal_role == 'primary') == (inventory_hostname in groups['data_rehearsal_primary'])
+          - rehearsal_peer in groups['data_rehearsal']
+          - rehearsal_peer != inventory_hostname
+          - ansible_host != hostvars[rehearsal_peer].ansible_host
+          - rehearsal_role != hostvars[rehearsal_peer].rehearsal_role
+          - hostvars[rehearsal_peer].rehearsal_peer == inventory_hostname
+          - rehearsal_expected_ip == ansible_host
+          - rehearsal_expected_ip in ansible_facts['all_ipv4_addresses']
+          - rehearsal_expected_ip not in ['95.140.152.42', '5.129.211.150', '130.0.234.51', '62.83.148.70']
+          - ansible_facts['distribution'] == 'Debian'
+          - ansible_facts['distribution_major_version'] | int == 13
+          - rehearsal_private_ip in ['10.77.28.1', '10.77.28.2']
+          - rehearsal_private_ip != hostvars[rehearsal_peer].rehearsal_private_ip
+          - postgres_image is match('^postgres@sha256:[0-9a-f]{64}$')
+          - valkey_image is match('^valkey/valkey@sha256:[0-9a-f]{64}$')
+
+    - name: Validate independent rehearsal credentials
+      ansible.builtin.assert:
+        that:
+          - item is match('^[0-9a-f]{64}$')
+      loop:
+        - '{{ rehearsal_postgres_password }}'
+        - '{{ rehearsal_valkey_password }}'
+        - '{{ rehearsal_postgres_replication_password }}'
+        - '{{ rehearsal_valkey_replication_password }}'
+      no_log: true
+
+    - name: Reject reused database and replication credentials
+      ansible.builtin.assert:
+        that: >-
+          [rehearsal_postgres_password, rehearsal_valkey_password,
+           rehearsal_postgres_replication_password, rehearsal_valkey_replication_password]
+          | unique | length == 4
+      no_log: true
+
+    - name: Refuse execution on a fenced or promoted rehearsal node
+      ansible.builtin.stat:
+        path: '{{ rehearsal_root }}/FENCED_OR_PROMOTED'
+      register: rehearsal_fenced
+
+    - name: Keep failback a separate explicit operation
+      ansible.builtin.assert:
+        that: not rehearsal_fenced.stat.exists
+        fail_msg: A failover drill fenced this node. Reconcile authority before redeploying.
+
+    - name: Install distribution packages on the new hosts
+      ansible.builtin.apt:
+        name: [docker.io, docker-compose, wireguard-tools, python3, ca-certificates]
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Enable Docker
+      ansible.builtin.systemd_service:
+        name: docker
+        enabled: true
+        state: started
+
+    - name: Create protected configuration directories
+      ansible.builtin.file:
+        path: '{{ item }}'
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+      loop: [/etc/wireguard, '{{ rehearsal_root }}', '{{ rehearsal_root }}/backups']
+
+    - name: Mark this deployment as containing synthetic rehearsal data only
+      ansible.builtin.copy:
+        content: "PrettyLisaVPN synthetic database rehearsal only\n"
+        dest: '{{ rehearsal_root }}/REHEARSAL_ONLY'
+        owner: root
+        group: root
+        mode: '0600'
+
+    - name: Configure the dedicated point-to-point encrypted channel
+      ansible.builtin.template:
+        src: templates/wg-data.conf.j2
+        dest: /etc/wireguard/wg-data.conf
+        owner: root
+        group: root
+        mode: '0600'
+      no_log: true
+      notify: Restart rehearsal WireGuard
+
+    - name: Apply tunnel configuration before database binding
+      ansible.builtin.meta: flush_handlers
+
+    - name: Enable the dedicated tunnel without NAT or default routes
+      ansible.builtin.systemd_service:
+        name: wg-quick@wg-data
+        enabled: true
+        state: started
+
+    - name: Restore the peer route after an interface-level failure drill
+      ansible.builtin.command:
+        argv: [ip, route, replace, '{{ hostvars[rehearsal_peer].rehearsal_private_ip }}/32', dev, wg-data]
+      changed_when: false
+
+    - name: Verify peer reachability over the authenticated tunnel
+      ansible.builtin.command:
+        argv: [ping, -c, '1', -W, '2', '{{ hostvars[rehearsal_peer].rehearsal_private_ip }}']
+      register: rehearsal_ping
+      retries: 10
+      delay: 2
+      until: rehearsal_ping.rc == 0
+      changed_when: false
+
+    - name: Persist memory overcommit for Valkey background persistence
+      ansible.builtin.copy:
+        content: "vm.overcommit_memory = 1\n"
+        dest: /etc/sysctl.d/80-prettylisavpn-data.conf
+        owner: root
+        group: root
+        mode: '0644'
+
+    - name: Apply memory overcommit
+      ansible.builtin.command: sysctl -p /etc/sysctl.d/80-prettylisavpn-data.conf
+      changed_when: false
+
+    - name: Make database restart wait for the tunnel after reboot
+      ansible.builtin.file:
+        path: /etc/systemd/system/docker.service.d
+        state: directory
+        mode: '0755'
+
+    - name: Install tunnel ordering for the dedicated database host
+      ansible.builtin.copy:
+        content: |
+          [Unit]
+          Requires=wg-quick@wg-data.service
+          After=wg-quick@wg-data.service
+        dest: /etc/systemd/system/docker.service.d/rehearsal-network.conf
+        mode: '0644'
+
+    - name: Reload service ordering without restarting Docker
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Install non-secret database configuration
+      ansible.builtin.template:
+        src: 'templates/{{ item }}.j2'
+        dest: '{{ rehearsal_root }}/{{ item }}'
+        owner: root
+        group: root
+        mode: '0444'
+      loop: [compose.yaml, postgresql.conf, pg_hba.conf]
+      register: rehearsal_public_config
+
+    - name: Pin immutable database images
+      ansible.builtin.copy:
+        content: |
+          POSTGRES_IMAGE={{ postgres_image }}
+          VALKEY_IMAGE={{ valkey_image }}
+        dest: '{{ rehearsal_root }}/.env'
+        mode: '0600'
+
+    - name: Install initial PostgreSQL password without rotation
+      ansible.builtin.copy:
+        content: '{{ rehearsal_postgres_password }}'
+        dest: '{{ rehearsal_root }}/postgres_password'
+        mode: '0444'
+        force: false
+      no_log: true
+
+    - name: Read initialized password without disclosure
+      ansible.builtin.slurp:
+        src: '{{ rehearsal_root }}/postgres_password'
+      register: rehearsal_installed_password
+      no_log: true
+
+    - name: Refuse silent PostgreSQL password rotation
+      ansible.builtin.assert:
+        that: rehearsal_installed_password.content | b64decode == rehearsal_postgres_password
+      no_log: true
+
+    - name: Install protected replication passfile for the pinned postgres image UID
+      ansible.builtin.copy:
+        content: '{{ hostvars[rehearsal_peer].rehearsal_private_ip }}:55432:replication:rehearsal_replicator:{{ rehearsal_postgres_replication_password }}'
+        dest: '{{ rehearsal_root }}/replication.pgpass'
+        owner: '999'
+        group: '999'
+        mode: '0600'
+        force: false
+      no_log: true
+
+    - name: Read installed replication credential without disclosure
+      ansible.builtin.slurp:
+        src: '{{ rehearsal_root }}/replication.pgpass'
+      register: rehearsal_replication_passfile
+      no_log: true
+
+    - name: Require an explicit procedure for replication credential rotation
+      ansible.builtin.assert:
+        that: >-
+          rehearsal_replication_passfile.content | b64decode ==
+          hostvars[rehearsal_peer].rehearsal_private_ip + ':55432:replication:rehearsal_replicator:' + rehearsal_postgres_replication_password
+      no_log: true
+
+    - name: Configure authenticated Valkey replication
+      ansible.builtin.template:
+        src: templates/valkey.conf.j2
+        dest: '{{ rehearsal_root }}/valkey.conf'
+        mode: '0444'
+      no_log: true
+      register: rehearsal_valkey_config
+
+    - name: Validate Compose without printing secrets
+      ansible.builtin.command:
+        argv: [docker, compose, config, --quiet]
+        chdir: '{{ rehearsal_root }}'
+      changed_when: false
+
+    - name: Pull the pinned images
+      ansible.builtin.command:
+        argv: [docker, compose, pull, --quiet]
+        chdir: '{{ rehearsal_root }}'
+      changed_when: false
+  handlers:
+    - name: Restart rehearsal WireGuard
+      ansible.builtin.systemd_service:
+        name: wg-quick@wg-data
+        state: restarted
+        enabled: true
+
+- name: Start only the synthetic primary and prepare replication
+  hosts: data_rehearsal_primary
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    rehearsal_root: /opt/prettylisavpn-data-rehearsal
+  tasks:
+    - name: Start the isolated primary services
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose', 'up', '-d', '--wait', '--wait-timeout', '90'] + (['--force-recreate'] if rehearsal_public_config.changed or rehearsal_valkey_config.changed else []) }}"
+        chdir: '{{ rehearsal_root }}'
+      register: rehearsal_compose
+      changed_when: "'Started' in rehearsal_compose.stderr or 'Recreated' in rehearsal_compose.stderr"
+
+    - name: Check this node is still the primary
+      ansible.builtin.command:
+        argv: [docker, compose, exec, -T, postgres, psql, -p, '55432', -U, postgres, -d, rehearsal, -Atc, 'SELECT pg_is_in_recovery()']
+        chdir: '{{ rehearsal_root }}'
+      register: rehearsal_recovery
+      failed_when: rehearsal_recovery.rc != 0 or rehearsal_recovery.stdout != 'f'
+      changed_when: false
+
+    - name: Create the restricted replication role and bounded physical slot
+      ansible.builtin.command:
+        argv: [docker, compose, exec, -T, postgres, psql, -p, '55432', -U, postgres, -d, rehearsal, -v, ON_ERROR_STOP=1]
+        chdir: '{{ rehearsal_root }}'
+        stdin: |
+          DO $$ BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'rehearsal_replicator') THEN
+              CREATE ROLE rehearsal_replicator LOGIN REPLICATION PASSWORD '{{ rehearsal_postgres_replication_password }}';
+            END IF;
+          END $$;
+          SELECT pg_create_physical_replication_slot('netcup_rehearsal')
+          WHERE NOT EXISTS (SELECT FROM pg_replication_slots WHERE slot_name = 'netcup_rehearsal');
+      no_log: true
+      changed_when: false
+
+- name: Seed and start the isolated read-only replica
+  hosts: data_rehearsal_replica
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    rehearsal_root: /opt/prettylisavpn-data-rehearsal
+  tasks:
+    - name: Create the replica data volume
+      ansible.builtin.command:
+        argv: [docker, volume, create, prettylisavpn-data-rehearsal_postgres_data]
+      changed_when: false
+
+    - name: Inspect existing replica initialization without overwriting it
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - --rm
+          - --network
+          - none
+          - -v
+          - prettylisavpn-data-rehearsal_postgres_data:/data:ro
+          - --entrypoint
+          - sh
+          - '{{ postgres_image }}'
+          - -ec
+          - 'if [ -f /data/PG_VERSION ]; then test -f /data/standby.signal; echo standby; else test -z "$(ls -A /data)"; echo empty; fi'
+      register: rehearsal_replica_volume
+      changed_when: false
+
+    - name: Seed an empty replica once using encrypted physical replication
+      ansible.builtin.command:
+        argv:
+          - docker
+          - run
+          - --rm
+          - --network
+          - host
+          - -v
+          - prettylisavpn-data-rehearsal_postgres_data:/data
+          - -v
+          - '{{ rehearsal_root }}/replication.pgpass:/run/secrets/replication.pgpass:ro'
+          - -e
+          - PGPASSFILE=/run/secrets/replication.pgpass
+          - --entrypoint
+          - sh
+          - '{{ postgres_image }}'
+          - -ec
+          - 'chown postgres:postgres /data; chmod 700 /data; gosu postgres pg_basebackup -h {{ hostvars[rehearsal_peer].rehearsal_private_ip }} -p 55432 -U rehearsal_replicator -D /data -X stream -S netcup_rehearsal --checkpoint=fast --no-password; gosu postgres touch /data/standby.signal'
+      when: rehearsal_replica_volume.stdout == 'empty'
+      changed_when: true
+
+    - name: Start only the read-only replica services
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose', 'up', '-d', '--wait', '--wait-timeout', '90'] + (['--force-recreate'] if rehearsal_public_config.changed or rehearsal_valkey_config.changed else []) }}"
+        chdir: '{{ rehearsal_root }}'
+      register: rehearsal_replica_compose
+      changed_when: "'Started' in rehearsal_replica_compose.stderr or 'Recreated' in rehearsal_replica_compose.stderr"
+
+    - name: Verify PostgreSQL is in recovery
+      ansible.builtin.command:
+        argv: [docker, compose, exec, -T, postgres, psql, -p, '55432', -U, postgres, -d, rehearsal, -Atc, 'SELECT pg_is_in_recovery()']
+        chdir: '{{ rehearsal_root }}'
+      register: rehearsal_recovery
+      failed_when: rehearsal_recovery.rc != 0 or rehearsal_recovery.stdout != 't'
+      changed_when: false

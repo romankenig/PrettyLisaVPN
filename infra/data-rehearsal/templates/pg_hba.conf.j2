@@ -1,0 +1,5 @@
+# Transport between nodes is authenticated/encrypted by WireGuard.
+local all all trust
+host all all 127.0.0.1/32 scram-sha-256
+host replication rehearsal_replicator {{ hostvars[rehearsal_peer].rehearsal_private_ip }}/32 scram-sha-256
+# No application or administrator access from the peer or public network.

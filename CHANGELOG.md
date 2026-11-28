@@ -6,6 +6,14 @@
 
 ## Unreleased
 
+### Independent database rehearsal — version unchanged
+
+- Тестовый контур: prepare self-managed PostgreSQL/Valkey on two newly approved
+  Timeweb/Netcup hosts, with encrypted replication, read-only replicas and isolated
+  failure/restore checks. Existing production storage and routes remain active.
+- No application/schema/version changes or production cutover. See the
+  [placement, checks and migration handoff](docs/self-managed-data-rehearsal.md).
+
 ### Per-device app version history — backend 1.2.0
 
 - Продакшен, затем Тестовый контур. Backend 1.1.1 → 1.2.0; clients, website and

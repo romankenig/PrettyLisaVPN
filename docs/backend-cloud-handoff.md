@@ -1,5 +1,15 @@
 # Backend: актуальный статус и журнал продолжения
 
+## Independent database rehearsal — 2026-11-28
+
+Тестовый контур; backend 1.2.0 → 1.2.0, clients unchanged, schema definitions
+unchanged. The owner approved new Timeweb/Netcup data hosts and a synthetic
+replication rehearsal; production migration remains separately gated. See
+[placement, operational checks and migration requirements](self-managed-data-rehearsal.md).
+Infrastructure source/CI identities are separate from the existing application
+build. No production database copy, new application release or traffic cutover is
+claimed. Final checks and deployment evidence belong to the infrastructure PR.
+
 ## Chrome public IP HTTPS proxy — 2026-11-05
 
 Backend 0.34.0 → 0.34.1; Chrome 0.1.1 → 0.1.2; schema remains 0043.
