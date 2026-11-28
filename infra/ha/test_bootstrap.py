@@ -180,7 +180,9 @@ class BootstrapTests(unittest.TestCase):
 
     def test_production_api_is_wireguard_only_and_trusts_only_the_independent_edge(self) -> None:
         value = self.environment.get_template("production-api.Caddyfile.j2").render(self.values)
-        self.assertIn("http://10.77.29.1:18092", value)
+        self.assertIn("http://:18092", value)
+        self.assertIn("http://:18093", value)
+        self.assertEqual(value.count("bind 10.77.29.1"), 2)
         self.assertIn("bind 10.77.29.1", value)
         self.assertIn("trusted_proxies static 10.77.29.3/32", value)
         self.assertIn("trusted_proxies_strict", value)
