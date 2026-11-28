@@ -1,0 +1,28 @@
+name: {{ inventory_hostname }}
+data-dir: /etcd-data
+listen-client-urls: https://{{ ha_ip }}:2379
+advertise-client-urls: https://{{ ha_ip }}:2379
+listen-peer-urls: https://{{ ha_ip }}:2380
+initial-advertise-peer-urls: https://{{ ha_ip }}:2380
+initial-cluster: {% for peer in groups['ha_control'] %}{{ peer }}=https://{{ hostvars[peer].ha_ip }}:2380{% if not loop.last %},{% endif %}{% endfor %}
+
+initial-cluster-token: {{ ha_etcd_token }}
+initial-cluster-state: new
+auto-compaction-mode: periodic
+auto-compaction-retention: '1h'
+quota-backend-bytes: 268435456
+snapshot-count: 10000
+max-snapshots: 3
+max-wals: 3
+logger: zap
+log-level: warn
+client-transport-security:
+  cert-file: /tls/node.crt
+  key-file: /tls/node.key
+  trusted-ca-file: /tls/ca.crt
+  client-cert-auth: true
+peer-transport-security:
+  cert-file: /tls/node.crt
+  key-file: /tls/node.key
+  trusted-ca-file: /tls/ca.crt
+  client-cert-auth: true

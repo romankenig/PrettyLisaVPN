@@ -6,6 +6,7 @@ on:
     paths:
       - 'infra/standby/**'
       - 'infra/data-rehearsal/**'
+      - 'infra/ha/**'
       - 'docs/self-managed-data-rehearsal.md'
       - 'docs/production-standby.md'
       - '.github/workflows/standby-infrastructure.yml'
@@ -13,6 +14,7 @@ on:
     paths:
       - 'infra/standby/**'
       - 'infra/data-rehearsal/**'
+      - 'infra/ha/**'
       - 'docs/self-managed-data-rehearsal.md'
       - 'docs/production-standby.md'
       - '.github/workflows/standby-infrastructure.yml'
@@ -39,18 +41,22 @@ jobs:
         run: uv sync --project backend --frozen
       - name: Format, lint and type check
         run: |
-          uv run --project backend ruff format --check --config backend/pyproject.toml infra/standby infra/data-rehearsal
-          uv run --project backend ruff check --config backend/pyproject.toml infra/standby infra/data-rehearsal
+          uv run --project backend ruff format --check --config backend/pyproject.toml infra/standby infra/data-rehearsal infra/ha
+          uv run --project backend ruff check --config backend/pyproject.toml infra/standby infra/data-rehearsal infra/ha
           uv run --project backend mypy --strict --platform linux infra/standby/mirror.py
           uv run --project backend mypy --strict --platform linux infra/data-rehearsal/verify.py
       - name: Test integrity, restricted copies and inactive standby
         run: |
           python -m unittest discover -s infra/standby -p 'test_*.py' -v
           python -m unittest discover -s infra/data-rehearsal -p 'test_*.py' -v
+          uv run --project backend python -m unittest discover -s infra/ha -p 'test_*.py' -v
       - name: Validate Ansible and systemd definitions without deployment
         run: |
           uv run --project backend ansible-playbook -i infra/standby/inventory.example.ini infra/standby/bootstrap.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/standby/inventory.example.ini infra/standby/mirror.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/data-rehearsal/inventory.example.ini infra/data-rehearsal/pair.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/data-rehearsal/inventory.example.ini infra/data-rehearsal/reset-drill.yml --syntax-check
+          uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/authority.yml --syntax-check
+          uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/transfers.yml --syntax-check
+          uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/data.yml --syntax-check
           systemd-analyze verify infra/standby/*.service infra/standby/*.timer

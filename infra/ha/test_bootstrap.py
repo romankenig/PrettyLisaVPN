@@ -1,0 +1,113 @@
+"""Check private listener, authentication and pre-production fencing contracts."""
+
+import unittest
+from pathlib import Path
+
+import yaml
+from jinja2 import Environment, FileSystemLoader, StrictUndefined
+
+ROOT = Path(__file__).parent
+
+
+class BootstrapTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.environment = Environment(
+            loader=FileSystemLoader(ROOT / "templates"), undefined=StrictUndefined
+        )
+        self.values = {
+            "inventory_hostname": "ha-primary",
+            "ha_ip": "10.77.29.1",
+            "ha_patroni_image": "sha256:" + "a" * 64,
+            **{
+                name: str(index) * 64
+                for index, name in enumerate(
+                    [
+                        "postgres_admin_password",
+                        "postgres_replication_password",
+                        "postgres_rewind_password",
+                        "patroni_api_password",
+                        "valkey_app_password",
+                        "valkey_admin_password",
+                        "valkey_replication_password",
+                    ],
+                    1,
+                )
+            },
+        }
+
+    def test_postgres_fencing_and_private_authentication(self) -> None:
+        config = yaml.safe_load(self.environment.get_template("patroni.yml.j2").render(self.values))
+        self.assertEqual(config["watchdog"]["mode"], "required")
+        self.assertEqual(config["watchdog"]["safety_margin"], -1)
+        self.assertEqual(config["postgresql"]["listen"], "127.0.0.1,10.77.29.1:5432")
+        self.assertEqual(config["restapi"]["listen"], "10.77.29.1:8008")
+        self.assertIn("authentication", config["restapi"])
+        authority = config["etcd3"]
+        self.assertEqual(authority["protocol"], "https")
+        self.assertTrue(all(authority[key] for key in ["cacert", "cert", "key"]))
+        dcs = config["bootstrap"]["dcs"]
+        self.assertTrue(dcs["synchronous_mode"])
+        self.assertTrue(dcs["check_timeline"])
+        self.assertLessEqual(dcs["loop_wait"] + 2 * dcs["retry_timeout"], dcs["ttl"])
+        self.assertFalse(config["postgresql"]["remove_data_directory_on_rewind_failure"])
+        for rule in config["postgresql"]["pg_hba"]:
+            self.assertNotIn("trust", rule)
+            self.assertNotIn("0.0.0.0/0", rule)
+        self.assertIn(
+            "host replication replicator 127.0.0.1/32 scram-sha-256",
+            config["postgresql"]["pg_hba"],
+        )
+
+    def test_replica_uses_its_own_identity(self) -> None:
+        config = yaml.safe_load(
+            self.environment.get_template("patroni.yml.j2").render(
+                {**self.values, "inventory_hostname": "ha-replica", "ha_ip": "10.77.29.2"}
+            )
+        )
+        self.assertEqual(config["name"], "ha-replica")
+        self.assertEqual(config["postgresql"]["connect_address"], "10.77.29.2:5432")
+
+    def test_valkey_cannot_resurrect_an_old_writer_on_restart(self) -> None:
+        lines = self.environment.get_template("valkey.conf.j2").render(self.values).splitlines()
+        self.assertIn("replicaof 127.0.0.1 1", lines)
+        self.assertIn("replica-read-only yes", lines)
+        self.assertIn("replica-serve-stale-data no", lines)
+        self.assertIn("bind 127.0.0.1 10.77.29.1", lines)
+        default_acl = next(line for line in lines if line.startswith("user default "))
+        self.assertIn("-@admin -@dangerous", default_acl)
+        self.assertNotIn("nopass", default_acl)
+
+    def test_only_database_container_gets_watchdog_access(self) -> None:
+        services = yaml.safe_load(
+            self.environment.get_template("data-compose.yaml.j2").render(self.values)
+        )["services"]
+        self.assertEqual(set(services), {"postgres", "valkey"})
+        self.assertEqual(services["postgres"]["group_add"], ["20001"])
+        self.assertEqual(services["postgres"]["devices"], ["/dev/watchdog:/dev/watchdog:rw"])
+        self.assertNotIn("devices", services["valkey"])
+        for service in services.values():
+            self.assertNotIn("ports", service)
+            self.assertNotIn("privileged", service)
+            self.assertEqual(service["cap_drop"], ["ALL"])
+            self.assertIn("sha256:", service["image"])
+
+    def test_bootstrap_refuses_production_instead_of_recreating_a_live_quorum(self) -> None:
+        for filename in ["authority.yml", "data.yml"]:
+            playbook = yaml.safe_load((ROOT / filename).read_text(encoding="utf-8"))
+            tasks = playbook[0]["tasks"]
+            assertions = [
+                task["ansible.builtin.assert"]["that"]
+                for task in tasks
+                if "ansible.builtin.assert" in task
+            ]
+            self.assertIn("ha_phase == 'rehearsal'", assertions[0])
+            self.assertTrue(any("PRODUCTION_DATA" in str(task) for task in tasks))
+            self.assertTrue(
+                any(
+                    "not ha_" in str(value) and ".stat.exists" in str(value) for value in assertions
+                )
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

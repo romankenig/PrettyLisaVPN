@@ -1,0 +1,157 @@
+---
+# New synthetic HA candidate only; no production import or route changes.
+- name: Initialize the new quorum-managed PostgreSQL candidate
+  hosts: ha_data
+  serial: 1
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  vars:
+    ha_root: /opt/prettylisavpn-ha
+    approved_hosts:
+      ha-primary: 72.56.83.148
+      ha-replica: 62.83.149.83
+  tasks:
+    - name: Guard the synthetic bootstrap and immutable image
+      ansible.builtin.assert:
+        that:
+          - ha_phase == 'rehearsal'
+          - groups['ha_data'] == ['ha-primary', 'ha-replica']
+          - inventory_hostname in approved_hosts
+          - ansible_host == approved_hosts[inventory_hostname]
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+          - ha_ip == {'ha-primary':'10.77.29.1', 'ha-replica':'10.77.29.2'}[inventory_hostname]
+          - ansible_facts['distribution'] == 'Debian'
+          - ha_patroni_image is match('^sha256:[0-9a-f]{64}$')
+
+    - name: Validate independent secret values without exposing them
+      ansible.builtin.assert:
+        that:
+          - item is match('^[0-9a-f]{64}$')
+      loop:
+        - '{{ postgres_admin_password }}'
+        - '{{ postgres_replication_password }}'
+        - '{{ postgres_rewind_password }}'
+        - '{{ patroni_api_password }}'
+        - '{{ valkey_app_password }}'
+        - '{{ valkey_admin_password }}'
+        - '{{ valkey_replication_password }}'
+      no_log: true
+
+    - name: Reject production data before touching bootstrap configuration
+      ansible.builtin.stat:
+        path: '{{ ha_root }}/PRODUCTION_DATA'
+      register: ha_production_marker
+
+    - name: Require a separate production migration operation
+      ansible.builtin.assert:
+        that: not ha_production_marker.stat.exists
+
+    - name: Configure watchdog availability across reboot
+      ansible.builtin.copy:
+        content: "softdog\n"
+        dest: /etc/modules-load.d/prettylisavpn-ha-watchdog.conf
+        mode: '0644'
+
+    - name: Restrict watchdog access to the database process
+      ansible.builtin.copy:
+        content: 'KERNEL=="watchdog*", OWNER="root", GROUP="20001", MODE="0660"'
+        dest: /etc/udev/rules.d/60-prettylisavpn-ha-watchdog.rules
+        mode: '0644'
+
+    - name: Reserve a group distinct from distribution monitoring service users
+      ansible.builtin.group:
+        name: prettylisavpn-watchdog
+        gid: 20001
+        system: true
+
+    - name: Preserve real fencing settings across reboot
+      ansible.builtin.copy:
+        content: "options softdog soft_noboot=0 soft_panic=0\n"
+        dest: /etc/modprobe.d/prettylisavpn-ha-watchdog.conf
+        mode: '0644'
+
+    - name: Load software watchdog with real fencing enabled
+      ansible.builtin.command: modprobe softdog soft_noboot=0 soft_panic=0
+      changed_when: false
+
+    - name: Confirm watchdog can reboot this synthetic host
+      ansible.builtin.command:
+        argv: [journalctl, -k, -b, --no-pager, -g, 'softdog: initialized', -n, '1']
+      register: ha_soft_noboot
+      changed_when: false
+
+    - name: Refuse a watchdog configured only to log
+      ansible.builtin.assert:
+        that: "'soft_noboot=0' in ha_soft_noboot.stdout"
+
+    - name: Set existing watchdog device ownership
+      ansible.builtin.file:
+        path: /dev/watchdog
+        owner: root
+        group: '20001'
+        mode: '0660'
+
+    - name: Create root and database-owned configuration directories
+      ansible.builtin.file:
+        path: '{{ item }}'
+        state: directory
+        owner: '999'
+        group: '999'
+        mode: '0700'
+      loop:
+        - '{{ ha_root }}/data'
+        - '{{ ha_root }}/data/tls'
+        - '{{ ha_root }}/data/postgres-data'
+        - '{{ ha_root }}/data/valkey-data'
+
+    - name: Install this member's client certificate for the authority
+      ansible.builtin.copy:
+        src: '{{ ha_pki_dir }}/{{ item.source }}'
+        dest: '{{ ha_root }}/data/tls/{{ item.target }}'
+        owner: '999'
+        group: '999'
+        mode: '0600'
+      loop:
+        - {source: ca.crt, target: ca.crt}
+        - {source: '{{ inventory_hostname }}.crt', target: node.crt}
+        - {source: '{{ inventory_hostname }}.key', target: node.key}
+      no_log: true
+
+    - name: Render the private Patroni configuration
+      ansible.builtin.template:
+        src: templates/patroni.yml.j2
+        dest: '{{ ha_root }}/data/patroni.yml'
+        owner: '999'
+        group: '999'
+        mode: '0600'
+      no_log: true
+      register: ha_patroni_configuration
+
+    - name: Render the pinned database service
+      ansible.builtin.template:
+        src: templates/data-compose.yaml.j2
+        dest: '{{ ha_root }}/data/compose.yaml'
+        mode: '0600'
+
+    - name: Configure Valkey to start read-only until leader authority is established
+      ansible.builtin.template:
+        src: templates/valkey.conf.j2
+        dest: '{{ ha_root }}/data/valkey.conf'
+        owner: '999'
+        group: '999'
+        mode: '0600'
+      no_log: true
+
+    - name: Start the primary first and wait for a healthy database before cloning
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose', 'up', '-d', '--wait', '--wait-timeout', '180'] + (['--force-recreate'] if ha_patroni_configuration.changed else []) }}"
+        chdir: '{{ ha_root }}/data'
+      register: ha_data_start
+      changed_when: "'Started' in ha_data_start.stderr or 'Recreated' in ha_data_start.stderr"
+
+    - name: Record synthetic-only scope
+      ansible.builtin.copy:
+        content: "Synthetic HA candidate; production has not been imported.\n"
+        dest: '{{ ha_root }}/REHEARSAL_ONLY'
+        mode: '0600'

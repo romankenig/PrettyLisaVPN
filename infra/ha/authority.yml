@@ -1,0 +1,168 @@
+---
+# Private networking and quorum only. Does not start an application or move data.
+- name: Prepare the approved independent HA authority
+  hosts: ha_control
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  vars:
+    ha_root: /opt/prettylisavpn-ha
+    approved_hosts:
+      ha-primary: 72.56.83.148
+      ha-replica: 62.83.149.83
+      ha-edge: 130.0.234.51
+  tasks:
+    - name: Require the three explicitly authorized hosts
+      ansible.builtin.assert:
+        that:
+          - ha_phase == 'rehearsal'
+          - groups['ha_control'] | length == 3
+          - groups['ha_data'] | length == 2
+          - inventory_hostname in approved_hosts
+          - ansible_host == approved_hosts[inventory_hostname]
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+          - ha_ip == {'ha-primary':'10.77.29.1', 'ha-replica':'10.77.29.2', 'ha-edge':'10.77.29.3'}[inventory_hostname]
+          - ansible_facts['distribution'] in ['Debian', 'Ubuntu']
+
+    - name: Detect an activated production deployment
+      ansible.builtin.stat:
+        path: '{{ ha_root }}/PRODUCTION_DATA'
+      register: ha_authority_production
+
+    - name: Keep production quorum maintenance separate from initial bootstrap
+      ansible.builtin.assert:
+        that: not ha_authority_production.stat.exists
+
+    - name: Install distribution networking and container tools
+      ansible.builtin.apt:
+        name:
+          - wireguard-tools
+          - docker.io
+          - "{{ 'docker-compose' if ansible_facts['distribution'] == 'Debian' else 'docker-compose-v2' }}"
+          - ca-certificates
+          - python3
+        state: present
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Create private HA configuration directories
+      ansible.builtin.file:
+        path: '{{ item }}'
+        state: directory
+        mode: '0700'
+        owner: root
+        group: root
+      loop:
+        - /etc/wireguard
+        - '{{ ha_root }}'
+        - '{{ ha_root }}/authority'
+        - '{{ ha_root }}/authority/tls'
+
+    - name: Install the independent management overlay
+      ansible.builtin.template:
+        src: templates/wg-ha.conf.j2
+        dest: /etc/wireguard/wg-ha.conf
+        mode: '0600'
+      no_log: true
+      notify: Restart HA management overlay
+
+    - name: Apply private network configuration
+      ansible.builtin.meta: flush_handlers
+
+    - name: Enable the management overlay
+      ansible.builtin.systemd_service:
+        name: wg-quick@wg-ha
+        enabled: true
+        state: started
+
+    - name: Verify encrypted connectivity to the other authority members
+      ansible.builtin.command:
+        argv: [ping, -c, '1', -W, '2', '{{ hostvars[item].ha_ip }}']
+      loop: '{{ groups["ha_control"] | difference([inventory_hostname]) }}'
+      register: ha_ping
+      retries: 8
+      delay: 2
+      until: ha_ping.rc == 0
+      changed_when: false
+
+    - name: Install only this member's certificate and key, never the CA private key
+      ansible.builtin.copy:
+        src: '{{ ha_pki_dir }}/{{ item.source }}'
+        dest: '{{ ha_root }}/authority/tls/{{ item.target }}'
+        mode: '0600'
+      loop:
+        - {source: ca.crt, target: ca.crt}
+        - {source: '{{ inventory_hostname }}.crt', target: node.crt}
+        - {source: '{{ inventory_hostname }}.key', target: node.key}
+      no_log: true
+
+    - name: Install mutually authenticated quorum configuration
+      ansible.builtin.template:
+        src: templates/etcd.yml.j2
+        dest: '{{ ha_root }}/authority/etcd.yml'
+        mode: '0600'
+      no_log: true
+      register: ha_etcd_configuration
+
+    - name: Install the immutable quorum container definition
+      ansible.builtin.template:
+        src: templates/etcd-compose.yaml.j2
+        dest: '{{ ha_root }}/authority/compose.yaml'
+        mode: '0600'
+
+    - name: Ensure Docker is running
+      ansible.builtin.systemd_service:
+        name: docker
+        enabled: true
+        state: started
+
+    - name: Require the overlay before quorum containers restart on boot
+      ansible.builtin.file:
+        path: /etc/systemd/system/docker.service.d
+        state: directory
+        mode: '0755'
+
+    - name: Install boot ordering without restarting existing Docker workloads
+      ansible.builtin.copy:
+        content: |
+          [Unit]
+          Requires=wg-quick@wg-ha.service
+          After=wg-quick@wg-ha.service
+        dest: /etc/systemd/system/docker.service.d/prettylisavpn-ha-network.conf
+        mode: '0644'
+
+    - name: Reload service definitions
+      ansible.builtin.systemd_service:
+        daemon_reload: true
+
+    - name: Start only quorum containers on the three hosts
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose', 'up', '-d', '--wait', '--wait-timeout', '120'] + (['--force-recreate'] if ha_etcd_configuration.changed else []) }}"
+        chdir: '{{ ha_root }}/authority'
+      register: ha_etcd_start
+      changed_when: "'Started' in ha_etcd_start.stderr or 'Recreated' in ha_etcd_start.stderr"
+
+    - name: Verify all three members agree on a healthy quorum
+      ansible.builtin.command:
+        argv:
+          - docker
+          - compose
+          - exec
+          - -T
+          - etcd
+          - /usr/local/bin/etcdctl
+          - --endpoints=https://10.77.29.1:2379,https://10.77.29.2:2379,https://10.77.29.3:2379
+          - --cacert=/tls/ca.crt
+          - --cert=/tls/node.crt
+          - --key=/tls/node.key
+          - endpoint
+          - health
+        chdir: '{{ ha_root }}/authority'
+      changed_when: false
+      run_once: true
+  handlers:
+    - name: Restart HA management overlay
+      ansible.builtin.systemd_service:
+        name: wg-quick@wg-ha
+        enabled: true
+        state: restarted
