@@ -24,10 +24,23 @@ def docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
 
 class DashboardRouteTests(unittest.TestCase):
     def test_origin_observations_remove_request_and_response_private_data(self) -> None:
+        for log_directory in (
+            "/var/log/prettylisavpn-ha",
+            "/var/log/prettylisavpn-ha/production",
+        ):
+            with self.subTest(log_directory=log_directory):
+                self.check_origin_privacy(log_directory)
+
+    def check_origin_privacy(self, log_directory: str) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             template = ROOT.parents[1] / "infra/ha/templates/http-observations.caddy.j2"
             snippet = template.read_text().replace("{{ ha_node_id }}", "timeweb")
+            snippet = snippet.replace(
+                "{{ ha_http_log_directory | default('/var/log/prettylisavpn-ha') }}",
+                log_directory,
+            )
+            self.assertNotIn("{{", snippet, "Fixture must render every template parameter")
             (root / "Caddyfile").write_text(
                 snippet + "\n:8080 {\nimport ha_http_observations api\n"
                 'header Set-Cookie "response-secret-fixture"\nrespond "ok" 200\n}\n'
@@ -67,9 +80,7 @@ class DashboardRouteTests(unittest.TestCase):
                         break
                     time.sleep(0.1)
                 self.assertEqual(response.returncode, 0)
-                logged = docker(
-                    "exec", name, "cat", "/var/log/prettylisavpn-ha/http-api.jsonl"
-                ).stdout
+                logged = docker("exec", name, "cat", log_directory + "/http-api.jsonl").stdout
                 rows = [json.loads(line) for line in logged.splitlines()]
                 self.assertTrue(rows)
                 for row in rows:

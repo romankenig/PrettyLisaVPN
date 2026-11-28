@@ -294,6 +294,8 @@ Windows test attempt lacked PyYAML and hit an existing SQLite temporary-file
 cleanup restriction; a new test's metadata-column typo was corrected before
 the successful Linux run. Final remote-HEAD workflow results are recorded on
 PR #148, separately from the unchanged published dashboard build.
+The Caddy integration fixture now renders the configurable log directory and
+checks actual privacy-filtered HTTP logs in both rehearsal and production paths.
 
 Read-only source Valkey preflight confirmed SCAN/PTTL/DUMP permissions and zero
 keys at the observation; no working data was exported. The source application
