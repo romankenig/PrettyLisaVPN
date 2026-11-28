@@ -1,0 +1,186 @@
+"""Standalone Docker acceptance of the private read-only HA dashboard endpoint."""
+
+import base64
+import json
+import runpy
+import subprocess
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from uuid import uuid4
+
+IMAGE = (
+    "caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d"
+)
+ROOT = Path(__file__).parent
+
+
+def docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        ["docker", *args], check=check, capture_output=True, text=True, timeout=90
+    )
+
+
+class DashboardRouteTests(unittest.TestCase):
+    def test_origin_observations_remove_request_and_response_private_data(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            template = ROOT.parents[1] / "infra/ha/templates/http-observations.caddy.j2"
+            snippet = template.read_text().replace("{{ ha_node_id }}", "timeweb")
+            (root / "Caddyfile").write_text(
+                snippet + "\n:8080 {\nimport ha_http_observations api\n"
+                'header Set-Cookie "response-secret-fixture"\nrespond "ok" 200\n}\n'
+            )
+            name = "prettylisavpn-ha-log-test-" + uuid4().hex[:12]
+            docker(
+                "run",
+                "-d",
+                "--name",
+                name,
+                "--network=none",
+                "-v",
+                f"{root}:/fixture:ro",
+                IMAGE,
+                "caddy",
+                "run",
+                "--config",
+                "/fixture/Caddyfile",
+                "--adapter",
+                "caddyfile",
+            )
+            try:
+                for _ in range(40):
+                    response = docker(
+                        "exec",
+                        name,
+                        "wget",
+                        "-q",
+                        "-O",
+                        "-",
+                        "--header",
+                        "Authorization: Bearer header-secret-fixture",
+                        "http://127.0.0.1:8080/private-path-fixture?otp=query-secret-fixture",
+                        check=False,
+                    )
+                    if response.returncode == 0:
+                        break
+                    time.sleep(0.1)
+                self.assertEqual(response.returncode, 0)
+                logged = docker(
+                    "exec", name, "cat", "/var/log/prettylisavpn-ha/http-api.jsonl"
+                ).stdout
+                rows = [json.loads(line) for line in logged.splitlines()]
+                self.assertTrue(rows)
+                for row in rows:
+                    self.assertEqual(
+                        (row["ha_node"], row["ha_service"], row["ha_source"]),
+                        ("timeweb", "api", "requests"),
+                    )
+                    self.assertEqual(row["status"], 200)
+                    self.assertNotIn("request", row)
+                    self.assertNotIn("resp_headers", row)
+                for marker in [
+                    "header-secret-fixture",
+                    "response-secret-fixture",
+                    "query-secret-fixture",
+                    "private-path-fixture",
+                    "127.0.0.1",
+                ]:
+                    self.assertNotIn(marker, logged)
+            finally:
+                docker("rm", "-f", name, check=False)
+
+    def test_authentication_json_read_only_route_and_direct_page(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "site").mkdir()
+            (root / "site/index.html").write_text("PrettyLisaVPN dashboard fixture")
+            (root / "ha-monitoring").mkdir()
+            payload = json.dumps({"schema_version": 1, "nodes": [], "fixture": True})
+            (root / "ha-monitoring/availability.json").write_text(payload)
+            password = "isolated-ci-fixture-password"
+            digest = docker(
+                "run",
+                "--rm",
+                "--network=none",
+                IMAGE,
+                "caddy",
+                "hash-password",
+                "--plaintext",
+                password,
+            ).stdout.strip()
+            render = runpy.run_path(str(ROOT / "install.py"))["render"]
+            route = render(
+                (ROOT / "dashboard.caddy.template").read_text(), "admin", digest, "m" * 48
+            )
+            (root / "Caddyfile").write_text(":8080 {\n" + route + "\n}")
+            name = "prettylisavpn-ha-dashboard-test-" + uuid4().hex[:12]
+            docker(
+                "run",
+                "-d",
+                "--name",
+                name,
+                "--network=none",
+                "-v",
+                f"{root}:/etc/caddy/dashboard:ro",
+                IMAGE,
+                "caddy",
+                "run",
+                "--config",
+                "/etc/caddy/dashboard/Caddyfile",
+                "--adapter",
+                "caddyfile",
+            )
+            try:
+
+                def request(
+                    path: str, credentials: str | None = None, post: bool = False
+                ) -> subprocess.CompletedProcess[str]:
+                    args = ["exec", name, "wget", "-S", "-O", "-"]
+                    if credentials:
+                        args += [
+                            "--header",
+                            "Authorization: Basic "
+                            + base64.b64encode(credentials.encode()).decode(),
+                        ]
+                    if post:
+                        args += ["--post-data", ""]
+                    return docker(*args, "http://127.0.0.1:8080" + path, check=False)
+
+                endpoint = "/dashboard/api/backend-availability"
+                for _ in range(40):
+                    if "401 Unauthorized" in request(endpoint).stderr:
+                        break
+                    time.sleep(0.1)
+                for path in [
+                    endpoint,
+                    "/dashboard/backend-availability",
+                    "/dashboard/backend-availability/",
+                ]:
+                    self.assertIn("401 Unauthorized", request(path).stderr)
+                    self.assertIn("401 Unauthorized", request(path, "admin:wrong").stderr)
+                authorized = request(endpoint, "admin:" + password)
+                self.assertEqual(authorized.returncode, 0)
+                self.assertEqual(authorized.stdout, payload)
+                self.assertIn("private, no-store", authorized.stderr)
+                self.assertIn("application/json", authorized.stderr)
+                self.assertNotEqual(request(endpoint, "admin:" + password, post=True).returncode, 0)
+                self.assertNotEqual(
+                    request(
+                        "/dashboard/ha-monitoring/availability.json", "admin:" + password
+                    ).returncode,
+                    0,
+                )
+                for path in ["/dashboard/backend-availability", "/dashboard/backend-availability/"]:
+                    self.assertEqual(
+                        request(path, "admin:" + password).stdout, "PrettyLisaVPN dashboard fixture"
+                    )
+                (root / "ha-monitoring/availability.json").unlink()
+                self.assertIn("404 Not Found", request(endpoint, "admin:" + password).stderr)
+            finally:
+                docker("rm", "-f", name, check=False)
+
+
+if __name__ == "__main__":
+    unittest.main()

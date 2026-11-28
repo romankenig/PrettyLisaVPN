@@ -1,9 +1,9 @@
 name: Fleet dashboard
 on:
   push:
-    paths: ["sites/fleet-dashboard/**", ".github/workflows/fleet-dashboard.yml"]
+    paths: ["sites/fleet-dashboard/**", "infra/ha/templates/http-observations.caddy.j2", ".github/workflows/fleet-dashboard.yml"]
   pull_request:
-    paths: ["sites/fleet-dashboard/**", ".github/workflows/fleet-dashboard.yml"]
+    paths: ["sites/fleet-dashboard/**", "infra/ha/templates/http-observations.caddy.j2", ".github/workflows/fleet-dashboard.yml"]
 permissions:
   contents: read
 jobs:
@@ -22,6 +22,8 @@ jobs:
         working-directory: sites/fleet-dashboard
       - run: npm test
         working-directory: sites/fleet-dashboard
+      - name: Verify authenticated HA monitoring route with isolated Caddy
+        run: python3 sites/fleet-dashboard/test_http_route.py
       - uses: actions/upload-artifact@v4
         with:
           name: fleet-dashboard-${{ github.sha }}

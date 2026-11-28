@@ -45,6 +45,7 @@ jobs:
           uv run --project backend ruff check --config backend/pyproject.toml infra/standby infra/data-rehearsal infra/ha
           uv run --project backend mypy --strict --platform linux infra/standby/mirror.py
           uv run --project backend mypy --strict --platform linux infra/data-rehearsal/verify.py
+          uv run --project backend mypy --strict --platform linux infra/ha/http_history.py infra/ha/http_probe.py
       - name: Test integrity, restricted copies and inactive standby
         run: |
           python -m unittest discover -s infra/standby -p 'test_*.py' -v

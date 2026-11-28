@@ -20,6 +20,16 @@ handle /dashboard/* {
                 header_up Authorization "Bearer @@MONITOR_TOKEN@@"
             }
         }
+        @backend_availability {
+            path /dashboard/api/backend-availability
+            method GET
+        }
+        handle @backend_availability {
+            rewrite * /availability.json
+            root * /etc/caddy/dashboard/ha-monitoring
+            header Content-Type application/json
+            file_server
+        }
         @analytics {
             path /dashboard/api/product-analytics
             method GET
@@ -70,7 +80,7 @@ handle /dashboard/* {
                 header_up Authorization "Bearer @@MONITOR_TOKEN@@"
             }
         }
-        @analytics_page path /dashboard/product-analytics /dashboard/product-analytics/ /dashboard/connection-methods /dashboard/connection-methods/ /dashboard/services /dashboard/services/ /dashboard/app-versions /dashboard/app-versions/
+        @analytics_page path /dashboard/product-analytics /dashboard/product-analytics/ /dashboard/connection-methods /dashboard/connection-methods/ /dashboard/services /dashboard/services/ /dashboard/app-versions /dashboard/app-versions/ /dashboard/backend-availability /dashboard/backend-availability/
         handle @analytics_page {
             rewrite * /index.html
             root * /etc/caddy/dashboard/site

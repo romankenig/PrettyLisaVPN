@@ -88,6 +88,12 @@ does not validate this different authority mechanism.
 
 ## Required before cutover
 
+The dashboard 0.19.0 HTTP history page, private read-only route, origin probes and
+hourly aggregation code are prepared separately; see the
+[monitoring contract and deployment boundary](http-monitoring.md). They have not
+been installed as a running monitoring pipeline and do not complete the following
+cutover requirements.
+
 Complete isolated fault/fencing tests, Valkey leader coordination and application
 activation/fencing, offsite backup/restore, SMTP/dashboard alerts, shared-test data
 connectivity, approved-release transfer and deployment-scope controls, Caddy

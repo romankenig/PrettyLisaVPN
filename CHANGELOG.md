@@ -6,6 +6,20 @@
 
 ## Unreleased
 
+### Backend HTTP availability — dashboard 0.19.0
+
+- Тестовый контур: dashboard 0.18.1 → 0.19.0 adds separate primary/reserve hourly
+  histories for website and application API requests, synthetic checks, latency,
+  coverage and stale-data warnings. Empty hours remain unknown; idle reserves do
+  not acquire fabricated uptime. Backend 1.2.0 and client versions are unchanged.
+- Prepare private HTTP aggregates, certificate-verified origin probes and a
+  protected read-only dashboard route. Request paths, headers, addresses and bodies
+  are excluded from the observation log. No business schema migration.
+- Продакшен: this monitoring pipeline and page are not deployed yet. Scheduled
+  collection, HA authority/backup events, alerts and cutover remain pending; local
+  synthetic UI checks do not establish production availability. See the
+  [contract, validation and handoff](infra/ha/http-monitoring.md).
+
 ### HA authority candidate — version unchanged
 
 - Тестовый контур: prepare a three-member private mTLS quorum and a Patroni-managed
