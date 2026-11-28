@@ -108,6 +108,32 @@ class BootstrapTests(unittest.TestCase):
                 )
             )
 
+    def test_candidate_application_cannot_send_live_mail_or_payments(self) -> None:
+        values = {**self.values, "postgres_app_password": "b" * 64}
+        environment = self.environment.get_template("rehearsal-app.env.j2").render(values)
+        self.assertIn("ENVIRONMENT=test", environment)
+        self.assertIn("BILLING_PROVIDER=disabled", environment)
+        self.assertIn("EMAIL_SMTP_HOST=127.0.0.1", environment)
+        self.assertIn("/ha_rehearsal_app", environment)
+        self.assertNotIn("PLATEGA_SECRET", environment)
+        service = yaml.safe_load(
+            self.environment.get_template("rehearsal-app-compose.yaml.j2").render(values)
+        )["services"]["backend"]
+        self.assertEqual(service["restart"], "no")
+        self.assertEqual(service["tmpfs"], ["/tmp:rw,noexec,nosuid,size=16m"])
+        self.assertIn("127.0.0.1", service["command"])
+        self.assertEqual(
+            service["image"],
+            "sha256:c20374050abaa707d5aee033c68123210c33483ee9227b26c1eca57be429cd50",
+        )
+
+    def test_origins_are_private_and_preserve_tls_verification_identity(self) -> None:
+        value = self.environment.get_template("origin.Caddyfile.j2").render(self.values)
+        self.assertEqual(value.count("bind 10.77.29.1"), 2)
+        self.assertIn("auto_https off", value)
+        self.assertIn("api.prettylisavpn.com.crt", value)
+        self.assertIn("handle /_ha/ready", value)
+
 
 if __name__ == "__main__":
     unittest.main()

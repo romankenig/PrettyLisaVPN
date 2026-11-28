@@ -2,8 +2,8 @@
 
 ## Scope and release boundary
 
-Тестовый контур: source and isolated fixture checks for dashboard **0.19.0**
-(approved from 0.18.1). Продакшен: deployment is pending. Backend **1.2.0**,
+Тестовый контур: running candidate origin/edge collectors and dashboard **0.19.0**
+source (approved from 0.18.1). Продакшен: UI publication and cutover are pending. Backend **1.2.0**,
 clients and business schema are unchanged. This is part of the already approved
 HA migration, not a new backend release or an implicit application mirror.
 
@@ -37,9 +37,10 @@ errors and transport failures fail the probe. Body size and socket waits are
 bounded. No OTP, payment, account mutation or support message is sent.
 
 HTTP evidence alone cannot establish the authoritative writer, replication lag,
-backup validity or whether automatic failover is enabled. The current aggregator
-emits those fields as null/UNKNOWN, not invented values. Backend versions must
-eventually come from each origin's actual `/version`, never package manifests.
+backup validity or whether automatic failover is enabled. The edge joins current
+candidate coordinator/readiness evidence from each node. Replication lag, backups
+and automatic-failover certification still remain null/UNKNOWN. Backend versions
+come from each active origin's actual `/version`, never package manifests.
 The dashboard expires current-state evidence after 120 seconds and retains only
 historical counts on stale snapshots or fetch errors.
 
@@ -82,10 +83,15 @@ to test route authentication, method/path boundaries and privacy at actual log
 encoding; it runs in the Fleet dashboard workflow. CI evidence and final product
 SHA are recorded on PR #148 after the last push, without manufacturing a deploy SHA.
 
-Before live use, install the accepted origin application/HTTPS routes, provision
-the observer and per-origin collectors with bounded systemd timers/log rotation,
-publish merged snapshots atomically, and join separately observed HA authority,
-backup and incident evidence. Verify both origins and the ordinary public route,
+The accepted application image and private HTTPS origins are now installed, and
+systemd services collect and atomically publish merged snapshots on the edge.
+The leader API/website and reserve website pass real HTTPS semantic probes; reserve
+API is inactive and returns 502 until promoted. Candidate evidence is explicitly
+labelled `deployment_phase: rehearsal`. Monitoring-only SSH snapshot consumption
+and UI publication are prepared but not yet installed on the existing dashboard.
+
+Before production use, finish backup/incident evidence and SMTP notification,
+then verify both origins and the ordinary public route,
 including authentication, stale/unreachable origins, no duplicate probe counts
 and no private fields. Then deploy the matching dashboard artifact and record its
 source/build SHA, run/attempt and actual served assets. No production monitoring

@@ -1,0 +1,21 @@
+name: prettylisavpn-ha-origin
+services:
+  caddy:
+    image: caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: 128m
+    read_only: true
+    tmpfs: ['/tmp:rw,noexec,nosuid,size=16m', '/data:rw,noexec,nosuid,size=16m', '/config:rw,noexec,nosuid,size=4m']
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./observations.caddy:/etc/caddy/observations.caddy:ro
+      - ./tls:/etc/caddy/tls:ro
+      - ./website:/srv/website:ro
+      - /var/log/prettylisavpn-ha:/var/log/prettylisavpn-ha
+    logging:
+      driver: json-file
+      options: {max-size: 5m, max-file: '2'}

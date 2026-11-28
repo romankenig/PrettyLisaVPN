@@ -15,8 +15,11 @@
 - Prepare private HTTP aggregates, certificate-verified origin probes and a
   protected read-only dashboard route. Request paths, headers, addresses and bodies
   are excluded from the observation log. No business schema migration.
-- Продакшен: this monitoring pipeline and page are not deployed yet. Scheduled
-  collection, HA authority/backup events, alerts and cutover remain pending; local
+- Тестовый контур: per-origin/edge collectors, private HTTPS and the accepted
+  backend image are installed; application activation follows the candidate
+  PostgreSQL owner and Valkey role. Only synthetic data and disabled external
+  actions are used. The page explicitly distinguishes rehearsal evidence.
+- Продакшен: dashboard publication, backup events, alerts and cutover remain pending; local
   synthetic UI checks do not establish production availability. See the
   [contract, validation and handoff](infra/ha/http-monitoring.md).
 

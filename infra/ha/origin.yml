@@ -1,0 +1,62 @@
+---
+- name: Serve candidate HTTP through private WireGuard with the accepted TLS identity
+  hosts: ha_data
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  vars:
+    ha_node_id: "{{ {'ha-primary':'timeweb', 'ha-replica':'netcup'}[inventory_hostname] }}"
+  tasks:
+    - name: Guard private candidate origin installation
+      ansible.builtin.assert:
+        that:
+          - ha_phase == 'rehearsal'
+          - ansible_host == {'ha-primary':'72.56.83.148', 'ha-replica':'62.83.149.83'}[inventory_hostname]
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+          - ha_ip == {'ha-primary':'10.77.29.1', 'ha-replica':'10.77.29.2'}[inventory_hostname]
+    - name: Detect production marker
+      ansible.builtin.stat:
+        path: /opt/prettylisavpn-ha/PRODUCTION_DATA
+      register: origin_production
+    - name: Keep production installation separate
+      ansible.builtin.assert:
+        that: not origin_production.stat.exists
+    - name: Require staged accepted website and TLS identity
+      ansible.builtin.stat:
+        path: '/opt/prettylisavpn-ha/origin/{{ item }}'
+      loop: [website/index.html, tls/api.prettylisavpn.com.crt, tls/api.prettylisavpn.com.key, tls/prettylisavpn.com.crt, tls/prettylisavpn.com.key]
+      register: origin_assets
+    - name: Refuse a partially staged origin
+      ansible.builtin.assert:
+        that: item.stat.exists
+      loop: '{{ origin_assets.results }}'
+      no_log: true
+    - name: Create private technical observation directory
+      ansible.builtin.file:
+        path: /var/log/prettylisavpn-ha
+        state: directory
+        mode: '0700'
+    - name: Render origin and privacy configuration
+      ansible.builtin.template:
+        src: '{{ item.source }}'
+        dest: '/opt/prettylisavpn-ha/origin/{{ item.target }}'
+        mode: '0600'
+      loop:
+        - {source: templates/origin.Caddyfile.j2, target: Caddyfile}
+        - {source: templates/http-observations.caddy.j2, target: observations.caddy}
+        - {source: templates/origin-compose.yaml.j2, target: compose.yaml}
+      register: origin_configuration
+    - name: Download the pinned already accepted Caddy release
+      ansible.builtin.command:
+        argv: [docker, pull, 'caddy:2.10.2-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d']
+      changed_when: false
+    - name: Validate both private TLS origins before activation
+      ansible.builtin.command:
+        argv: [docker, compose, run, --rm, --no-deps, caddy, caddy, validate, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
+        chdir: /opt/prettylisavpn-ha/origin
+      changed_when: false
+    - name: Activate only the private origin service
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose', 'up', '-d'] + (['--force-recreate'] if origin_configuration.changed else []) }}"
+        chdir: /opt/prettylisavpn-ha/origin
+      changed_when: origin_configuration.changed

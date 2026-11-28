@@ -217,6 +217,7 @@ class HttpHistory:
             )
         return {
             "schema_version": 1,
+            "deployment_phase": "rehearsal",
             "generated_at": iso(now),
             "auto_failover": None,
             "backup": {"state": "UNKNOWN", "last_success_at": None},

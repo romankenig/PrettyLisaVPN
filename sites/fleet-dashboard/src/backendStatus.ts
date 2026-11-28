@@ -13,6 +13,7 @@ export type BackendNode = {
 export const backendEventKinds = ["FAILOVER", "RECOVERED", "BACKUP_FAILED", "BACKUP_OK", "NODE_UNAVAILABLE", "REPLICATION_LAG", "QUORUM_LOST"] as const;
 export type BackendEvent = { at: string; kind: typeof backendEventKinds[number]; node_id: string | null };
 export type BackendAvailability = {
+  deployment_phase: "rehearsal" | "production" | "unknown";
   schema_version: 1; generated_at: string; auto_failover: boolean | null;
   backup: { state: "OK" | "FAILED" | "UNKNOWN"; last_success_at: string | null };
   nodes: BackendNode[]; events: BackendEvent[];
@@ -88,7 +89,7 @@ export function parseBackendAvailability(value: unknown): BackendAvailability {
   });
   const last_success_at = optionalTimestamp(backup.last_success_at);
   if (last_success_at && Date.parse(last_success_at) > Date.parse(generated_at)) throw new Error("invalid_backend_availability");
-  return { schema_version: 1, generated_at, auto_failover: optionalBoolean(root.auto_failover), nodes, events,
+  return { schema_version: 1, deployment_phase: choice(root.deployment_phase ?? "unknown", ["rehearsal", "production", "unknown"]), generated_at, auto_failover: optionalBoolean(root.auto_failover), nodes, events,
     backup: { state: choice(backup.state, ["OK", "FAILED", "UNKNOWN"]), last_success_at } };
 }
 

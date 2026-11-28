@@ -1,0 +1,47 @@
+---
+- name: Install independent background HTTP observation without changing production routes
+  hosts: ha_control
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  vars:
+    ha_node_id: "{{ {'ha-primary':'timeweb', 'ha-replica':'netcup', 'ha-edge':'edge'}[inventory_hostname] }}"
+  tasks:
+    - name: Restrict this installation to approved candidate hosts
+      ansible.builtin.assert:
+        that:
+          - ha_phase == 'rehearsal'
+          - ansible_host == {'ha-primary':'72.56.83.148', 'ha-replica':'62.83.149.83', 'ha-edge':'130.0.234.51'}[inventory_hostname]
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+    - name: Create private program and observation directories
+      ansible.builtin.file:
+        path: '{{ item }}'
+        state: directory
+        mode: '0700'
+      loop:
+        - /opt/prettylisavpn-ha/bin
+        - /opt/prettylisavpn-ha/monitoring
+    - name: Install shared monitoring components
+      ansible.builtin.copy:
+        src: '{{ item }}'
+        dest: '/opt/prettylisavpn-ha/bin/{{ item }}'
+        mode: '0600'
+      loop: [http_history.py, http_probe.py, monitor.py]
+      notify: Restart independent monitoring
+    - name: Install background monitor
+      ansible.builtin.template:
+        src: templates/monitor.service.j2
+        dest: /etc/systemd/system/prettylisavpn-ha-monitor.service
+        mode: '0644'
+      notify: Restart independent monitoring
+    - name: Enable background collection independently of dashboard/browser
+      ansible.builtin.systemd_service:
+        name: prettylisavpn-ha-monitor
+        enabled: true
+        state: started
+        daemon_reload: true
+  handlers:
+    - name: Restart independent monitoring
+      ansible.builtin.systemd_service:
+        name: prettylisavpn-ha-monitor
+        state: restarted

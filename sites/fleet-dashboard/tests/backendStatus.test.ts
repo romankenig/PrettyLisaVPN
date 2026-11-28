@@ -22,6 +22,12 @@ test("new page has a distinct route, with trailing slash supported", () => {
   assert.equal(reportPage("/dashboard/"), "servers");
 });
 
+test("rehearsal evidence is explicit and missing phase never means production", () => {
+  assert.equal(parseBackendAvailability(fixture()).deployment_phase, "unknown");
+  assert.equal(parseBackendAvailability({ ...fixture(), deployment_phase: "rehearsal" }).deployment_phase, "rehearsal");
+  assert.throws(() => parseBackendAvailability({ ...fixture(), deployment_phase: "assumed-production" }));
+});
+
 test("idle reserve and rejected requests cannot become artificial success", () => {
   const snapshot = parseBackendAvailability(fixture());
   assert.equal(backendHistory(snapshot.nodes[1], at, "requests", "api").length, 168);

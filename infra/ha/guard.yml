@@ -1,0 +1,57 @@
+---
+- name: Coordinate only the synthetic candidate cache and application
+  hosts: ha_data
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: Limit candidate installation to the authorized hosts
+      ansible.builtin.assert:
+        that:
+          - ha_phase == 'rehearsal'
+          - ansible_host == {'ha-primary':'72.56.83.148', 'ha-replica':'62.83.149.83'}[inventory_hostname]
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+          - valkey_admin_password is match('^[0-9a-f]{64}$')
+      no_log: true
+    - name: Detect production marker
+      ansible.builtin.stat:
+        path: /opt/prettylisavpn-ha/PRODUCTION_DATA
+      register: guard_production
+    - name: Refuse candidate bootstrap against production
+      ansible.builtin.assert:
+        that: not guard_production.stat.exists
+    - name: Create private program directory
+      ansible.builtin.file:
+        path: /opt/prettylisavpn-ha/bin
+        state: directory
+        mode: '0700'
+    - name: Install ownership coordinator
+      ansible.builtin.copy:
+        src: node_guard.py
+        dest: /opt/prettylisavpn-ha/bin/node_guard.py
+        mode: '0600'
+      notify: Restart candidate coordinator
+    - name: Install local cache administration credential
+      ansible.builtin.copy:
+        content: "{{ {'node': {'ha-primary':'timeweb', 'ha-replica':'netcup'}[inventory_hostname], 'valkey_admin_password': valkey_admin_password} | to_json }}\n"
+        dest: /opt/prettylisavpn-ha/guard.json
+        mode: '0600'
+      no_log: true
+      notify: Restart candidate coordinator
+    - name: Install coordinator unit
+      ansible.builtin.copy:
+        src: prettylisavpn-ha-guard.service
+        dest: /etc/systemd/system/prettylisavpn-ha-guard.service
+        mode: '0644'
+      notify: Restart candidate coordinator
+    - name: Enable coordinator on the synthetic hosts
+      ansible.builtin.systemd_service:
+        name: prettylisavpn-ha-guard
+        enabled: true
+        state: started
+        daemon_reload: true
+  handlers:
+    - name: Restart candidate coordinator
+      ansible.builtin.systemd_service:
+        name: prettylisavpn-ha-guard
+        state: restarted

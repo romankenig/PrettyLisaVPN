@@ -1,0 +1,79 @@
+---
+- name: Prepare read-only monitoring consumer on the existing dashboard host
+  hosts: ha_dashboard
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Restrict monitoring-only changes to the existing primary
+      ansible.builtin.assert:
+        that:
+          - ansible_host == '95.140.152.42'
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+    - name: Create private consumer directories
+      ansible.builtin.file:
+        path: '{{ item }}'
+        state: directory
+        mode: '0700'
+      loop:
+        - /etc/prettylisavpn-ha-monitor-consumer
+        - /opt/prettylisavpn/secrets/dashboard/ha-monitoring
+    - name: Generate a dedicated snapshot-read key on the consumer
+      ansible.builtin.command:
+        argv: [ssh-keygen, -q, -t, ed25519, -N, '', -C, PrettyLisaVPN-monitor-snapshot, -f, /etc/prettylisavpn-ha-monitor-consumer/key]
+        creates: /etc/prettylisavpn-ha-monitor-consumer/key
+      no_log: true
+    - name: Read only the public half
+      ansible.builtin.slurp:
+        src: /etc/prettylisavpn-ha-monitor-consumer/key.pub
+      register: monitor_consumer_public
+
+- name: Permit only retrieval of the fixed technical snapshot
+  hosts: ha_edge
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Guard the already approved edge
+      ansible.builtin.assert:
+        that: ansible_host == '130.0.234.51'
+    - name: Pin identity through the existing administrator connection
+      ansible.builtin.slurp:
+        src: /etc/ssh/ssh_host_ed25519_key.pub
+      register: monitor_edge_host_key
+    - name: Grant no shell, forwarding, directory browsing or write access
+      ansible.builtin.lineinfile:
+        path: /root/.ssh/authorized_keys
+        mode: '0600'
+        line: 'from="95.140.152.42",restrict,command="/usr/bin/cat /opt/prettylisavpn-ha/monitoring/availability.json" {{ hostvars[item].monitor_consumer_public.content | b64decode | trim }}'
+      loop: '{{ groups["ha_dashboard"] }}'
+
+- name: Start the monitoring-only snapshot publisher
+  hosts: ha_dashboard
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Install pinned edge identity
+      ansible.builtin.copy:
+        dest: /etc/prettylisavpn-ha-monitor-consumer/known_hosts
+        mode: '0600'
+        content: "130.0.234.51 {{ hostvars['ha-edge'].monitor_edge_host_key.content | b64decode | trim }}\n"
+    - name: Install read-only consumer
+      ansible.builtin.copy:
+        src: pull_snapshot.py
+        dest: /etc/prettylisavpn-ha-monitor-consumer/pull_snapshot.py
+        mode: '0600'
+    - name: Install bounded publisher unit and timer
+      ansible.builtin.copy:
+        src: '{{ item }}'
+        dest: '/etc/systemd/system/{{ item }}'
+        mode: '0644'
+      loop: [prettylisavpn-ha-dashboard.service, prettylisavpn-ha-dashboard.timer]
+    - name: Verify initial snapshot without changing application routes
+      ansible.builtin.systemd_service:
+        name: prettylisavpn-ha-dashboard
+        state: started
+        daemon_reload: true
+    - name: Enable regular collection
+      ansible.builtin.systemd_service:
+        name: prettylisavpn-ha-dashboard.timer
+        enabled: true
+        state: started

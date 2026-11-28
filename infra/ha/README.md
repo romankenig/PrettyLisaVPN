@@ -2,13 +2,13 @@
 
 **Тестовый контур:** synthetic infrastructure on new Timeweb `72.56.83.148`
 and Netcup `62.83.149.83`; existing `130.0.234.51` participates in the private
-authority only. These playbooks do not change the live production API, shared
+authority and independent HTTP monitoring. These candidate playbooks do not change the live production API, shared
 test application, DNS, application workers or managed databases.
 
 **Продакшен:** cutover and automatic failover were authorized by the owner, but
 have **not** been performed. Infrastructure is `version unchanged`; backend
-remains 1.2.0. Dashboard 0.19.0 was approved, but its HA panel is not implemented
-by this bootstrap. Email alerts to `help@prettylisavpn.com` are also still pending.
+remains 1.2.0. Dashboard 0.19.0 is implemented in source; live publication and
+email alerts to `help@prettylisavpn.com` remain separate pending steps.
 
 ## Implemented boundary
 
@@ -19,8 +19,23 @@ by this bootstrap. Email alerts to `help@prettylisavpn.com` are also still pendi
   software watchdog. The image is built once and copied with identity verification.
 - Watchdog access uses a dedicated supplementary group (20001), avoiding access
   for an unrelated host service whose UID happens to match container postgres.
-- Valkey 8.1.3 starts as an unavailable read-only follower. No leader coordinator
-  or application activation is installed yet, so it intentionally cannot write.
+- Valkey 8.1.3 starts as an unavailable read-only follower. The installed candidate
+  coordinator now promotes it only alongside Patroni's primary, stops candidate
+  application writers before following another primary, and fails closed on
+  missing/contradictory authority. This does not replace the pending fence tests.
+- The accepted backend image is installed on both hosts; synthetic migrations
+  were applied and only the Timeweb leader currently runs the candidate API.
+  Netcup's application stays inactive until it receives the authoritative role.
+  Mail points to a closed loopback port, billing is disabled and fleet/VPN actions
+  are disabled. No production secrets, data or customer operations are used here.
+- Private HTTPS origins use the existing public certificate identity over
+  WireGuard. On 2026-11-28 the edge verified API and website HTTP 200 on Timeweb,
+  website HTTP 200 on Netcup, and authority readiness 200/503 respectively.
+  Netcup API returns 502 while inactive; this is recorded honestly, not green.
+- Per-origin and edge monitoring services persist observations every approximately
+  ten seconds, independent of browser/dashboard presence. Actual counters are
+  replaced by authoritative origin snapshots, never repeatedly summed. Test
+  snapshots carry `deployment_phase: rehearsal` and the UI labels that scope.
 - Restricted, source-IP-bound SSH keys can read only the peer's artifact export.
   They have no shell or write authority; administrator private keys stay local.
 
@@ -32,6 +47,18 @@ against every kernel/hypervisor fault; its observed activation is not an end-to-
 reboot/fencing test. The edge also remains a future ingress single point of failure.
 
 ## Controller inputs and execution
+
+The copied application is the unchanged accepted release
+`9010a3886576c5d882bc0ae216a3bba35d853371-run-46121056523-attempt-1`.
+The source Docker store reports OCI index
+`sha256:73944fd37529e70a9e49289eb770255c202a301ac0ca351361453c1c5e0b603f`;
+its linux/amd64 manifest is
+`sha256:cc1b9a042d459b941f4c973d6a0b6baa97c13faa79076a66e4ad2c86b8d8129a`.
+Debian's classic image store addresses the verified config digest
+`sha256:c20374050abaa707d5aee033c68123210c33483ee9227b26c1eca57be429cd50`.
+All 11 layer blobs, config and loaded diff IDs were checked against that index
+on both hosts; this identity difference is not a rebuild or source change.
+Each host retains `import/accepted-image-proof.json` without secrets.
 
 Use pinned administrator host keys and a trusted Linux Ansible controller. Supply
 the actual private-key and known-hosts paths in a private inventory. Never commit
@@ -88,11 +115,11 @@ does not validate this different authority mechanism.
 
 ## Required before cutover
 
-The dashboard 0.19.0 HTTP history page, private read-only route, origin probes and
-hourly aggregation code are prepared separately; see the
-[monitoring contract and deployment boundary](http-monitoring.md). They have not
-been installed as a running monitoring pipeline and do not complete the following
-cutover requirements.
+The dashboard 0.19.0 HTTP page and private read-only route are prepared, and the
+origin/edge monitoring pipeline is running on the isolated candidates; see the
+[monitoring contract and deployment boundary](http-monitoring.md). Publishing its
+explicitly labelled test evidence in the live dashboard is still pending and
+does not complete the following cutover requirements.
 
 Complete isolated fault/fencing tests, Valkey leader coordination and application
 activation/fencing, offsite backup/restore, SMTP/dashboard alerts, shared-test data

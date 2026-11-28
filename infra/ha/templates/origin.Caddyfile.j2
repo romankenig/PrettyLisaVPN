@@ -1,0 +1,39 @@
+{
+	admin off
+	auto_https off
+	log {
+		format filter {
+			wrap json
+			fields {
+				request delete
+				resp_headers delete
+				user_id delete
+				err_id delete
+				err_trace delete
+				error delete
+			}
+		}
+	}
+}
+import /etc/caddy/observations.caddy
+
+https://api.prettylisavpn.com {
+	bind {{ ha_ip }}
+	tls /etc/caddy/tls/api.prettylisavpn.com.crt /etc/caddy/tls/api.prettylisavpn.com.key
+	import ha_http_observations api
+	handle /_ha/ready {
+		rewrite * /active
+		reverse_proxy {{ ha_ip }}:18091
+	}
+	handle {
+		reverse_proxy 127.0.0.1:18000
+	}
+}
+
+https://prettylisavpn.com {
+	bind {{ ha_ip }}
+	tls /etc/caddy/tls/prettylisavpn.com.crt /etc/caddy/tls/prettylisavpn.com.key
+	import ha_http_observations website
+	root * /srv/website
+	file_server
+}

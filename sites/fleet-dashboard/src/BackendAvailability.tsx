@@ -62,6 +62,8 @@ export default function BackendAvailability() {
     <main className="workspace ha-page"><ReportNavigation current="backend" />
       <div className="heading"><div><div className="eyebrow">Backend / основной и резервный серверы</div><h1>Доступность backend</h1><p>HTTPS-запросы сайта и приложений · последние 7 дней · время {TIME_ZONE_LABEL}</p></div><button type="button" className="refresh" aria-label="Обновить состояние backend" disabled={busy} onClick={() => void refresh()}><RefreshCw size={18} className={busy ? "spin" : ""} /></button></div>
       {(error || stale) && <div className="notice" role="alert">{error ? "Не удалось получить свежие данные мониторинга." : "Данные мониторинга устарели."} {snapshot ? "История ниже сохранена; текущее состояние не подтверждено." : "Доступность серверов пока не подтверждена."}</div>}
+      {snapshot?.deployment_phase === "rehearsal" && <div className="notice" role="status">Тестовый контур резервирования. Здесь показаны реальные проверки новых узлов с тестовыми данными. Production ещё не переключён.</div>}
+      {snapshot?.deployment_phase === "unknown" && <div className="notice" role="status">Контур наблюдений не подтверждён. Эти данные нельзя считать подтверждением работы production.</div>}
       {current && active.length > 1 && <div className="notice" role="alert">Одновременно отмечены два активных сервера. Требуется проверка единственного узла записи.</div>}
       <section className="metrics ha-metrics" aria-label="Состояние резервирования">
         <article className="metric"><span>Обслуживает запросы</span><strong className="time">{current && active.length === 1 ? active[0].name : "Не подтверждено"}</strong><p>Фактически активный узел</p></article>
