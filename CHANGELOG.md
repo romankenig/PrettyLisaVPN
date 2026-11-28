@@ -6,6 +6,19 @@
 
 ## Unreleased
 
+### Per-device app version history — backend 1.2.0
+
+- Продакшен, затем Тестовый контур. Backend 1.1.1 → 1.2.0; clients, website and
+  managed engine unchanged. Migration 0060 adds `device_app_version_history`.
+- Preserve observed versions per device/user/platform with UTC `valid_from_dt`,
+  exclusive `valid_to_dt` (NULL for last known version), and `last_observed_dt`.
+  Capture intra-day changes and downgrades; repeated versions extend observation
+  freshness without new intervals. Device locks serialize concurrent writes;
+  stale/equal-time observations and missing/invalid metadata cannot regress history.
+- Existing daily analytics and authenticated API contracts remain compatible.
+  No inferred historical backfill, browsing data, new public endpoint or client release.
+- See [history semantics and release handoff](docs/device-version-history.md).
+
 ### Fresh checkout navigation — Android 1.0.4, backend 1.1.1, website 1.0.5
 
 - Продакшен, затем Тестовый контур. Android 1.0.3/code78 → 1.0.4/code79,

@@ -77,3 +77,39 @@ class SessionSilenceRecord(Base):
     quiet_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     first_silence_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     complete: Mapped[bool] = mapped_column(Boolean)
+
+
+class DeviceAppVersionRecord(Base):
+    """Observed version intervals per device; NULL end is the last known version."""
+
+    __tablename__ = "device_app_version_history"
+    __table_args__ = (
+        CheckConstraint(
+            "valid_to_dt IS NULL OR valid_to_dt > valid_from_dt",
+            name="ck_device_app_version_period",
+        ),
+        CheckConstraint(
+            "last_observed_dt >= valid_from_dt AND "
+            "(valid_to_dt IS NULL OR last_observed_dt < valid_to_dt)",
+            name="ck_device_app_version_observation",
+        ),
+        Index(
+            "uq_device_app_version_current",
+            "device_id",
+            unique=True,
+            postgresql_where=text("valid_to_dt IS NULL"),
+        ),
+        Index("ix_device_app_version_user", "user_id", "platform", "app_version"),
+    )
+
+    device_id: Mapped[UUID] = mapped_column(
+        ForeignKey("devices.id", ondelete="CASCADE"), primary_key=True
+    )
+    valid_from_dt: Mapped[datetime] = mapped_column(DateTime(timezone=True), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=False
+    )
+    platform: Mapped[str] = mapped_column(String(32), nullable=False)
+    app_version: Mapped[str] = mapped_column(String(100), nullable=False)
+    valid_to_dt: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_observed_dt: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)

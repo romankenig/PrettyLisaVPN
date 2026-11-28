@@ -377,6 +377,13 @@ explicit LIVE, operations availability and account actions; sandbox/legacy respo
 stay read-only. No real provider is configured. See docs/subscriptions-ui.md and
 docs/windows-navigation.md (repository root) for API/UI and native validation rules.
 
+## Device version history — backend 1.2.0
+
+Migration 0060 records per-device observed version intervals with `valid_from_dt`,
+`valid_to_dt` and `last_observed_dt`. Same-day upgrades and downgrades are retained;
+daily analytics remain compatible. No client release or public endpoint is required.
+See [semantics, limits and rollout](../docs/device-version-history.md).
+
 ## Fresh one-time checkout — backend 1.1.1
 
 An explicit purchase may replace a verified unpaid operation using
