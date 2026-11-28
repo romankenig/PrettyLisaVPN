@@ -75,9 +75,13 @@ An acknowledged synthetic PostgreSQL row was also read from Netcup.
 Stopping only the container's PID 1 did **not** stop its Patroni worker subprocess.
 That invalid fault simulation produced no failover and was reversed with SIGCONT.
 It must not be reported as a successful watchdog test. A subsequent attempt to
-stop all Patroni processes and test watchdog reboot was rejected by automatic
-approval review before execution. A narrower graceful test-container stop was
-also rejected before execution; neither rejection returned a detailed reason.
+stop all Patroni processes and test watchdog reboot was rejected by the execution
+tool before execution. A narrower graceful test-container stop was also rejected.
+The only reported reason was `blocked by policy`; the output does not identify
+the responsible policy or prove that the automatic reviewer made the decision.
+After the owner reported selecting Ask for approval in the desktop UI, one retry
+of the same narrower request was again rejected before execution. No additional
+database row or container stop from that rejected request was performed.
 Consequently no automatic failover time, watchdog reboot or production readiness
 has been demonstrated for this new cluster. The earlier manual-rehearsal result
 does not validate this different authority mechanism.
@@ -91,3 +95,43 @@ ingress, application/client acceptance, then the final write freeze/import and
 verified cutover/rollback procedure. Preserve current production until these checks
 are complete. Future backend changes must use the owner's
 [five-option deployment scope selection](../../docs/production-standby.md#owner-selection-before-future-backend-updates).
+
+## Owner-requested final application acceptance
+
+On 2026-11-28 the owner explicitly requested a final production acceptance test
+after implementation, isolated fault tests and verified cutover: temporarily stop
+the entire active primary server and verify that the ordinary application keeps
+working through Netcup. This expands the earlier synthetic-only fault-test scope
+for this final acceptance step; it does not authorize stopping today's production
+before its replacement is ready. Versions remain unchanged for this test plan.
+
+1. Identify the **current** production PostgreSQL leader and API host from observed
+   runtime state, not a historical IP label. Verify replica freshness, quorum,
+   usable backups/restore evidence, ingress independence, accepted release
+   identity, alerts and a concrete recovery procedure before scheduling the stop.
+2. Use the existing published production application with a designated account.
+   Record its original version/build and establish a signed-in session and VPN
+   connection. Record a normal API operation before the outage. No new client build,
+   fixture replay or direct `/ready` probe substitutes for this client acceptance.
+3. Temporarily stop the whole active primary host, covering its API, workers,
+   PostgreSQL and Valkey. Confirm that it is unavailable and stays stopped during
+   acceptance, so no requests can succeed by silently returning to that host.
+4. Measure the observable interruption from the stop through successful application
+   operations. Check preservation of the signed-in session, existing VPN connection,
+   a fresh VPN connection and a new email-OTP login using the unchanged API domain.
+   Check relevant FREE/DEMO allowance continuity without resetting real accounts;
+   do not create real charges as an infrastructure smoke test.
+5. Confirm Netcup's actual writer/API role, new operations in its authoritative
+   database and absence of a second writer or competing owner workers. Verify
+   incident/failover notices on the private dashboard and SMTP acceptance to
+   `help@prettylisavpn.com`; distinguish SMTP acceptance from inbox delivery.
+   Record only operational metadata, never OTPs, secrets or browsing destinations.
+6. Restart the former primary into the replica/inactive-application role, verify
+   catch-up, and keep Netcup authoritative. No automatic preference-based failback.
+   Once the reserve has accepted writes, switching to the former primary's stale
+   data is not a valid rollback; reconcile state before any later switchover.
+
+Report measured application recovery time, actual active host, data continuity,
+alert results and any failed acceptance criteria. Do not claim uninterrupted
+service or a <=30-second recovery until the corresponding observation exists.
+This whole-host outage test and the earlier isolated fencing tests remain pending.

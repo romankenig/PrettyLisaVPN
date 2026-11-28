@@ -11,8 +11,11 @@
 - Тестовый контур: prepare a three-member private mTLS quorum and a Patroni-managed
   PostgreSQL pair on the approved new hosts. Synchronous streaming and a synthetic
   replicated write were observed; Valkey remains deliberately read-only.
-- Продакшен: authorized cutover is still pending. Automatic approval review blocked
-  fault tests; no failover/fencing completion or production readiness is claimed.
+- Продакшен: authorized cutover is still pending. The execution tool rejected
+  fault tests with `blocked by policy`; the responsible policy is not identified.
+  No failover/fencing completion or production readiness is claimed. The owner
+  requested a final real-application test with the entire active primary stopped,
+  after the implementation, isolated tests and verified cutover are complete.
   See [implemented boundary, evidence and remaining work](infra/ha/README.md).
 
 ### Backend deployment scope selection — version unchanged
