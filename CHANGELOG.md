@@ -32,6 +32,10 @@
 
 ### HA authority candidate — version unchanged
 
+- Продакшен: preserve existing fleet-key restrictions while allowing the approved
+  HA source hosts; direct read-only inspection of all nine VPN nodes passes from
+  both accepted-image containers. No VPN session or node configuration changes.
+
 - Тестовый контур: run the complete API/fleet/analytics service set only on the
   synthetic writer; guard readiness requires every service and healthy API.
   Verify an independent existing-test PostgreSQL/Valkey path to the new hosts.

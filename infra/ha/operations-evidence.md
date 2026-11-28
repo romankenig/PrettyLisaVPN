@@ -231,3 +231,34 @@ phase-separated monitoring history, final verified import and writer cutover;
 the failure/fencing acceptance prerequisite remains unresolved. The ordinary
 production domain still points to the old deployment. An outage of that old
 server is not yet covered by these candidate nodes.
+
+
+## Live dashboard correction and direct fleet access
+
+Dashboard 0.19.0 correction was published from exact source/build
+`c80b45025eca3305d252a2d49367b2185a9c2336`, Fleet dashboard push run
+[46176416377](https://github.com/romankenig/PrettyLisaVPN/actions/runs/46176416377),
+attempt 1. Assets: `index-BTV11xYU.js`, `index-3qonKCWf.css`. All six runs for
+that HEAD (Backend, Fleet dashboard and Standby infrastructure, push and PR)
+completed successfully, including their required jobs; deployment jobs were
+expected skips outside the deployment branches. The production static symlink
+was updated atomically without restarting Caddy/API or changing authentication.
+The same artifact is also in the inert edge ingress bundle. At **18:39 UTC**,
+authenticated public dashboard and snapshot returned 200, anonymous snapshot 401,
+and existing production /ready 200 with verified HTTPS. Candidate Netcup reported
+healthy replication and a measured 120-byte PostgreSQL lag at that observation.
+
+A read-only fleet preflight found SSH rejection on **all nine VPN nodes** from
+both new hosts. Existing fleet-key source restrictions allowed only old production
+95.140.152.42 and test 5.129.211.150. `fleet_access.py` extends that exact existing
+key to the two approved HA source IPs, keeps all other restrictions and keys,
+rejects ambiguous/broader-than-expected inputs, saves the old file and atomically
+replaces it with concurrency checking. No new key or unrestricted source was added.
+
+After applying on all nine nodes, read-only `inspect` from the accepted backend
+image (its actual container UID, pinned known_hosts and staged credential mount)
+passed **9/9 on Timeweb at 18:37:42 UTC** and **9/9 on Netcup at 18:37:48 UTC**.
+No VPN peers or fleet configuration were changed, and no real application worker
+was activated. Private evidence is `production-staged/fleet-connectivity.json`
+on each data host. New deployment tooling must preserve these four source IPs;
+replacing this key with an old two-source enrollment would break the HA worker.
