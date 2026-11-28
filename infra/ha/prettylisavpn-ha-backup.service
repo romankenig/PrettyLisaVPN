@@ -16,4 +16,3 @@ ProtectSystem=strict
 ReadWritePaths=/opt/prettylisavpn-ha/backups
 ProtectHome=true
 PrivateTmp=true
-
