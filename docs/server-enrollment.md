@@ -1,5 +1,8 @@
 # Добавление VPN-сервера на любом хостинге
 
+Подключение Premium-узла Netcup в Германии к общему production/test пулу,
+2026-11-28: [netcup-de-002](netcup-de-002-enrollment.md), лимит 10 подключений.
+
 Инструкция для текущего fleet backend и Chrome Extension. Хостинг VPS может быть
 Netcup, DigitalOcean, Timeweb или другим: текущие инструменты установки требуют
 Ubuntu 24.04+ с systemd, публичный IPv4 и SSH-доступ. Порядок ниже не создаёт и не
