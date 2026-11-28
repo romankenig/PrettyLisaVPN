@@ -148,7 +148,11 @@ def origin_sample(node: str, history: HttpHistory, now: float) -> dict[str, Any]
     return {"schema_version": 1, "generated_at": iso(now), "node": result}
 
 
-def validated_origin(value: dict[str, Any], node: str, now: float) -> dict[str, Any]:
+def validated_origin(
+    value: dict[str, Any], node: str, now: float, phase: str = "rehearsal"
+) -> dict[str, Any]:
+    if value.get("deployment_phase", "rehearsal") != phase:
+        raise ValueError("origin_phase_mismatch")
     row = value.get("node")
     if value.get("schema_version") != 1 or not isinstance(row, dict) or row.get("id") != node:
         raise ValueError("wrong_origin")
@@ -245,7 +249,22 @@ def merge(snapshot: dict[str, Any], origins: dict[str, Any]) -> dict[str, Any]:
     return result
 
 
-def origin_loop(node: str) -> None:
+def history_path(kind: str, phase: str) -> Path:
+    suffix = ".production" if phase == "production" else ""
+    return ROOT / (kind + suffix + ".sqlite")
+
+
+def validate_phase(phase: str) -> None:
+    production = (ROOT.parent / "PRODUCTION_DATA").is_file()
+    rehearsal = (ROOT.parent / "REHEARSAL_ONLY").is_file()
+    if phase == "production":
+        if not production or rehearsal:
+            raise RuntimeError("production_monitor_scope_required")
+    elif production:
+        raise RuntimeError("rehearsal_monitor_cannot_read_production")
+
+
+def origin_loop(node: str, phase: str = "rehearsal") -> None:
     published: dict[str, Any] = {}
     lock = threading.Lock()
 
@@ -254,6 +273,7 @@ def origin_loop(node: str) -> None:
             if self.path == "/active":
                 active = False
                 try:
+                    validate_phase(phase)
                     guard = json.loads((ROOT.parent / "guard-status.json").read_text())
                     owner = read_json(f"http://{ADDRESSES[node]}:8008/primary")
                     ready = read_json("http://127.0.0.1:18000/ready")
@@ -269,7 +289,7 @@ def origin_loop(node: str) -> None:
                             for key in ("postgresql", "valkey")
                         )
                     )
-                except (OSError, ValueError, TypeError):
+                except (OSError, ValueError, TypeError, RuntimeError):
                     pass
                 self.send_response(200 if active else 503)
                 self.send_header("Cache-Control", "no-store")
@@ -290,13 +310,18 @@ def origin_loop(node: str) -> None:
 
     server = http.server.ThreadingHTTPServer((ADDRESSES[node], 18091), Handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
-    history = HttpHistory(ROOT / "requests.sqlite")
+    history = HttpHistory(history_path("requests", phase), phase)
+    logs = Path("/var/log/prettylisavpn-ha")
+    if phase == "production":
+        logs /= "production"
     while True:
         now = time.time()
         try:
-            for log in sorted(Path("/var/log/prettylisavpn-ha").glob("http-*.jsonl")):
+            validate_phase(phase)
+            for log in sorted(logs.glob("http-*.jsonl")):
                 history.ingest(log, now)
             value = origin_sample(node, history, now)
+            value["deployment_phase"] = phase
             with lock:
                 published = value
             write_snapshot(ROOT / "origin.json", value)
@@ -306,18 +331,21 @@ def origin_loop(node: str) -> None:
         time.sleep(10)
 
 
-def edge_loop() -> None:
-    history = HttpHistory(ROOT / "probes.sqlite")
+def edge_loop(phase: str = "rehearsal", transport: str = "https") -> None:
+    history = HttpHistory(history_path("probes", phase), phase)
     incidents = Incidents(ROOT / "incidents.sqlite")
     origins: dict[str, Any] = {}
-    saved = ROOT / "origins.json"
+    saved = ROOT / ("origins.production.json" if phase == "production" else "origins.json")
     if saved.exists():
         origins = json.loads(saved.read_text())
     with concurrent.futures.ThreadPoolExecutor(max_workers=6) as executor:
         while True:
+            validate_phase(phase)
             now = time.time()
             probes = [
-                executor.submit(probe, node, service) for node in ADDRESSES for service in HOSTS
+                executor.submit(probe, node, service, transport)
+                for node in ADDRESSES
+                for service in HOSTS
             ]
             reads = {
                 node: executor.submit(read_json, f"http://{address}:18091/snapshot")
@@ -325,7 +353,7 @@ def edge_loop() -> None:
             }
             for node, future in reads.items():
                 try:
-                    origins[node] = validated_origin(future.result(), node, time.time())
+                    origins[node] = validated_origin(future.result(), node, time.time(), phase)
                 except (OSError, ValueError, KeyError, TypeError):
                     pass
             with history.connection:
@@ -351,13 +379,18 @@ def edge_loop() -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--node", choices=[*ADDRESSES, "edge"], required=True)
+    parser.add_argument("--phase", choices=("rehearsal", "production"), default="rehearsal")
+    parser.add_argument("--transport", choices=("https", "wireguard"), default="https")
     args = parser.parse_args()
     os.umask(0o077)
     ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
+    validate_phase(args.phase)
+    if args.phase == "production" and args.transport != "wireguard":
+        raise ValueError("production_requires_wireguard_origins")
     if args.node == "edge":
-        edge_loop()
+        edge_loop(args.phase, args.transport)
     else:
-        origin_loop(args.node)
+        origin_loop(args.node, args.phase)
 
 
 if __name__ == "__main__":

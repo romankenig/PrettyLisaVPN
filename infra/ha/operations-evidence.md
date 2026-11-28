@@ -262,3 +262,43 @@ No VPN peers or fleet configuration were changed, and no real application worker
 was activated. Private evidence is `production-staged/fleet-connectivity.json`
 on each data host. New deployment tooling must preserve these four source IPs;
 replacing this key with an old two-source enrollment would break the HA worker.
+
+## Phase-safe production monitoring preparation
+
+On 2026-11-28 the phase-aware collector/history/incident programs were installed
+on Timeweb, Netcup and the independent edge. Existing monitor services were
+restarted normally; data/API ownership was not changed. Production units are
+staged at production-monitor-staged/monitor.service with explicit production
+scope and WireGuard transport. Separate databases, log directories and incident
+baselines prevent candidate history from becoming working-traffic evidence.
+Reachable but unhealthy replicas and stale offsite verification now raise incidents.
+
+The staged origin serves API on private 18092 and website on private 18093.
+Both data-host configurations passed Caddy validation with network disabled.
+The edge's accepted configuration was inspected: exactly 13 backend routes and
+one public website handler now target these private services. Its complete
+configuration also passed offline Caddy validation. Public TLS automation,
+authentication and download routes remain intact. All production profiles stay
+awaiting-verified-cutover and restart=no; no public listener was activated.
+
+At **19:01:09 UTC**, active monitoring still correctly reported rehearsal:
+Timeweb ACTIVE/ready, Netcup STANDBY with healthy PostgreSQL/Valkey replication
+and **0-byte measured PostgreSQL lag**, offsite backup OK. The public authenticated
+dashboard/snapshot returned 200, anonymous access 401, and current production
+/health, /ready and /version returned 200 over verified TLS. Its actual version
+remained 1.2.0+g9010a3886576c5d882bc0ae216a3bba35d853371.
+
+Local validation: 66 HA tests on Linux, Ruff format/lint, strict mypy for all 12
+HA runtime modules, monitor/origin Ansible syntax, and diff checks. The initial
+Windows test attempt lacked PyYAML and hit an existing SQLite temporary-file
+cleanup restriction; a new test's metadata-column typo was corrected before
+the successful Linux run. Final remote-HEAD workflow results are recorded on
+PR #148, separately from the unchanged published dashboard build.
+
+Read-only source Valkey preflight confirmed SCAN/PTTL/DUMP permissions and zero
+keys at the observation; no working data was exported. The source application
+image lacks pg_dump. The [production-data transition handoff](production-data-transition.md)
+records the remaining export tooling, full writer freeze, final state validation,
+rollback boundary and ordinary-client acceptance. These are still required in
+addition to resolving the recorded fault-test refusal. No production reserve
+readiness, completed migration, automatic failover or safe primary shutdown is claimed.

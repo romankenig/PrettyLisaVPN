@@ -85,7 +85,10 @@ def observation(value: object, now: float) -> tuple[str, str, str, int, str, flo
 
 
 class HttpHistory:
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, phase: str = "rehearsal") -> None:
+        if phase not in {"rehearsal", "production"}:
+            raise ValueError("invalid_observation_phase")
+        self.phase = phase
         self.connection = sqlite3.connect(path)
         os.chmod(path, 0o600)
         self.connection.executescript("""
@@ -103,6 +106,17 @@ class HttpHistory:
             );
             CREATE TABLE IF NOT EXISTS metadata (name TEXT PRIMARY KEY, value TEXT NOT NULL);
         """)
+        saved = self.connection.execute(
+            "SELECT value FROM metadata WHERE name='deployment_phase'"
+        ).fetchone()
+        legacy_rows = self.connection.execute("SELECT count(*) FROM hours").fetchone()[0]
+        if (saved and saved[0] != phase) or (not saved and legacy_rows and phase != "rehearsal"):
+            self.connection.close()
+            raise ValueError("observation_database_phase_mismatch")
+        self.connection.execute(
+            "INSERT OR IGNORE INTO metadata VALUES ('deployment_phase', ?)", (phase,)
+        )
+        self.connection.commit()
         columns = {row[1] for row in self.connection.execute("PRAGMA table_info(hours)")}
         if "standby" not in columns:
             # Existing evidence is preserved; historical failures are not reclassified.
@@ -250,7 +264,7 @@ class HttpHistory:
             )
         return {
             "schema_version": 1,
-            "deployment_phase": "rehearsal",
+            "deployment_phase": self.phase,
             "generated_at": iso(now),
             "auto_failover": None,
             "role_accounting_since": next(

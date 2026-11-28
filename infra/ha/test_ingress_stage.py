@@ -5,6 +5,28 @@ from ingress_stage import prepare
 
 
 class IngressStageTests(unittest.TestCase):
+    def test_only_public_website_moves_to_independent_private_origins(self):
+        source = self.fixture()
+        routes = source["apps"]["http"]["servers"]["srv0"]["routes"]
+        for root in (
+            "/srv/public-website/current",
+            "/srv/client-downloads/current",
+            "/etc/caddy/dashboard/site",
+        ):
+            routes.append(
+                {"handle": [{"handler": "vars", "root": root}, {"handler": "file_server"}]}
+            )
+        result, count = prepare(source)
+        changed = result["apps"]["http"]["servers"]["srv0"]["routes"]
+        self.assertEqual(count, 1)
+        self.assertEqual(changed[-2:], routes[-2:])
+        proxy = changed[-3]["handle"][1]
+        self.assertEqual(
+            proxy["upstreams"], [{"dial": "10.77.29.1:18093"}, {"dial": "10.77.29.2:18093"}]
+        )
+        self.assertEqual(proxy["health_checks"]["active"]["uri"], "/")
+        self.assertEqual(proxy["load_balancing"]["try_duration"], 0)
+
     def fixture(self):
         return {
             "apps": {

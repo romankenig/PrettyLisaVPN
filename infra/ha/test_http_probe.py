@@ -5,10 +5,30 @@ import ssl
 import unittest
 from unittest.mock import MagicMock, patch
 
-from http_probe import OriginConnection, content_valid, probe
+from http_probe import OriginConnection, PrivateOriginConnection, content_valid, probe
 
 
 class ProbeTests(unittest.TestCase):
+    def test_private_transport_cannot_dial_public_plaintext(self) -> None:
+        for address, port in [("185.166.196.153", 6379), ("10.77.29.1", 6379)]:
+            with self.assertRaises(ValueError):
+                PrivateOriginConnection("api.prettylisavpn.com", address, port)
+        connection = PrivateOriginConnection("prettylisavpn.com", "10.77.29.2", 18093)
+        with patch("http_probe.socket.create_connection") as create:
+            connection.connect()
+            create.assert_called_once_with(("10.77.29.2", 18093), timeout=3.0)
+
+    def test_wireguard_probe_selects_separate_api_and_website_origins(self) -> None:
+        for service, port, host in [
+            ("api", 18092, "api.prettylisavpn.com"),
+            ("website", 18093, "prettylisavpn.com"),
+        ]:
+            with patch("http_probe.PrivateOriginConnection") as factory:
+                factory.return_value.request.side_effect = OSError("unavailable")
+                result = probe("netcup", service, "wireguard")
+                factory.assert_called_once_with(host, "10.77.29.2", port)
+                self.assertFalse(result["content_ok"])
+
     def test_tcp_or_status_alone_cannot_prove_application_readiness(self) -> None:
         good = b'{"status":"ready","dependencies":{"postgresql":true,"valkey":true}}'
         self.assertTrue(content_valid("api", 200, good, "application/json"))

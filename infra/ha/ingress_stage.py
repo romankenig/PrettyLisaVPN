@@ -10,6 +10,29 @@ def prepare(source: dict[str, Any]) -> tuple[dict[str, Any], int]:
     config = copy.deepcopy(source)
     changed = 0
 
+    def website_proxy() -> dict[str, Any]:
+        return {
+            "handler": "reverse_proxy",
+            "upstreams": [{"dial": f"10.77.29.{index}:18093"} for index in (1, 2)],
+            "health_checks": {
+                "active": {
+                    "uri": "/",
+                    "expect_status": 200,
+                    "expect_body": "PrettyLisaVPN",
+                    "interval": 2_000_000_000,
+                    "timeout": 1_000_000_000,
+                    "passes": 2,
+                    "fails": 2,
+                }
+            },
+            "load_balancing": {"selection_policy": {"policy": "first"}, "try_duration": 0},
+            "transport": {
+                "protocol": "http",
+                "dial_timeout": 2_000_000_000,
+                "response_header_timeout": 30_000_000_000,
+            },
+        }
+
     def visit(value: Any) -> None:
         nonlocal changed
         if isinstance(value, dict):
@@ -40,6 +63,17 @@ def prepare(source: dict[str, Any]) -> tuple[dict[str, Any], int]:
             for child in value.values():
                 visit(child)
         elif isinstance(value, list):
+            # Move only the public website's static handler. Dashboard, downloads,
+            # redirects and their authentication remain on the independent edge.
+            if any(
+                isinstance(child, dict)
+                and child.get("handler") == "vars"
+                and child.get("root") == "/srv/public-website/current"
+                for child in value
+            ):
+                for index, child in enumerate(value):
+                    if isinstance(child, dict) and child.get("handler") == "file_server":
+                        value[index] = website_proxy()
             for child in value:
                 visit(child)
 

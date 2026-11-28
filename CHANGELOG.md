@@ -8,6 +8,11 @@
 
 ### Backend HTTP availability — dashboard 0.19.0
 
+- Тестовый контур и подготовка Продакшена: isolate production HTTP histories and
+  incident baselines, reject cross-scope evidence, and stage API/site probes over
+  WireGuard without copied origin-certificate dependencies. Report unhealthy
+  replication and stale offsite verification. Same HA task; versions unchanged.
+
 - Correct idle API accounting using fresh healthy-replica evidence; retain old
   failures, show waiting separately, align GMT+3 date markers and explain filters.
   Same unfinished HA task, version unchanged. Prepare explicitly scoped production

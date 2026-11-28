@@ -78,6 +78,13 @@ def backup_summary(origins: dict[str, Any], now: float, phase: str = "rehearsal"
             continue
         copy = row.get("backup_offsite", {})
         if (
+            copy.get("deployment_phase", "rehearsal") == phase
+            and copy.get("source_node") == writer
+            and copy.get("state") == "VERIFIED"
+            and now - epoch(copy.get("verified_at")) > 600
+        ):
+            result["state"] = "FAILED"
+        if (
             copy.get("state") == "VERIFIED"
             and copy.get("deployment_phase", "rehearsal") == phase
             and copy.get("source_node") == writer
@@ -108,7 +115,16 @@ class Incidents:
 
     def update(self, snapshot: dict[str, Any], now: float) -> list[dict[str, Any]]:
         with self.db:
-            state = dict(self.db.execute("SELECT key,value FROM state"))
+            phase = snapshot["deployment_phase"]
+            if phase not in {"rehearsal", "production"}:
+                raise ValueError("invalid_incident_phase")
+            prefix = phase + ":"
+            saved = dict(self.db.execute("SELECT key,value FROM state"))
+            state = {
+                key[len(prefix) :]: value for key, value in saved.items() if key.startswith(prefix)
+            }
+            if not state and phase == "rehearsal":
+                state = {key: value for key, value in saved.items() if ":" not in key}
 
             def event(kind: str, node: str | None) -> None:
                 self.db.execute(
@@ -123,6 +139,8 @@ class Incidents:
                     "ACTIVE",
                     "STANDBY",
                 }
+                if row.get("state") == "STANDBY" and row.get("replica_healthy") is not True:
+                    available = False
                 value = "UP" if available else "DOWN"
                 before = state.get(node)
                 pending_key = node + "_pending"
@@ -148,7 +166,7 @@ class Incidents:
                 self.db.execute(
                     "INSERT INTO state VALUES(?,?) ON CONFLICT(key) "
                     "DO UPDATE SET value=excluded.value",
-                    (key, value),
+                    (prefix + key, value),
                 )
             self.db.execute(
                 "DELETE FROM events WHERE at < ? AND sent_at IS NOT NULL", (iso(now - 7 * 86400),)
@@ -156,7 +174,8 @@ class Incidents:
         return [
             {"at": at, "kind": kind, "node_id": node}
             for at, kind, node in self.db.execute(
-                "SELECT at,kind,node FROM events ORDER BY at DESC,id DESC LIMIT 100"
+                "SELECT at,kind,node FROM events WHERE phase=? ORDER BY at DESC,id DESC LIMIT 100",
+                (phase,),
             )
         ]
 

@@ -38,6 +38,22 @@ class HistoryTests(unittest.TestCase):
         with self.log.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(value) + "\n")
 
+    def test_rehearsal_history_cannot_be_presented_as_production(self) -> None:
+        with self.history.connection:
+            self.history.record(event(), NOW)
+        with self.assertRaisesRegex(ValueError, "phase_mismatch"):
+            HttpHistory(self.root / "history.sqlite", "production")
+        with self.history.connection:
+            self.history.connection.execute("DELETE FROM metadata WHERE name='deployment_phase'")
+        with self.assertRaisesRegex(ValueError, "phase_mismatch"):
+            HttpHistory(self.root / "history.sqlite", "production")
+        clean = HttpHistory(self.root / "production.sqlite", "production")
+        try:
+            self.assertEqual(clean.snapshot(NOW)["deployment_phase"], "production")
+            self.assertTrue(all(not row["hours"] for row in clean.snapshot(NOW)["nodes"]))
+        finally:
+            clean.close()
+
     def test_expected_standby_never_becomes_success_or_masks_real_requests(self) -> None:
         for change, expected in [
             ({}, "standby"),

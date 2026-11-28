@@ -10,7 +10,7 @@
 	}
 	log_skip @ha_direct_observer
 	log {
-		output file /var/log/prettylisavpn-ha/http-{args[0]}.jsonl {
+		output file {{ ha_http_log_directory | default('/var/log/prettylisavpn-ha') }}/http-{args[0]}.jsonl {
 			mode 0600
 			roll_uncompressed
 			roll_size 10MiB

@@ -126,3 +126,42 @@ and new standby counters while retaining the earlier failures. Later observation
 also supplies Patroni's measured replica lag rather than filling unknown with zero.
 The build/publication SHA and final CI audit for this correction are recorded on
 PR #148; earlier dashboard artifact evidence remains historical.
+
+## Production scope and transport
+
+The production collector uses `--phase production --transport wireguard` and
+requires PRODUCTION_DATA with no REHEARSAL_ONLY marker on every participating
+host. It stores `requests.production.sqlite`, `probes.production.sqlite` and
+`origins.production.json`; the rehearsal files remain intact. SQLite metadata
+binds each history to its phase. Existing populated, unlabelled databases are
+accepted only as rehearsal. Remote observations and incident baselines/events
+are also phase-separated; switching scope cannot manufacture a failover event.
+
+The production origin template binds only the WireGuard address: API on 18092,
+static website on 18093. The observer can dial only the two fixed private
+addresses and these ports. WireGuard supplies authenticated encryption; public
+HTTPS still uses the independent edge's existing automatic TLS configuration.
+Website health is independent of the API writer role. API routing requires
+fresh ownership/readiness through /_ha/ready. Neither route retries mutations.
+Only the accepted public website's file-server handler moves to port 18093;
+download/dashboard/authentication routes remain unchanged on the edge.
+
+Render `ha_http_log_directory=/var/log/prettylisavpn-ha/production` for production
+origins. The production collector reads only that directory; synthetic logs
+cannot inflate working-traffic counters. Mount the accepted static website at
+/srv/website read-only. Preserve the source artifact identity and refresh it
+against the final accepted production release before cutover.
+
+A reachable standby with broken/unconfirmed PostgreSQL or Valkey replication
+now produces NODE_UNAVAILABLE after three observations. A previously verified
+offsite copy whose verification is older than ten minutes is FAILED, rather than
+silently becoming UNKNOWN. This detects stopped copy jobs without asserting that
+an unverified file is a usable backup. Unknown initial production backup state
+must be resolved by a verified production backup before opening traffic.
+
+On 2026-11-28 these phase-safe collectors were installed on all three hosts.
+Production systemd definitions are staged in production-monitor-staged/monitor.service;
+production origins/public ingress were validated with the pinned Caddy image and
+network disabled. Their profiles remain awaiting-verified-cutover with restart=no.
+The active collectors still publish rehearsal evidence. Production activation,
+public end-to-end probes and failure/client acceptance are not claimed.

@@ -4,9 +4,17 @@ import copy
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from http_history import HttpHistory, empty_counts, iso
-from monitor import classify_probe, merge, replica_healthy, replica_lag, validated_origin
+from monitor import (
+    classify_probe,
+    merge,
+    replica_healthy,
+    replica_lag,
+    validate_phase,
+    validated_origin,
+)
 
 NOW = 1795874400.0
 
@@ -34,6 +42,26 @@ def origin() -> dict:
 
 
 class MonitorTests(unittest.TestCase):
+    def test_production_rejects_rehearsal_origin_and_requires_exclusive_marker(self) -> None:
+        with self.assertRaisesRegex(ValueError, "origin_phase_mismatch"):
+            validated_origin(origin(), "timeweb", NOW, "production")
+        value = {**origin(), "deployment_phase": "production"}
+        self.assertEqual(validated_origin(value, "timeweb", NOW, "production")["id"], "timeweb")
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch("monitor.ROOT", Path(directory) / "monitoring"),
+        ):
+            root = Path(directory)
+            with self.assertRaises(RuntimeError):
+                validate_phase("production")
+            (root / "PRODUCTION_DATA").touch()
+            validate_phase("production")
+            with self.assertRaises(RuntimeError):
+                validate_phase("rehearsal")
+            (root / "REHEARSAL_ONLY").touch()
+            with self.assertRaises(RuntimeError):
+                validate_phase("production")
+
     def test_unknown_lag_does_not_become_zero(self) -> None:
         member = {"name": "ha-replica", "role": "sync_standby", "lag": 0}
         self.assertEqual(replica_lag({"members": [member]}, "netcup"), 0)

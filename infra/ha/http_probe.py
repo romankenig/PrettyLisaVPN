@@ -14,6 +14,20 @@ ADDRESSES = {"timeweb": "10.77.29.1", "netcup": "10.77.29.2"}
 HOSTS = {"api": "api.prettylisavpn.com", "website": "prettylisavpn.com"}
 PATHS = {"api": "/ready", "website": "/"}
 MAX_BODY = 262144
+PRODUCTION_PORTS = {"api": 18092, "website": 18093}
+
+
+class PrivateOriginConnection(http.client.HTTPConnection):
+    """Authenticated encryption is supplied by WireGuard, never public plaintext."""
+
+    def __init__(self, host: str, address: str, port: int) -> None:
+        if address not in ADDRESSES.values() or port not in PRODUCTION_PORTS.values():
+            raise ValueError("unapproved_private_origin")
+        super().__init__(host, port, timeout=3.0)
+        self.address = address
+
+    def connect(self) -> None:
+        self.sock = socket.create_connection((self.address, self.port), timeout=3.0)
 
 
 class OriginConnection(http.client.HTTPSConnection):
@@ -52,14 +66,20 @@ def content_valid(service: str, status: int, body: bytes, content_type: str) -> 
     )
 
 
-def probe(node: str, service: str) -> dict[str, Any]:
+def probe(node: str, service: str, transport: str = "https") -> dict[str, Any]:
     if node not in ADDRESSES or service not in HOSTS:
         raise ValueError("Unknown approved origin or service")
     started = time.monotonic()
     observed_at = time.time()
     status: int | None = None
     valid = False
-    connection = OriginConnection(HOSTS[service], ADDRESSES[node])
+    if transport not in {"https", "wireguard"}:
+        raise ValueError("invalid_origin_transport")
+    connection = (
+        PrivateOriginConnection(HOSTS[service], ADDRESSES[node], PRODUCTION_PORTS[service])
+        if transport == "wireguard"
+        else OriginConnection(HOSTS[service], ADDRESSES[node])
+    )
     try:
         connection.request(
             "GET",
@@ -90,8 +110,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--node", choices=ADDRESSES, required=True)
     parser.add_argument("--service", choices=HOSTS, required=True)
+    parser.add_argument("--transport", choices=("https", "wireguard"), default="https")
     args = parser.parse_args()
-    print(json.dumps(probe(args.node, args.service), separators=(",", ":"), allow_nan=False))
+    print(
+        json.dumps(
+            probe(args.node, args.service, args.transport), separators=(",", ":"), allow_nan=False
+        )
+    )
 
 
 if __name__ == "__main__":

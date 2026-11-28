@@ -17,12 +17,34 @@ def snapshot() -> dict:
         "backup": {"state": "UNKNOWN"},
         "nodes": [
             {"id": "timeweb", "state": "ACTIVE", "ready": True, "observed_at": iso(NOW)},
-            {"id": "netcup", "state": "STANDBY", "ready": False, "observed_at": iso(NOW)},
+            {
+                "id": "netcup",
+                "state": "STANDBY",
+                "ready": False,
+                "observed_at": iso(NOW),
+                "replica_healthy": True,
+            },
         ],
     }
 
 
 class IncidentTests(unittest.TestCase):
+    def test_production_has_separate_baseline_and_does_not_publish_rehearsal_events(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            store = Incidents(Path(directory) / "events.sqlite")
+            value = snapshot()
+            value["backup"]["state"] = "OK"
+            for _ in range(3):
+                store.update(value, NOW)
+            value["deployment_phase"] = "production"
+            value["backup"]["state"] = "UNKNOWN"
+            value["nodes"][0].update(state="STANDBY", ready=False, replica_healthy=True)
+            value["nodes"][1].update(state="ACTIVE", ready=True)
+            for _ in range(3):
+                self.assertEqual(store.update(value, NOW), [])
+            self.assertEqual(store.db.execute("SELECT count(*) FROM events").fetchone()[0], 1)
+            store.db.close()
+
     def test_tunnel_keeps_smtp_certificate_hostname_and_fixed_local_destination(self) -> None:
         context = MagicMock()
         with patch("incidents.socket.create_connection") as connect:
@@ -32,6 +54,19 @@ class IncidentTests(unittest.TestCase):
             context.wrap_socket.assert_called_once_with(
                 connect.return_value, server_hostname="smtp.timeweb.ru"
             )
+
+    def test_reachable_standby_with_broken_replication_raises_an_incident(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            store = Incidents(Path(directory) / "events.sqlite")
+            value = snapshot()
+            for _ in range(3):
+                store.update(value, NOW)
+            value["nodes"][1]["replica_healthy"] = False
+            for _ in range(3):
+                events = store.update(value, NOW)
+            self.assertEqual([row["kind"] for row in events], ["NODE_UNAVAILABLE"])
+            self.assertEqual(events[0]["node_id"], "netcup")
+            store.db.close()
 
     def test_restart_deduplicates_and_three_observations_confirm_failover(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
@@ -80,7 +115,7 @@ class IncidentTests(unittest.TestCase):
         self.assertEqual(backup_summary(origins, NOW)["state"], "UNKNOWN")
         origins["netcup"]["backup_offsite"]["deployment_phase"] = "rehearsal"
         origins["netcup"]["backup_offsite"]["verified_at"] = iso(NOW - 601)
-        self.assertEqual(backup_summary(origins, NOW)["state"], "UNKNOWN")
+        self.assertEqual(backup_summary(origins, NOW)["state"], "FAILED")
         origins["timeweb"]["backup_local"] = {"state": "FAILED"}
         self.assertEqual(backup_summary(origins, NOW)["state"], "FAILED")
 
