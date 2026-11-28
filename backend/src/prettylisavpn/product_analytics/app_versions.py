@@ -21,6 +21,7 @@ from prettylisavpn.devices.model import DeviceRecord
 from prettylisavpn.product_analytics.activity import is_test_account
 from prettylisavpn.product_analytics.domain import PlanFilter, day, matches_plan, plan_key
 from prettylisavpn.product_analytics.model import AnalyticsCollectionRecord, AppActivityRecord
+from prettylisavpn.product_analytics.version_history import record_version_history
 from prettylisavpn.subscriptions.repository import SubscriptionRepository
 from prettylisavpn.users.model import UserRecord
 
@@ -130,7 +131,7 @@ class AppVersionAnalytics:
         version = normalized_version(version)
         async with self.postgres.session() as session, session.begin():
             user = await session.get(UserRecord, user_id)
-            device = await session.get(DeviceRecord, device_id)
+            device = await session.get(DeviceRecord, device_id, with_for_update=True)
             if (
                 user is None
                 or is_test_account(user.email)
@@ -139,6 +140,8 @@ class AppVersionAnalytics:
                 or device.status != DeviceStatus.ACTIVE
             ):
                 return
+            if version is not None:
+                await record_version_history(session, device, version, now)
             subscription = await SubscriptionRepository(session).get_by_user_id(user_id)
             plan = (
                 "DEMO"
@@ -157,7 +160,7 @@ class AppVersionAnalytics:
             )
             newer_version = statement.excluded.version_observed_at.is_not(None) & (
                 AppActivityRecord.version_observed_at.is_(None)
-                | (AppActivityRecord.version_observed_at <= statement.excluded.version_observed_at)
+                | (AppActivityRecord.version_observed_at < statement.excluded.version_observed_at)
             )
             await session.execute(
                 statement.on_conflict_do_update(
