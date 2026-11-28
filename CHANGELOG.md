@@ -6,6 +6,16 @@
 
 ## Unreleased
 
+### Backend deployment scope selection — version unchanged
+
+- Тестовый контур и Продакшен: before each subsequent backend update, require
+  the owner's choice between primary only, both production hosts, primary to
+  standby transfer, test only, or promotion from test to primary. Version approval
+  does not select deployment targets. Existing authorized HA work keeps its scope.
+- Application mirroring must respect that choice independently of business-data
+  replication; documenting the rule does not change existing live timers.
+  See [deployment scope and verification](docs/production-standby.md#owner-selection-before-future-backend-updates).
+
 ### Independent database rehearsal — version unchanged
 
 - Тестовый контур: prepare self-managed PostgreSQL/Valkey on two newly approved

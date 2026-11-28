@@ -135,14 +135,31 @@ Owner's standing workflow (2026-11-19):
   `development` deployment is retired; never re-enable `DEV_DEPLOY_ENABLED`.
   Use `TEST_DEPLOY_ENABLED` for the new backend workflow.
 
-Production primary/standby: every future deployed application, runtime configuration,
-website, dashboard and client-download change must also reach the inactive standby
-at `130.0.234.51`. After deployment, verify snapshot and image identities on both
-hosts; extend `infra/standby/mirror.py` when adding services or mount roots.
-OS packages, firewall rules and host-specific changes require paired Ansible work;
-snapshot copying is not whole-machine replication. PostgreSQL and Valkey remain
-the same single shared instances. Read `docs/production-standby.md` first: automatic
-traffic takeover is currently blocked on independent protected Valkey access.
+Production primary/standby owner rule (2026-11-28): before every subsequent
+backend update, explicitly ask and wait for the owner to select one scope:
+«только основной сервер», «оба сервера» (production primary and standby),
+«перенести доработки с основного на резервный», «обновить тестовый сервер», or
+«перенести проверенные доработки с тестового на основной». A test-to-primary
+promotion does not implicitly authorize updating the production standby.
+This explicit scope selection takes precedence over the older automatic target
+inference from «доработай» / «опубликуй» above. Do not infer this selection from
+a version approval, a previous deployment or the existence of automatic mirroring.
+This supersedes the earlier
+standing requirement to propagate every backend update to both servers.
+The current explicitly authorized HA migration may continue in its agreed scope.
+For primary-only updates, prevent application/configuration mirroring from
+silently updating the standby; keep business-data replication separate. For
+primary-to-standby transfers, preserve the accepted artifact's original version,
+SHA/run/attempt instead of rebuilding unrelated current sources. Check schema and
+runtime compatibility before leaving different versions eligible for failover;
+report any resulting loss of standby readiness. Verify the actual identities on
+every selected host. Read `docs/production-standby.md` for deployment checks and
+historical host roles; do not assume that a historical standby is still the target.
+OS packages, firewall rules and host-specific changes use role-appropriate Ansible;
+snapshot copying is not whole-machine replication.
+Standalone website, dashboard and client-download publications retain their
+existing paired artifact-copy policy unless the owner selects a different scope.
+Changes bundled with a backend release must respect its selected target scope.
 
 For every coding task:
 
