@@ -7,6 +7,7 @@ import {
   routeFor,
 } from "./structure.mjs";
 import { website } from "./model.mjs";
+import { indexableRoutes, publicOrigin } from "./seo.mjs";
 import {
   referencePrices,
   referenceOriginalPrices,
@@ -93,7 +94,11 @@ function devicePair(t) {
 function shell(lang, route, content) {
   const t = locales[lang],
     home = routeFor(lang);
-  return `<!doctype html><html lang="${lang === "zh" ? "zh-CN" : lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escape(t.description)}"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#2c016d"><title>PrettyLisaVPN</title><link rel="icon" href="/assets/favicon-light.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css">${languages.map((code) => `<link rel="alternate" hreflang="${code === "zh" ? "zh-CN" : code}" href="https://prettylisavpn.com${routeFor(code, route)}">`).join("")}<script src="/assets/app.js" type="module"></script></head><body>
+  const localizedRoute = routeFor(lang, route);
+  const searchMetadata = indexableRoutes.has(localizedRoute)
+    ? `<link rel="canonical" href="${publicOrigin}${localizedRoute}">`
+    : '<meta name="robots" content="noindex,nofollow">';
+  return `<!doctype html><html lang="${lang === "zh" ? "zh-CN" : lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escape(t.description)}">${searchMetadata}<meta name="theme-color" content="#2c016d"><title>PrettyLisaVPN</title><link rel="icon" href="/assets/favicon-light.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css">${languages.map((code) => `<link rel="alternate" hreflang="${code === "zh" ? "zh-CN" : code}" href="https://prettylisavpn.com${routeFor(code, route)}">`).join("")}<script src="/assets/app.js" type="module"></script></head><body>
   <a class="skip" href="#main">${text(t.nav.skip)}</a><header class="header wrap"><a class="brand" href="${home}" aria-label="PrettyLisaVPN — ${escape(t.nav.home)}"><img src="/assets/lock.svg" width="28" height="38" alt=""><span class="product-name">PrettyLisaVPN</span></a>
   <nav aria-label="${escape(t.nav.menu)}"><a href="${home}#features">${text(t.nav.features)}</a><a href="${home}#pricing">${text(t.nav.pricing)}</a><a href="${home}#download">${text(t.nav.download)}</a><a href="${home}#help">${text(t.nav.help)}</a><a href="#documents">${text(t.footer.documents)}</a></nav>
   <details class="language"><summary aria-label="${escape(t.nav.language)}">${languageFlag(lang)} ${lang} <span aria-hidden="true">⌄</span></summary><div>${languages.map((code) => `<a lang="${code}" hreflang="${code}" href="${routeFor(code, route)}" ${code === lang ? 'aria-current="true"' : ""}>${languageFlag(code)}${escape(locales[code].name)}</a>`).join("")}</div></details></header>

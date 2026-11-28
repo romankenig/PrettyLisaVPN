@@ -1,4 +1,9 @@
-# PrettyLisaVPN website · 1.0.4
+# PrettyLisaVPN website · 1.0.6
+
+Production search indexing includes 36 public localized pages with canonical URLs
+and a generated sitemap. Account, payment, operational and upcoming-platform pages
+remain excluded, as do local previews and the testing host. See the
+[indexing handoff](../../docs/website-indexing.md) for deployment and webmaster setup.
 
 Current behavior: Russian language or persisted initial country RU enables RUB
 checkout; other users see USD with payment unavailable. Explicit Android Buy/Renew

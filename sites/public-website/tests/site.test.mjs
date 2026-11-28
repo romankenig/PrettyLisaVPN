@@ -16,6 +16,58 @@ import { releaseMetadata } from "../src/downloads.mjs";
 import { build, dist, root } from "../scripts/build.mjs";
 import { createPreviewServer } from "../scripts/preview.mjs";
 import { portalCopy } from "../src/portal-copy.mjs";
+import {
+  indexableRoutes,
+  publicRobots,
+  previewRobots,
+  sitemap,
+} from "../src/seo.mjs";
+
+test("search includes only public localized pages with self-canonical URLs", () => {
+  const all = pages();
+  const expected = languages.flatMap((language) =>
+    [
+      "/",
+      "/download/android/",
+      "/legal/terms/",
+      "/legal/privacy/",
+      "/legal/refunds/",
+      "/legal/payments/",
+    ].map((route) => routeFor(language, route)),
+  );
+  assert.deepEqual([...indexableRoutes].sort(), expected.sort());
+  for (const [route, html] of all) {
+    if (expected.includes(route)) {
+      assert.doesNotMatch(html, /noindex|nofollow/);
+      assert.equal((html.match(/rel="canonical"/g) ?? []).length, 1);
+      assert.ok(
+        html.includes(
+          `rel="canonical" href="https://prettylisavpn.com${route}"`,
+        ),
+      );
+    } else {
+      assert.match(html, /<meta name="robots" content="noindex,nofollow">/);
+      assert.doesNotMatch(html, /rel="canonical"/);
+    }
+  }
+  const locations = [...sitemap().matchAll(/<loc>(.*?)<\/loc>/g)].map(
+    (match) => match[1],
+  );
+  assert.equal(new Set(locations).size, 36);
+  assert.deepEqual(
+    locations.sort(),
+    expected.map((route) => `https://prettylisavpn.com${route}`).sort(),
+  );
+  assert.doesNotMatch(
+    sitemap(),
+    /account|404|windows|chrome|build-identity|lastmod/,
+  );
+  assert.doesNotMatch(publicRobots, /^Disallow: \/$/m);
+  assert.match(
+    publicRobots,
+    /Sitemap: https:\/\/prettylisavpn.com\/sitemap.xml/,
+  );
+});
 
 test("shared FAQ preserves paragraphs, PREMIUM and ordered support links in every locale", () => {
   for (const language of languages) {
@@ -250,7 +302,6 @@ test("all links and anchors resolve; documents and language links preserve conte
       /rel="icon" href="\/assets\/favicon-light.svg" type="image\/svg\+xml"/,
     );
     assert.equal((html.match(/<h1[ >]/g) ?? []).length, 1, route);
-    assert.match(html, /noindex,nofollow/);
     assert.equal((html.match(/hreflang=/g) ?? []).length, 12);
     assert.doesNotMatch(
       html,
@@ -422,10 +473,26 @@ test("clean build removes stale routes and HTTP serves localized assets without 
   await writeFile(path.join(dist, "readiness/index.html"), "obsolete");
   await build();
   await assert.rejects(stat(path.join(dist, "readiness/index.html")));
+  assert.equal(
+    await readFile(path.join(dist, "robots.txt"), "utf8"),
+    publicRobots,
+  );
+  assert.equal(
+    await readFile(path.join(dist, "sitemap.xml"), "utf8"),
+    sitemap(),
+  );
   const server = createPreviewServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
   const origin = `http://127.0.0.1:${server.address().port}`;
+  assert.equal(
+    await (await fetch(origin + "/robots.txt")).text(),
+    previewRobots,
+  );
+  const previewSitemap = await fetch(origin + "/sitemap.xml");
+  assert.equal(previewSitemap.status, 200);
+  assert.match(previewSitemap.headers.get("content-type"), /^application\/xml/);
+  assert.equal(previewSitemap.headers.get("x-robots-tag"), "noindex, nofollow");
   const verification = await fetch(
     origin + "/shop-verification-xO2ZZeK02A.txt",
   );
@@ -449,6 +516,7 @@ test("clean build removes stale routes and HTTP serves localized assets without 
       /form-action 'none'/,
     );
     assert.equal(response.headers.get("cache-control"), "no-store");
+    assert.equal(response.headers.get("x-robots-tag"), "noindex, nofollow");
   }
   for (const asset of [
     "lock.svg",

@@ -4,7 +4,9 @@ import subprocess
 import tempfile
 import time
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import uuid4
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -42,9 +44,9 @@ class PublicWebsiteTests(unittest.TestCase):
             (downloads / name).write_text("verified-client-fixture")
         (Path(cls.temp.name) / "private.txt").write_text("private-marker")
         config = (ROOT / "infra/deployment/Caddyfile").read_text()
-        public = config.split("{$PUBLIC_WEBSITE_DOMAIN:prettylisavpn.com} {", 1)[1].split(
-            "{$API_DOMAIN}", 1
-        )[0]
+        public = config.split("{$PUBLIC_WEBSITE_DOMAIN:prettylisavpn.com} {", 1)[
+            1
+        ].split("{$API_DOMAIN}", 1)[0]
         public = public.replace("backend:8000", "127.0.0.1:8000")
         (Path(cls.temp.name) / "Caddyfile").write_text(
             ":8080 {" + public + '\n:8000 {\nrespond "payment-return-stub" 200\n}\n'
@@ -127,6 +129,7 @@ class PublicWebsiteTests(unittest.TestCase):
             self.assertIn("200 OK", result.stderr)
             self.assertEqual(result.stdout, "verified-client-fixture")
             self.assertIn("no-store", result.stderr)
+            self.assertIn("noindex, nofollow", result.stderr)
             if name.endswith((".apk", ".exe", ".tar.gz")):
                 self.assertIn("Content-Disposition: attachment", result.stderr)
             self.assertIn(
@@ -135,15 +138,82 @@ class PublicWebsiteTests(unittest.TestCase):
             )
 
     def test_windows_and_chrome_downloads_are_unavailable(self):
-        for name in ("windows.exe", "chrome-extension.zip", "windows-sources.tar.gz", "windows-licenses.txt"):
+        for name in (
+            "windows.exe",
+            "chrome-extension.zip",
+            "windows-sources.tar.gz",
+            "windows-licenses.txt",
+        ):
             self.assertIn("404 Not Found", self.request("/downloads/" + name).stderr)
+
+    def test_production_sitemap_and_indexing_boundaries(self):
+        host = "--header=Host: prettylisavpn.com"
+        response = self.request("/sitemap.xml", host)
+        self.assertIn("200 OK", response.stderr)
+        self.assertRegex(response.stderr, r"Content-Type: (application|text)/xml")
+        self.assertNotIn("noindex", response.stderr)
+        document = ET.fromstring(response.stdout)
+        urls = [item.text for item in document.findall("{*}url/{*}loc")]
+        self.assertEqual(len(urls), 36)
+        self.assertEqual(len(set(urls)), 36)
+        paths = set()
+        for url in urls:
+            parts = urlsplit(url)
+            self.assertEqual(parts.scheme, "https")
+            self.assertEqual(parts.netloc, "prettylisavpn.com")
+            self.assertFalse(parts.query or parts.fragment)
+            paths.add(parts.path)
+            with self.subTest(url=url):
+                result = self.request(parts.path, host)
+                self.assertIn("200 OK", result.stderr)
+                self.assertNotIn("noindex", result.stderr + result.stdout)
+                self.assertIn(f'rel="canonical" href="{url}"', result.stdout)
+                head = self.request(parts.path, host, "--spider")
+                self.assertIn("200 OK", head.stderr)
+                self.assertNotIn("noindex", head.stderr)
+        # Every excluded generated page must keep both header and HTML noindex.
+        for page in self.dist.rglob("index.html"):
+            route = "/" + page.parent.relative_to(self.dist).as_posix().strip(".")
+            route = route.rstrip("/") + "/"
+            if route in paths:
+                continue
+            with self.subTest(excluded=route):
+                result = self.request(route, host)
+                self.assertIn("noindex, nofollow", result.stderr)
+                self.assertIn('content="noindex,nofollow"', result.stdout)
+        robots = self.request("/robots.txt", host)
+        self.assertIn("200 OK", robots.stderr)
+        self.assertNotIn("Disallow: /\n", robots.stdout)
+        self.assertIn("Sitemap: https://prettylisavpn.com/sitemap.xml", robots.stdout)
+        for route in (
+            "/build-identity.json",
+            "/downloads/index.json",
+            "/api/billing/catalog",
+            "/payment/success",
+            "/en/index.html",
+        ):
+            self.assertIn("noindex, nofollow", self.request(route, host).stderr)
+        # Campaign/query URLs use the clean canonical, never identifiers from the URL.
+        result = self.request("/download/android/?utm_source=test", host)
+        self.assertNotIn("noindex", result.stderr + result.stdout)
+        self.assertNotIn("utm_source", result.stdout)
+
+    def test_testing_host_keeps_all_search_robots_out(self):
+        host = "--header=Host: test.prettylisavpn.com"
+        response = self.request("/robots.txt", host)
+        self.assertEqual(response.stdout, "User-agent: *\nDisallow: /\n")
+        for route in ("/", "/en/", "/download/android/", "/sitemap.xml"):
+            self.assertIn("noindex, nofollow", self.request(route, host).stderr)
 
     def test_cardlink_merchant_verification(self):
         result = self.request("/shop-verification-xO2ZZeK02A.txt")
         self.assertIn("200 OK", result.stderr)
         self.assertIn("Content-Type: text/plain", result.stderr)
         self.assertEqual(result.stdout.strip(), "shop-verification-xO2ZZeK02A")
-        for route in ("/shop-verification-wrong.txt", "/public/shop-verification-xO2ZZeK02A.txt"):
+        for route in (
+            "/shop-verification-wrong.txt",
+            "/public/shop-verification-xO2ZZeK02A.txt",
+        ):
             self.assertIn("404 Not Found", self.request(route).stderr)
 
     def test_browser_probe_is_the_only_extra_api_path_on_the_public_site(self):
@@ -152,19 +222,36 @@ class PublicWebsiteTests(unittest.TestCase):
         self.assertIn("200 OK", response.stderr)
         self.assertIn("payment-return-stub", response.stdout)
         self.assertIn("no-store", response.stderr)
-        self.assertIn("404 Not Found", self.request(probe, "--post-data=private-marker").stderr)
-        for route in ("/vpn/sessions/current", "/vpn/sessions", "/me", "/auth/verify-otp"):
+        self.assertIn(
+            "404 Not Found", self.request(probe, "--post-data=private-marker").stderr
+        )
+        for route in (
+            "/vpn/sessions/current",
+            "/vpn/sessions",
+            "/me",
+            "/auth/verify-otp",
+        ):
             self.assertIn("404 Not Found", self.request(route).stderr)
 
     def test_billing_portal_routes_and_public_catalog_are_explicit(self):
-        for route in ("/api/web/billing/overview", "/api/web/billing/exchange", "/api/billing/catalog", "/api/payments/platega/callback"):
+        for route in (
+            "/api/web/billing/overview",
+            "/api/web/billing/exchange",
+            "/api/billing/catalog",
+            "/api/payments/platega/callback",
+        ):
             response = self.request(route)
             self.assertIn("200 OK", response.stderr)
             self.assertIn("payment-return-stub", response.stdout)
         self.assertIn("200 OK", self.request("/account/").stderr)
         for prefix in ("", "/en", "/de", "/fr", "/es", "/zh"):
-            self.assertIn("200 OK", self.request(prefix + "/account/unavailable/").stderr)
-        self.assertIn("404 Not Found", self.request("/account/", "--post-data=private-marker").stderr)
+            self.assertIn(
+                "200 OK", self.request(prefix + "/account/unavailable/").stderr
+            )
+        self.assertIn(
+            "404 Not Found",
+            self.request("/account/", "--post-data=private-marker").stderr,
+        )
 
     def test_private_paths_and_removed_provider_stay_closed(self):
         for route in (
@@ -205,7 +292,11 @@ class PublicWebsiteTests(unittest.TestCase):
             result = self.request(route)
             self.assertIn("200 OK", result.stderr)
             self.assertEqual("payment-return-stub", result.stdout)
-        for route in ("/payment/success", "/payment/failure", "/api/payments/cardlink/callback"):
+        for route in (
+            "/payment/success",
+            "/payment/failure",
+            "/api/payments/cardlink/callback",
+        ):
             result = self.request(route, "--post-data=InvId=private-marker")
             self.assertIn("200 OK", result.stderr)
             self.assertEqual("payment-return-stub", result.stdout)

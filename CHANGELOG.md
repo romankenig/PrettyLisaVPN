@@ -6,6 +6,18 @@
 
 ## Unreleased
 
+### Public website indexing — website 1.0.6
+
+- Продакшен: website 1.0.5 → 1.0.6, approved by the owner. Backend and clients
+  unchanged; no API, billing, authentication or database changes.
+- Allow indexing of 36 public localized homepage, Android and legal pages on
+  prettylisavpn.com. Generate sitemap.xml and self-canonical URLs; retain noindex
+  for account, payment, upcoming-platform and operational pages.
+- Keep preview/test hosts excluded through robots.txt and HTTP headers. Preserve
+  the public-file allowlist and existing private dashboard boundary.
+- See [indexing and webmaster setup](docs/website-indexing.md) for publication,
+  verification and the remaining account-owned Search Console/Webmaster steps.
+
 ### Per-device app version history — backend 1.2.0
 
 - Продакшен, затем Тестовый контур. Backend 1.1.1 → 1.2.0; clients, website and
