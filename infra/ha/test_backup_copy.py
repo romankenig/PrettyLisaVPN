@@ -10,6 +10,25 @@ from backup_copy import FILES, prune, retention_keep, verify
 
 
 class BackupTests(unittest.TestCase):
+    def test_production_verification_cannot_accept_rehearsal_backup(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = self.fixture(Path(temporary))
+            with self.assertRaises(ValueError):
+                verify(directory, "timeweb", "production")
+            path = directory / "manifest.json"
+            value = json.loads(path.read_text())
+            value["deployment_phase"] = "production"
+            path.write_text(json.dumps(value))
+            with self.assertRaises(ValueError):
+                verify(directory, "timeweb", "production")
+            value["database"] = "ha_production_app"
+            path.write_text(json.dumps(value))
+            self.assertEqual(
+                verify(directory, "timeweb", "production")["deployment_phase"], "production"
+            )
+            with self.assertRaises(ValueError):
+                verify(directory, "timeweb", "rehearsal")
+
     def fixture(self, root: Path, name: str = "20261128T170000Z-12345678") -> Path:
         directory = root / name
         directory.mkdir()

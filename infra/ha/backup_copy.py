@@ -12,6 +12,7 @@ import time
 from pathlib import Path
 from typing import Any
 
+from backup_scope import database, validate
 from http_history import iso, write_snapshot
 
 ROOT = Path("/opt/prettylisavpn-ha")
@@ -48,7 +49,8 @@ def prune(directory: Path) -> None:
         path.rmdir()
 
 
-def verify(directory: Path, node: str) -> dict[str, Any]:
+def verify(directory: Path, node: str, phase: str = "rehearsal") -> dict[str, Any]:
+    expected_database = database(phase)
     if directory.is_symlink() or not IDENTIFIER.fullmatch(directory.name):
         raise ValueError("invalid_backup_directory")
     manifest_path = directory / "manifest.json"
@@ -59,8 +61,8 @@ def verify(directory: Path, node: str) -> dict[str, Any]:
         value.get("schema_version") != 1
         or value.get("id") != directory.name
         or value.get("node") != node
-        or value.get("deployment_phase") != "rehearsal"
-        or value.get("database") != "ha_rehearsal_app"
+        or value.get("deployment_phase") != phase
+        or value.get("database") != expected_database
         or set(value.get("files", {})) != FILES
     ):
         raise ValueError("invalid_backup_manifest")
@@ -81,8 +83,9 @@ def main() -> None:
     parser.add_argument("--node", choices=HOSTS, required=True)
     args = parser.parse_args()
     os.umask(0o077)
-    if (ROOT / "PRODUCTION_DATA").exists() or not (ROOT / "REHEARSAL_ONLY").exists():
-        raise RuntimeError("candidate_backup_scope_required")
+    config = json.loads((ROOT / "backup.json").read_text())
+    phase = config.get("deployment_phase", "rehearsal")
+    validate(ROOT, phase)
     peer = next(node for node in HOSTS if node != args.node)
     directory = ROOT / "backups" / "offsite" / peer
     directory.mkdir(parents=True, mode=0o700, exist_ok=True)
@@ -114,7 +117,7 @@ def main() -> None:
                 status, {"state": "EMPTY", "source_node": peer, "observed_at": iso(time.time())}
             )
             return  # The peer may never have been a writer; do not invent a backup.
-        manifest = verify(candidates[-1], peer)
+        manifest = verify(candidates[-1], peer, phase)
         write_snapshot(
             status,
             {
@@ -124,7 +127,7 @@ def main() -> None:
                 "id": manifest["id"],
                 "created_at": manifest["created_at"],
                 "verified_at": iso(time.time()),
-                "deployment_phase": "rehearsal",
+                "deployment_phase": phase,
             },
         )
         prune(directory)

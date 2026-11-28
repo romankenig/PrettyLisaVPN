@@ -204,3 +204,30 @@ verified fix.
 Infrastructure source HEAD and its final workflow/job audit are recorded on
 [PR #148](https://github.com/romankenig/PrettyLisaVPN/pull/148) after the final push.
 The published dashboard build above remains distinct from that infrastructure HEAD.
+
+
+## Monitoring correction and production backup preparation
+
+On 2026-11-28, the ongoing task retains dashboard 0.19.0, backend 1.2.0 and
+unchanged clients. New HTTP standby counters preserve historical evidence and
+require fresh healthy PostgreSQL/Valkey replica observations; they do not certify
+application failover. Independent collectors on all three hosts were updated.
+
+Backup programs now select an explicit scope and its fixed database name.
+Production requires PRODUCTION_DATA and absence of REHEARSAL_ONLY; rehearsal
+requires the inverse. The bootstrap playbooks remain rehearsal-only. Both hosts
+have a **staged-only** production backup configuration. Its scope check was
+verified to reject the currently synthetic data; no production marker or timer
+configuration was activated. Backup manifest verification checks both phase and
+database, and a rehearsal copy cannot satisfy production backup health.
+
+The updated job actually created encrypted synthetic backup
+`20261128T183057Z-8b6caa58`; Netcup verified its files at **18:30:58 UTC**.
+This is a normal-path backup/copy test, not a production restore or outage test.
+The existing offline restore evidence above remains distinct.
+
+Remaining production work includes the private production-origin probe transport,
+phase-separated monitoring history, final verified import and writer cutover;
+the failure/fencing acceptance prerequisite remains unresolved. The ordinary
+production domain still points to the old deployment. An outage of that old
+server is not yet covered by these candidate nodes.

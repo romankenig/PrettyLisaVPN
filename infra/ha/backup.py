@@ -1,4 +1,4 @@
-"""Encrypted candidate database backups; no production bootstrap or plaintext dump."""
+"""Encrypted explicitly scoped database backups; no bootstrap or plaintext dump."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from backup_copy import prune
+from backup_scope import validate
 from http_history import iso, write_snapshot
 from node_guard import NODES, Runtime, primary
 
@@ -52,8 +53,8 @@ def main() -> None:
     node, recipient = config["node"], config["recipient"]
     if node not in NODES or not re.fullmatch(r"age1[0-9a-z]{58}", recipient):
         raise ValueError("invalid_backup_configuration")
-    if (ROOT / "PRODUCTION_DATA").exists() or not (ROOT / "REHEARSAL_ONLY").exists():
-        raise RuntimeError("candidate_backup_scope_required")
+    phase = config.get("deployment_phase", "rehearsal")
+    database = validate(ROOT, phase)
     directory = ROOT / "backups"
     directory.mkdir(mode=0o700, exist_ok=True)
     (directory / "completed").mkdir(mode=0o700, exist_ok=True)
@@ -82,7 +83,7 @@ def main() -> None:
                     "--format=custom",
                     "--no-owner",
                     "--no-acl",
-                    "ha_rehearsal_app",
+                    database,
                 ],
                 stage / "postgres.dump.age",
                 recipient,
@@ -124,11 +125,11 @@ def main() -> None:
                 files[name] = {"sha256": digest, "bytes": path.stat().st_size}
             manifest = {
                 "schema_version": 1,
-                "deployment_phase": "rehearsal",
+                "deployment_phase": phase,
                 "id": stamp,
                 "node": node,
                 "created_at": iso(time.time()),
-                "database": "ha_rehearsal_app",
+                "database": database,
                 "files": files,
             }
             write_snapshot(stage / "manifest.json", manifest)
@@ -136,7 +137,12 @@ def main() -> None:
             write_snapshot(directory / "latest.json", manifest)
             write_snapshot(
                 directory / "status.json",
-                {"state": "CREATED", "last_success_at": manifest["created_at"], "id": stamp},
+                {
+                    "state": "CREATED",
+                    "last_success_at": manifest["created_at"],
+                    "id": stamp,
+                    "deployment_phase": phase,
+                },
             )
             prune(directory / "completed")
             print(json.dumps({"created": stamp, "node": node, "encrypted": True}))
@@ -146,9 +152,15 @@ def main() -> None:
                 previous = json.loads((directory / "status.json").read_text())
             write_snapshot(
                 directory / "status.json",
-                {"state": "FAILED", "last_success_at": previous.get("last_success_at")},
+                {
+                    "state": "FAILED",
+                    "last_success_at": previous.get("last_success_at")
+                    if previous.get("deployment_phase") == phase
+                    else None,
+                    "deployment_phase": phase,
+                },
             )
-            raise SystemExit("candidate_backup_failed") from None
+            raise SystemExit("database_backup_failed") from None
 
 
 if __name__ == "__main__":

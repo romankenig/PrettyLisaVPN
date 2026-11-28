@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 from http_history import HttpHistory, empty_counts, iso
-from monitor import merge, validated_origin
+from monitor import classify_probe, merge, replica_healthy, replica_lag, validated_origin
 
 NOW = 1795874400.0
 
@@ -34,6 +34,56 @@ def origin() -> dict:
 
 
 class MonitorTests(unittest.TestCase):
+    def test_unknown_lag_does_not_become_zero(self) -> None:
+        member = {"name": "ha-replica", "role": "sync_standby", "lag": 0}
+        self.assertEqual(replica_lag({"members": [member]}, "netcup"), 0)
+        for lag in (None, "unknown", -1, True):
+            self.assertIsNone(replica_lag({"members": [{**member, "lag": lag}]}, "netcup"))
+        self.assertIsNone(replica_lag({"members": [member]}, "timeweb"))
+
+    def test_standby_exemption_requires_fresh_healthy_replica_and_only_api_502(self) -> None:
+        value = {"ha_node": "netcup", "ha_service": "api", "status": 502}
+        row = {"state": "STANDBY", "observed_at": iso(NOW), "replica_healthy": True}
+        self.assertTrue(classify_probe(value, {"netcup": row}, NOW)["expected_standby"])
+        for change in [
+            {"state": "ACTIVE"},
+            {"replica_healthy": False},
+            {"observed_at": iso(NOW - 21)},
+            {"observed_at": iso(NOW + 1)},
+        ]:
+            self.assertFalse(
+                classify_probe(value, {"netcup": {**row, **change}}, NOW)["expected_standby"]
+            )
+        self.assertFalse(classify_probe(value, {}, NOW)["expected_standby"])
+        for change in [{"status": None}, {"status": 503}, {"ha_service": "website"}]:
+            self.assertFalse(
+                classify_probe({**value, **change}, {"netcup": row}, NOW)["expected_standby"]
+            )
+
+    def test_replica_health_requires_both_stores_and_running_replay(self) -> None:
+        pg = {"role": "replica", "state": "running", "xlog": {"paused": False}}
+        cache = {
+            "role": "slave",
+            "master_link_status": "up",
+            "master_sync_in_progress": "0",
+            "master_host": "10.77.29.1",
+        }
+        self.assertTrue(replica_healthy(pg, cache, "10.77.29.1"))
+        for change in [
+            {"role": "primary"},
+            {"state": "stopped"},
+            {"xlog": {"paused": True}},
+            {"xlog": {}},
+        ]:
+            self.assertFalse(replica_healthy({**pg, **change}, cache, "10.77.29.1"))
+        for change in [
+            {"role": "master"},
+            {"master_link_status": "down"},
+            {"master_sync_in_progress": "1"},
+            {"master_host": "127.0.0.1"},
+        ]:
+            self.assertFalse(replica_healthy(pg, {**cache, **change}, "10.77.29.1"))
+
     def test_wrong_host_stale_and_malformed_evidence_are_rejected(self) -> None:
         for node, now in [("netcup", NOW), ("timeweb", NOW + 121)]:
             with self.assertRaises(ValueError):

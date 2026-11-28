@@ -7,8 +7,8 @@ test application, DNS, application workers or managed databases.
 
 **Продакшен:** cutover and automatic failover were authorized by the owner, but
 have **not** been performed. Infrastructure is `version unchanged`; backend
-remains 1.2.0. Dashboard 0.19.0 is implemented in source; live publication and
-email alerts to `help@prettylisavpn.com` remain separate pending steps.
+remains 1.2.0. Dashboard 0.19.0 is published with explicit rehearsal evidence; operational
+email delivery to `help@prettylisavpn.com` has been verified.
 
 ## Implemented boundary
 
@@ -31,7 +31,9 @@ email alerts to `help@prettylisavpn.com` remain separate pending steps.
 - Private HTTPS origins use the existing public certificate identity over
   WireGuard. On 2026-11-28 the edge verified API and website HTTP 200 on Timeweb,
   website HTTP 200 on Netcup, and authority readiness 200/503 respectively.
-  Netcup API returns 502 while inactive; this is recorded honestly, not green.
+  Netcup API returns 502 while inactive. Fresh healthy-replica evidence now
+  classifies this as waiting, never as a successful HTTP answer; historical
+  failures remain unchanged.
 - Per-origin and edge monitoring services persist observations every approximately
   ten seconds, independent of browser/dashboard presence. Actual counters are
   replaced by authoritative origin snapshots, never repeatedly summed. Test

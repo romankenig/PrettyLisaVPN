@@ -63,7 +63,7 @@ def epoch(value: object) -> float:
         return 0
 
 
-def backup_summary(origins: dict[str, Any], now: float) -> dict[str, Any]:
+def backup_summary(origins: dict[str, Any], now: float, phase: str = "rehearsal") -> dict[str, Any]:
     active = [
         node
         for node, row in origins.items()
@@ -79,6 +79,7 @@ def backup_summary(origins: dict[str, Any], now: float) -> dict[str, Any]:
         copy = row.get("backup_offsite", {})
         if (
             copy.get("state") == "VERIFIED"
+            and copy.get("deployment_phase", "rehearsal") == phase
             and copy.get("source_node") == writer
             and 0 <= now - epoch(copy.get("verified_at")) <= 600
         ):
@@ -88,7 +89,8 @@ def backup_summary(origins: dict[str, Any], now: float) -> dict[str, Any]:
                     "state": "OK" if age <= 7200 else "FAILED",
                     "last_success_at": copy["created_at"],
                 }
-    if origins[writer].get("backup_local", {}).get("state") == "FAILED":
+    local = origins[writer].get("backup_local", {})
+    if local.get("state") == "FAILED" and local.get("deployment_phase", "rehearsal") == phase:
         result["state"] = "FAILED"
     return result
 

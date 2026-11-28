@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { backendHistory, emptyHttpCounts, httpAvailability, httpHourState, observationIsFresh, parseBackendAvailability, sumHttpCounts } from "../src/backendStatus.ts";
+import { backendDayMarkers, backendHistory, emptyHttpCounts, httpAvailability, httpHourState, observationIsFresh, parseBackendAvailability, sumHttpCounts } from "../src/backendStatus.ts";
 import { reportPage } from "../src/reportRoutes.ts";
 
 const at = "2026-11-28T12:00:00.000Z";
@@ -101,4 +101,33 @@ test("missing version remains unavailable and unknown fields are not forwarded",
   const result = parseBackendAvailability({ ...fixture(), private_payload: "must not propagate" });
   assert.equal(result.nodes[1].backend_version, null);
   assert.equal("private_payload" in result, false);
+});
+
+
+test("confirmed standby is neither HTTP success nor failure; history remains intact", () => {
+  const waiting = { ...emptyHttpCounts(), standby: 20 };
+  assert.equal(httpAvailability(waiting), null);
+  assert.equal(httpHourState(waiting), "STANDBY");
+  const combined = sumHttpCounts([waiting, { ...emptyHttpCounts(), failed: 5 }]);
+  assert.equal(httpAvailability(combined), 0);
+  assert.equal(combined.failed, 5);
+  assert.equal(combined.standby, 20);
+  assert.equal(httpHourState(combined), "FAILED");
+});
+
+test("legacy counters parse without standby and absent replication is unknown", () => {
+  const raw = fixture();
+  delete (raw.nodes[0].hours[0].probes.api as Partial<ReturnType<typeof emptyHttpCounts>>).standby;
+  const parsed = parseBackendAvailability(raw);
+  assert.equal(parsed.nodes[0].hours[0].probes.api.standby, 0);
+  assert.equal(parsed.nodes[1].replica_healthy, null);
+  assert.equal(parsed.role_accounting_since, null);
+});
+
+test("day labels use Moscow midnight boundaries and include today's date", () => {
+  const parsed = parseBackendAvailability(fixture());
+  const history = backendHistory(parsed.nodes[0], at, "probes", "api");
+  const markers = backendDayMarkers(history);
+  assert.equal(markers.at(-1)?.at, "2026-11-27T21:00:00.000Z");
+  assert.ok(markers.slice(1).every(marker => marker.at.includes("T21:00:00")));
 });

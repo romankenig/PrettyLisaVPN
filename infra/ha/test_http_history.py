@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
@@ -36,6 +37,44 @@ class HistoryTests(unittest.TestCase):
     def append(self, value: dict[str, object]) -> None:
         with self.log.open("a", encoding="utf-8") as stream:
             stream.write(json.dumps(value) + "\n")
+
+    def test_expected_standby_never_becomes_success_or_masks_real_requests(self) -> None:
+        for change, expected in [
+            ({}, "standby"),
+            ({"ha_source": "requests"}, "failed"),
+            ({"ha_service": "website"}, "failed"),
+            ({"status": None}, "failed"),
+            ({"status": 503}, "failed"),
+        ]:
+            row = event(ha_source="probes", status=502, expected_standby=True)
+            row.update(change)
+            self.assertEqual(observation(row, NOW)[4], expected)
+
+    def test_existing_database_migrates_without_reclassifying_failures(self) -> None:
+        path = self.root / "old.sqlite"
+        with sqlite3.connect(path) as connection:
+            connection.executescript("""
+                CREATE TABLE hours (node TEXT, service TEXT, source TEXT, hour INTEGER,
+                ok INTEGER, failed INTEGER, rejected INTEGER, latency_sum_ms REAL,
+                latency_max_ms REAL, PRIMARY KEY(node,service,source,hour));
+            """)
+            connection.execute(
+                "INSERT INTO hours VALUES (?,?,?,?,?,?,?,?,?)",
+                ("netcup", "api", "probes", int(NOW), 0, 17, 0, 170, 10),
+            )
+        migrated = HttpHistory(path)
+        try:
+            before = migrated.snapshot(NOW)
+            self.assertIsNotNone(before["role_accounting_since"])
+            with migrated.connection:
+                migrated.record(
+                    event(ha_node="netcup", ha_source="probes", status=502, expected_standby=True),
+                    NOW,
+                )
+            counts = migrated.snapshot(NOW)["nodes"][1]["hours"][0]["probes"]["api"]
+            self.assertEqual((counts["failed"], counts["standby"], counts["ok"]), (17, 1, 0))
+        finally:
+            migrated.close()
 
     def test_restart_and_rename_rotation_do_not_double_count(self) -> None:
         self.append(event())

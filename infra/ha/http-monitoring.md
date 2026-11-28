@@ -40,7 +40,7 @@ bounded. No OTP, payment, account mutation or support message is sent.
 HTTP evidence alone cannot establish the authoritative writer, replication lag,
 backup validity or whether automatic failover is enabled. The edge joins current
 candidate coordinator/readiness and independently verified offsite-backup evidence.
-Replication lag and automatic-failover certification still remain null/UNKNOWN. Backend versions
+Replication lag comes from Patroni cluster observations for the actual replica; unknown values remain null. Automatic-failover certification remains UNKNOWN. Backend versions
 come from each active origin's actual `/version`, never package manifests.
 The dashboard expires current-state evidence after 120 seconds and retains only
 historical counts on stale snapshots or fetch errors.
@@ -102,3 +102,27 @@ SMTP alerts to help@prettylisavpn.com, durable incident events and the dashboard
 publisher are running. The final real-application whole-primary outage test remains
 part of [HA acceptance](README.md#owner-requested-final-application-acceptance).
 The denied fault tests are not rerun or moved into CI by this monitoring change.
+
+## Corrected standby accounting (same dashboard 0.19.0 task)
+
+The default source is actual requests. The page labels candidate hosts as the
+rehearsal pair, explicitly says they do not yet serve ordinary production traffic,
+and explains both source choices and both service choices in an expandable help.
+Day markers align with real GMT+3 midnight boundaries, including today's date.
+
+A synthetic API 502 is recorded separately as `standby` only when a fresh
+(maximum 20 seconds) origin observation confirms STANDBY, running/unpaused
+PostgreSQL replication and an established Valkey replica link to the peer.
+It is neither HTTP success nor failure. Real-request 502s, transport failures,
+website failures, 503s, stale evidence and unhealthy replication retain their
+failure classification. Current standby role never recolors previous hours.
+SQLite migration preserves all previous failed counts and publishes the start
+time of separate role accounting. Waiting hours are purple, empty hours gray.
+A waiting card shows its current role and replication condition separately from
+the historical request ratio. /ready success does not certify outage recovery.
+
+Collector rollout at 18:26 UTC on 2026-11-28 confirmed healthy Netcup replication
+and new standby counters while retaining the earlier failures. Later observation
+also supplies Patroni's measured replica lag rather than filling unknown with zero.
+The build/publication SHA and final CI audit for this correction are recorded on
+PR #148; earlier dashboard artifact evidence remains historical.

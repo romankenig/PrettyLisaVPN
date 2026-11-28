@@ -74,6 +74,11 @@ class IncidentTests(unittest.TestCase):
             "verified_at": iso(NOW),
         }
         self.assertEqual(backup_summary(origins, NOW)["state"], "OK")
+        self.assertEqual(backup_summary(origins, NOW, "production")["state"], "UNKNOWN")
+        origins["netcup"]["backup_offsite"]["deployment_phase"] = "production"
+        self.assertEqual(backup_summary(origins, NOW, "production")["state"], "OK")
+        self.assertEqual(backup_summary(origins, NOW)["state"], "UNKNOWN")
+        origins["netcup"]["backup_offsite"]["deployment_phase"] = "rehearsal"
         origins["netcup"]["backup_offsite"]["verified_at"] = iso(NOW - 601)
         self.assertEqual(backup_summary(origins, NOW)["state"], "UNKNOWN")
         origins["timeweb"]["backup_local"] = {"state": "FAILED"}

@@ -33,7 +33,7 @@
         src: '{{ item }}'
         dest: '/opt/prettylisavpn-ha/bin/{{ item }}'
         mode: '0600'
-      loop: [backup.py, backup_copy.py, http_history.py, node_guard.py]
+      loop: [backup.py, backup_copy.py, backup_scope.py, http_history.py, node_guard.py]
     - name: Install public encryption configuration only
       ansible.builtin.copy:
         dest: /opt/prettylisavpn-ha/backup.json

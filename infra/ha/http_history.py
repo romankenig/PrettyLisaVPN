@@ -25,7 +25,14 @@ def iso(timestamp: float) -> str:
 
 
 def empty_counts() -> dict[str, int | float]:
-    return {"ok": 0, "failed": 0, "rejected": 0, "latency_sum_ms": 0.0, "latency_max_ms": 0.0}
+    return {
+        "ok": 0,
+        "failed": 0,
+        "rejected": 0,
+        "standby": 0,
+        "latency_sum_ms": 0.0,
+        "latency_max_ms": 0.0,
+    }
 
 
 def observation(value: object, now: float) -> tuple[str, str, str, int, str, float] | None:
@@ -60,6 +67,13 @@ def observation(value: object, now: float) -> tuple[str, str, str, int, str, flo
         outcome = "failed"
     if source == "probes" and value.get("content_ok") is not True:
         outcome = "failed"
+    if (
+        source == "probes"
+        and service == "api"
+        and status == 502
+        and value.get("expected_standby") is True
+    ):
+        outcome = "standby"  # Confirmed inactive API, never a successful HTTP response.
     return (
         str(node),
         str(service),
@@ -87,7 +101,19 @@ class HttpHistory:
                 stream TEXT PRIMARY KEY, prefix_hash TEXT NOT NULL,
                 offset INTEGER NOT NULL, updated_at REAL NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS metadata (name TEXT PRIMARY KEY, value TEXT NOT NULL);
         """)
+        columns = {row[1] for row in self.connection.execute("PRAGMA table_info(hours)")}
+        if "standby" not in columns:
+            # Existing evidence is preserved; historical failures are not reclassified.
+            self.connection.execute(
+                "ALTER TABLE hours ADD COLUMN standby INTEGER NOT NULL DEFAULT 0"
+            )
+            self.connection.execute(
+                "INSERT OR IGNORE INTO metadata VALUES ('role_accounting_since', ?)",
+                (iso(time.time()),),
+            )
+            self.connection.commit()
 
     def close(self) -> None:
         self.connection.close()
@@ -98,10 +124,13 @@ class HttpHistory:
             return False
         node, service, source, hour, outcome, duration = row
         self.connection.execute(
-            """INSERT INTO hours VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """INSERT INTO hours
+               (node,service,source,hour,ok,failed,rejected,standby,latency_sum_ms,latency_max_ms)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(node, service, source, hour) DO UPDATE SET
                ok=ok+excluded.ok, failed=failed+excluded.failed,
                rejected=rejected+excluded.rejected,
+               standby=standby+excluded.standby,
                latency_sum_ms=latency_sum_ms+excluded.latency_sum_ms,
                latency_max_ms=MAX(latency_max_ms, excluded.latency_max_ms)""",
             (
@@ -112,6 +141,7 @@ class HttpHistory:
                 int(outcome == "ok"),
                 int(outcome == "failed"),
                 int(outcome == "rejected"),
+                int(outcome == "standby"),
                 duration,
                 duration,
             ),
@@ -180,10 +210,12 @@ class HttpHistory:
                 ok,
                 failed,
                 rejected,
+                standby,
                 total,
                 maximum,
             ) in self.connection.execute(
-                "SELECT service,source,hour,ok,failed,rejected,latency_sum_ms,latency_max_ms "
+                "SELECT service,source,hour,ok,failed,rejected,standby,"
+                "latency_sum_ms,latency_max_ms "
                 "FROM hours WHERE node=? AND hour BETWEEN ? AND ? ORDER BY hour",
                 (node, (int(now) // HOUR - HISTORY_HOURS + 1) * HOUR, int(now) // HOUR * HOUR),
             ):
@@ -199,6 +231,7 @@ class HttpHistory:
                     "ok": ok,
                     "failed": failed,
                     "rejected": rejected,
+                    "standby": standby,
                     "latency_sum_ms": total,
                     "latency_max_ms": maximum,
                 }
@@ -220,6 +253,15 @@ class HttpHistory:
             "deployment_phase": "rehearsal",
             "generated_at": iso(now),
             "auto_failover": None,
+            "role_accounting_since": next(
+                (
+                    row[0]
+                    for row in self.connection.execute(
+                        "SELECT value FROM metadata WHERE name='role_accounting_since'"
+                    )
+                ),
+                None,
+            ),
             "backup": {"state": "UNKNOWN", "last_success_at": None},
             "nodes": nodes,
             "events": [],

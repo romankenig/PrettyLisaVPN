@@ -18,9 +18,47 @@ from typing import Any
 
 from http_history import HISTORY_HOURS, HOUR, HttpHistory, empty_counts, iso, write_snapshot
 from http_probe import ADDRESSES, HOSTS, probe
-from incidents import Incidents, backup_summary
+from incidents import Incidents, backup_summary, epoch
+from node_guard import Runtime
 
 ROOT = Path("/opt/prettylisavpn-ha/monitoring")
+
+
+def replica_lag(cluster: dict[str, Any], node: str) -> int | None:
+    name = {"timeweb": "ha-primary", "netcup": "ha-replica"}[node]
+    for member in cluster.get("members", []):
+        if member.get("name") == name and member.get("role") in {"replica", "sync_standby"}:
+            lag = member.get("lag")
+            if type(lag) is int and 0 <= lag <= 2**53 - 1:
+                return lag
+    return None
+
+
+def replica_healthy(postgres: dict[str, Any], cache: dict[str, str], peer: str) -> bool:
+    return (
+        postgres.get("role") == "replica"
+        and postgres.get("state") == "running"
+        and postgres.get("xlog", {}).get("paused") is False
+        and cache.get("role") == "slave"
+        and cache.get("master_link_status") == "up"
+        and cache.get("master_sync_in_progress") == "0"
+        and cache.get("master_host") == peer
+    )
+
+
+def classify_probe(value: dict[str, Any], origins: dict[str, Any], now: float) -> dict[str, Any]:
+    """Exempt only an observed inactive API with fresh healthy-replica evidence."""
+    row = origins.get(str(value.get("ha_node")), {})
+    return {
+        **value,
+        "expected_standby": (
+            value.get("ha_service") == "api"
+            and value.get("status") == 502
+            and row.get("state") == "STANDBY"
+            and row.get("replica_healthy") is True
+            and 0 <= now - epoch(row.get("observed_at")) <= 20
+        ),
+    }
 
 
 def backup_fields(value: object) -> dict[str, Any]:
@@ -34,6 +72,7 @@ def backup_fields(value: object) -> dict[str, Any]:
         "created_at",
         "verified_at",
         "last_success_at",
+        "deployment_phase",
     }
     return {
         key: item
@@ -83,6 +122,19 @@ def origin_sample(node: str, history: HttpHistory, now: float) -> dict[str, Any]
         ready=ready,
         backend_version=version,
     )
+    result["replica_healthy"] = None
+    if state == "STANDBY":
+        try:
+            postgres = read_json(f"http://{ADDRESSES[node]}:8008/replica")
+            credential = json.loads((ROOT.parent / "guard.json").read_text())
+            cache = Runtime(credential["valkey_admin_password"], ADDRESSES[node]).info()
+            peer = next(address for name, address in ADDRESSES.items() if name != node)
+            result["replica_healthy"] = replica_healthy(postgres, cache, peer)
+            result["replication_lag_bytes"] = replica_lag(
+                read_json(f"http://{ADDRESSES[node]}:8008/cluster"), node
+            )
+        except (OSError, ValueError, RuntimeError, KeyError):
+            result["replica_healthy"] = False
     for field, filename in [
         ("backup_local", "status.json"),
         ("backup_offsite", "offsite-status.json"),
@@ -113,6 +165,9 @@ def validated_origin(value: dict[str, Any], node: str, now: float) -> dict[str, 
     version = row.get("backend_version")
     if version is not None and (not isinstance(version, str) or not 1 <= len(version) <= 160):
         raise ValueError("invalid_origin_version")
+    lag = row.get("replication_lag_bytes")
+    if lag is not None and (type(lag) is not int or not 0 <= lag <= 2**53 - 1):
+        raise ValueError("invalid_replication_lag")
     hours = row.get("hours")
     if not isinstance(hours, list) or len(hours) > HISTORY_HOURS:
         raise ValueError("invalid_origin_hours")
@@ -127,7 +182,10 @@ def validated_origin(value: dict[str, Any], node: str, now: float) -> dict[str, 
         requests = {}
         for service in HOSTS:
             counters = hour["requests"][service]
-            counts = {key: counters[key] for key in empty_counts()}
+            counts = {
+                key: counters.get(key, 0) if key == "standby" else counters[key]
+                for key in empty_counts()
+            }
             if any(
                 isinstance(v, bool)
                 or not isinstance(v, (int, float))
@@ -136,7 +194,9 @@ def validated_origin(value: dict[str, Any], node: str, now: float) -> dict[str, 
                 for v in counts.values()
             ):
                 raise ValueError("invalid_counts")
-            if any(not isinstance(counts[key], int) for key in ("ok", "failed", "rejected")):
+            if any(
+                not isinstance(counts[key], int) for key in ("ok", "failed", "rejected", "standby")
+            ):
                 raise ValueError("invalid_counts")
             if counts["latency_sum_ms"] < counts["latency_max_ms"]:
                 raise ValueError("invalid_latency")
@@ -148,6 +208,10 @@ def validated_origin(value: dict[str, Any], node: str, now: float) -> dict[str, 
         "observed_at": observed,
         "ready": row["ready"],
         "backend_version": version,
+        "replication_lag_bytes": lag,
+        "replica_healthy": row.get("replica_healthy")
+        if isinstance(row.get("replica_healthy"), bool)
+        else None,
         "hours": cleaned,
         "backup_local": backup_fields(row.get("backup_local")),
         "backup_offsite": backup_fields(row.get("backup_offsite")),
@@ -163,6 +227,8 @@ def merge(snapshot: dict[str, Any], origins: dict[str, Any]) -> dict[str, Any]:
             continue
         for field in ("state", "observed_at", "ready", "backend_version"):
             row[field] = origin[field]
+        row["replica_healthy"] = origin.get("replica_healthy")
+        row["replication_lag_bytes"] = origin.get("replication_lag_bytes")
         hours = {hour["at"]: hour for hour in row["hours"]}
         # Replace authoritative counters. Never sum the same remote snapshot twice.
         for hour in origin["hours"]:
@@ -257,17 +323,18 @@ def edge_loop() -> None:
                 node: executor.submit(read_json, f"http://{address}:18091/snapshot")
                 for node, address in ADDRESSES.items()
             }
-            with history.connection:
-                for future in probes:
-                    history.record(future.result(), time.time())
-                history.connection.execute(
-                    "DELETE FROM hours WHERE hour < ?", ((int(now) // HOUR - 167) * HOUR,)
-                )
             for node, future in reads.items():
                 try:
                     origins[node] = validated_origin(future.result(), node, time.time())
                 except (OSError, ValueError, KeyError, TypeError):
                     pass
+            with history.connection:
+                for future in probes:
+                    observed = time.time()
+                    history.record(classify_probe(future.result(), origins, observed), observed)
+                history.connection.execute(
+                    "DELETE FROM hours WHERE hour < ?", ((int(now) // HOUR - 167) * HOUR,)
+                )
             # Drop expired hourly data even when an origin remains offline.
             cutoff = iso((int(now) // HOUR - 167) * HOUR)
             for row in origins.values():
@@ -275,7 +342,7 @@ def edge_loop() -> None:
             write_snapshot(saved, origins)
             published_at = time.time()
             snapshot = merge(history.snapshot(published_at), origins)
-            snapshot["backup"] = backup_summary(origins, published_at)
+            snapshot["backup"] = backup_summary(origins, published_at, snapshot["deployment_phase"])
             snapshot["events"] = incidents.update(snapshot, published_at)
             write_snapshot(ROOT / "availability.json", snapshot)
             time.sleep(10)

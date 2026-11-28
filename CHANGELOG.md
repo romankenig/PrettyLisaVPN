@@ -8,6 +8,11 @@
 
 ### Backend HTTP availability — dashboard 0.19.0
 
+- Correct idle API accounting using fresh healthy-replica evidence; retain old
+  failures, show waiting separately, align GMT+3 date markers and explain filters.
+  Same unfinished HA task, version unchanged. Prepare explicitly scoped production
+  backup jobs; synthetic copies cannot satisfy production backup health.
+
 - Тестовый контур: dashboard 0.18.1 → 0.19.0 adds separate primary/reserve hourly
   histories for website and application API requests, synthetic checks, latency,
   coverage and stale-data warnings. Empty hours remain unknown; idle reserves do
