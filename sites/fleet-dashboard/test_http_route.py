@@ -23,6 +23,74 @@ def docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
 
 
 class DashboardRouteTests(unittest.TestCase):
+    def test_production_private_origins_accept_original_public_host_headers(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            templates = ROOT.parents[1] / "infra/ha/templates"
+            config = (
+                (templates / "production-api.Caddyfile.j2")
+                .read_text()
+                .replace("{{ ha_ip }}", "127.0.0.1")
+            )
+            config = config.replace("/etc/caddy/observations.caddy", "/fixture/observations.caddy")
+            config = config.replace("/srv/website", "/fixture/website")
+            config += '\nhttp://:18000 {\nbind 127.0.0.1\nrespond "api-fixture" 200\n}\n'
+            config += '\nhttp://:18091 {\nbind 127.0.0.1\nrespond "ready" 200\n}\n'
+            (root / "Caddyfile").write_text(config)
+            observations = (templates / "http-observations.caddy.j2").read_text()
+            observations = observations.replace("{{ ha_node_id }}", "timeweb").replace(
+                "{{ ha_http_log_directory | default('/var/log/prettylisavpn-ha') }}",
+                "/var/log/prettylisavpn-ha/production",
+            )
+            (root / "observations.caddy").write_text(observations)
+            (root / "website").mkdir()
+            (root / "website/index.html").write_text("PrettyLisaVPN website fixture")
+            name = "prettylisavpn-ha-origins-test-" + uuid4().hex[:12]
+            docker(
+                "run",
+                "-d",
+                "--name",
+                name,
+                "--network=none",
+                "-v",
+                f"{root}:/fixture:ro",
+                IMAGE,
+                "caddy",
+                "run",
+                "--config",
+                "/fixture/Caddyfile",
+                "--adapter",
+                "caddyfile",
+            )
+            try:
+                for port, host, path, body in [
+                    (18092, "api.prettylisavpn.com", "/ready", "api-fixture"),
+                    (18092, "10.77.29.1:18092", "/_ha/ready", "ready"),
+                    (18093, "prettylisavpn.com", "/", "PrettyLisaVPN website fixture"),
+                    (18093, "10.77.29.1:18093", "/", "PrettyLisaVPN website fixture"),
+                ]:
+                    with self.subTest(port=port, host=host, path=path):
+                        for _ in range(40):
+                            response = docker(
+                                "exec",
+                                name,
+                                "wget",
+                                "-q",
+                                "-O",
+                                "-",
+                                "--header",
+                                "Host: " + host,
+                                f"http://127.0.0.1:{port}{path}",
+                                check=False,
+                            )
+                            if response.returncode == 0:
+                                break
+                            time.sleep(0.1)
+                        self.assertEqual(response.returncode, 0)
+                        self.assertEqual(response.stdout, body)
+            finally:
+                docker("rm", "-f", name, check=False)
+
     def test_origin_observations_remove_request_and_response_private_data(self) -> None:
         for log_directory in (
             "/var/log/prettylisavpn-ha",

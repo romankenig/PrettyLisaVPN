@@ -22,7 +22,7 @@
 import /etc/caddy/observations.caddy
 
 # WireGuard supplies authenticated encryption between edge and origins.
-http://{{ ha_ip }}:18092 {
+http://:18092 {
     bind {{ ha_ip }}
     import ha_http_observations api
     handle /_ha/ready {
@@ -35,7 +35,7 @@ http://{{ ha_ip }}:18092 {
 }
 
 # A separate port keeps static-site observations distinct from API availability.
-http://{{ ha_ip }}:18093 {
+http://:18093 {
     bind {{ ha_ip }}
     import ha_http_observations website
     root * /srv/website

@@ -296,6 +296,11 @@ the successful Linux run. Final remote-HEAD workflow results are recorded on
 PR #148, separately from the unchanged published dashboard build.
 The Caddy integration fixture now renders the configurable log directory and
 checks actual privacy-filtered HTTP logs in both rehearsal and production paths.
+An additional real HTTP test found that an IP in the Caddy site address would
+reject the original public Host header. The staged origins now use port-only
+site addresses with explicit WireGuard bind addresses. Three network-isolated
+Caddy tests passed, including public API/site Host headers and private health-check
+Host headers; the corrected configurations were revalidated on both data hosts.
 
 Read-only source Valkey preflight confirmed SCAN/PTTL/DUMP permissions and zero
 keys at the observation; no working data was exported. The source application
