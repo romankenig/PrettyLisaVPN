@@ -1,0 +1,75 @@
+"""Retain accepted public routes and TLS automation while staging HA upstreams."""
+
+from __future__ import annotations
+
+import copy
+from typing import Any
+
+
+def prepare(source: dict[str, Any]) -> tuple[dict[str, Any], int]:
+    config = copy.deepcopy(source)
+    changed = 0
+
+    def visit(value: Any) -> None:
+        nonlocal changed
+        if isinstance(value, dict):
+            if value.get("handler") == "reverse_proxy" and value.get("upstreams") == [
+                {"dial": "backend:8000"}
+            ]:
+                value.update(
+                    upstreams=[{"dial": f"10.77.29.{index}:18092"} for index in (1, 2)],
+                    health_checks={
+                        "active": {
+                            "uri": "/_ha/ready",
+                            "expect_status": 200,
+                            "expect_body": "^ready",
+                            "interval": 2_000_000_000,
+                            "timeout": 1_000_000_000,
+                            "passes": 2,
+                            "fails": 2,
+                        }
+                    },
+                    load_balancing={"selection_policy": {"policy": "first"}, "try_duration": 0},
+                    transport={
+                        "protocol": "http",
+                        "dial_timeout": 2_000_000_000,
+                        "response_header_timeout": 30_000_000_000,
+                    },
+                )
+                changed += 1
+            for child in value.values():
+                visit(child)
+        elif isinstance(value, list):
+            for child in value:
+                visit(child)
+
+    visit(config)
+    if not changed or not config.get("apps", {}).get("tls", {}).get("automation", {}).get(
+        "policies"
+    ):
+        raise ValueError("accepted_routes_and_automatic_tls_required")
+    # Access records are collected and privacy-filtered at the data origins.
+    for server in config["apps"]["http"]["servers"].values():
+        server.pop("logs", None)
+    config["logging"] = {
+        "logs": {
+            "default": {
+                "encoder": {
+                    "format": "filter",
+                    "wrap": {"format": "json"},
+                    "fields": {
+                        name: {"filter": "delete"}
+                        for name in (
+                            "request",
+                            "resp_headers",
+                            "user_id",
+                            "err_id",
+                            "err_trace",
+                            "error",
+                        )
+                    },
+                }
+            }
+        }
+    }
+    return config, changed

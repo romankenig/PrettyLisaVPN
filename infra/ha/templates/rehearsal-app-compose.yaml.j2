@@ -1,6 +1,6 @@
 name: prettylisavpn-ha-app
 services:
-  backend:
+  backend: &runtime
     # Verified config digest of the accepted production OCI index 73944fd3…;
     # Debian's classic image store addresses the config rather than the OCI index.
     image: sha256:c20374050abaa707d5aee033c68123210c33483ee9227b26c1eca57be429cd50
@@ -22,3 +22,18 @@ services:
     logging:
       driver: json-file
       options: {max-size: 10m, max-file: '3'}
+  product-analytics:
+    <<: *runtime
+    command: [python, -m, prettylisavpn.product_analytics.worker]
+    healthcheck: {disable: true}
+    mem_limit: 256m
+  fleet-worker:
+    <<: *runtime
+    command: [python, -m, prettylisavpn.fleet.worker]
+    healthcheck: {disable: true}
+    mem_limit: 256m
+    environment:
+      FLEET_ENABLED: 'true'
+      FLEET_INVENTORY_PATH: /run/fleet/inventory.json
+      HOME: /tmp
+    volumes: ['./empty-inventory.json:/run/fleet/inventory.json:ro']

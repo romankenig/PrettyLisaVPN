@@ -33,7 +33,7 @@
       notify: Restart candidate coordinator
     - name: Install local cache administration credential
       ansible.builtin.copy:
-        content: "{{ {'node': {'ha-primary':'timeweb', 'ha-replica':'netcup'}[inventory_hostname], 'valkey_admin_password': valkey_admin_password} | to_json }}\n"
+        content: "{{ {'node': {'ha-primary':'timeweb', 'ha-replica':'netcup'}[inventory_hostname], 'valkey_admin_password': valkey_admin_password, 'services': ['backend', 'fleet-worker', 'product-analytics']} | to_json }}\n"
         dest: /opt/prettylisavpn-ha/guard.json
         mode: '0600'
       no_log: true

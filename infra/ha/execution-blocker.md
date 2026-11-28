@@ -1,0 +1,44 @@
+# Fault-test execution refusal
+
+The owner authorized isolated tests, later production cutover, and a final
+whole-primary outage acceptance. That authorization remains recorded in the chat.
+No additional permission from the owner is needed to prepare services.
+
+On 2026-11-28 the local execution launcher rejected the isolated fault-test
+requests before starting a process. Its only diagnostic was
+`CreateProcess ... Rejected ... blocked by policy`. The last recorded request
+was at **13:09:53 UTC / 16:09:53 Moscow**, call
+`call_425c12f8fa1c41ef99c6dcae8320d8e3`. No policy identifier, reviewer rationale
+or denial approval control was returned. The preceding test requests were also
+rejected. Do not treat the absence of a process as a failed HA experiment.
+
+The current Windows desktop session supplies `danger-full-access` and
+`approval_policy=never`. This means the agent cannot request manual escalation
+from this turn. Selecting Full access again is not an established remedy.
+The available evidence does not identify this refusal as Auto-review.
+
+Official references checked on 2026-11-28:
+
+- [Desktop permission modes](https://learn.chatgpt.com/docs/permission-modes):
+  the permission control is below the composer; availability depends on the
+  application, execution environment and managed requirements.
+- [Auto-review denial handling](https://learn.chatgpt.com/docs/sandboxing/auto-review):
+  Auto-review requires interactive approvals. The documented `/approve` picker
+  applies to the open-source CLI TUI and grants a narrow retry of a recorded
+  denial. A matching desktop override is not established by this documentation.
+
+If the desktop UI offers an explicit approval action for this recorded refusal,
+the owner can use that supported action. Otherwise, submit a diagnostic report
+through the application's support/feedback facility asking which policy rejected
+the request and what supported approval mechanism applies. Include the timestamp,
+call identifier, Windows desktop surface, effective permissions and the fact that
+the target contained synthetic data. Do not attach complete session logs, SSH
+keys, environment files, passwords, database dumps or customer data.
+
+Do not move the same rejected operation to another tool, workflow or chat as a
+way around the refusal. Resume the fault test only after the supported mechanism
+resolves it. Normal-path preparation and isolated offline validation can continue.
+
+The fault test is also not the only cutover gate: production-scoped monitoring
+and backup configuration, final client/application acceptance, write freeze of
+both existing shared-data environments, import and verification remain necessary.

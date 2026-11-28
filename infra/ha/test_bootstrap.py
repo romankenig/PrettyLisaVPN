@@ -126,6 +126,18 @@ class BootstrapTests(unittest.TestCase):
             service["image"],
             "sha256:c20374050abaa707d5aee033c68123210c33483ee9227b26c1eca57be429cd50",
         )
+        services = yaml.safe_load(
+            self.environment.get_template("rehearsal-app-compose.yaml.j2").render(values)
+        )["services"]
+        self.assertEqual(set(services), {"backend", "fleet-worker", "product-analytics"})
+        self.assertEqual(
+            services["fleet-worker"]["volumes"],
+            ["./empty-inventory.json:/run/fleet/inventory.json:ro"],
+        )
+        for worker in (services["fleet-worker"], services["product-analytics"]):
+            self.assertEqual(worker["restart"], "no")
+            self.assertEqual(worker["env_file"], ["./app.env"])
+            self.assertTrue(worker["healthcheck"]["disable"])
 
     def test_origins_are_private_and_preserve_tls_verification_identity(self) -> None:
         value = self.environment.get_template("origin.Caddyfile.j2").render(self.values)
@@ -144,6 +156,35 @@ class BootstrapTests(unittest.TestCase):
         self.assertNotIn("tls_insecure_skip_verify", value)
         self.assertEqual(value.count("bind 127.0.0.1 10.77.29.3"), 2)
         self.assertIn("api.prettylisavpn.com:18443", value)
+
+    def test_shared_test_tunnels_expose_only_fixed_data_and_readiness_targets(self) -> None:
+        sshd = self.environment.get_template("test-data.sshd.j2").render(self.values)
+        self.assertIn("AllowTcpForwarding local", sshd)
+        self.assertIn("PermitOpen 127.0.0.1:5432 127.0.0.1:6379 10.77.29.1:18091", sshd)
+        self.assertIn("PermitListen none", sshd)
+        self.assertIn("ForceCommand /usr/bin/false", sshd)
+        config = (ROOT / "test-data-haproxy.cfg").read_text()
+        binds = [line.strip() for line in config.splitlines() if line.strip().startswith("bind ")]
+        self.assertEqual(
+            set(binds),
+            {
+                "bind 127.0.0.1:15432",
+                "bind 172.17.0.1:15432",
+                "bind 127.0.0.1:16379",
+                "bind 172.17.0.1:16379",
+            },
+        )
+        self.assertEqual(config.count("on-marked-down shutdown-sessions"), 2)
+        self.assertEqual(config.count("uri /active"), 2)
+        self.assertIn("retries 0", config)
+
+    def test_production_api_is_wireguard_only_and_trusts_only_the_independent_edge(self) -> None:
+        value = self.environment.get_template("production-api.Caddyfile.j2").render(self.values)
+        self.assertIn("http://10.77.29.1:18092", value)
+        self.assertIn("bind 10.77.29.1", value)
+        self.assertIn("trusted_proxies static 10.77.29.3/32", value)
+        self.assertIn("trusted_proxies_strict", value)
+        self.assertNotIn("0.0.0.0", value)
 
 
 if __name__ == "__main__":

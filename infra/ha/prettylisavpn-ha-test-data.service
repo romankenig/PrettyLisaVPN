@@ -1,0 +1,24 @@
+[Unit]
+Description=PrettyLisaVPN shared-test independent data path
+After=network-online.target docker.service
+Wants=network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+User=haproxy
+Group=haproxy
+RuntimeDirectory=prettylisavpn-ha-test-data
+RuntimeDirectoryMode=0700
+ExecStartPre=/usr/sbin/haproxy -c -f /etc/prettylisavpn-ha-test-data/haproxy.cfg
+ExecStart=/usr/sbin/haproxy -db -f /etc/prettylisavpn-ha-test-data/haproxy.cfg
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX AF_INET
+
+[Install]
+WantedBy=multi-user.target

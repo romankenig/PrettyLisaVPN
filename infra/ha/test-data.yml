@@ -1,0 +1,135 @@
+---
+- name: Prepare separate shared-test data credentials without changing application URLs
+  hosts: ha_shared_test
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: Restrict the existing shared-test host
+      ansible.builtin.assert:
+        that:
+          - ansible_host == '5.129.211.150'
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+          - "'172.17.0.1' in ansible_facts['all_ipv4_addresses']"
+    - name: Install TCP router without starting the distribution default listener
+      ansible.builtin.apt:
+        name: haproxy
+        state: present
+        policy_rc_d: 101
+    - name: Create private tunnel configuration directory
+      ansible.builtin.file:
+        path: /etc/prettylisavpn-ha-test-data
+        state: directory
+        mode: '0755'
+    - name: Generate one dedicated forwarding key per data provider
+      ansible.builtin.command:
+        argv: [ssh-keygen, -q, -t, ed25519, -N, '', -C, 'PrettyLisaVPN shared-test data', -f, '/etc/prettylisavpn-ha-test-data/{{ item }}.key']
+        creates: '/etc/prettylisavpn-ha-test-data/{{ item }}.key'
+      loop: [timeweb, netcup]
+      no_log: true
+    - name: Read only forwarding public keys
+      ansible.builtin.slurp:
+        src: '/etc/prettylisavpn-ha-test-data/{{ item }}.key.pub'
+      loop: [timeweb, netcup]
+      register: shared_test_public_keys
+
+- name: Permit only data and readiness forwarding from the shared-test server
+  hosts: ha_data
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  vars:
+    data_node: "{{ {'ha-primary':'timeweb', 'ha-replica':'netcup'}[inventory_hostname] }}"
+  tasks:
+    - name: Restrict the data pair
+      ansible.builtin.assert:
+        that:
+          - ansible_host == {'ha-primary':'72.56.83.148', 'ha-replica':'62.83.149.83'}[inventory_hostname]
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+    - name: Create unprivileged forwarding identity
+      ansible.builtin.user:
+        name: ha-data-client
+        system: true
+        home: /var/lib/prettylisavpn-ha-data-client
+        shell: /usr/sbin/nologin
+        create_home: true
+    - name: Create private SSH directory
+      ansible.builtin.file:
+        path: /var/lib/prettylisavpn-ha-data-client/.ssh
+        state: directory
+        owner: ha-data-client
+        mode: '0700'
+    - name: Limit the forwarding key to three fixed destinations
+      ansible.builtin.copy:
+        dest: /var/lib/prettylisavpn-ha-data-client/.ssh/authorized_keys
+        owner: ha-data-client
+        mode: '0600'
+        content: |
+          from="5.129.211.150",restrict,port-forwarding,permitopen="127.0.0.1:5432",permitopen="127.0.0.1:6379",permitopen="{{ ha_ip }}:18091",command="/usr/bin/false" {{ (hostvars['ha-existing-shared-test'].shared_test_public_keys.results | selectattr('item','equalto',data_node) | first).content | b64decode | trim }}
+    - name: Install account-level restrictions
+      ansible.builtin.template:
+        src: templates/test-data.sshd.j2
+        dest: /etc/ssh/sshd_config.d/61-prettylisavpn-ha-data-client.conf
+        mode: '0644'
+    - name: Validate the full SSH configuration before reload
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+    - name: Reload SSH without closing existing sessions
+      ansible.builtin.systemd_service:
+        name: ssh
+        state: reloaded
+    - name: Read host identity through the pinned administrator connection
+      ansible.builtin.slurp:
+        src: /etc/ssh/ssh_host_ed25519_key.pub
+      register: shared_test_data_host_key
+
+- name: Start unused loopback data endpoints for normal-path acceptance
+  hosts: ha_shared_test
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Pin both independently verified data host identities
+      ansible.builtin.copy:
+        dest: /etc/prettylisavpn-ha-test-data/known_hosts
+        mode: '0600'
+        content: |
+          {% for node in groups['ha_data'] %}
+          {{ hostvars[node].ansible_host }} {{ hostvars[node].shared_test_data_host_key.content | b64decode | trim }}
+          {% endfor %}
+    - name: Install provider tunnel definitions
+      ansible.builtin.template:
+        src: templates/test-data-tunnel.service.j2
+        dest: '/etc/systemd/system/prettylisavpn-ha-test-data-{{ item.name }}.service'
+        mode: '0644'
+      vars:
+        data_node: '{{ item.name }}'
+        data_ip: '{{ item.ip }}'
+        public_ip: '{{ item.public }}'
+        pg_port: '{{ item.pg }}'
+        cache_port: '{{ item.cache }}'
+        check_port: '{{ item.check }}'
+      loop:
+        - {name: timeweb, ip: 10.77.29.1, public: 72.56.83.148, pg: 15433, cache: 16380, check: 18101}
+        - {name: netcup, ip: 10.77.29.2, public: 62.83.149.83, pg: 15434, cache: 16381, check: 18102}
+    - name: Install router configuration
+      ansible.builtin.copy:
+        src: test-data-haproxy.cfg
+        dest: /etc/prettylisavpn-ha-test-data/haproxy.cfg
+        mode: '0644'
+        validate: '/usr/sbin/haproxy -c -f %s'
+    - name: Install router service
+      ansible.builtin.copy:
+        src: prettylisavpn-ha-test-data.service
+        dest: /etc/systemd/system/prettylisavpn-ha-test-data.service
+        mode: '0644'
+    - name: Start only the new independent path, without touching application services
+      ansible.builtin.systemd_service:
+        name: '{{ item }}'
+        enabled: true
+        state: started
+        daemon_reload: true
+      loop:
+        - prettylisavpn-ha-test-data-timeweb
+        - prettylisavpn-ha-test-data-netcup
+        - prettylisavpn-ha-test-data

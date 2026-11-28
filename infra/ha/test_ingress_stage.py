@@ -1,0 +1,79 @@
+import copy
+import unittest
+
+from ingress_stage import prepare
+
+
+class IngressStageTests(unittest.TestCase):
+    def fixture(self):
+        return {
+            "apps": {
+                "tls": {"automation": {"policies": [{"subjects": ["api.prettylisavpn.com"]}]}},
+                "http": {
+                    "servers": {
+                        "srv0": {
+                            "listen": [":443"],
+                            "logs": {"default_logger_name": "access"},
+                            "routes": [
+                                {
+                                    "match": [{"path": ["/api/payments/platega/callback"]}],
+                                    "handle": [
+                                        {
+                                            "handler": "reverse_proxy",
+                                            "upstreams": [{"dial": "backend:8000"}],
+                                        }
+                                    ],
+                                },
+                                {
+                                    "handle": [
+                                        {
+                                            "handler": "reverse_proxy",
+                                            "upstreams": [
+                                                {"dial": "api.test.prettylisavpn.com:443"}
+                                            ],
+                                        }
+                                    ]
+                                },
+                                {
+                                    "handle": [
+                                        {
+                                            "handler": "authentication",
+                                            "providers": {"http_basic": {}},
+                                        }
+                                    ]
+                                },
+                            ],
+                        }
+                    }
+                },
+            },
+        }
+
+    def test_preserves_tls_routes_and_auth_without_mutating_accepted_source(self):
+        source = self.fixture()
+        before = copy.deepcopy(source)
+        result, count = prepare(source)
+        self.assertEqual(source, before)
+        self.assertEqual(count, 1)
+        self.assertEqual(result["apps"]["tls"], source["apps"]["tls"])
+        server = result["apps"]["http"]["servers"]["srv0"]
+        self.assertNotIn("logs", server)
+        self.assertEqual(
+            server["routes"][1:], source["apps"]["http"]["servers"]["srv0"]["routes"][1:]
+        )
+        proxy = server["routes"][0]["handle"][0]
+        self.assertEqual(proxy["load_balancing"]["try_duration"], 0)
+        self.assertEqual(proxy["health_checks"]["active"]["uri"], "/_ha/ready")
+        self.assertEqual(
+            proxy["upstreams"], [{"dial": "10.77.29.1:18092"}, {"dial": "10.77.29.2:18092"}]
+        )
+
+    def test_missing_tls_automation_is_not_silently_replaced_with_manual_certificates(self):
+        value = self.fixture()
+        del value["apps"]["tls"]
+        with self.assertRaises(ValueError):
+            prepare(value)
+
+
+if __name__ == "__main__":
+    unittest.main()

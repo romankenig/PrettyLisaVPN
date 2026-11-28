@@ -1,8 +1,10 @@
 """Ownership transitions use fake effects; no remote fault injection."""
 
+import json
 import unittest
+from unittest.mock import patch
 
-from node_guard import reconcile
+from node_guard import Runtime, reconcile
 
 
 class Effects:
@@ -53,6 +55,94 @@ class GuardTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             reconcile(True, False, "10.77.29.2", ops)
         self.assertEqual(ops.events, [])
+
+
+class ApplicationServicesTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.runtime = Runtime(
+            "unused", "10.77.29.1", ("backend", "fleet-worker", "product-analytics")
+        )
+        self.services = set(self.runtime.services)
+
+    @patch("node_guard.Path.is_file", return_value=True)
+    @patch("node_guard.primary", return_value=True)
+    @patch("node_guard.command", return_value="")
+    def test_missing_worker_is_started_even_when_backend_is_running(self, cmd, *_):
+        with patch.object(
+            self.runtime,
+            "application_state",
+            side_effect=[({"backend"}, {"backend"}), (self.services, self.services)],
+        ):
+            self.assertTrue(self.runtime.start_application())
+        args = cmd.call_args.args[0]
+        self.assertIn("--no-recreate", args)
+        self.assertEqual(set(args[-3:]), self.services)
+
+    @patch("node_guard.Path.is_file", return_value=True)
+    @patch("node_guard.primary", return_value=True)
+    @patch("node_guard.command")
+    def test_running_backend_with_unhealthy_status_cannot_claim_active(self, cmd, *_):
+        with patch.object(
+            self.runtime,
+            "application_state",
+            return_value=(self.services, {"fleet-worker", "product-analytics"}),
+        ):
+            self.assertFalse(self.runtime.start_application())
+        cmd.assert_not_called()
+
+    @patch("node_guard.Path.is_file", return_value=True)
+    @patch("node_guard.primary", side_effect=[True, False])
+    @patch("node_guard.command", return_value="")
+    def test_authority_expiry_after_start_closes_every_application_service(self, *_):
+        with (
+            patch.object(self.runtime, "application_state", return_value=(set(), set())),
+            patch.object(self.runtime, "stop_application") as stop,
+        ):
+            with self.assertRaisesRegex(RuntimeError, "authority_expired"):
+                self.runtime.start_application()
+        stop.assert_called_once()
+
+    def test_starting_paused_and_short_lived_workers_cannot_claim_readiness(self):
+        def row(service, **updates):
+            return {
+                "Service": service,
+                "Running": True,
+                "Paused": False,
+                "Restarting": False,
+                "Health": None,
+                "StartedAt": "2026-11-28T10:00:00Z",
+                **updates,
+            }
+
+        rows = [
+            row("backend", Health="starting"),
+            row("fleet-worker", Paused=True),
+            row("product-analytics", StartedAt="2026-11-28T10:00:59Z"),
+        ]
+        with (
+            patch(
+                "node_guard.command", side_effect=["id1 id2 id3", "\n".join(map(json.dumps, rows))]
+            ),
+            patch("node_guard.time.time", return_value=1795860060),
+        ):
+            self.assertEqual(
+                self.runtime.application_state(), ({"backend", "product-analytics"}, set())
+            )
+        rows[0]["Health"] = "healthy"
+        rows[1]["Paused"] = False
+        rows[2]["StartedAt"] = "2026-11-28T10:00:00Z"
+        with (
+            patch(
+                "node_guard.command", side_effect=["id1 id2 id3", "\n".join(map(json.dumps, rows))]
+            ),
+            patch("node_guard.time.time", return_value=1795860060),
+        ):
+            self.assertEqual(self.runtime.application_state(), (self.services, self.services))
+
+    def test_service_configuration_cannot_select_data_or_duplicate_workers(self):
+        for services in [("backend", "postgres"), ("fleet-worker",), ("backend", "backend")]:
+            with self.assertRaises(ValueError):
+                Runtime("unused", "10.77.29.1", services)
 
 
 if __name__ == "__main__":

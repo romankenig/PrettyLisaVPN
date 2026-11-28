@@ -41,6 +41,11 @@
         src: templates/rehearsal-app-compose.yaml.j2
         dest: /opt/prettylisavpn-ha/app/compose.yaml
         mode: '0600'
+    - name: Provide an empty synthetic fleet with no real node credentials
+      ansible.builtin.copy:
+        content: "{}\n"
+        dest: /opt/prettylisavpn-ha/app/empty-inventory.json
+        mode: '0644'
     - name: Confirm synthetic primary before any database creation
       ansible.builtin.uri:
         url: http://10.77.29.1:8008/primary

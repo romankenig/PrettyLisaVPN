@@ -27,6 +27,13 @@
 
 ### HA authority candidate — version unchanged
 
+- Тестовый контур: run the complete API/fleet/analytics service set only on the
+  synthetic writer; guard readiness requires every service and healthy API.
+  Verify an independent existing-test PostgreSQL/Valkey path to the new hosts.
+- Продакшен: stage the accepted application settings on both providers and the
+  public edge configuration with existing routes, authentication and automatic
+  TLS. Validate offline without importing data or activating production services.
+  Backend 1.2.0 and dashboard 0.19.0 are unchanged for this continuing HA task.
 - Тестовый контур: prepare a three-member private mTLS quorum and a Patroni-managed
   PostgreSQL pair on the approved new hosts. Synchronous streaming and a synthetic
   replicated write were observed; Valkey/application ownership follows Patroni.

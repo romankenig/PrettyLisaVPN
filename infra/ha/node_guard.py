@@ -14,6 +14,7 @@ import subprocess
 import time
 import urllib.error
 import urllib.request
+from datetime import datetime
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -63,9 +64,56 @@ def command(args: list[str]) -> str:
 
 
 class Runtime:
-    def __init__(self, password: str, address: str) -> None:
+    def __init__(
+        self, password: str, address: str, services: tuple[str, ...] = ("backend",)
+    ) -> None:
+        if (
+            "backend" not in services
+            or len(set(services)) != len(services)
+            or not set(services) <= {"backend", "fleet-worker", "product-analytics"}
+        ):
+            raise ValueError("invalid_application_services")
         self.password = password
         self.address = address
+        self.services = services
+
+    def application_state(self) -> tuple[set[str], set[str]]:
+        identifiers = command(
+            [
+                "docker",
+                "ps",
+                "-aq",
+                "--filter",
+                "label=com.docker.compose.project=prettylisavpn-ha-app",
+            ]
+        ).split()
+        if not identifiers:
+            return set(), set()
+        # Inspect only state/labels, never environment variables or health-log bodies.
+        template = (
+            '{"Service":{{json (index .Config.Labels "com.docker.compose.service")}},'
+            '"Running":{{.State.Running}},"Paused":{{.State.Paused}},'
+            '"Restarting":{{.State.Restarting}},"StartedAt":{{json .State.StartedAt}},'
+            '"Health":{{if .State.Health}}{{json .State.Health.Status}}{{else}}null{{end}}}'
+        )
+        output = command(["docker", "inspect", "--format", template, *identifiers])
+        running, healthy = set(), set()
+        for line in output.splitlines():
+            row = json.loads(line)
+            service = row["Service"]
+            if row["Running"] and not row["Paused"] and not row["Restarting"]:
+                running.add(service)
+                uptime = (
+                    time.time()
+                    - datetime.fromisoformat(row["StartedAt"].replace("Z", "+00:00")).timestamp()
+                )
+                ready = row["Health"] == "healthy" or (
+                    service != "backend" and row["Health"] is None
+                )
+                # Settings/import failures can exit just after Docker reports running.
+                if ready and uptime >= 10:
+                    healthy.add(service)
+        return running, healthy
 
     def valkey(self, *args: str) -> Any:
         # RESP over loopback; credentials never appear in argv, environment or logs.
@@ -159,16 +207,8 @@ class Runtime:
         if not primary(self.address):
             self.stop_application()
             raise RuntimeError("authority_expired")
-        running = command(
-            [
-                "docker",
-                "ps",
-                "-q",
-                "--filter",
-                "label=com.docker.compose.project=prettylisavpn-ha-app",
-            ]
-        )
-        if not running.strip():
+        running, healthy = self.application_state()
+        if not set(self.services) <= running:
             command(
                 [
                     "docker",
@@ -178,12 +218,14 @@ class Runtime:
                     "up",
                     "-d",
                     "--no-recreate",
+                    *self.services,
                 ]
             )
+            _, healthy = self.application_state()
         if not primary(self.address):
             self.stop_application()
             raise RuntimeError("authority_expired")
-        return True
+        return set(self.services) <= healthy
 
 
 def main() -> None:
@@ -197,7 +239,11 @@ def main() -> None:
     if node not in NODES:
         raise ValueError("unapproved_node")
     peer = next(address for name, address in NODES.items() if name != node)
-    runtime = Runtime(config["valkey_admin_password"], NODES[node])
+    runtime = Runtime(
+        config["valkey_admin_password"],
+        NODES[node],
+        tuple(config.get("services", ["backend"])),
+    )
     if args.close:
         runtime.stop_application()
         runtime.follow("127.0.0.1")

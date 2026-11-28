@@ -1,0 +1,35 @@
+{
+    admin off
+    auto_https off
+    servers {
+        trusted_proxies static 10.77.29.3/32
+        trusted_proxies_strict
+    }
+    log {
+        format filter {
+            wrap json
+            fields {
+                request delete
+                resp_headers delete
+                user_id delete
+                err_id delete
+                err_trace delete
+                error delete
+            }
+        }
+    }
+}
+import /etc/caddy/observations.caddy
+
+# WireGuard supplies authenticated encryption between edge and origins.
+http://{{ ha_ip }}:18092 {
+    bind {{ ha_ip }}
+    import ha_http_observations api
+    handle /_ha/ready {
+        rewrite * /active
+        reverse_proxy {{ ha_ip }}:18091
+    }
+    handle {
+        reverse_proxy 127.0.0.1:18000
+    }
+}

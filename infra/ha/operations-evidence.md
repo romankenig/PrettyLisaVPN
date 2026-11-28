@@ -99,6 +99,88 @@ Public ports, DNS and production traffic were not switched. The single edge is
 still an ingress point of failure; copied certificates need a production renewal
 strategy before cutover.
 
+## Application workers and production staging (2026-11-28, later preparation)
+
+The candidate coordinator now checks every configured application service, the
+API container's health and at least ten seconds of continuous process uptime.
+A running backend no longer hides a missing or repeatedly exiting worker.
+The accepted image runs `backend`, `fleet-worker` and `product-analytics` on the
+synthetic Timeweb primary; Netcup keeps all three inactive as the replica. The
+fleet inventory is empty, mail has no working destination, billing is disabled,
+and client/managed VPN and DEMO remain disabled. This is normal operation, not a
+failure or fencing test. Unit tests cover missing workers and authority expiry.
+
+The longer observation caught missing synthetic fleet administrator/monitor
+tokens: Docker briefly reported running before Settings rejected the worker.
+Separate synthetic tokens were added without enabling real node access. Readiness
+now rejects that short-lived state. The startup stability interval is part of
+the recovery budget; no <=30-second failover result is claimed without measurement.
+
+At 17:39:38/49 UTC, both hosts received a separate `production-staged` directory.
+It contains the same accepted backend image and all three service settings from
+the current production containers. OTP, DEMO, provider and other business
+identities are retained. Only data destinations, the verified SMTP tunnel port
+and local proxy trust change. The nine-entry fleet inventory and its three
+required files are private and readable by the original container UID 10001;
+only the fleet worker gets that mount.
+
+Docker Compose's resolved environments were compared to the intended values in
+memory. Each service's real Settings model was validated inside the accepted
+image with `--network none`; no API or worker entrypoint was run. The bundle has a
+different project name, an explicit inactive profile, restart disabled and no
+ARMED marker. Production database `ha_production_app` is a destination for the
+future verified import, not an existing imported database. No production
+application container was created from this bundle.
+
+## Independent existing-test data connectivity
+
+`test-data.yml` prepares two separate SSH tunnels from `5.129.211.150` directly to
+the new Timeweb and Netcup data hosts. Each has its own key and pinned host
+identity. Unprivileged `ha-data-client` accounts allow only PostgreSQL, Valkey and
+the local readiness endpoint; no shell, reverse forwarding or general network
+access is granted. The old primary `95.140.152.42` is absent from this path.
+
+Distribution HAProxy 3.2.25 exposes ports 15432 and 16379 only on loopback and the
+existing Docker gateway `172.17.0.1`. Both TCP backends require `/active` from the
+same fenced writer, and close existing sessions when its health is lost. They do
+not replay database commands. This routing behavior is configured; transfer
+during an outage remains untested.
+
+At **17:47:27 UTC**, a separate read-only probe inside the existing test backend
+container reached the new synthetic database through its Docker network:
+`ha_rehearsal_app`, `pg_is_in_recovery=false`, revision
+`0060_device_version_history`; Valkey PING succeeded. Timeweb's readiness was 200,
+Netcup's was 503, and both proxy backends selected Timeweb. Existing application
+URLs and their production-data access were not changed. Evidence is private at
+`/etc/prettylisavpn-ha-test-data/acceptance.json` on the test host.
+
+## Public ingress and TLS preparation
+
+At **17:54:21 UTC**, the independent edge received `production-ingress-staged`,
+derived from verified mirror snapshot
+`c1d3d87451345e8b47ac8216e42bac8a974f56cd2008c74d7b5b8c79f2ba0770`.
+`ingress_stage.py` replaces all 13 accepted backend proxy handlers with the
+authority-checked data pair, without retrying requests. Existing public website,
+payment callbacks, private dashboard authentication and download routes remain
+in the adapted configuration. Accepted static assets were copied into staging,
+so mirror retention cannot remove them. The dashboard availability route mounts
+the edge's own current technical snapshot, independent of the old primary.
+
+The public TLS automation policies are preserved and existing Caddy certificate
+and account storage is copied into persistent staging storage. Production ingress
+uses WireGuard's authenticated encryption to private HTTP origins at port 18092;
+it does not depend on renewing copied origin HTTPS certificates. New origin
+definitions trust forwarded client addresses only from `10.77.29.3/32` and retain
+privacy-filtered request accounting. This avoids treating every user's address
+as the edge address for rate limits.
+
+Pinned Caddy 2.10.2 validated the edge configuration and both origin definitions
+in disposable containers with no network. None of these staged listeners started;
+public DNS and TLS renewal under the new public route are not yet demonstrated.
+Production probe/phase configuration must move to this private origin transport
+at activation; the running monitor still observes the explicitly labelled
+rehearsal HTTPS origins. The source and target application versions stay unchanged.
+
 ## Remaining acceptance gates
 
 The execution tool previously rejected isolated database/fencing fault tests with
@@ -106,12 +188,18 @@ The execution tool previously rejected isolated database/fencing fault tests wit
 been rerun or moved to another mechanism. Automatic failover, watchdog fencing,
 whole-primary shutdown and ordinary published-client recovery remain unverified.
 
-Still required: production worker/artifact and deployment-scope configuration,
-independent shared-test data connectivity, production TLS renewal and ingress,
-final freeze/import/validation of existing real data, then authorized cutover and
+Worker/artifact bundles, independent shared-test connectivity and public ingress
+configuration are now staged and normally validated as described above. Still
+required: isolated fault/fencing acceptance, production-scoped monitoring and
+backup activation/configuration, application/client acceptance, final
+freeze/import/validation of existing real data, then authorized cutover and
 the owner's whole-primary application acceptance. Merge all open project PRs,
 resolving conflicts and checking every workflow, only after this task is finished
 as the owner requested. No PR merge is claimed here.
+
+See [the execution refusal diagnostic](execution-blocker.md) for the confirmed
+facts and supported resolution paths; another Full access selection is not a
+verified fix.
 
 Infrastructure source HEAD and its final workflow/job audit are recorded on
 [PR #148](https://github.com/romankenig/PrettyLisaVPN/pull/148) after the final push.
