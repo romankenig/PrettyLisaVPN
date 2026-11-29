@@ -1,5 +1,18 @@
 # Backend: актуальный статус и журнал продолжения
 
+## Android public ingress recovery — 2026-11-29 11:45 UTC
+
+Продакшен; backend 1.2.0/dashboard 0.19.0/Android 1.0.4 unchanged.
+Android could not open the new public API address even in the browser. DNS was
+returned to 95.140.152.42, which forwards HTTPS to the edge and the active Netcup
+backend. No database/application rollback occurred. Both proxies are required;
+the old host must not be powered off as a backend-failover test. See
+[incident evidence and acceptance boundary](../infra/ha/operations-evidence.md).
+Also corrected the HA forwarded-IP allowlist on both data hosts: VPN session
+probes must observe the VPN node's public egress, not the private edge address.
+The accepted backend image is unchanged; regression tests cover spoof rejection.
+The initial public DNS state in the historical cutover section below is superseded.
+
 ## Production HA cutover — 2026-11-29
 
 Продакшен и Тестовый контур, backend 1.2.0 unchanged, dashboard 0.19.0 unchanged.

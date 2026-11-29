@@ -3,7 +3,10 @@
 **Current production state, 2026-11-29:** migration and public cutover are complete.
 Netcup 62.83.149.83 serves API/workers/PostgreSQL/Valkey after the verified whole
 Timeweb VPS outage; Timeweb 72.56.83.148 is its synchronous inactive replica.
-Edge 130.0.234.51 serves API/site HTTPS. Authenticated recovery measured 24.781 s;
+Public DNS was returned to the HTTPS forwarding host 95.140.152.42 after Android
+network access to 130.0.234.51 failed. It forwards to that edge, then the active HA
+origin; both ingress hosts are currently required. Do not stop the old forwarding
+host as an application-failover test. Authenticated recovery measured 24.781 s;
 sessions, refresh retry, new writes and reverse catch-up passed. No automatic
 preferred failback. Backend 1.2.0 and dashboard 0.19.0 remain unchanged.
 

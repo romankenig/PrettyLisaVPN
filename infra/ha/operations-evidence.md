@@ -1,12 +1,64 @@
 # Production HA operations evidence
 
+## Android access and VPN verification recovery — 2026-11-29
+
+Продакшен; infrastructure/DNS correction, all application versions unchanged.
+The owner reported Android 1.0.4 failing before the OTP email, and the same phone
+could not open the public `/version` URL in its browser. The public address had
+changed to 130.0.234.51 during cutover. Server-side readiness, OTP issue/verify,
+verified TLS SMTP authentication and read-only/demo-identity route probes passed;
+the phone's OTP requests were not observed on the active origin. This isolates
+the reported failure to reachability before application authorization, but does
+not establish the specific carrier, DNS or network-filtering cause.
+
+At 11:45:12 UTC (14:45:12 Moscow), the DNS provider accepted changing API/apex A
+records back to **95.140.152.42**, TTL 600. That host already forwards HTTPS to
+130.0.234.51; direct probes of both addresses returned the accepted OTP response
+for a reserved demo identity without sending mail. Authoritative propagation
+and actual Android acceptance must be recorded in the incident PR, separately
+from these server-side probes.
+
+The route is now intended to be client -> 95.140.152.42 -> 130.0.234.51 -> active
+HA origin. Netcup remains the active API/data host, Timeweb remains a synchronized
+standby, and managed storage is not reactivated. Both ingress hosts are required:
+**do not power off 95.140.152.42 as a backend-failover test**. Its application
+retirement marker, stopped legacy writers and disabled automatic deployment stay
+in place. This restores the prior public network entry as a temporary mitigation;
+it does not prove ingress redundancy or mobile reachability of 130.0.234.51.
+Authoritative DNS and Cloudflare resolver subsequently returned 95.140.152.42.
+The owner confirmed authorization worked on mobile data; Wi-Fi was still failing
+during the DNS cache window. This is not confirmation of Wi-Fi recovery.
+
+A second migration regression affected VPN verification: the HA environment had
+changed Uvicorn's forwarded-IP trust to only 127.0.0.1. Across the new Caddy chain,
+that identifies 10.77.29.3 as the client instead of the VPN node's public egress.
+Android compares the authenticated session probe against the expected VPN egress
+and rejects that mismatch. The deployed setting on both HA hosts now explicitly
+trusts only 127.0.0.1, 10.77.29.3 and the compatibility proxy 95.140.152.42. The
+active backend was recreated with the same accepted image; the standby config
+was updated without activating its application. Public Caddy still strips
+untrusted forwarding headers, and the backend remains bound to loopback.
+Regression tests exercise direct/compatibility chains and forged headers from an
+untrusted peer or intermediate. All nine fleet SSH/inspect checks also passed
+from the actual Netcup fleet-worker container. At 11:56:18 UTC an isolated control
+account's real WireGuard lease reached READY on netcup-aut-001; its authenticated
+public probe, executed from that VPN node through the compatibility ingress,
+returned `verified: true` and the expected public IP 89.58.16.22. The owner also
+confirmed Android VPN connected and websites opened. Peer removal was confirmed,
+then the closed control lease/account and temporary credentials were removed at
+11:57:28 UTC. Final CI identities belong to the incident PR.
+
+Any future public ingress cutover requires acceptance from the affected Android
+network, including the actual OTP request, before declaring client access healthy.
+
 ## Production cutover and whole-host test — 2026-11-29
 
 Продакшен и Тестовый контур. Working-data migration and public cutover are executed.
 After the final outage test **Netcup 62.83.149.83 is the active writer/API host**;
 Timeweb 72.56.83.148 is its synchronous replica, with inactive application workers.
-Independent edge 130.0.234.51 serves the unchanged API/website domains. The retired
-95.140.152.42 only forwards cached-DNS traffic to the edge; its old writers remain
+At initial cutover, edge 130.0.234.51 served the unchanged API/website domains.
+The later ingress mitigation above supersedes that DNS state. The retired
+95.140.152.42 forwards public traffic to the edge; its old writers remain
 stopped with restart disabled and the managed PostgreSQL application role read-only.
 
 The test VPS 5.129.211.150 became reachable again. Both data-host SMTP tunnels

@@ -8,6 +8,13 @@
 
 ### Backend HTTP availability — dashboard 0.19.0
 
+- Продакшен: restore the previous HTTPS forwarding address after Android could
+  not reach the new public ingress. Keep the active Netcup backend and replicated
+  data unchanged; document both required ingress hosts and mobile-network
+  acceptance before another DNS cutover. Correct the trusted proxy chain so VPN
+  egress verification sees the VPN node instead of the internal proxy; test
+  spoof rejection. All application versions unchanged.
+
 - Продакшен и Тестовый контур: completed the working PostgreSQL/Valkey migration,
   independent public ingress and production monitoring. All 52 tables, 1,142,401
   rows, two sequences and four cache keys matched the frozen source and replica.
