@@ -15,7 +15,9 @@ The historical main branch must not replace the actual live website baseline.
 
 - Remove the general launch-soon notice from all six homepages. Upcoming platform
   labels and their existing availability remain accurate and unchanged.
-- Russian headline: «ваш интернет, / ваши правила.» with the existing line break.
+- Every localized headline uses a comma before the existing line break:
+  «ваш интернет, / ваши правила.» and its equivalents in all six languages. Chinese
+  uses its full-width comma «，». This owner clarification remains in task 1.0.7.
 - Platform cards and download headings use Android, Windows, Chrome, TV, iOS,
   macOS and Linux; descriptions preserve iPhone, iPad and Mac spelling.
 - Every shared header has a localized sign-in link to the existing `/account/`

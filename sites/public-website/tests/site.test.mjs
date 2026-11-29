@@ -186,6 +186,7 @@ test("homepage punctuation and platform brand casing match the requested copy", 
     linux: "Linux",
   };
   for (const language of languages) {
+    assert.match(locales[language].hero.title, /[,，]\n/);
     assert.deepEqual(locales[language].platforms.names, names);
     for (const [id, name] of Object.entries(names)) {
       assert.ok(all.get(routeFor(language)).includes(`<strong>${name}</strong>`));

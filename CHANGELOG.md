@@ -8,7 +8,7 @@
 
 ### Website header and copy — 1.0.7
 
-- Remove the general launch notice, use a comma after «ваш интернет» and preserve
+- Remove the general launch notice, use a comma between headline clauses in all six languages and preserve
   Android, Windows, Chrome, TV, iOS, macOS and Linux casing in platform labels.
 - Add localized header sign-in to the existing email OTP/subscription portal;
   retain authenticated sessions and responsive navigation across six languages.
