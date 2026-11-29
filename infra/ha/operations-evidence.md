@@ -26,8 +26,9 @@ retirement marker, stopped legacy writers and disabled automatic deployment stay
 in place. This restores the prior public network entry as a temporary mitigation;
 it does not prove ingress redundancy or mobile reachability of 130.0.234.51.
 Authoritative DNS and Cloudflare resolver subsequently returned 95.140.152.42.
-The owner confirmed authorization worked on mobile data; Wi-Fi was still failing
-during the DNS cache window. This is not confirmation of Wi-Fi recovery.
+The owner first confirmed authorization on mobile data while Wi-Fi still failed
+during the DNS cache window. After the proxy correction below, the owner confirmed
+VPN connected and websites opened on **both Wi-Fi and mobile data**.
 
 A second migration regression affected VPN verification: the HA environment had
 changed Uvicorn's forwarded-IP trust to only 127.0.0.1. Across the new Caddy chain,
