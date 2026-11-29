@@ -1,4 +1,11 @@
-# PrettyLisaVPN monitoring dashboard — 0.9.0
+# PrettyLisaVPN monitoring dashboard — 0.19.0
+
+The new `/dashboard/backend-availability` page shows separate hourly HTTP histories
+for the primary and reserve, with API/website and synthetic/actual-request filters.
+It includes counts, latency, unknown coverage, current-hour details and stale-data
+warnings. Dashboard 0.18.1 → 0.19.0 was approved for this HA task; backend 1.2.0 and
+clients are unchanged. This source change is not proof of deployment.
+See [HTTP monitoring contract and rollout status](../../infra/ha/http-monitoring.md).
 
 Active-account throughput is available at `/dashboard/#active-user-speed`:
 directional means/medians, account deduplication across selected exits, 24-hour

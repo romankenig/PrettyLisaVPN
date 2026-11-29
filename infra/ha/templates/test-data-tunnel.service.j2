@@ -1,0 +1,18 @@
+[Unit]
+Description=PrettyLisaVPN shared-test data tunnel to {{ data_node }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ssh -NT -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/prettylisavpn-ha-test-data/known_hosts -o ExitOnForwardFailure=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 -i /etc/prettylisavpn-ha-test-data/{{ data_node }}.key -L 127.0.0.1:{{ pg_port }}:127.0.0.1:5432 -L 127.0.0.1:{{ cache_port }}:127.0.0.1:6379 -L 127.0.0.1:{{ check_port }}:{{ data_ip }}:18091 ha-data-client@{{ public_ip }}
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX AF_INET
+
+[Install]
+WantedBy=multi-user.target

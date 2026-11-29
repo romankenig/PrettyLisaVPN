@@ -6,6 +6,98 @@
 
 ## Unreleased
 
+### Backend HTTP availability — dashboard 0.19.0
+
+- Продакшен и Тестовый контур: completed the working PostgreSQL/Valkey migration,
+  independent public ingress and production monitoring. All 52 tables, 1,142,401
+  rows, two sequences and four cache keys matched the frozen source and replica.
+  A full production Timeweb VPS shutdown recovered authenticated HTTPS on Netcup
+  in 24.781 seconds; session/refresh continuity, new writes and replica rejoin passed.
+  Keep the former primary inactive, reject deployment on retired hosts and publish
+  the explicit automation setting. Same task: backend 1.2.0/dashboard 0.19.0,
+  client versions unchanged. See [current evidence](infra/ha/operations-evidence.md).
+  Testing downloads use two private HTTPS relays when the edge cannot reach the
+  test network directly; authentication and accepted client artifacts are preserved.
+
+- Тестовый контур: execution retry succeeded after the owner reported restriction
+  removal. Verified graceful primary loss, watchdog-triggered candidate reboot,
+  replica rejoin, authenticated HTTP/refresh continuity and Valkey value survival.
+  These earlier synthetic tests preceded the production cutover recorded above.
+
+- Тестовый контур и подготовка Продакшена: validate binary-safe Valkey migration
+  with atomic value/absolute-expiry capture, expired-key skipping and empty-target
+  safeguards. Real isolated Valkey acceptance passed before the subsequent working
+  transfer. Same HA task; all component versions unchanged.
+
+- Тестовый контур и подготовка Продакшена: isolate production HTTP histories and
+  incident baselines, reject cross-scope evidence, and stage API/site probes over
+  WireGuard without copied origin-certificate dependencies. Report unhealthy
+  replication and stale offsite verification. Same HA task; versions unchanged.
+
+- Correct idle API accounting using fresh healthy-replica evidence; retain old
+  failures, show waiting separately, align GMT+3 date markers and explain filters.
+  Same HA task, version unchanged. Prepare explicitly scoped production
+  backup jobs; synthetic copies cannot satisfy production backup health.
+
+- Тестовый контур: dashboard 0.18.1 → 0.19.0 adds separate primary/reserve hourly
+  histories for website and application API requests, synthetic checks, latency,
+  coverage and stale-data warnings. Empty hours remain unknown; idle reserves do
+  not acquire fabricated uptime. Backend 1.2.0 and client versions are unchanged.
+- Prepare private HTTP aggregates, certificate-verified origin probes and a
+  protected read-only dashboard route. Request paths, headers, addresses and bodies
+  are excluded from the observation log. No business schema migration.
+- Тестовый контур: per-origin/edge collectors, private HTTPS and the accepted
+  backend image are installed; application activation follows the candidate
+  PostgreSQL owner and Valkey role. Only synthetic data and disabled external
+  actions are used. The page explicitly distinguishes rehearsal evidence.
+- Продакшен: dashboard 0.19.0 and regular private snapshot delivery are published.
+  Encrypted offsite backups, synthetic restore, persistent incident events and
+  SMTP notification are verified; independent private ingress serves candidate API/site.
+  These earlier candidate checks preceded the production cutover above. See the
+  [contract, validation and handoff](infra/ha/http-monitoring.md).
+
+### HA authority candidate — version unchanged
+
+- Продакшен: preserve existing fleet-key restrictions while allowing the approved
+  HA source hosts; direct read-only inspection of all nine VPN nodes passes from
+  both accepted-image containers. No VPN session or node configuration changes.
+
+- Тестовый контур: run the complete API/fleet/analytics service set only on the
+  synthetic writer; guard readiness requires every service and healthy API.
+  Verify an independent existing-test PostgreSQL/Valkey path to the new hosts.
+- Продакшен: stage the accepted application settings on both providers and the
+  public edge configuration with existing routes, authentication and automatic
+  TLS. Validate offline without importing data or activating production services.
+  Backend 1.2.0 and dashboard 0.19.0 are unchanged for this continuing HA task.
+- Тестовый контур: prepare a three-member private mTLS quorum and a Patroni-managed
+  PostgreSQL pair on the approved new hosts. Synchronous streaming and a synthetic
+  replicated write were observed; Valkey/application ownership follows Patroni.
+- Earlier production preparation: historical fault-test
+  requests were rejected with `blocked by policy`; the owner-reported removal
+  was confirmed by successful isolated tests on 2026-11-29. Production readiness
+  was not claimed by those earlier synthetic checks. The owner
+  requested a final real-application test with the entire active primary stopped,
+  after the implementation, isolated tests and verified cutover are complete.
+  See [implemented boundary, evidence and remaining work](infra/ha/README.md).
+
+### Backend deployment scope selection — version unchanged
+
+- Тестовый контур и Продакшен: before each subsequent backend update, require
+  the owner's choice between primary only, both production hosts, primary to
+  standby transfer, test only, or promotion from test to primary. Version approval
+  does not select deployment targets. Existing authorized HA work keeps its scope.
+- Application mirroring must respect that choice independently of business-data
+  replication; documenting the rule does not change existing live timers.
+  See [deployment scope and verification](docs/production-standby.md#owner-selection-before-future-backend-updates).
+
+### Independent database rehearsal — version unchanged
+
+- Тестовый контур: prepare self-managed PostgreSQL/Valkey on two newly approved
+  Timeweb/Netcup hosts, with encrypted replication, read-only replicas and isolated
+  failure/restore checks. Existing production storage and routes remain active.
+- No application/schema/version changes or production cutover. See the
+  [placement, checks and migration handoff](docs/self-managed-data-rehearsal.md).
+
 ### netcup-de-002 PREMIUM enrollment — version unchanged
 
 - Продакшен и Тестовый контур: подключён Netcup-узел в Нюрнберге

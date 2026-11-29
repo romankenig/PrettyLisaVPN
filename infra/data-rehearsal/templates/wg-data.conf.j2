@@ -1,0 +1,10 @@
+[Interface]
+Address = {{ rehearsal_private_ip }}/32
+ListenPort = 51828
+PrivateKey = {{ rehearsal_wireguard[inventory_hostname].private }}
+
+[Peer]
+PublicKey = {{ rehearsal_wireguard[rehearsal_peer].public }}
+AllowedIPs = {{ hostvars[rehearsal_peer].rehearsal_private_ip }}/32
+Endpoint = {{ hostvars[rehearsal_peer].ansible_host }}:51828
+PersistentKeepalive = 25

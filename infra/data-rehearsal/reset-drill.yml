@@ -1,0 +1,112 @@
+---
+# NOT production failback. Preserve the promoted synthetic volumes, then reseed.
+- name: Validate an explicitly selected synthetic drill reset
+  hosts: data_rehearsal
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: Require the approved rehearsal pair and explicit reset flag
+      ansible.builtin.assert:
+        that:
+          - rehearsal_only | default(false) | bool
+          - rehearsal_reset_after_drill | default(false) | bool
+          - groups['data_rehearsal'] | length == 2
+          - groups['data_rehearsal_primary'] | length == 1
+          - groups['data_rehearsal_replica'] | length == 1
+          - rehearsal_expected_ip == ansible_host
+          - ansible_host != hostvars[rehearsal_peer].ansible_host
+          - rehearsal_expected_ip in ansible_facts['all_ipv4_addresses']
+          - rehearsal_expected_ip not in ['95.140.152.42', '5.129.211.150', '130.0.234.51', '62.83.148.70']
+          - ansible_facts['distribution'] == 'Debian'
+          - ansible_facts['distribution_major_version'] | int == 13
+    - name: Require the synthetic-data marker
+      ansible.builtin.slurp:
+        src: /opt/prettylisavpn-data-rehearsal/REHEARSAL_ONLY
+      register: rehearsal_scope
+    - name: Refuse data whose synthetic ownership is not established
+      ansible.builtin.assert:
+        that: rehearsal_scope.content | b64decode | trim == 'PrettyLisaVPN synthetic database rehearsal only'
+    - name: Require the completed drill fence
+      ansible.builtin.stat:
+        path: /opt/prettylisavpn-data-rehearsal/FENCED_OR_PROMOTED
+      register: rehearsal_fence
+    - name: Refuse an unplanned reset
+      ansible.builtin.assert:
+        that: rehearsal_fence.stat.exists
+
+- name: Confirm the original primary remains stopped
+  hosts: data_rehearsal_primary
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Verify the old writer is still fenced
+      ansible.builtin.command:
+        argv: [docker, compose, ps, --status, running, -q]
+        chdir: /opt/prettylisavpn-data-rehearsal
+      register: rehearsal_running
+      changed_when: false
+      failed_when: rehearsal_running.rc != 0 or rehearsal_running.stdout != ''
+
+- name: Preserve promoted synthetic volumes before reseeding
+  hosts: data_rehearsal_replica
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Stop and remove only this rehearsal project's containers
+      ansible.builtin.command:
+        argv: [docker, compose, down]
+        chdir: /opt/prettylisavpn-data-rehearsal
+      changed_when: true
+    - name: Validate the exact rootful Docker task volume paths
+      ansible.builtin.command:
+        argv: [docker, volume, inspect, '--format={{ "{{.Mountpoint}}" }}', 'prettylisavpn-data-rehearsal_{{ item }}_data']
+      loop: [postgres, valkey]
+      register: rehearsal_volume_paths
+      changed_when: false
+      failed_when: >-
+        rehearsal_volume_paths.rc != 0 or
+        rehearsal_volume_paths.stdout != '/var/lib/docker/volumes/prettylisavpn-data-rehearsal_' + item + '_data/_data'
+    - name: Ensure the archive names are unused
+      ansible.builtin.stat:
+        path: '/opt/prettylisavpn-data-rehearsal/backups/promoted-{{ item }}-{{ ansible_facts.date_time.epoch }}'
+      loop: [postgres, valkey]
+      register: rehearsal_archive_paths
+      failed_when: rehearsal_archive_paths.stat.exists
+    - name: Archive cleanly stopped data by moving the two exact task volumes
+      ansible.builtin.command:
+        argv:
+          - mv
+          - --
+          - '/var/lib/docker/volumes/prettylisavpn-data-rehearsal_{{ item }}_data/_data'
+          - '/opt/prettylisavpn-data-rehearsal/backups/promoted-{{ item }}-{{ ansible_facts.date_time.epoch }}'
+      loop: [postgres, valkey]
+      changed_when: true
+    - name: Recreate empty task volume directories without removing archives
+      ansible.builtin.file:
+        path: '/var/lib/docker/volumes/prettylisavpn-data-rehearsal_{{ item }}_data/_data'
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+      loop: [postgres, valkey]
+
+- name: Allow restoration of the original synthetic topology
+  hosts: data_rehearsal
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Restore restart policy only after the other writer was stopped
+      ansible.builtin.command:
+        argv: [docker, update, --restart=unless-stopped, prettylisavpn-data-rehearsal-postgres-1, prettylisavpn-data-rehearsal-valkey-1]
+      when: inventory_hostname in groups['data_rehearsal_primary']
+      changed_when: true
+    - name: Clear only the task's rehearsal fence
+      ansible.builtin.file:
+        path: /opt/prettylisavpn-data-rehearsal/FENCED_OR_PROMOTED
+        state: absent
+
+- ansible.builtin.import_playbook: pair.yml

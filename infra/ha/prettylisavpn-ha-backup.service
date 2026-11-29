@@ -1,0 +1,18 @@
+[Unit]
+Description=PrettyLisaVPN encrypted candidate data backup
+After=docker.service prettylisavpn-ha-guard.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/prettylisavpn-ha/bin/backup.py --config /opt/prettylisavpn-ha/backup.json
+TimeoutStartSec=300
+UMask=0077
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/prettylisavpn-ha/backups
+ProtectHome=true
+PrivateTmp=true

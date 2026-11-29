@@ -1,0 +1,19 @@
+bind 127.0.0.1 {{ ha_ip }}
+protected-mode yes
+port 6379
+user default on >{{ valkey_app_password }} ~* &* +@all -@admin -@dangerous
+user ha_admin on >{{ valkey_admin_password }} ~* &* +@all
+user ha_replicator on >{{ valkey_replication_password }} +ping +replconf +psync
+masteruser ha_replicator
+masterauth {{ valkey_replication_password }}
+dir /data
+appendonly yes
+appendfsync everysec
+save 60 1
+maxmemory 192mb
+maxmemory-policy noeviction
+repl-backlog-size 32mb
+replica-read-only yes
+replica-serve-stale-data no
+# Startup must never resurrect a former writer without current leader authority.
+replicaof 127.0.0.1 1

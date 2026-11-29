@@ -1,0 +1,10 @@
+[Unit]
+Description=Update PrettyLisaVPN private HA dashboard every ten seconds
+
+[Timer]
+OnBootSec=10
+OnUnitActiveSec=10
+AccuracySec=1
+
+[Install]
+WantedBy=timers.target

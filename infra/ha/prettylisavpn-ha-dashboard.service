@@ -1,0 +1,16 @@
+[Unit]
+Description=PrettyLisaVPN private HA dashboard snapshot
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /etc/prettylisavpn-ha-monitor-consumer/pull_snapshot.py
+TimeoutStartSec=12
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/prettylisavpn/secrets/dashboard/ha-monitoring
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX

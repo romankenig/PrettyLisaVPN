@@ -1,0 +1,19 @@
+bind 127.0.0.1 {{ rehearsal_private_ip }}
+protected-mode yes
+port 56379
+requirepass {{ rehearsal_valkey_password }}
+user rehearsal_replicator on >{{ rehearsal_valkey_replication_password }} +ping +replconf +psync
+dir /data
+appendonly yes
+appendfsync everysec
+save 60 1
+maxmemory 64mb
+maxmemory-policy noeviction
+repl-backlog-size 16mb
+replica-read-only yes
+replica-serve-stale-data no
+{% if rehearsal_role == 'replica' %}
+replicaof {{ hostvars[rehearsal_peer].rehearsal_private_ip }} 56379
+masteruser rehearsal_replicator
+masterauth {{ rehearsal_valkey_replication_password }}
+{% endif %}

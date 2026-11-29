@@ -1,0 +1,54 @@
+{
+	admin off
+	auto_https off
+	log {
+		format filter {
+			wrap json
+			fields {
+				request delete
+				resp_headers delete
+				user_id delete
+				err_id delete
+				err_trace delete
+				error delete
+			}
+		}
+	}
+}
+
+(candidate_pool) {
+	reverse_proxy https://10.77.29.1 https://10.77.29.2 {
+		lb_policy first
+		lb_try_duration 0s
+		health_uri /_ha/ready
+		health_interval 2s
+		health_timeout 1s
+		health_passes 2
+		health_fails 2
+		health_status 200
+		health_body ^ready
+		health_headers {
+			Host {args[0]}
+		}
+		header_up Host {args[0]}
+		transport http {
+			tls_server_name {args[0]}
+			dial_timeout 2s
+			tls_timeout 3s
+			response_header_timeout 30s
+		}
+	}
+}
+
+https://api.prettylisavpn.com:18443 {
+	bind 127.0.0.1 10.77.29.3
+	tls /etc/caddy/tls/api.prettylisavpn.com.crt /etc/caddy/tls/api.prettylisavpn.com.key
+	header Cache-Control "no-store"
+	import candidate_pool api.prettylisavpn.com
+}
+
+https://prettylisavpn.com:18443 {
+	bind 127.0.0.1 10.77.29.3
+	tls /etc/caddy/tls/prettylisavpn.com.crt /etc/caddy/tls/prettylisavpn.com.key
+	import candidate_pool prettylisavpn.com
+}

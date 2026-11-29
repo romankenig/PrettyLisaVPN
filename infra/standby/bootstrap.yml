@@ -6,17 +6,23 @@
   become: true
   gather_facts: true
   tasks:
-    - name: Require the explicitly selected Ubuntu standby
+    - name: Require the explicitly selected supported standby
       ansible.builtin.assert:
         that:
-          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['distribution'] in ['Ubuntu', 'Debian']
+          - ansible_facts['distribution'] != 'Debian' or ansible_facts['distribution_major_version'] | int >= 13
           - standby_expected_ip is defined
           - standby_expected_ip in ansible_facts['all_ipv4_addresses']
           - standby_expected_ip != '95.140.152.42'
           - standby_expected_ip != '5.129.211.150'
     - name: Install distribution container and transfer tools
       ansible.builtin.apt:
-        name: [docker.io, docker-compose-v2, rsync, python3, ca-certificates]
+        name:
+          - docker.io
+          - "{{ 'docker-compose' if ansible_facts['distribution'] == 'Debian' else 'docker-compose-v2' }}"
+          - rsync
+          - python3
+          - ca-certificates
         state: present
         update_cache: true
         cache_valid_time: 3600

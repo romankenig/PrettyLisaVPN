@@ -1,0 +1,53 @@
+---
+- name: Install isolated independent ingress without changing public DNS or production
+  hosts: ha_edge
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Verify candidate phase and independent edge identity
+      ansible.builtin.assert:
+        that:
+          - ha_phase == 'rehearsal'
+          - ansible_host == '130.0.234.51'
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+    - name: Detect production marker
+      ansible.builtin.stat:
+        path: /opt/prettylisavpn-ha/PRODUCTION_DATA
+      register: ingress_production
+    - name: Refuse synthetic configuration on production
+      ansible.builtin.assert:
+        that: not ingress_production.stat.exists
+    - name: Create ingress directory
+      ansible.builtin.file:
+        path: /opt/prettylisavpn-ha/ingress
+        state: directory
+        mode: '0700'
+    - name: Require accepted TLS certificates and keys staged privately
+      ansible.builtin.stat:
+        path: '/opt/prettylisavpn-ha/ingress/tls/{{ item }}'
+      loop: [api.prettylisavpn.com.crt, api.prettylisavpn.com.key, prettylisavpn.com.crt, prettylisavpn.com.key]
+      register: ingress_tls
+    - name: Refuse partial TLS identity
+      ansible.builtin.assert:
+        that: item.stat.exists
+      loop: '{{ ingress_tls.results }}'
+      no_log: true
+    - name: Render private ingress
+      ansible.builtin.template:
+        src: '{{ item.source }}'
+        dest: '/opt/prettylisavpn-ha/ingress/{{ item.target }}'
+        mode: '0600'
+      loop:
+        - {source: templates/ingress.Caddyfile.j2, target: Caddyfile}
+        - {source: templates/ingress-compose.yaml.j2, target: compose.yaml}
+      register: ingress_config
+    - name: Validate pinned runtime before starting ingress
+      ansible.builtin.command:
+        argv: [docker, compose, run, --rm, --no-deps, caddy, caddy, validate, --config, /etc/caddy/Caddyfile, --adapter, caddyfile]
+        chdir: /opt/prettylisavpn-ha/ingress
+      changed_when: false
+    - name: Activate only the loopback and WireGuard listener
+      ansible.builtin.command:
+        argv: "{{ ['docker', 'compose', 'up', '-d'] + (['--force-recreate'] if ingress_config.changed else []) }}"
+        chdir: /opt/prettylisavpn-ha/ingress
+      changed_when: ingress_config.changed

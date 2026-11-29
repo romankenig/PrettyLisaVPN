@@ -1,5 +1,19 @@
 # Production standby: deployed mirroring, takeover pending
 
+Current deployment (2026-11-29): this original mirror preparation is historical.
+Working data and public routing moved to the self-managed HA cluster; Netcup now
+serves production after the whole-Timeweb shutdown test. See the
+[current topology, build identities and acceptance limits](../infra/ha/operations-evidence.md).
+The old 95.140.152.42 is retired as an application writer and forwards cached DNS
+traffic to the independent edge. Do not apply the earlier same-managed-DB plan.
+
+
+> Historical shared-storage design below. On 2026-11-28 the owner approved
+> preparing self-managed PostgreSQL/Valkey with an independent Netcup replica.
+> See [the isolated rehearsal and migration handoff](self-managed-data-rehearsal.md).
+> This supersedes the earlier prohibition on additional databases for the new
+> rehearsal only; the production mirror and live routes have not been switched.
+
 ## Scope and current state
 
 **Продакшен**, authorized by the owner. Backend, website and client versions are
@@ -56,9 +70,45 @@ An `ACTIVE` marker fences imports. Future activation must take the same
 `/run/prettylisavpn-standby-mirror.lock` and set the marker before starting services.
 This is a local copy safeguard, not distributed split-brain fencing.
 
-## Future changes must reach both servers
+## Owner selection before future backend updates
 
-Every production deployment must verify that the standby has the new runtime
+On 2026-11-28 the owner replaced automatic paired backend updates with an explicit
+choice before each subsequent update. Ask and wait for one of these scopes:
+
+1. **Только основной сервер** — update the primary only. Prevent the application
+   and runtime configuration mirror from silently propagating this update.
+2. **Оба сервера** — deploy and verify the approved change on both hosts.
+3. **Перенести доработки с основного на резервный** — transfer the accepted primary
+   artifacts/configuration, retaining their original version and SHA/run/attempt.
+   Do not substitute a new build from unrelated current sources.
+4. **Обновить тестовый сервер** — deploy and verify changes in the test environment;
+   this does not authorize updating either production application deployment.
+5. **Перенести проверенные доработки с тестового на основной** — promote the accepted
+   test sources through the production release process, preserving source provenance
+   and applying production-specific configuration. Verify the actual production
+   build identity. Updating the production standby requires its own explicit scope.
+
+«Оба сервера» means the production primary and standby, not the test server.
+This choice overrides the older implicit target selection from «доработай» or
+«опубликуй». The shared test/production database policy still applies: test schema
+changes can affect production and require explicit treatment of that shared impact.
+
+Version approval or an earlier release decision is not this scope selection.
+The already authorized HA migration continues in its agreed scope. Business-data
+replication is separate from application release copying and must not be stopped
+merely to keep the standby application at an older release. Before allowing
+different versions to remain failover candidates, check shared schema/configuration
+compatibility and report any standby that is no longer ready.
+
+The historical timers described below copy continuously and do **not** implement
+this per-release choice. A primary-only update must first fence the affected
+application-copy path, including already running jobs; do not claim that merely
+documenting this rule changes deployed automation.
+
+## Paired release verification when selected
+
+Every deployment selecting both hosts or a primary-to-standby transfer must verify
+that the standby has the new runtime
 identity, images, artifacts and settings before reporting redundancy as current.
 The timers cover the above sources, including rollbacks, without manual per-release
 copies. Extend the allowlist and tests when adding a service, mount, secret path

@@ -1,0 +1,37 @@
+---
+- name: Enable approved operational notices to the owner's help mailbox
+  hosts: ha_edge
+  become: true
+  gather_facts: true
+  tasks:
+    - name: Verify the independent observer and fixed recipient
+      ansible.builtin.assert:
+        that:
+          - ansible_host == '130.0.234.51'
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+          - ha_alerts.recipient == 'help@prettylisavpn.com'
+          - ha_alerts.port in [465, 587]
+    - name: Install private authenticated SMTP settings
+      ansible.builtin.copy:
+        content: '{{ ha_alerts | to_json }}'
+        dest: /opt/prettylisavpn-ha/alerts.json
+        mode: '0600'
+      no_log: true
+      notify: Restart alerts
+    - name: Install queue delivery service
+      ansible.builtin.copy:
+        src: prettylisavpn-ha-alerts.service
+        dest: /etc/systemd/system/prettylisavpn-ha-alerts.service
+        mode: '0644'
+      notify: Restart alerts
+    - name: Enable delivery independently of dashboard and primary
+      ansible.builtin.systemd_service:
+        name: prettylisavpn-ha-alerts
+        enabled: true
+        state: started
+        daemon_reload: true
+  handlers:
+    - name: Restart alerts
+      ansible.builtin.systemd_service:
+        name: prettylisavpn-ha-alerts
+        state: restarted

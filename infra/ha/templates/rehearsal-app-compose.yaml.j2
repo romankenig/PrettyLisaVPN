@@ -1,0 +1,39 @@
+name: prettylisavpn-ha-app
+services:
+  backend: &runtime
+    # Verified config digest of the accepted production OCI index 73944fd3…;
+    # Debian's classic image store addresses the config rather than the OCI index.
+    image: sha256:c20374050abaa707d5aee033c68123210c33483ee9227b26c1eca57be429cd50
+    init: true
+    restart: 'no'
+    network_mode: host
+    read_only: true
+    tmpfs: ['/tmp:rw,noexec,nosuid,size=16m']
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    env_file: [./app.env]
+    mem_limit: 384m
+    command: [uvicorn, 'prettylisavpn.main:create_app', --factory, --host, 127.0.0.1, --port, '18000', --no-access-log, --timeout-graceful-shutdown, '5']
+    healthcheck:
+      test: [CMD, python, -c, 'import urllib.request; urllib.request.urlopen("http://127.0.0.1:18000/ready", timeout=2).close()']
+      interval: 5s
+      timeout: 3s
+      retries: 6
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: '3'}
+  product-analytics:
+    <<: *runtime
+    command: [python, -m, prettylisavpn.product_analytics.worker]
+    healthcheck: {disable: true}
+    mem_limit: 256m
+  fleet-worker:
+    <<: *runtime
+    command: [python, -m, prettylisavpn.fleet.worker]
+    healthcheck: {disable: true}
+    mem_limit: 256m
+    environment:
+      FLEET_ENABLED: 'true'
+      FLEET_INVENTORY_PATH: /run/fleet/inventory.json
+      HOME: /tmp
+    volumes: ['./empty-inventory.json:/run/fleet/inventory.json:ro']

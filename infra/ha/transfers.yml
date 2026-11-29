@@ -1,0 +1,67 @@
+---
+- name: Establish restricted artifact transfers between the two approved data hosts
+  hosts: ha_data
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  vars:
+    approved_hosts:
+      ha-primary: 72.56.83.148
+      ha-replica: 62.83.149.83
+  tasks:
+    - name: Verify the explicit pair before enrolling a transfer key
+      ansible.builtin.assert:
+        that:
+          - groups['ha_data'] == ['ha-primary', 'ha-replica']
+          - inventory_hostname in approved_hosts
+          - ansible_host == approved_hosts[inventory_hostname]
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+
+    - name: Install the distribution restricted rsync wrapper
+      ansible.builtin.apt:
+        name: rsync
+        state: present
+
+    - name: Create private transfer directories
+      ansible.builtin.file:
+        path: '{{ item }}'
+        state: directory
+        mode: '0700'
+      loop:
+        - /root/.ssh
+        - /etc/prettylisavpn-ha-transfer
+        - /opt/prettylisavpn-ha/export
+        - /opt/prettylisavpn-ha/import
+
+    - name: Generate a dedicated key locally without copying administrator keys
+      ansible.builtin.command:
+        argv: [ssh-keygen, -q, -t, ed25519, -N, '', -C, 'PrettyLisaVPN HA artifact read', -f, /etc/prettylisavpn-ha-transfer/key]
+        creates: /etc/prettylisavpn-ha-transfer/key
+      no_log: true
+
+    - name: Read only the public half
+      ansible.builtin.slurp:
+        src: /etc/prettylisavpn-ha-transfer/key.pub
+      register: ha_transfer_public_key
+
+    - name: Read the host key over the already pinned administrator connection
+      ansible.builtin.slurp:
+        src: /etc/ssh/ssh_host_ed25519_key.pub
+      register: ha_transfer_host_key
+
+    - name: Permit the peer only to read the dedicated artifact export
+      ansible.builtin.lineinfile:
+        path: /root/.ssh/authorized_keys
+        create: true
+        mode: '0600'
+        line: 'from="{{ hostvars[item].ansible_host }}",restrict,command="/usr/bin/rrsync -ro /opt/prettylisavpn-ha/export" {{ hostvars[item].ha_transfer_public_key.content | b64decode | trim }}'
+      loop: '{{ groups["ha_data"] | difference([inventory_hostname]) }}'
+
+    - name: Pin the peer host identity for artifact reads
+      ansible.builtin.copy:
+        dest: /etc/prettylisavpn-ha-transfer/known_hosts
+        mode: '0600'
+        content: |
+          {% for peer in groups['ha_data'] | difference([inventory_hostname]) %}
+          {{ hostvars[peer].ansible_host }} {{ hostvars[peer].ha_transfer_host_key.content | b64decode | trim }}
+          {% endfor %}

@@ -1,0 +1,87 @@
+---
+- name: Install accepted application image against synthetic HA data only
+  hosts: ha_data
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: Restrict the candidate and image identity
+      ansible.builtin.assert:
+        that:
+          - ha_phase == 'rehearsal'
+          - ansible_host == {'ha-primary':'72.56.83.148', 'ha-replica':'62.83.149.83'}[inventory_hostname]
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+          - postgres_app_password is match('^[0-9a-f]{64}$')
+      no_log: true
+    - name: Detect production marker
+      ansible.builtin.stat:
+        path: /opt/prettylisavpn-ha/PRODUCTION_DATA
+      register: app_production
+    - name: Refuse production changes in this candidate installer
+      ansible.builtin.assert:
+        that: not app_production.stat.exists
+    - name: Verify the previously accepted immutable runtime is loaded
+      ansible.builtin.command:
+        argv: [docker, image, inspect, 'sha256:c20374050abaa707d5aee033c68123210c33483ee9227b26c1eca57be429cd50']
+      changed_when: false
+      no_log: true
+    - name: Create private candidate application directory
+      ansible.builtin.file:
+        path: /opt/prettylisavpn-ha/app
+        state: directory
+        mode: '0700'
+    - name: Render synthetic environment without production credentials or destinations
+      ansible.builtin.template:
+        src: templates/rehearsal-app.env.j2
+        dest: /opt/prettylisavpn-ha/app/app.env
+        mode: '0600'
+      no_log: true
+    - name: Install application without independently restarting it
+      ansible.builtin.template:
+        src: templates/rehearsal-app-compose.yaml.j2
+        dest: /opt/prettylisavpn-ha/app/compose.yaml
+        mode: '0600'
+    - name: Provide an empty synthetic fleet with no real node credentials
+      ansible.builtin.copy:
+        content: "{}\n"
+        dest: /opt/prettylisavpn-ha/app/empty-inventory.json
+        mode: '0644'
+    - name: Confirm synthetic primary before any database creation
+      ansible.builtin.uri:
+        url: http://10.77.29.1:8008/primary
+        return_content: true
+      when: inventory_hostname == 'ha-primary'
+    - name: Create a dedicated synthetic application role
+      ansible.builtin.command:
+        argv: [docker, exec, -i, --user, '999:999', prettylisavpn-ha-data-postgres-1, psql, -h, /var/lib/postgresql/data, -U, postgres, -v, ON_ERROR_STOP=1, -d, postgres]
+        stdin: |
+          DO $$ BEGIN
+            IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'ha_app') THEN
+              CREATE ROLE ha_app LOGIN PASSWORD '{{ postgres_app_password }}';
+            END IF;
+          END $$;
+      when: inventory_hostname == 'ha-primary'
+      no_log: true
+      changed_when: false
+    - name: Check whether synthetic database exists
+      ansible.builtin.command:
+        argv: [docker, exec, --user, '999:999', prettylisavpn-ha-data-postgres-1, psql, -h, /var/lib/postgresql/data, -U, postgres, -At, -d, postgres, -c, "SELECT count(*) FROM pg_database WHERE datname='ha_rehearsal_app'"]
+      register: rehearsal_database
+      changed_when: false
+      when: inventory_hostname == 'ha-primary'
+    - name: Create only the named synthetic database
+      ansible.builtin.command:
+        argv: [docker, exec, --user, '999:999', prettylisavpn-ha-data-postgres-1, createdb, -h, /var/lib/postgresql/data, -U, postgres, -O, ha_app, ha_rehearsal_app]
+      when: inventory_hostname == 'ha-primary' and rehearsal_database.stdout == '0'
+      changed_when: true
+    - name: Apply accepted image migrations to synthetic database only
+      ansible.builtin.command:
+        argv: [docker, run, --rm, --network=host, --env-file, /opt/prettylisavpn-ha/app/app.env, 'sha256:c20374050abaa707d5aee033c68123210c33483ee9227b26c1eca57be429cd50', alembic, upgrade, head]
+      when: inventory_hostname == 'ha-primary'
+      changed_when: true
+      no_log: true
+    - name: Arm only after the leader completed migration successfully
+      ansible.builtin.copy:
+        content: "Synthetic HA application; only the fenced Patroni primary may run it.\n"
+        dest: /opt/prettylisavpn-ha/app/ARMED
+        mode: '0600'

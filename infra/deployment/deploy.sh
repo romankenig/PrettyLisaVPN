@@ -14,6 +14,19 @@ if [[ ! -f "$environment_file" ]]; then
     exit 1
 fi
 
+# A retired pre-HA host must never reactivate stale database writers, including rollback.
+# Both secrets/deployment.env and releases/<identity>/deployment.env are valid
+# entry points. Resolve directory symlinks, then check every ancestor marker.
+retirement_directory="$(CDPATH= cd -- "$(dirname -- "$environment_file")" && pwd -P)"
+while :; do
+    if [[ -e "$retirement_directory/HA_RETIRED" ]]; then
+        printf 'Deployment refused: this host is retired after the HA cutover.\n' >&2
+        exit 1
+    fi
+    [[ "$retirement_directory" == / ]] && break
+    retirement_directory="$(dirname -- "$retirement_directory")"
+done
+
 environment_mode="$(stat -c '%a' "$environment_file")"
 if [[ "$environment_mode" != "600" ]]; then
     printf 'Environment file must have mode 600; found %s: %s\n' \

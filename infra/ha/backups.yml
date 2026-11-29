@@ -1,0 +1,86 @@
+---
+- name: Install encrypted candidate backups and independent-provider copy
+  hosts: ha_data
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  vars:
+    ha_node_id: "{{ {'ha-primary':'timeweb', 'ha-replica':'netcup'}[inventory_hostname] }}"
+  tasks:
+    - name: Restrict installation to approved synthetic hosts and public recipient
+      ansible.builtin.assert:
+        that:
+          - ha_phase == 'rehearsal'
+          - ansible_host == {'ha-primary':'72.56.83.148', 'ha-replica':'62.83.149.83'}[inventory_hostname]
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+          - ha_backup_recipient is match('^age1[0-9a-z]{58}$')
+    - name: Install authenticated encryption and restricted copy
+      ansible.builtin.apt:
+        name: [age, rsync]
+        state: present
+    - name: Create private program, backup and copy-key directories
+      ansible.builtin.file:
+        path: '{{ item }}'
+        state: directory
+        mode: '0700'
+      loop:
+        - /opt/prettylisavpn-ha/bin
+        - /opt/prettylisavpn-ha/backups
+        - /opt/prettylisavpn-ha/backups/completed
+        - /etc/prettylisavpn-ha-backup
+    - name: Install backup programs and their shared helpers
+      ansible.builtin.copy:
+        src: '{{ item }}'
+        dest: '/opt/prettylisavpn-ha/bin/{{ item }}'
+        mode: '0600'
+      loop: [backup.py, backup_copy.py, backup_scope.py, http_history.py, node_guard.py]
+    - name: Install public encryption configuration only
+      ansible.builtin.copy:
+        dest: /opt/prettylisavpn-ha/backup.json
+        mode: '0600'
+        content: "{{ {'node': ha_node_id, 'recipient': ha_backup_recipient} | to_json }}"
+    - name: Generate dedicated read-only backup-copy key
+      ansible.builtin.command:
+        argv: [ssh-keygen, -q, -t, ed25519, -N, '', -C, PrettyLisaVPN-backup-read, -f, /etc/prettylisavpn-ha-backup/key]
+        creates: /etc/prettylisavpn-ha-backup/key
+      no_log: true
+    - name: Read public transfer key
+      ansible.builtin.slurp:
+        src: /etc/prettylisavpn-ha-backup/key.pub
+      register: backup_public_key
+    - name: Read pinned host identity
+      ansible.builtin.slurp:
+        src: /etc/ssh/ssh_host_ed25519_key.pub
+      register: backup_host_key
+    - name: Allow peer to read only completed encrypted backups
+      ansible.builtin.lineinfile:
+        path: /root/.ssh/authorized_keys
+        mode: '0600'
+        line: 'from="{{ hostvars[item].ansible_host }}",restrict,command="/usr/bin/rrsync -ro /opt/prettylisavpn-ha/backups/completed" {{ hostvars[item].backup_public_key.content | b64decode | trim }}'
+      loop: '{{ groups["ha_data"] | difference([inventory_hostname]) }}'
+    - name: Pin peer host key
+      ansible.builtin.copy:
+        dest: /etc/prettylisavpn-ha-backup/known_hosts
+        mode: '0600'
+        content: |
+          {% for peer in groups['ha_data'] | difference([inventory_hostname]) %}
+          {{ hostvars[peer].ansible_host }} {{ hostvars[peer].backup_host_key.content | b64decode | trim }}
+          {% endfor %}
+    - name: Install backup units
+      ansible.builtin.copy:
+        src: '{{ item }}'
+        dest: '/etc/systemd/system/{{ item }}'
+        mode: '0644'
+      loop: [prettylisavpn-ha-backup.service, prettylisavpn-ha-backup.timer, prettylisavpn-ha-backup-copy.timer]
+    - name: Install node-specific copy unit
+      ansible.builtin.template:
+        src: templates/backup-copy.service.j2
+        dest: /etc/systemd/system/prettylisavpn-ha-backup-copy.service
+        mode: '0644'
+    - name: Enable independent backup schedules
+      ansible.builtin.systemd_service:
+        name: '{{ item }}'
+        enabled: true
+        state: started
+        daemon_reload: true
+      loop: [prettylisavpn-ha-backup.timer, prettylisavpn-ha-backup-copy.timer]

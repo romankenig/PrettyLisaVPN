@@ -1,5 +1,28 @@
 # Backend: актуальный статус и журнал продолжения
 
+## Production HA cutover — 2026-11-29
+
+Продакшен и Тестовый контур, backend 1.2.0 unchanged, dashboard 0.19.0 unchanged.
+Working data moved to PostgreSQL/Valkey on the independent Timeweb/Netcup cluster;
+public apex/API now resolve to edge 130.0.234.51. After the verified whole-Timeweb
+shutdown, Netcup 62.83.149.83 serves production and Timeweb 72.56.83.148 is its
+synchronous inactive replica. Authenticated HTTPS recovered in 24.781 seconds;
+session/refresh continuity, new writes and reverse catch-up passed.
+Read [production evidence, artifact identity and remaining acceptance limits](../infra/ha/operations-evidence.md).
+The old 95.140.152.42 is a compatibility proxy, not the production database writer.
+Its automatic backend deploy is disabled and its HA_RETIRED marker rejects deploy/
+rollback. Do not return to stale managed data after new HA writes.
+
+## Independent database rehearsal — 2026-11-28
+
+Тестовый контур; backend 1.2.0 → 1.2.0, clients unchanged, schema definitions
+unchanged. The owner approved new Timeweb/Netcup data hosts and a synthetic
+replication rehearsal; production migration remains separately gated. See
+[placement, operational checks and migration requirements](self-managed-data-rehearsal.md).
+Infrastructure source/CI identities are separate from the existing application
+build. No production database copy, new application release or traffic cutover is
+claimed. Final checks and deployment evidence belong to the infrastructure PR.
+
 ## Chrome public IP HTTPS proxy — 2026-11-05
 
 Backend 0.34.0 → 0.34.1; Chrome 0.1.1 → 0.1.2; schema remains 0043.

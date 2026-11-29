@@ -1,0 +1,26 @@
+name: prettylisavpn-ha-authority
+services:
+  etcd:
+    image: gcr.io/etcd-development/etcd@sha256:47d217be8ec4ca943954b5f4bf8029ee9bc0ffb05fbe2a44d579a1f640e03ed4
+    user: '0:0'
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: 256m
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: [/usr/local/bin/etcd, --config-file=/config/etcd.yml]
+    volumes:
+      - ./etcd.yml:/config/etcd.yml:ro
+      - ./tls:/tls:ro
+      - authority_data:/etcd-data
+    healthcheck:
+      test: [CMD, /usr/local/bin/etcdctl, '--endpoints=https://{{ ha_ip }}:2379', --cacert=/tls/ca.crt, --cert=/tls/node.crt, --key=/tls/node.key, endpoint, health]
+      interval: 5s
+      timeout: 4s
+      retries: 12
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: '3'}
+volumes:
+  authority_data:

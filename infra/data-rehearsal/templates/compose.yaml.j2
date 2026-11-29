@@ -1,0 +1,55 @@
+# Isolated synthetic data only. Host networking avoids Docker firewall bypass.
+name: prettylisavpn-data-rehearsal
+services:
+  postgres:
+    image: ${POSTGRES_IMAGE:?Pin the verified PostgreSQL 17 digest}
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 768m
+    environment:
+      POSTGRES_DB: rehearsal
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256 --data-checksums
+    command: [postgres, -c, config_file=/etc/postgresql/rehearsal.conf]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgresql.conf:/etc/postgresql/rehearsal.conf:ro
+      - ./pg_hba.conf:/etc/postgresql/pg_hba.conf:ro
+      - ./replication.pgpass:/run/secrets/replication.pgpass:ro
+    secrets: [postgres_password]
+    healthcheck:
+      test: [CMD-SHELL, pg_isready -p 55432 -U postgres -d rehearsal]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: '3'}
+  valkey:
+    image: ${VALKEY_IMAGE:?Pin the verified Valkey 8.1 digest}
+    restart: unless-stopped
+    network_mode: host
+    mem_limit: 256m
+    command: [valkey-server, /etc/valkey/rehearsal.conf]
+    volumes:
+      - ./valkey.conf:/etc/valkey/rehearsal.conf:ro
+      - valkey_data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          export REDISCLI_AUTH=$$(awk '$$1 == "requirepass" {print $$2}' /etc/valkey/rehearsal.conf);
+          valkey-cli -p 56379 ping | grep -qx PONG
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: '3'}
+secrets:
+  postgres_password:
+    file: ./postgres_password
+volumes:
+  postgres_data:
+  valkey_data:

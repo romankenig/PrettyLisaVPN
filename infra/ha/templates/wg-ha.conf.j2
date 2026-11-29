@@ -1,0 +1,12 @@
+[Interface]
+Address = {{ ha_ip }}/32
+ListenPort = 51829
+PrivateKey = {{ ha_wireguard[inventory_hostname].private }}
+{% for peer in groups['ha_control'] if peer != inventory_hostname %}
+
+[Peer]
+PublicKey = {{ ha_wireguard[peer].public }}
+AllowedIPs = {{ hostvars[peer].ha_ip }}/32
+Endpoint = {{ hostvars[peer].ansible_host }}:51829
+PersistentKeepalive = 25
+{% endfor %}

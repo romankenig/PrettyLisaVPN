@@ -1,0 +1,19 @@
+listen_addresses = '127.0.0.1,{{ rehearsal_private_ip }}'
+port = 55432
+hba_file = '/etc/postgresql/pg_hba.conf'
+shared_buffers = '128MB'
+max_connections = 40
+wal_level = replica
+max_wal_senders = 4
+max_replication_slots = 4
+max_slot_wal_keep_size = '1GB'
+max_wal_size = '512MB'
+wal_log_hints = on
+hot_standby = on
+password_encryption = 'scram-sha-256'
+log_statement = 'none'
+log_min_error_statement = panic
+{% if rehearsal_role == 'replica' %}
+primary_conninfo = 'host={{ hostvars[rehearsal_peer].rehearsal_private_ip }} port=55432 user=rehearsal_replicator passfile=/run/secrets/replication.pgpass application_name=netcup_rehearsal sslmode=disable connect_timeout=5'
+primary_slot_name = 'netcup_rehearsal'
+{% endif %}

@@ -1,0 +1,69 @@
+{
+    admin off
+    auto_https off
+    servers {
+        trusted_proxies static 10.77.29.3/32
+        trusted_proxies_strict
+    }
+    log {
+        format filter {
+            wrap json
+            fields {
+                request delete
+                resp_headers delete
+                user_id delete
+                err_id delete
+                err_trace delete
+                error delete
+            }
+        }
+    }
+}
+import /etc/caddy/observations.caddy
+
+# WireGuard supplies authenticated encryption between edge and origins.
+http://:18092 {
+    bind {{ ha_ip }}
+    import ha_http_observations api
+    handle /_ha/ready {
+        rewrite * /active
+        reverse_proxy {{ ha_ip }}:18091
+    }
+    handle {
+        reverse_proxy 127.0.0.1:18000
+    }
+}
+
+# A separate port keeps static-site observations distinct from API availability.
+http://:18093 {
+    bind {{ ha_ip }}
+    import ha_http_observations website
+    root * /srv/website
+    file_server
+}
+
+# The edge cannot reach the testing network directly. Either data host can
+# relay authenticated downloads; this listener remains private to WireGuard.
+http://:18094 {
+    bind {{ ha_ip }}
+    @health {
+        path /_ha/downloads/ready
+        method GET HEAD
+    }
+    handle @health {
+        rewrite * /health
+        reverse_proxy https://api.test.prettylisavpn.com {
+            header_up Host api.test.prettylisavpn.com
+        }
+    }
+    @downloads {
+        path /dashboard/downloads/*
+        method GET HEAD
+    }
+    handle @downloads {
+        reverse_proxy https://api.test.prettylisavpn.com {
+            header_up Host api.test.prettylisavpn.com
+        }
+    }
+    respond 404
+}

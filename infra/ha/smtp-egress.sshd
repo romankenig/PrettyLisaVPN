@@ -1,0 +1,12 @@
+Match User ha-mail
+    AuthenticationMethods publickey
+    PasswordAuthentication no
+    KbdInteractiveAuthentication no
+    AllowTcpForwarding local
+    PermitOpen smtp.timeweb.ru:465
+    PermitListen none
+    PermitTTY no
+    X11Forwarding no
+    AllowAgentForwarding no
+    ForceCommand /usr/bin/false
+Match all

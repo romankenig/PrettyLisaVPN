@@ -1,0 +1,24 @@
+[Unit]
+Description=PrettyLisaVPN candidate cache and application ownership
+After=docker.service wg-quick@wg-ha.service
+Requires=docker.service wg-quick@wg-ha.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/prettylisavpn-ha/bin/node_guard.py --config /opt/prettylisavpn-ha/guard.json
+ExecStopPost=/usr/bin/python3 /opt/prettylisavpn-ha/bin/node_guard.py --config /opt/prettylisavpn-ha/guard.json --close
+Restart=on-failure
+RestartSec=2
+WatchdogSec=15
+NotifyAccess=main
+TimeoutStopSec=10
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/prettylisavpn-ha
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX AF_INET
+
+[Install]
+WantedBy=multi-user.target

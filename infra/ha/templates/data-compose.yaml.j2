@@ -1,0 +1,50 @@
+name: prettylisavpn-ha-data
+services:
+  postgres:
+    image: {{ ha_patroni_image }}
+    user: '999:999'
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: 1536m
+    stop_grace_period: 60s
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    devices: [/dev/watchdog:/dev/watchdog:rw]
+    group_add: ['20001']
+    volumes:
+      - ./patroni.yml:/etc/patroni/patroni.yml:ro
+      - ./tls:/etc/patroni/tls:ro
+      - ./postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: [CMD, /opt/patroni/bin/python, -c, 'import urllib.request; urllib.request.urlopen("http://{{ ha_ip }}:8008/health", timeout=2).close()']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: '3'}
+  valkey:
+    image: valkey/valkey@sha256:fea8b3e67b15729d4bb70589eb03367bab9ad1ee89c876f54327fc7c6e618571
+    user: '999:999'
+    network_mode: host
+    restart: unless-stopped
+    mem_limit: 384m
+    stop_grace_period: 30s
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    command: [valkey-server, /etc/valkey/ha.conf]
+    volumes:
+      - ./valkey.conf:/etc/valkey/ha.conf:ro
+      - ./valkey-data:/data
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          export REDISCLI_AUTH=$$(awk '$$1 == "user" && $$2 == "ha_admin" {print substr($$4,2)}' /etc/valkey/ha.conf);
+          valkey-cli --user ha_admin info server | grep -q '^process_id:'
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    logging:
+      driver: json-file
+      options: {max-size: 10m, max-file: '3'}

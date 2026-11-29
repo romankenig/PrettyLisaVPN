@@ -1,0 +1,35 @@
+# Import within each node's origin site as: import ha_http_observations api
+# or: import ha_http_observations website
+# The edge must always set X-Forwarded-For on actual user traffic.
+# Direct WireGuard observer requests without that header are recorded separately
+# by http_probe.py, so they must not inflate real-user request counters.
+(ha_http_observations) {
+	@ha_direct_observer {
+		remote_ip 10.77.29.3
+		not header X-Forwarded-For *
+	}
+	log_skip @ha_direct_observer
+	log {
+		output file {{ ha_http_log_directory | default('/var/log/prettylisavpn-ha') }}/http-{args[0]}.jsonl {
+			mode 0600
+			roll_uncompressed
+			roll_size 10MiB
+			roll_keep 8
+			roll_keep_for 168h
+		}
+		format filter {
+			wrap json
+			fields {
+				request delete
+				resp_headers delete
+				user_id delete
+				err_id delete
+				err_trace delete
+				error delete
+			}
+		}
+	}
+	log_append ha_node {{ ha_node_id }}
+	log_append ha_service {args[0]}
+	log_append ha_source requests
+}

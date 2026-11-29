@@ -1,0 +1,73 @@
+"""Publish an authenticated edge snapshot into the existing private dashboard."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+from pathlib import Path
+from typing import Any
+
+ROOT = Path("/etc/prettylisavpn-ha-monitor-consumer")
+OUTPUT = Path("/opt/prettylisavpn/secrets/dashboard/ha-monitoring/availability.json")
+
+
+def validate(raw: bytes) -> dict[str, Any]:
+    if len(raw) > 1048576:
+        raise ValueError("oversized_snapshot")
+    value = json.loads(raw)
+    if not isinstance(value, dict) or value.get("schema_version") != 1:
+        raise ValueError("invalid_snapshot")
+    if value.get("deployment_phase") not in {"rehearsal", "production"}:
+        raise ValueError("unconfirmed_deployment_phase")
+    nodes = value.get("nodes")
+    if not isinstance(nodes, list) or len(nodes) != 2:
+        raise ValueError("invalid_nodes")
+    if {node.get("id") for node in nodes} != {"timeweb", "netcup"}:
+        raise ValueError("invalid_nodes")
+    for node in nodes:
+        if not isinstance(node.get("hours"), list) or len(node["hours"]) > 168:
+            raise ValueError("invalid_history")
+    # Reject JSON non-finite extensions before publishing. Detailed data contracts
+    # are also checked by the dashboard; malformed data cannot become green.
+    json.dumps(value, allow_nan=False)
+    return value
+
+
+def main() -> None:
+    os.umask(0o077)
+    result = subprocess.run(
+        [
+            "ssh",
+            "-T",
+            "-i",
+            str(ROOT / "key"),
+            "-o",
+            "BatchMode=yes",
+            "-o",
+            "StrictHostKeyChecking=yes",
+            "-o",
+            f"UserKnownHostsFile={ROOT / 'known_hosts'}",
+            "-o",
+            "ConnectTimeout=5",
+            "root@130.0.234.51",
+            "snapshot",
+        ],
+        capture_output=True,
+        timeout=8,
+        check=False,
+    )
+    if result.returncode:
+        raise SystemExit("monitor_snapshot_unavailable")
+    value = validate(result.stdout)
+    OUTPUT.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    temporary = OUTPUT.with_suffix(".next")
+    with temporary.open("w") as stream:
+        json.dump(value, stream, allow_nan=False, separators=(",", ":"))
+        stream.flush()
+        os.fsync(stream.fileno())
+    temporary.replace(OUTPUT)
+
+
+if __name__ == "__main__":
+    main()
