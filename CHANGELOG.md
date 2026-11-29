@@ -6,6 +6,15 @@
 
 ## Unreleased
 
+### netcup-de-002 PREMIUM enrollment — version unchanged
+
+- Продакшен и Тестовый контур: подключён Netcup-узел в Нюрнберге
+  `62.83.148.70`, Premium/Platinum, с выбранным владельцем лимитом 10 подключений.
+- После согласованной переустановки на Ubuntu 24.04 настроены WireGuard,
+  managed-протоколы и HTTPS-прокси с доверенным IP-сертификатом и автопродлением.
+- Версии приложений, API и схема БД не изменены. Подробности, реальные проверки
+  и идентичность сборок: [handoff](docs/netcup-de-002-enrollment.md).
+
 ### Website header and copy — 1.0.7
 
 - Remove the general launch notice, use a comma between headline clauses in all six languages and preserve
