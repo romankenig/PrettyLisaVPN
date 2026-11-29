@@ -1,5 +1,35 @@
 # Fault-test execution refusal
 
+## Current status — retry executed on 2026-11-29
+
+After the owner explicitly reported that the restriction was lifted and requested
+a retry, the execution tool accepted the isolated experiment. Do not continue
+presenting the historical refusal below as an active blocker for that test.
+
+The synthetic Timeweb PostgreSQL container stopped; Netcup automatically became
+the data/application primary in 14.391 seconds. Timeweb restarted and rejoined
+as synchronous replica with zero measured lag. A separate watchdog experiment
+suspended both Patroni processes on synthetic Netcup: the independent observer
+saw its PostgreSQL port become unreachable after 10.469 seconds and Timeweb
+promotion after 33.255 seconds from observer startup. Changed boot identity
+confirmed Netcup rebooted; it rejoined as replica and new writes replicated back.
+
+A further graceful Netcup-to-Timeweb experiment preserved an existing HTTP
+session, the exact refresh-idempotency result and a Valkey control value.
+Application activation took 15.359 seconds and authenticated ingress recovered
+in 18.734 seconds from the stop command. Temporary accounts/rows were removed;
+cache control values have a bounded ten-minute TTL. Details and first-attempt
+observation limitations are in [operations-evidence.md](operations-evidence.md).
+
+Production was not touched by these tests. Working-data migration/public cutover,
+remaining application/native-client acceptance and the owner's final whole-VPS
+production test are still incomplete. The test VPS used for mail/shared-data
+access is a separate current operational issue: provider state is `on`, but TCP
+22 remains unreachable after the owner-reported reboot. Restore that access and
+verify all shared-data writers before any final freeze/import.
+
+## Historical refusal and diagnostics
+
 The owner authorized isolated tests, later production cutover, and a final
 whole-primary outage acceptance. That authorization remains recorded in the chat.
 No additional permission from the owner is needed to prepare services.

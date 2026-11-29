@@ -117,6 +117,13 @@ does not validate this different authority mechanism.
 
 ## Required before cutover
 
+Update, 2026-11-29: the owner-reported restriction removal was confirmed by
+successful execution. Graceful primary loss, actual watchdog reboot, replica
+rejoin and authenticated HTTP/refresh/Valkey continuity have now been observed;
+see [current evidence](operations-evidence.md#executed-failure-tests--2026-11-29).
+The earlier refusal/invalid-PID-only test above remains historical evidence.
+Production migration and final ordinary-client/whole-VPS acceptance are not done.
+
 The dashboard 0.19.0 HTTP page and private read-only route are prepared, and the
 origin/edge monitoring pipeline is running on the isolated candidates; see the
 [monitoring contract and deployment boundary](http-monitoring.md). Publishing its

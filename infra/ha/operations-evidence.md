@@ -5,6 +5,58 @@
 production API/data/DNS remain on the previously accepted system. Backend 1.2.0
 and clients are unchanged. This does not certify automatic failover or a cutover.
 
+## Executed failure tests — 2026-11-29
+
+After the owner reported the execution restriction lifted and explicitly requested
+another attempt, the tool started the isolated tests successfully. This supersedes
+the earlier active-blocker status; it does not erase the historical refusals.
+Only the synthetic candidate hosts were changed. No production writer, managed
+database, public DNS or production route was stopped or switched.
+
+- Graceful Timeweb PostgreSQL container stop: automatic Netcup data/cache/API/
+  worker activation in **14.391 s** from command start. Acknowledged PostgreSQL
+  row survived and a new write succeeded; the old API/workers were stopped. The
+  test driver queried Patroni too early during restart and initially reported
+  an unavailable HTTP endpoint. Subsequent independent validation at 08:15:34 UTC
+  confirmed Timeweb synchronous replica, zero lag, reverse replication of the
+  new write, no preferred failback, control-row deletion and recovery-timer removal.
+- Watchdog on Netcup: both Patroni processes were suspended, leaving PostgreSQL
+  itself unsuspended. A separately armed timer could resume only the exact same
+  PID/start-time pairs after 45 seconds if reboot failed. The independent edge
+  observer saw Netcup PostgreSQL unreachable at **10.469 s** and Timeweb primary
+  at **33.255 s** from observer startup; the old port was closed at that sampled
+  promotion observation. Changed kernel boot identity confirmed a real candidate
+  reboot. Netcup rejoined as replica; the acknowledged row and subsequent reverse
+  replication passed. Cleanup completed at 08:19:24 UTC. These observations do
+  not promise <=30 s recovery or exhaustive fencing under every partition.
+- The first session-continuity attempt queried ingress immediately upon guard
+  activation and failed an HTTP status assertion; that driver did not retain the
+  response status, so its exact cause is unproven. Data promotion/rejoin passed.
+  The following test measured authenticated ingress separately with bounded GET
+  polling, without blind retries of mutations.
+- Netcup-to-Timeweb graceful stop completed at 08:24:03 UTC: data/cache/application
+  activation **15.359 s**, authenticated HTTPS `/me` and `/ready` recovery
+  **18.734 s** from command start. An access token issued before the stop still
+  identified the same account. Repeating the exact pre-stop refresh operation
+  returned the same rotated refresh token; the Valkey control value survived.
+  New writes replicated back after Netcup rejoined. Synthetic user/row cleanup
+  passed; cache control values expire after at most ten minutes.
+- Backup ownership followed the new leader: Netcup created encrypted synthetic
+  copy `20261129T082317Z-82c1fc6f`; Timeweb verified its offsite copy at
+  08:23:20 UTC. This is the reverse direction of the earlier normal-path backup.
+
+Current candidate roles after these tests: Timeweb primary/ACTIVE, Netcup
+synchronous replica/STANDBY, no simultaneous application writers. Unchanged
+accepted backend 1.2.0 and dashboard 0.19.0; no new application artifact.
+Production migration, further application/native-client acceptance and the
+owner's final full production VPS outage test remain pending.
+
+The owner reported a separate test VPS reboot. Read-only Timeweb API now reports
+server 9643511 (`5.129.211.150`) as `on`, not blocked, standard boot; TCP 22 remains
+unreachable from the workstation and both data hosts. Provider blocked-port list
+does not include 22. Do not infer guest readiness from the provider's power state.
+SMTP tunnels and final access to that shared-data writer still require recovery.
+
 ## Normal-path recheck and transfer preparation — 2026-11-29
 
 At 07:44–07:55 UTC, candidate PostgreSQL/Valkey replication, replica write
@@ -220,23 +272,23 @@ rehearsal HTTPS origins. The source and target application versions stay unchang
 
 ## Remaining acceptance gates
 
-The execution tool previously rejected isolated database/fencing fault tests with
-`blocked by policy`; the source of the policy is not identified. They have not
-been rerun or moved to another mechanism. Automatic failover, watchdog fencing,
-whole-primary shutdown and ordinary published-client recovery remain unverified.
+The execution tool historically rejected isolated database/fencing fault tests.
+The owner-reported removal was confirmed by the successful 2026-11-29 retry
+described above, including graceful failover and watchdog-triggered candidate
+reboot. Whole-production-primary shutdown and ordinary published-client recovery
+remain unverified; the old execution refusal is no longer the active blocker.
 
 Worker/artifact bundles, independent shared-test connectivity and public ingress
 configuration are now staged and normally validated as described above. Still
-required: isolated fault/fencing acceptance, production-scoped monitoring and
-backup activation/configuration, application/client acceptance, final
+required: remaining application/client acceptance, production-scoped monitoring and
+backup activation/configuration, restored shared-test/mail access, final
 freeze/import/validation of existing real data, then authorized cutover and
 the owner's whole-primary application acceptance. Merge all open project PRs,
 resolving conflicts and checking every workflow, only after this task is finished
 as the owner requested. No PR merge is claimed here.
 
-See [the execution refusal diagnostic](execution-blocker.md) for the confirmed
-facts and supported resolution paths; another Full access selection is not a
-verified fix.
+See [the execution refusal diagnostic](execution-blocker.md) for the historical
+refusal and the now-confirmed successful execution retry.
 
 Infrastructure source HEAD and its final workflow/job audit are recorded on
 [PR #148](https://github.com/romankenig/PrettyLisaVPN/pull/148) after the final push.

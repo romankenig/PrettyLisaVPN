@@ -8,6 +8,11 @@
 
 ### Backend HTTP availability — dashboard 0.19.0
 
+- Тестовый контур: execution retry succeeded after the owner reported restriction
+  removal. Verified graceful primary loss, watchdog-triggered candidate reboot,
+  replica rejoin, authenticated HTTP/refresh continuity and Valkey value survival.
+  Production cutover remains pending; same task, component versions unchanged.
+
 - Тестовый контур и подготовка Продакшена: validate binary-safe Valkey migration
   with atomic value/absolute-expiry capture, expired-key skipping and empty-target
   safeguards. Real isolated Valkey acceptance passed; no working-data transfer or

@@ -29,9 +29,12 @@ handoff, not an executed import or an instruction to bypass the recorded
 
 ## Cutover gates and sequence
 
-1. Resolve the execution refusal through its supported approval mechanism, then
-   complete isolated leader-loss, fencing, replica recovery and application
-   activation tests. Retain measured outcomes; configuration alone is not proof.
+1. The owner-reported restriction removal was confirmed by actual execution on
+   2026-11-29: graceful leader loss, watchdog reboot, replica recovery, application
+   activation and authenticated session/refresh continuity passed in the synthetic
+   contour. Preserve the measured evidence and complete remaining acceptance;
+   configuration alone is not proof. Restore access to shared test VPS
+   5.129.211.150 and verify mail/shared-data connectivity before the final freeze.
 2. Revalidate the accepted production image/settings, all nine fleet connections,
    source schema/extensions/encoding/ownership, destination capacity, quorum,
    replication and fresh restorable offsite backup. Refresh staged website,
