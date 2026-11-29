@@ -5,7 +5,7 @@ Requires=wg-quick@wg-ha.service
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/python3 /opt/prettylisavpn-ha/bin/monitor.py --node {{ ha_node_id }} --phase {{ ha_monitor_phase | default('rehearsal') }} --transport {{ ha_monitor_transport | default('https') }}
+ExecStart=/usr/bin/python3 /opt/prettylisavpn-ha/bin/monitor.py --node {{ ha_node_id }} --phase {{ ha_monitor_phase | default('rehearsal') }} --transport {{ ha_monitor_transport | default('https') }}{{ ' --auto-failover ' ~ ha_auto_failover if ha_auto_failover is defined else '' }}
 Restart=always
 RestartSec=5
 UMask=0077

@@ -1,4 +1,93 @@
-# Candidate operations evidence — 2026-11-28
+# Production HA operations evidence
+
+## Production cutover and whole-host test — 2026-11-29
+
+Продакшен и Тестовый контур. Working-data migration and public cutover are executed.
+After the final outage test **Netcup 62.83.149.83 is the active writer/API host**;
+Timeweb 72.56.83.148 is its synchronous replica, with inactive application workers.
+Independent edge 130.0.234.51 serves the unchanged API/website domains. The retired
+95.140.152.42 only forwards cached-DNS traffic to the edge; its old writers remain
+stopped with restart disabled and the managed PostgreSQL application role read-only.
+
+The test VPS 5.129.211.150 became reachable again. Both data-host SMTP tunnels
+verified the original TLS hostname; the earlier mail queue drained. Its accepted
+test application now uses independent HA data tunnels and GitHub testing secrets
+were updated. Legacy production automatic deployment remains disabled; testing
+automatic deployment was restored. A retirement marker rejects both deploy and
+rollback before any Docker operation. Future backend changes still require the
+owner's five-option target selection.
+
+- Fresh synthetic application/refresh checks passed at 09:51 UTC. Encrypted
+  rehearsal backup `20261129T095150Z-836ef6fc` restored on Netcup, including TTL.
+  Accepted production settings, fleet credentials, website, downloads and TLS
+  assets were refreshed and staged configurations validated.
+- Source API/fleet/analytics on both legacy hosts stopped. At 10:04:05 UTC the
+  source PostgreSQL role was read-only, other same-role sessions terminated, and
+  old container data ports fenced. Managed Valkey denies CLIENT PAUSE/CLIENT LIST;
+  its freeze used the stopped known writers and their network fences. No source
+  cache data was deleted. Source/destination Valkey clocks passed the bounded check.
+- PostgreSQL 17 custom dump streamed directly through SSH into age encryption.
+  Encrypted dump, cache payload and private fingerprints were copied and hashed
+  on both providers before import. Restore was one transaction into the new
+  `ha_production_app`, owned by `ha_app`, UTF8/C.UTF-8. Managed roles/ACLs and object
+  comments were not imported; business schema remains 0060.
+- At 10:06:49 UTC, all **52 public tables / 1,142,401 rows / two sequences** matched
+  by counts, canonical per-row fingerprints and sequence state on frozen source,
+  restored primary and replica. All four Valkey keys restored with absolute expiry;
+  surviving values/expiry matched and replication acknowledged. Only the backed-up
+  synthetic destination cache was cleared while candidate applications were disarmed.
+- Exclusive PRODUCTION_DATA markers, production monitor/backup definitions, the
+  accepted API/fleet/analytics image and private production origins were activated.
+  Edge HTTPS API and website were ready at 10:07:29 UTC. Old Caddy had its admin
+  endpoint disabled, so validated compatibility forwarding required a container
+  restart rather than reload. Public routing/DNS changed at 10:08:12 UTC.
+  Authoritative DNS confirms apex, API and inherited www at 130.0.234.51, TTL 600.
+- Shared test resumed on new storage at 10:08:56 UTC. Production backup
+  `20261129T100836Z-42fd289d` was verified offsite and restored on Netcup in
+  network-isolated containers at 10:08:55 UTC: 52 tables, schema 0060 and Valkey
+  loaded successfully. The temporary decryption key was removed. Rehearsal backup
+  history was archived separately; hourly backup/five-minute copy timers remain enabled.
+- Public health/readiness/version and authenticated dashboard/snapshot returned
+  200; anonymous dashboard/snapshot returned 401. Histories now explicitly contain
+  production observations. The edge reports the configured auto-failover setting
+  separately from readiness and replica health, rather than leaving it unknown.
+- **Whole production VPS shutdown, 10:18:49–10:20:13 UTC:** provider confirmed
+  Timeweb powered off after 15.188 seconds; authenticated HTTPS recovered through
+  the independent edge on Netcup after **24.781 seconds from the shutdown request**.
+  The original session remained valid, exact refresh retry returned the same token,
+  devices/billing overview and website worked. A new control-device write committed
+  while the old VPS remained off. After power-on it rejoined synchronously at zero
+  observed lag, the write replicated back, and its application stayed inactive.
+  No preferred failback occurred. The dedicated control account was deleted and
+  the independent 180-second recovery watchdog cancelled.
+- Production FAILOVER/NODE_UNAVAILABLE/RECOVERED events appeared in the dashboard
+  and were accepted by SMTP for help@prettylisavpn.com; this is not inbox-delivery proof.
+
+Application provenance is unchanged: backend 1.2.0 source
+`9010a3886576c5d882bc0ae216a3bba35d853371`, original build run 46121056523/1,
+loaded image config `sha256:c20374050abaa707d5aee033c68123210c33483ee9227b26c1eca57be429cd50`.
+Dashboard 0.19.0 remains the artifact identified below. Infrastructure HEAD and all
+final CI runs are recorded in PR #148 separately from these application builds.
+
+Limits: the installed Windows 0.31.3 client opened with its retained session and
+displayed backend 1.2.0, but both attempts to interact returned
+`failed to activate captured window`. New OTP login and old/new VPN connections
+through the native UI were not verified during the outage. The server test used
+real authenticated HTTPS, not a client fixture. A legacy workstation Python TLS
+trust failure aborted one preflight before shutdown; the final observer used the
+edge's verified TLS trust store (server certificate valid through 2027-02-03).
+The measured recovery is a single observation, not a universal SLA.
+
+After the successful outage test, automatic execution review separately rejected
+an extra immediate Netcup backup/Timeweb copy verification with `blocked by policy`,
+without a reason. That command was not retried through another path. Existing
+hourly/five-minute jobs remain active; until the new writer's scheduled copy exists,
+the dashboard truthfully reports UNKNOWN for that writer. The pre-outage production
+restore above remains valid evidence, not proof of a new post-outage backup.
+The single edge, SMTP egress via the test VPS and combined-failure limitations of
+non-strict synchronous replication remain explicit dependencies.
+
+## Historical preparation — 2026-11-28 (superseded by the cutover above)
 
 Тестовый контур: the new HA data/application hosts still contain synthetic data.
 Продакшен: dashboard 0.19.0 and its read-only monitoring consumer are deployed;

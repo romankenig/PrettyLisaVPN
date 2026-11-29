@@ -21,12 +21,18 @@ in 18.734 seconds from the stop command. Temporary accounts/rows were removed;
 cache control values have a bounded ten-minute TTL. Details and first-attempt
 observation limitations are in [operations-evidence.md](operations-evidence.md).
 
-Production was not touched by these tests. Working-data migration/public cutover,
-remaining application/native-client acceptance and the owner's final whole-VPS
-production test are still incomplete. The test VPS used for mail/shared-data
-access is a separate current operational issue: provider state is `on`, but TCP
-22 remains unreachable after the owner-reported reboot. Restore that access and
-verify all shared-data writers before any final freeze/import.
+Those synthetic tests did not touch production. Later on 2026-11-29, the test VPS
+became reachable, working-data migration/public cutover completed, and the whole
+production Timeweb VPS was actually powered off. Netcup recovered authenticated
+HTTPS in 24.781 seconds; Timeweb rejoined as an inactive synchronous replica.
+See [current production evidence](operations-evidence.md).
+
+An additional immediate backup on the promoted Netcup/copy verification on
+Timeweb was subsequently rejected with `blocked by policy`, without a stated
+reason. This is a separate refusal, not a reversal of the completed outage test.
+It was not retried through another execution path. Existing scheduled backup/copy
+jobs remain enabled. Desktop input also failed to activate the native client's
+window; native OTP/VPN acceptance is distinct from the verified HTTPS test.
 
 ## Historical refusal and diagnostics
 

@@ -1,11 +1,14 @@
-# Working-data transition: prepared boundary
+# Working-data transition: executed 2026-11-29
 
 Scope: Тестовый контур and Продакшен, continuing the authorized HA task.
 Backend 1.2.0, dashboard 0.19.0 and clients remain unchanged. This is a migration
-handoff, not an executed import or an instruction to bypass the recorded
-[fault-test execution refusal](execution-blocker.md).
+handoff. The final freeze/import, verification, public cutover and server-side
+whole-primary shutdown are complete; [current evidence](operations-evidence.md)
+records timestamps, identities, recovery and remaining native-client limits.
+The sequence below retains the reviewed pre-cutover plan for operational context;
+do not rerun it against the live dataset.
 
-## Observed source and prepared destination
+## Historical source audit and destination preparation
 
 - Existing production 95.140.152.42 and shared test 5.129.211.150 still use the
   same managed PostgreSQL and Valkey. Both environments include live providers.
@@ -92,6 +95,8 @@ as the rollback source. After new writes, the old dataset is stale: a DNS switch
 back is not rollback. Freeze and reconcile/transfer the new authoritative state
 before returning writers to it. Never let both datasets accept writes.
 
-No source freeze, working-data dump/import, marker switch, production application
-activation, DNS/public routing change or outage test was performed by this
-preparation. Exact runtime evidence is in [operations-evidence.md](operations-evidence.md).
+The preparation was subsequently followed by the verified working-data transfer,
+exclusive marker switch, production activation and public cutover. Current writer
+is Netcup after the real whole-Timeweb shutdown test. Source managed data remains
+fenced; after new HA writes it is not a rollback target. Exact runtime evidence is
+in [operations-evidence.md](operations-evidence.md).

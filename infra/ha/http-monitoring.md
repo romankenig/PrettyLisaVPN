@@ -163,5 +163,12 @@ On 2026-11-28 these phase-safe collectors were installed on all three hosts.
 Production systemd definitions are staged in production-monitor-staged/monitor.service;
 production origins/public ingress were validated with the pinned Caddy image and
 network disabled. Their profiles remain awaiting-verified-cutover with restart=no.
-The active collectors still publish rehearsal evidence. Production activation,
-public end-to-end probes and failure/client acceptance are not claimed.
+That preparation was superseded by the 2026-11-29 production cutover. All three
+collectors now publish production-scoped evidence; the edge unit explicitly uses
+`--auto-failover enabled`. This is a deployment setting, separate from current
+node/replica health; an unspecified setting remains unknown. The CLI rejects this
+setting outside the production edge. To render the production edge unit, use
+`ha_monitor_phase=production`, `ha_monitor_transport=wireguard` and
+`ha_auto_failover=enabled`; omit the last option for origins.
+Real site/API observations, whole-host failover and SMTP-accepted incident
+notifications are recorded in [operations-evidence.md](operations-evidence.md).

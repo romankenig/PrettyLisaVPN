@@ -222,8 +222,15 @@ def validated_origin(
     }
 
 
-def merge(snapshot: dict[str, Any], origins: dict[str, Any]) -> dict[str, Any]:
+def merge(
+    snapshot: dict[str, Any],
+    origins: dict[str, Any],
+    *,
+    auto_failover: bool | None = None,
+) -> dict[str, Any]:
     result = copy.deepcopy(snapshot)
+    # Explicit deployment setting, distinct from current availability/replica health.
+    result["auto_failover"] = auto_failover
     end = result["generated_at"][:13]
     for row in result["nodes"]:
         origin = origins.get(row["id"])
@@ -331,7 +338,11 @@ def origin_loop(node: str, phase: str = "rehearsal") -> None:
         time.sleep(10)
 
 
-def edge_loop(phase: str = "rehearsal", transport: str = "https") -> None:
+def edge_loop(
+    phase: str = "rehearsal",
+    transport: str = "https",
+    auto_failover: bool | None = None,
+) -> None:
     history = HttpHistory(history_path("probes", phase), phase)
     incidents = Incidents(ROOT / "incidents.sqlite")
     origins: dict[str, Any] = {}
@@ -369,7 +380,7 @@ def edge_loop(phase: str = "rehearsal", transport: str = "https") -> None:
                 row["hours"] = [hour for hour in row["hours"] if hour["at"] >= cutoff]
             write_snapshot(saved, origins)
             published_at = time.time()
-            snapshot = merge(history.snapshot(published_at), origins)
+            snapshot = merge(history.snapshot(published_at), origins, auto_failover=auto_failover)
             snapshot["backup"] = backup_summary(origins, published_at, snapshot["deployment_phase"])
             snapshot["events"] = incidents.update(snapshot, published_at)
             write_snapshot(ROOT / "availability.json", snapshot)
@@ -381,14 +392,18 @@ def main() -> None:
     parser.add_argument("--node", choices=[*ADDRESSES, "edge"], required=True)
     parser.add_argument("--phase", choices=("rehearsal", "production"), default="rehearsal")
     parser.add_argument("--transport", choices=("https", "wireguard"), default="https")
+    parser.add_argument("--auto-failover", choices=("enabled", "disabled"))
     args = parser.parse_args()
     os.umask(0o077)
     ROOT.mkdir(mode=0o700, parents=True, exist_ok=True)
     validate_phase(args.phase)
     if args.phase == "production" and args.transport != "wireguard":
         raise ValueError("production_requires_wireguard_origins")
+    if args.auto_failover is not None and (args.node != "edge" or args.phase != "production"):
+        raise ValueError("automation_setting_requires_production_edge")
     if args.node == "edge":
-        edge_loop(args.phase, args.transport)
+        automation = None if args.auto_failover is None else args.auto_failover == "enabled"
+        edge_loop(args.phase, args.transport, automation)
     else:
         origin_loop(args.node, args.phase)
 

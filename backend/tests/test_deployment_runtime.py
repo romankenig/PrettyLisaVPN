@@ -100,6 +100,17 @@ class DeploymentScriptTests(unittest.TestCase):
         commands = self.log.read_text()
         self.assertLess(commands.index("alembic upgrade head"), commands.index("up --detach"))
 
+    def test_retired_host_rejects_deploy_and_rollback_before_docker(self):
+        secrets = self.directory / "secrets"
+        secrets.mkdir()
+        self.env_file = self.env_file.rename(secrets / "deployment.env")
+        (self.directory / "HA_RETIRED").write_text("Production moved to HA.\n")
+        for mode in ("deploy", "rollback"):
+            result = self.run_deployment(mode)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("host is retired", result.stderr)
+            self.assertFalse(self.log.exists())
+
     def test_rollback_uses_retained_image_without_pull_or_migrations(self):
         result = self.run_deployment("rollback")
         self.assertEqual(result.returncode, 0, result.stderr)

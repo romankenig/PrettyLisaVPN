@@ -1,4 +1,23 @@
-# HA candidate bootstrap — production migration incomplete
+# PrettyLisaVPN production HA
+
+**Current production state, 2026-11-29:** migration and public cutover are complete.
+Netcup 62.83.149.83 serves API/workers/PostgreSQL/Valkey after the verified whole
+Timeweb VPS outage; Timeweb 72.56.83.148 is its synchronous inactive replica.
+Edge 130.0.234.51 serves API/site HTTPS. Authenticated recovery measured 24.781 s;
+sessions, refresh retry, new writes and reverse catch-up passed. No automatic
+preferred failback. Backend 1.2.0 and dashboard 0.19.0 remain unchanged.
+
+Read [current evidence and acceptance limits](operations-evidence.md) before
+operating this cluster. The native client interaction check remains incomplete.
+Do not run rehearsal bootstrap/drill scripts against production-marked hosts.
+The old 95.140.152.42 is retired as an application writer; production deployment
+must target the HA hosts after the owner's explicit target choice. Existing
+client/website publication jobs still stage on their legacy environment host:
+future production publication must also install verified downloads on the edge
+and accepted website artifacts on both HA origins before claiming publication.
+Do not re-enable the legacy backend deployment flag to make publication pass.
+
+## Historical bootstrap boundary (before the production cutover)
 
 **Тестовый контур:** synthetic infrastructure on new Timeweb `72.56.83.148`
 and Netcup `62.83.149.83`; existing `130.0.234.51` participates in the private
@@ -181,4 +200,7 @@ before its replacement is ready. Versions remain unchanged for this test plan.
 Report measured application recovery time, actual active host, data continuity,
 alert results and any failed acceptance criteria. Do not claim uninterrupted
 service or a <=30-second recovery until the corresponding observation exists.
-This whole-host outage test and the earlier isolated fencing tests remain pending.
+The server-side whole-host test and earlier isolated fencing tests have now passed;
+see the current evidence above. Native UI operations, new OTP login and VPN
+connection continuity were not verified during that outage because desktop input
+could not activate the installed client's window.

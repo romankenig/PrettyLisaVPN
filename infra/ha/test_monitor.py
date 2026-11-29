@@ -42,6 +42,17 @@ def origin() -> dict:
 
 
 class MonitorTests(unittest.TestCase):
+    def test_automation_setting_is_explicit_and_does_not_invent_node_health(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            history = HttpHistory(Path(directory) / "history.sqlite", "production")
+            snapshot = history.snapshot(NOW)
+            for setting in (None, True, False):
+                result = merge(snapshot, {}, auto_failover=setting)
+                self.assertIs(result["auto_failover"], setting)
+                self.assertEqual(result["nodes"], snapshot["nodes"])
+            self.assertIsNone(snapshot["auto_failover"])
+            history.connection.close()
+
     def test_production_rejects_rehearsal_origin_and_requires_exclusive_marker(self) -> None:
         with self.assertRaisesRegex(ValueError, "origin_phase_mismatch"):
             validated_origin(origin(), "timeweb", NOW, "production")

@@ -8,15 +8,24 @@
 
 ### Backend HTTP availability — dashboard 0.19.0
 
+- Продакшен и Тестовый контур: completed the working PostgreSQL/Valkey migration,
+  independent public ingress and production monitoring. All 52 tables, 1,142,401
+  rows, two sequences and four cache keys matched the frozen source and replica.
+  A full production Timeweb VPS shutdown recovered authenticated HTTPS on Netcup
+  in 24.781 seconds; session/refresh continuity, new writes and replica rejoin passed.
+  Keep the former primary inactive, reject deployment on retired hosts and publish
+  the explicit automation setting. Same task: backend 1.2.0/dashboard 0.19.0,
+  client versions unchanged. See [current evidence](infra/ha/operations-evidence.md).
+
 - Тестовый контур: execution retry succeeded after the owner reported restriction
   removal. Verified graceful primary loss, watchdog-triggered candidate reboot,
   replica rejoin, authenticated HTTP/refresh continuity and Valkey value survival.
-  Production cutover remains pending; same task, component versions unchanged.
+  These earlier synthetic tests preceded the production cutover recorded above.
 
 - Тестовый контур и подготовка Продакшена: validate binary-safe Valkey migration
   with atomic value/absolute-expiry capture, expired-key skipping and empty-target
-  safeguards. Real isolated Valkey acceptance passed; no working-data transfer or
-  production cutover. Same HA task; all component versions unchanged.
+  safeguards. Real isolated Valkey acceptance passed before the subsequent working
+  transfer. Same HA task; all component versions unchanged.
 
 - Тестовый контур и подготовка Продакшена: isolate production HTTP histories and
   incident baselines, reject cross-scope evidence, and stage API/site probes over
