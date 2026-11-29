@@ -182,11 +182,21 @@ class BootstrapTests(unittest.TestCase):
         value = self.environment.get_template("production-api.Caddyfile.j2").render(self.values)
         self.assertIn("http://:18092", value)
         self.assertIn("http://:18093", value)
-        self.assertEqual(value.count("bind 10.77.29.1"), 2)
+        self.assertIn("http://:18094", value)
+        self.assertEqual(value.count("bind 10.77.29.1"), 3)
         self.assertIn("bind 10.77.29.1", value)
         self.assertIn("trusted_proxies static 10.77.29.3/32", value)
         self.assertIn("trusted_proxies_strict", value)
         self.assertNotIn("0.0.0.0", value)
+
+    def test_testing_download_relay_is_read_only_scoped_and_verifies_https(self) -> None:
+        value = self.environment.get_template("production-api.Caddyfile.j2").render(self.values)
+        relay = value.split("http://:18094", 1)[1]
+        self.assertIn("path /dashboard/downloads/*", relay)
+        self.assertEqual(relay.count("method GET HEAD"), 2)
+        self.assertEqual(relay.count("reverse_proxy https://api.test.prettylisavpn.com"), 2)
+        self.assertIn("respond 404", relay)
+        self.assertNotIn("tls_insecure_skip_verify", relay)
 
 
 if __name__ == "__main__":

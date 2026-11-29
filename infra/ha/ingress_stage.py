@@ -37,6 +37,30 @@ def prepare(source: dict[str, Any]) -> tuple[dict[str, Any], int]:
         nonlocal changed
         if isinstance(value, dict):
             if value.get("handler") == "reverse_proxy" and value.get("upstreams") == [
+                {"dial": "api.test.prettylisavpn.com:443"}
+            ]:
+                # Preserve the accepted path rewrite and authorization headers.
+                # TLS to the testing host terminates on either private relay.
+                value.update(
+                    upstreams=[{"dial": f"10.77.29.{index}:18094"} for index in (1, 2)],
+                    health_checks={
+                        "active": {
+                            "uri": "/_ha/downloads/ready",
+                            "expect_status": 200,
+                            "interval": 2_000_000_000,
+                            "timeout": 3_000_000_000,
+                            "passes": 2,
+                            "fails": 2,
+                        }
+                    },
+                    load_balancing={"selection_policy": {"policy": "first"}, "try_duration": 0},
+                    transport={
+                        "protocol": "http",
+                        "dial_timeout": 2_000_000_000,
+                        "response_header_timeout": 30_000_000_000,
+                    },
+                )
+            if value.get("handler") == "reverse_proxy" and value.get("upstreams") == [
                 {"dial": "backend:8000"}
             ]:
                 value.update(

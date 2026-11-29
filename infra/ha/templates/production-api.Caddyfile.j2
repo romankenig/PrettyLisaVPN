@@ -41,3 +41,29 @@ http://:18093 {
     root * /srv/website
     file_server
 }
+
+# The edge cannot reach the testing network directly. Either data host can
+# relay authenticated downloads; this listener remains private to WireGuard.
+http://:18094 {
+    bind {{ ha_ip }}
+    @health {
+        path /_ha/downloads/ready
+        method GET HEAD
+    }
+    handle @health {
+        rewrite * /health
+        reverse_proxy https://api.test.prettylisavpn.com {
+            header_up Host api.test.prettylisavpn.com
+        }
+    }
+    @downloads {
+        path /dashboard/downloads/*
+        method GET HEAD
+    }
+    handle @downloads {
+        reverse_proxy https://api.test.prettylisavpn.com {
+            header_up Host api.test.prettylisavpn.com
+        }
+    }
+    respond 404
+}

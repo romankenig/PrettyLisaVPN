@@ -62,6 +62,14 @@ owner's five-option target selection.
   the independent 180-second recovery watchdog cancelled.
 - Production FAILOVER/NODE_UNAVAILABLE/RECOVERED events appeared in the dashboard
   and were accepted by SMTP for help@prettylisavpn.com; this is not inbox-delivery proof.
+- At 10:43:49 UTC both authenticated download catalogs and all 22 advertised
+  artifact/source/license/simulator HEAD requests returned 200, with declared
+  binary lengths matching. Anonymous catalogs remain 401. The edge cannot directly
+  reach the testing VPS, so testing downloads now traverse either data host's
+  WireGuard-only port 18094 and verified HTTPS to the test hostname. Both relays
+  passed health checks, reject POST/unrelated routes with 404 and preserve 401
+  without credentials. API, website, TLS and accepted artifact identities remain
+  unchanged; rendered Caddy configurations were validated before activation.
 
 Application provenance is unchanged: backend 1.2.0 source
 `9010a3886576c5d882bc0ae216a3bba35d853371`, original build run 46121056523/1,

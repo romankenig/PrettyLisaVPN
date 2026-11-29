@@ -16,6 +16,8 @@
   Keep the former primary inactive, reject deployment on retired hosts and publish
   the explicit automation setting. Same task: backend 1.2.0/dashboard 0.19.0,
   client versions unchanged. See [current evidence](infra/ha/operations-evidence.md).
+  Testing downloads use two private HTTPS relays when the edge cannot reach the
+  test network directly; authentication and accepted client artifacts are preserved.
 
 - Тестовый контур: execution retry succeeded after the owner reported restriction
   removal. Verified graceful primary loss, watchdog-triggered candidate reboot,

@@ -81,7 +81,7 @@ class IngressStageTests(unittest.TestCase):
         server = result["apps"]["http"]["servers"]["srv0"]
         self.assertNotIn("logs", server)
         self.assertEqual(
-            server["routes"][1:], source["apps"]["http"]["servers"]["srv0"]["routes"][1:]
+            server["routes"][2:], source["apps"]["http"]["servers"]["srv0"]["routes"][2:]
         )
         proxy = server["routes"][0]["handle"][0]
         self.assertEqual(proxy["load_balancing"]["try_duration"], 0)
@@ -95,6 +95,27 @@ class IngressStageTests(unittest.TestCase):
         del value["apps"]["tls"]
         with self.assertRaises(ValueError):
             prepare(value)
+
+    def test_testing_downloads_use_two_private_relays_preserving_auth_and_rewrite(self):
+        source = self.fixture()
+        route = source["apps"]["http"]["servers"]["srv0"]["routes"][1]
+        proxy = route["handle"][0]
+        proxy["headers"] = {"request": {"set": {"Host": ["api.test.prettylisavpn.com"]}}}
+        proxy["transport"] = {"protocol": "http", "tls": {}}
+        route["handle"].insert(0, {"handler": "rewrite", "uri": "/dashboard/downloads{uri}"})
+        before = copy.deepcopy(source)
+        result, _ = prepare(source)
+        actual = result["apps"]["http"]["servers"]["srv0"]["routes"][1]
+        self.assertEqual(source, before)
+        self.assertEqual(actual["handle"][0], route["handle"][0])
+        relay = actual["handle"][1]
+        self.assertEqual(relay["headers"], proxy["headers"])
+        self.assertEqual(
+            relay["upstreams"], [{"dial": "10.77.29.1:18094"}, {"dial": "10.77.29.2:18094"}]
+        )
+        self.assertNotIn("tls", relay["transport"])
+        self.assertEqual(relay["health_checks"]["active"]["uri"], "/_ha/downloads/ready")
+        self.assertEqual(relay["load_balancing"]["try_duration"], 0)
 
 
 if __name__ == "__main__":
