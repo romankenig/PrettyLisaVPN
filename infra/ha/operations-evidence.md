@@ -16,6 +16,8 @@ were updated. Legacy production automatic deployment remains disabled; testing
 automatic deployment was restored. A retirement marker rejects both deploy and
 rollback before any Docker operation. Future backend changes still require the
 owner's five-option target selection.
+The retirement guard covers both secrets and immutable release directories,
+including a current-directory symlink; tests exercise deploy and rollback paths.
 
 - Fresh synthetic application/refresh checks passed at 09:51 UTC. Encrypted
   rehearsal backup `20261129T095150Z-836ef6fc` restored on Netcup, including TTL.
