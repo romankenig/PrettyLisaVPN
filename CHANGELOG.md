@@ -6,6 +6,16 @@
 
 ## Unreleased
 
+### Website header and copy — 1.0.7
+
+- Remove the general launch notice, use a comma after «ваш интернет» and preserve
+  Android, Windows, Chrome, TV, iOS, macOS and Linux casing in platform labels.
+- Add localized header sign-in to the existing email OTP/subscription portal;
+  retain authenticated sessions and responsive navigation across six languages.
+- Preserve the published 1.0.6 indexing and webmaster verification changes.
+  Backend, clients and platform availability are unchanged. See
+  [scope, validation and publication handoff](docs/website-header-copy.md).
+
 ### Public website indexing — website 1.0.6
 
 - Продакшен: website 1.0.5 → 1.0.6, approved by the owner. Backend and clients

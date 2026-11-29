@@ -159,6 +159,43 @@ function shape(value) {
   return "string";
 }
 
+test("header sign-in uses the localized account portal on every page", () => {
+  for (const [route, html] of pages()) {
+    const language =
+      languages.find((code) => route.startsWith(`/${code}/`)) ?? "ru";
+    const header = html.match(/<header[\s\S]*?<\/header>/)[0];
+    const label = portalCopy[language === "zh" ? "zh-CN" : language].signIn;
+    assert.ok(
+      header.includes(
+        `class="button header-login" href="${routeFor(language, "/account/")}">${escape(label)}</a>`,
+      ),
+    );
+  }
+});
+
+test("homepage punctuation and platform brand casing match the requested copy", () => {
+  const all = pages();
+  assert.ok(all.get("/").includes("ваш интернет,<br>ваши правила."));
+  const names = {
+    android: "Android",
+    windows: "Windows",
+    chrome: "Chrome",
+    "android-tv": "TV",
+    ios: "iOS",
+    macos: "macOS",
+    linux: "Linux",
+  };
+  for (const language of languages) {
+    assert.deepEqual(locales[language].platforms.names, names);
+    for (const [id, name] of Object.entries(names)) {
+      assert.ok(all.get(routeFor(language)).includes(`<strong>${name}</strong>`));
+      assert.ok(
+        all.get(routeFor(language, `/download/${id}/`)).includes(` ${name}</h1>`),
+      );
+    }
+  }
+});
+
 test("billing preserves the published moderation layout and uses API-owned pricing", () => {
   for (const language of languages) {
     const all = pages();
@@ -235,14 +272,13 @@ test("all six client languages have complete UI, download instructions and four 
   assert.throws(() => routeFor("unknown"));
   assert.equal(escape('<script>"&'), "&lt;script&gt;&quot;&amp;");
 });
-test("home has five sections including database-backed prices, one launch notice and seven distinct platform pages", () => {
+test("home has five sections including database-backed prices, no launch notice and seven distinct platform pages", () => {
   const all = pages();
   assert.equal(all.size, 102);
   for (const language of languages) {
     const html = all.get(routeFor(language));
     assert.equal((html.match(/<section /g) ?? []).length, 5);
-    assert.equal((html.match(/class="launch"/g) ?? []).length, 1);
-    assert.ok(html.includes(locales[language].launch));
+    assert.equal((html.match(/class="launch"/g) ?? []).length, 0);
     assert.equal((html.match(/class="platform-card /g) ?? []).length, 7);
     assert.match(html, /<h2 class="faq-title">FAQ<\/h2>/);
     const questions = html

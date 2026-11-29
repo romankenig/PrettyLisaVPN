@@ -8,6 +8,7 @@ import {
 } from "./structure.mjs";
 import { website } from "./model.mjs";
 import { indexableRoutes, publicOrigin } from "./seo.mjs";
+import { portalCopy } from "./portal-copy.mjs";
 import {
   referencePrices,
   referenceOriginalPrices,
@@ -101,7 +102,7 @@ function shell(lang, route, content) {
   return `<!doctype html><html lang="${lang === "zh" ? "zh-CN" : lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escape(t.description)}">${searchMetadata}<meta name="theme-color" content="#2c016d"><title>PrettyLisaVPN</title><link rel="icon" href="/assets/favicon-light.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css">${languages.map((code) => `<link rel="alternate" hreflang="${code === "zh" ? "zh-CN" : code}" href="https://prettylisavpn.com${routeFor(code, route)}">`).join("")}<script src="/assets/app.js" type="module"></script></head><body>
   <a class="skip" href="#main">${text(t.nav.skip)}</a><header class="header wrap"><a class="brand" href="${home}" aria-label="PrettyLisaVPN — ${escape(t.nav.home)}"><img src="/assets/lock.svg" width="28" height="38" alt=""><span class="product-name">PrettyLisaVPN</span></a>
   <nav aria-label="${escape(t.nav.menu)}"><a href="${home}#features">${text(t.nav.features)}</a><a href="${home}#pricing">${text(t.nav.pricing)}</a><a href="${home}#download">${text(t.nav.download)}</a><a href="${home}#help">${text(t.nav.help)}</a><a href="#documents">${text(t.footer.documents)}</a></nav>
-  <details class="language"><summary aria-label="${escape(t.nav.language)}">${languageFlag(lang)} ${lang} <span aria-hidden="true">⌄</span></summary><div>${languages.map((code) => `<a lang="${code}" hreflang="${code}" href="${routeFor(code, route)}" ${code === lang ? 'aria-current="true"' : ""}>${languageFlag(code)}${escape(locales[code].name)}</a>`).join("")}</div></details></header>
+  <div class="header-actions"><a class="button header-login" href="${routeFor(lang, "/account/")}">${text(portalCopy[lang === "zh" ? "zh-CN" : lang].signIn)}</a><details class="language"><summary aria-label="${escape(t.nav.language)}">${languageFlag(lang)} ${lang} <span aria-hidden="true">⌄</span></summary><div>${languages.map((code) => `<a lang="${code}" hreflang="${code}" href="${routeFor(code, route)}" ${code === lang ? 'aria-current="true"' : ""}>${languageFlag(code)}${escape(locales[code].name)}</a>`).join("")}</div></details></div></header>
   <main id="main">${content}</main><footer class="footer wrap"><a class="brand" href="${home}"><img src="/assets/lock.svg" width="24" height="34" alt=""><span class="product-name">PrettyLisaVPN</span></a><nav class="legal-links" id="documents" aria-label="${escape(t.footer.documents)}">${legalKeys.map((key) => `<a href="${routeFor(lang, `/legal/${key}/`)}" class="document-button">${text(t.footer[key])}</a>`).join("")}</nav><div class="footer-bottom"><div class="footer-contacts"><a href="${mail}">help@prettylisavpn.com</a></div><small>© 2026 <span class="product-name">PrettyLisaVPN</span></small></div></footer></body></html>`;
 }
 function platformCard(lang, platform) {
@@ -126,7 +127,7 @@ function home(lang) {
     lang,
     "/",
     `
-  <section class="hero wrap"><p class="launch">${text(t.launch)}</p><h1>${lines(t.hero.title)}</h1><p class="lead">${text(t.hero.text)}</p><div class="actions"><a class="button" href="#download">${text(t.hero.button)}</a><a class="text-link" href="#features">${text(t.hero.link)} <span aria-hidden="true">↓</span></a></div></section>
+  <section class="hero wrap"><h1>${lines(t.hero.title)}</h1><p class="lead">${text(t.hero.text)}</p><div class="actions"><a class="button" href="#download">${text(t.hero.button)}</a><a class="text-link" href="#features">${text(t.hero.link)} <span aria-hidden="true">↓</span></a></div></section>
   <section class="features section wrap" id="features"><div class="section-heading"><h2>${lines(t.features.title)}</h2></div><div class="feature-layout"><div class="feature-copy">${t.features.items.map((item, i) => `<article><span class="feature-number">0${i + 1}</span><div><h3>${text(item.title)}</h3><p>${text(item.text)}</p></div></article>`).join("")}</div>${devicePair(t)}</div></section>
   ${pricing(lang)}
   <section class="platforms-section" id="download"><div class="section wrap"><div class="section-heading"><h2><strong class="account-highlight">${text(t.platforms.account)}</strong> ${text(t.platforms.title)}</h2><p>${text(t.platforms.text)}</p></div><div class="platform-layout"><div class="platform-grid">${platforms.map((p) => platformCard(lang, p)).join("")}</div>${devicePair(t)}</div></div></section>
