@@ -12,9 +12,8 @@
     "skip": "zum inhalt",
     "pricing": "tarife"
   },
-  "launch": "bald verfügbar",
   "hero": {
-    "title": "ihr internet.\nihre regeln.",
+    "title": "ihr internet,\nihre regeln.",
     "text": "VPN für alltägliche aufgaben auf mehreren geräten",
     "button": "herunterladen",
     "link": "so funktioniert es"
@@ -48,20 +47,20 @@
     "open": "herunterladen",
     "planned": "plattformen",
     "names": {
-      "android": "android",
-      "windows": "windows",
-      "ios": "ios",
-      "macos": "macos",
-      "linux": "linux",
-      "android-tv": "tv",
-      "chrome": "chrome"
+      "android": "Android",
+      "windows": "Windows",
+      "ios": "iOS",
+      "macos": "macOS",
+      "linux": "Linux",
+      "android-tv": "TV",
+      "chrome": "Chrome"
     },
     "descriptions": {
       "android": "für telefone und tablets",
       "windows": "für computer und laptops",
-      "ios": "für iphone und ipad",
-      "macos": "für mac-computer",
-      "linux": "für linux-computer",
+      "ios": "für iPhone und iPad",
+      "macos": "für Mac-computer",
+      "linux": "für Linux-computer",
       "android-tv": "für fernseher und tv-boxen",
       "chrome": "erweiterung für den browser-datenverkehr"
     },

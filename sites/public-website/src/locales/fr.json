@@ -12,9 +12,8 @@
     "skip": "aller au contenu",
     "pricing": "tarifs"
   },
-  "launch": "bientôt disponible",
   "hero": {
-    "title": "votre internet.\nvos règles.",
+    "title": "votre internet,\nvos règles.",
     "text": "un VPN pour vos tâches quotidiennes sur plusieurs appareils",
     "button": "télécharger",
     "link": "comment ça marche"
@@ -48,20 +47,20 @@
     "open": "télécharger",
     "planned": "plateformes",
     "names": {
-      "android": "android",
-      "windows": "windows",
-      "ios": "ios",
-      "macos": "macos",
-      "linux": "linux",
-      "android-tv": "tv",
-      "chrome": "chrome"
+      "android": "Android",
+      "windows": "Windows",
+      "ios": "iOS",
+      "macos": "macOS",
+      "linux": "Linux",
+      "android-tv": "TV",
+      "chrome": "Chrome"
     },
     "descriptions": {
       "android": "pour téléphones et tablettes",
       "windows": "pour ordinateurs fixes et portables",
-      "ios": "pour iphone et ipad",
-      "macos": "pour ordinateurs mac",
-      "linux": "pour ordinateurs sous linux",
+      "ios": "pour iPhone et iPad",
+      "macos": "pour ordinateurs Mac",
+      "linux": "pour ordinateurs sous Linux",
       "android-tv": "pour téléviseurs et boîtiers tv",
       "chrome": "extension pour le trafic du navigateur"
     },

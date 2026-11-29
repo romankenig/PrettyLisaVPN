@@ -139,9 +139,19 @@ try {
   }
   await page.emulateMedia({ colorScheme: "light" });
   for (const language of ["", "en", "de", "fr", "es", "zh"]) {
-    for (const width of [320, 390, 1280]) {
+    for (const width of [320, 390, 768, 1024, 1280]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(origin + (language ? `/${language}/` : "/"));
+      const signIn = page.locator(".header-login");
+      assert.equal(await signIn.isVisible(), true);
+      assert.equal(await signIn.getAttribute("href"), (language ? `/${language}` : "") + "/account/");
+      assert.equal(await page.locator(".launch").count(), 0);
+      assert.deepEqual(await page.locator(".platform-card strong").allTextContents(), ["Android", "Windows", "Chrome", "TV", "iOS", "macOS", "Linux"]);
+      if (!language) assert.equal(await page.locator(".hero h1").innerText(), "ваш интернет,\nваши правила.");
+      assert.match(await page.locator(".hero h1").innerText(), /[,，]\n/);
+      if (!language && [390, 1280].includes(width)) {
+        await page.screenshot({ path: `${output}/00-header-hero-${width}.png` });
+      }
       await page.waitForFunction(() =>
         globalThis.document
           .querySelector('[data-price="RUB"]')
@@ -284,6 +294,22 @@ try {
     }
     return reply({ error: { code: "NOT_FOUND" } }, 404);
   });
+  // Header entry uses the same OTP guard and account view as purchase links.
+  for (const language of ["", "en", "de", "fr", "es", "zh"]) {
+    const prefix = language ? `/${language}` : "";
+    authenticated = false;
+    await page.goto(origin + prefix + "/");
+    await page.locator(".header-login").click();
+    await page.locator('input[type="email"]').waitFor();
+    assert.equal(new URL(page.url()).pathname, prefix + "/account/");
+    authenticated = true;
+    await page.goto(origin + prefix + "/");
+    await page.locator(".header-login").click();
+    await page.locator("[data-purchase-offer]").waitFor();
+    assert.equal(await page.locator('input[type="email"]').count(), 0);
+    assert.equal(commands.length, 0);
+  }
+  authenticated = false;
   // Unavailable checkout stays on the offer: no dead-end page or payment POST.
   providerMode = "DISABLED";
   offersAvailable = false;

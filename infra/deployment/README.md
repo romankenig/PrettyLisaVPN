@@ -46,6 +46,12 @@ the November 19 incident, verification and rollback boundaries.
 
 ## Public draft website
 
+Current indexing policy (website 1.0.6): the production apex opens only localized
+homepages, the available Android information page and public legal documents.
+`/sitemap.xml` is public. Caddy retains noindex for all other paths/hosts and serves
+closed robots.txt outside production. See [indexing handoff](../../docs/website-indexing.md).
+The draft/noindex descriptions below are historical and do not override this policy.
+
 The owner authorized publishing the website on https://prettylisavpn.com and then
 requested the minimalist 0.2.0 revision. The current prelaunch site has one launch
 notice, six languages, four documents and public downloads. Commercial payment
