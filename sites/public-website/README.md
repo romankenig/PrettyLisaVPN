@@ -4,6 +4,7 @@ Production search indexing includes 36 public localized pages with canonical URL
 and a generated sitemap. Account, payment, operational and upcoming-platform pages
 remain excluded, as do local previews and the testing host. See the
 [indexing handoff](../../docs/website-indexing.md) for deployment and webmaster setup.
+
 The shared header now includes sign-in to the existing localized account portal.
 The homepage drops the launch notice, fixes Russian hero punctuation and preserves
 platform name casing. See [handoff](../../docs/website-header-copy.md).

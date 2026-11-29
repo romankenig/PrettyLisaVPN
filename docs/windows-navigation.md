@@ -1363,4 +1363,3 @@ current subscription view for authenticated users. This reuses the purchase/mana
 destination without issuing a payment or changing native Windows routes and guards.
 All six languages preserve their account route; integration already exists, with
 no pending backend work. See [website handoff](website-header-copy.md).
-
