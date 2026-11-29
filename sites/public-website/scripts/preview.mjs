@@ -3,6 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { build, dist } from "./build.mjs";
+import { previewRobots } from "../src/seo.mjs";
 
 export const headers = {
   "Cache-Control": "no-store",
@@ -23,6 +24,7 @@ const types = {
   ".ttf": "font/ttf",
   ".txt": "text/plain; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".xml": "application/xml; charset=utf-8",
 };
 
 export function createPreviewServer() {
@@ -60,6 +62,10 @@ export function createPreviewServer() {
     }
     if (pathname.includes("\\") || pathname.includes("\0")) {
       send(400, "text/plain", "Invalid address");
+      return;
+    }
+    if (pathname === "/robots.txt") {
+      send(200, "text/plain; charset=utf-8", previewRobots);
       return;
     }
     let target = path.resolve(dist, "." + pathname);

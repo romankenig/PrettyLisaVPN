@@ -137,6 +137,18 @@ a:hover {
   gap: 32px;
   font-size: 14px;
 }
+.header-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-shrink: 0;
+}
+.header .header-login {
+  min-height: 44px;
+  padding: 10px 16px;
+  font-size: 14px;
+  white-space: nowrap;
+}
 .language {
   position: relative;
   font-size: 14px;
@@ -183,12 +195,6 @@ a:hover {
 .hero {
   text-align: center;
   padding-block: 72px 108px;
-}
-.launch {
-  color: var(--purple);
-  font-size: 13px;
-  margin-bottom: 30px;
-  letter-spacing: 0.06em;
 }
 .hero h1 {
   color: var(--deep);
@@ -1059,6 +1065,21 @@ a:hover {
     padding-block: 85px 115px;
   }
 }
+@media (max-width: 1100px) {
+  .header {
+    flex-wrap: wrap;
+    gap: 14px;
+    padding-block: 16px;
+  }
+  .header nav {
+    order: 3;
+    width: 100%;
+    justify-content: center;
+    flex-wrap: wrap;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+}
 @media (max-width: 1000px) {
   .feature-layout {
     gap: 30px;
@@ -1115,7 +1136,7 @@ a:hover {
     border-top: 1px solid var(--line);
     padding-top: 12px;
   }
-  .language {
+  .header-actions {
     margin-left: auto;
   }
   .hero {
@@ -1127,10 +1148,6 @@ a:hover {
   .lead {
     font-size: 16px;
     margin-top: 22px;
-  }
-  .launch {
-    font-size: 12px;
-    margin-bottom: 24px;
   }
   .actions {
     gap: 21px;

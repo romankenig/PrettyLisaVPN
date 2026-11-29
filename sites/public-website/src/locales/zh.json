@@ -12,7 +12,6 @@
     "skip": "跳转到正文",
     "pricing": "套餐"
   },
-  "launch": "即将上线",
   "hero": {
     "title": "你的网络。\n你的规则。",
     "text": "在多个设备上用 VPN 处理日常任务",
@@ -48,20 +47,20 @@
     "open": "下载",
     "planned": "平台",
     "names": {
-      "android": "android",
-      "windows": "windows",
-      "ios": "ios",
-      "macos": "macos",
-      "linux": "linux",
-      "android-tv": "tv",
-      "chrome": "chrome"
+      "android": "Android",
+      "windows": "Windows",
+      "ios": "iOS",
+      "macos": "macOS",
+      "linux": "Linux",
+      "android-tv": "TV",
+      "chrome": "Chrome"
     },
     "descriptions": {
       "android": "适用于手机和平板电脑",
       "windows": "适用于台式电脑和笔记本电脑",
-      "ios": "适用于 iphone 和 ipad",
-      "macos": "适用于 mac 电脑",
-      "linux": "适用于 linux 电脑",
+      "ios": "适用于 iPhone 和 iPad",
+      "macos": "适用于 Mac 电脑",
+      "linux": "适用于 Linux 电脑",
       "android-tv": "适用于电视和机顶盒",
       "chrome": "仅处理浏览器流量的扩展程序"
     },

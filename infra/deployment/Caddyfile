@@ -6,6 +6,25 @@
 # Public website and client files are separate from private monitoring.
 {$PUBLIC_WEBSITE_DOMAIN:prettylisavpn.com} {
 	encode zstd gzip
+	# Only live public content on the production apex may enter search indexes.
+	# Keep this route list aligned with sites/public-website/src/seo.mjs.
+	@not_indexable {
+		not {
+			host prettylisavpn.com
+			path_regexp public_search ^/((en|de|fr|es|zh)/)?(download/android/|legal/(terms|privacy|refunds|payments)/)?$|^/(robots\.txt|sitemap\.xml)$
+		}
+	}
+	header @not_indexable X-Robots-Tag "noindex, nofollow"
+	@preview_robots {
+		path /robots.txt
+		not host prettylisavpn.com
+	}
+	handle @preview_robots {
+		header Content-Type "text/plain; charset=utf-8"
+		respond `User-agent: *
+Disallow: /
+` 200
+	}
 	# Only authenticated browser egress probes use this second hostname.
 	# The extension keeps the API control plane reachable outside its proxy.
 	@browser_probe {
@@ -83,13 +102,12 @@
 	redir @old_setup /#download 308
 	@website {
 		method GET HEAD
-		path / /account /account/* /en /en/* /de /de/* /fr /fr/* /es /es/* /zh /zh/* /download /download/* /legal /legal/* /404 /404/* /assets/* /robots.txt /build-identity.json /shop-verification-xO2ZZeK02A.txt
+		path / /account /account/* /en /en/* /de /de/* /fr /fr/* /es /es/* /zh /zh/* /download /download/* /legal /legal/* /404 /404/* /assets/* /robots.txt /sitemap.xml /build-identity.json /shop-verification-xO2ZZeK02A.txt /yandex_457093ed2da9a3f7.html
 	}
 	handle @website {
 		root * /srv/public-website/current
 		header {
 			Cache-Control "no-store"
-			X-Robots-Tag "noindex, nofollow"
 			X-Content-Type-Options "nosniff"
 			Referrer-Policy "no-referrer"
 			Permissions-Policy "camera=(), microphone=(), geolocation=()"
