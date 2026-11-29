@@ -5,6 +5,43 @@
 production API/data/DNS remain on the previously accepted system. Backend 1.2.0
 and clients are unchanged. This does not certify automatic failover or a cutover.
 
+## Normal-path recheck and transfer preparation — 2026-11-29
+
+At 07:44–07:55 UTC, candidate PostgreSQL/Valkey replication, replica write
+rejection, expiring-key propagation and all three etcd members passed. Candidate
+HTTPS /me, /devices, /billing/overview, refresh/idempotent refresh retry and website
+passed; temporary synthetic accounts were removed. The initial synthetic account
+used reserved `.invalid` and failed response EmailStr validation; the corrected
+example.com fixture passed without an application change. Fleet inspect passed
+9/9 from each data host. These are HTTP checks, not published-native-client or
+outage acceptance.
+
+Backup `20261129T074717Z-81de47fb` was restored on Netcup in network-isolated
+disposable containers at 07:47:22 UTC: PostgreSQL synthetic marker/schema 0060 and
+Valkey value/remaining TTL matched. The temporary decryption key was removed.
+Production health/ready/version and authenticated dashboard returned 200;
+anonymous dashboard access returned 401. Dashboard evidence remained rehearsal.
+
+Both SMTP tunnels were unavailable because SSH to test VPS 5.129.211.150 timed
+out. The owner explained that this VPS was rebooting. At 08:00 UTC SSH was still
+unavailable; do not interpret service auto-restart or an empty alert queue as
+SMTP recovery. No new email was sent during these checks.
+
+`cache_transfer.py` was verified at 08:03:09 UTC against two disposable Valkey
+8.1.3 instances on Netcup, both with network disabled and only synthetic data.
+Binary keys/values, hash/list types, persistent keys, exact absolute expiration,
+skipping elapsed keys and refusal to overwrite a nonempty target passed. Image:
+`sha256:8c04e462c12008e3f9b974deedbd8252f2825657c58f75483643554f3686a7b1`.
+At 08:03:43 UTC, the existing production Valkey accepted the required read-only
+atomic capture script for a nonexistent diagnostic key and reported zero keys.
+No working values were exported. A final freeze must recheck the keyspace.
+
+Backend 1.2.0, dashboard 0.19.0 and clients remain unchanged. This infrastructure
+source update adds no application build/deployment. Production migration,
+fault/fencing acceptance, mail recovery and public cutover remain pending; the
+owner's planned primary shutdown is not yet safe to treat as a failover test.
+Final source HEAD/CI identities are recorded on PR #148 after the final push.
+
 ## Published dashboard
 
 - Source/build SHA: `9decb72d7e06382b27471ff74459aad96c1f3f42`.

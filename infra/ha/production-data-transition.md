@@ -53,8 +53,18 @@ handoff, not an executed import or an instruction to bypass the recorded
    export with atomic per-key expiry capture and absolute expiry on restore;
    preserve persistent keys and skip keys already expired at import time. Do not
    restart relative TTLs, recreate expired locks, log keys/values or assume the
-   earlier empty observation remains true. This exporter/importer still needs
-   implementation and isolated validation before a nonempty-keyspace migration.
+   earlier empty observation remains true. `cache_transfer.py` now provides the
+   bounded binary-safe export/import core, verified against isolated Valkey 8.1.3.
+   The migration runner must check source/destination clocks with `check_clocks`,
+   call `export_cache` only under the verified write freeze, pipe its sensitive
+   payload directly into authenticated encryption and authenticate the complete
+   payload before `restore_cache`. The source supports the required EVAL_RO,
+   DUMP and PEXPIRETIME read-only script. Limits are 100,000 scanned unique keys
+   and 32 MiB serialized payload; exceeding either aborts export without mutation.
+   Restore rejects a replica/nonempty destination and validates every record
+   before writing; it never uses FLUSH or REPLACE. A partial restore failure must
+   leave the destination fenced for explicit recovery. This core does not itself
+   freeze writers, create an encrypted transport or authorize production activation.
 6. Wait for Netcup PostgreSQL/Valkey catch-up and verify the imported production
    state on the replica. Keep former managed data intact and fenced. Switch
    the exclusive scope markers on all three hosts as part of the reviewed

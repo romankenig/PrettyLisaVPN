@@ -8,6 +8,11 @@
 
 ### Backend HTTP availability — dashboard 0.19.0
 
+- Тестовый контур и подготовка Продакшена: validate binary-safe Valkey migration
+  with atomic value/absolute-expiry capture, expired-key skipping and empty-target
+  safeguards. Real isolated Valkey acceptance passed; no working-data transfer or
+  production cutover. Same HA task; all component versions unchanged.
+
 - Тестовый контур и подготовка Продакшена: isolate production HTTP histories and
   incident baselines, reject cross-scope evidence, and stage API/site probes over
   WireGuard without copied origin-certificate dependencies. Report unhealthy
