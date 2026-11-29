@@ -3,6 +3,7 @@ import { readFile, stat } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { build, dist } from "./build.mjs";
+import { websiteCsp } from "../src/content-security-policy.mjs";
 import { previewRobots } from "../src/seo.mjs";
 
 export const headers = {
@@ -11,8 +12,7 @@ export const headers = {
   "X-Robots-Tag": "noindex, nofollow",
   "Referrer-Policy": "no-referrer",
   "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
-  "Content-Security-Policy":
-    "default-src 'none'; script-src 'self' https://www.googletagmanager.com; style-src 'self'; img-src 'self' https://www.googletagmanager.com https://*.google-analytics.com; font-src 'self'; connect-src 'self' https://ipinfo.io https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  "Content-Security-Policy": websiteCsp,
 };
 const types = {
   ".html": "text/html; charset=utf-8",
@@ -29,8 +29,9 @@ const types = {
 
 export function createPreviewServer() {
   return createServer(async (req, res) => {
+    const responseHeaders = { ...headers };
     const send = (code, type, body) => {
-      res.writeHead(code, { ...headers, "Content-Type": type });
+      res.writeHead(code, { ...responseHeaders, "Content-Type": type });
       res.end(req.method === "HEAD" ? undefined : body);
     };
     let pathname;
@@ -41,6 +42,16 @@ export function createPreviewServer() {
     } catch {
       send(400, "text/plain", "Invalid address");
       return;
+    }
+    if (
+      /^\/(?:en\/|de\/|fr\/|es\/|zh\/)?(?:account|payment)(?:\/|$)/.test(
+        pathname,
+      )
+    ) {
+      responseHeaders["Content-Security-Policy"] = [
+        websiteCsp,
+        "frame-ancestors 'none'",
+      ];
     }
     // No provider, credential or billing mutation exists in the preview server.
     if (
@@ -62,6 +73,10 @@ export function createPreviewServer() {
     }
     if (pathname.includes("\\") || pathname.includes("\0")) {
       send(400, "text/plain", "Invalid address");
+      return;
+    }
+    if (pathname === "/assets/yandex-noscript.gif") {
+      send(204, "image/gif", "");
       return;
     }
     if (pathname === "/robots.txt") {

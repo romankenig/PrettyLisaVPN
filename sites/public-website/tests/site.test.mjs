@@ -527,6 +527,10 @@ test("clean build removes stale routes and HTTP serves localized assets without 
     await readFile(path.join(dist, "assets/google-tag.js"), "utf8"),
     await readFile(path.join(root, "src/google-tag.js"), "utf8"),
   );
+  assert.equal(
+    await readFile(path.join(dist, "assets/yandex-metrika.js"), "utf8"),
+    await readFile(path.join(root, "src/yandex-metrika.js"), "utf8"),
+  );
   const server = createPreviewServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
@@ -535,6 +539,9 @@ test("clean build removes stale routes and HTTP serves localized assets without 
     await (await fetch(origin + "/robots.txt")).text(),
     previewRobots,
   );
+  const noscript = await fetch(origin + "/assets/yandex-noscript.gif");
+  assert.equal(noscript.status, 204);
+  assert.equal(noscript.headers.get("location"), null);
   const previewSitemap = await fetch(origin + "/sitemap.xml");
   assert.equal(previewSitemap.status, 200);
   assert.match(previewSitemap.headers.get("content-type"), /^application\/xml/);
@@ -586,6 +593,7 @@ test("clean build removes stale routes and HTTP serves localized assets without 
     "OFL.txt",
     "app.js",
     "google-tag.js",
+    "yandex-metrika.js",
     "downloads.mjs",
     "style.css",
     "screenshots/windows-home.png",

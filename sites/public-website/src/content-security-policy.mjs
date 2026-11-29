@@ -1,0 +1,68 @@
+// Explicit origins from Yandex's CSP guide, including regional collection hosts.
+const metrikaHosts = [
+  "mc.yandex.ru",
+  "mc.yandex.az",
+  "mc.yandex.by",
+  "mc.yandex.co.il",
+  "mc.yandex.com",
+  "mc.yandex.com.am",
+  "mc.yandex.com.ge",
+  "mc.yandex.com.tr",
+  "mc.yandex.ee",
+  "mc.yandex.fr",
+  "mc.yandex.kg",
+  "mc.yandex.kz",
+  "mc.yandex.lt",
+  "mc.yandex.lv",
+  "mc.yandex.md",
+  "mc.yandex.tj",
+  "mc.yandex.tm",
+  "mc.yandex.uz",
+  "mc.webvisor.com",
+  "mc.webvisor.org",
+];
+const metrikaHttps = metrikaHosts.map((host) => `https://${host}`).join(" ");
+const metrikaSockets = metrikaHosts.map((host) => `wss://${host}`).join(" ");
+const metrikaViewers = [
+  "metrika.yandex.ru",
+  "analytics.yandex.by",
+  "analytics.yandex.com",
+  "analytics.yandex.com.tr",
+  "analytics.yandex.kz",
+  "analytics.yandex.ru",
+  "metr.yandex.by",
+  "metr.yandex.com",
+  "metr.yandex.com.tr",
+  "metr.yandex.kz",
+  "metr.yandex.ru",
+  "metrica.ya.ru",
+  "metrica.yandex",
+  "metrica.yandex.by",
+  "metrica.yandex.com",
+  "metrica.yandex.com.tr",
+  "metrica.yandex.kz",
+  "metrica.yandex.ru",
+  "metrika.ya.ru",
+  "metrika.yandex",
+  "metrika.yandex.by",
+  "metrika.yandex.com",
+  "metrika.yandex.com.tr",
+  "metrika.yandex.kz",
+  "metrika.yandex.uz",
+]
+  .map((host) => `https://${host}`)
+  .join(" ");
+
+export const websiteCsp = [
+  "default-src 'none'",
+  `script-src 'self' https://www.googletagmanager.com ${metrikaHttps} https://yastatic.net`,
+  "style-src 'self'",
+  `img-src 'self' https://www.googletagmanager.com https://*.google-analytics.com ${metrikaHttps}`,
+  "font-src 'self'",
+  `connect-src 'self' https://ipinfo.io https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com ${metrikaHttps} ${metrikaSockets}`,
+  `child-src blob: ${metrikaHttps}`,
+  `frame-src blob: ${metrikaHttps}`,
+  "base-uri 'none'",
+  "form-action 'none'",
+  `frame-ancestors 'self' ${metrikaViewers}`,
+].join("; ");

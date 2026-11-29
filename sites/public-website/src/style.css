@@ -1,3 +1,7 @@
+.analytics-noscript {
+  position: absolute;
+  left: -9999px;
+}
 @font-face {
   font-family: Rubik;
   src: url("/assets/Rubik.ttf") format("truetype");

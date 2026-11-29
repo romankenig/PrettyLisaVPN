@@ -111,6 +111,7 @@ class PublicWebsiteTests(unittest.TestCase):
         for asset in (
             "app.js",
             "google-tag.js",
+            "yandex-metrika.js",
             "downloads.mjs",
             "style.css",
             "lock.svg",
@@ -209,6 +210,32 @@ class PublicWebsiteTests(unittest.TestCase):
         self.assertEqual(response.stdout, "User-agent: *\nDisallow: /\n")
         for route in ("/", "/en/", "/download/android/", "/sitemap.xml"):
             self.assertIn("noindex, nofollow", self.request(route, host).stderr)
+
+    def test_account_pages_remain_unframeable(self):
+        for route in ("/account/", "/en/account/success/", "/zh/account/failure/"):
+            result = self.request(route, "--header=Host: prettylisavpn.com")
+            self.assertIn("frame-ancestors 'none'", result.stderr)
+            self.assertNotIn("/assets/yandex-metrika.js", result.stdout)
+            self.assertNotIn("/assets/yandex-noscript.gif", result.stdout)
+
+    def test_yandex_noscript_is_production_only_and_never_forwards_queries(self):
+        result = docker(
+            "exec",
+            self.name,
+            "sh",
+            "-c",
+            "printf 'GET /assets/yandex-noscript.gif?secret=private-marker HTTP/1.0\\r\\n"
+            "Host: prettylisavpn.com\\r\\n\\r\\n' | nc -w 2 127.0.0.1 8080",
+        )
+        self.assertIn("302 Found", result.stdout)
+        self.assertIn("Location: https://mc.yandex.ru/watch/114764646", result.stdout)
+        self.assertNotIn("private-marker", result.stdout)
+        for host in ("test.prettylisavpn.com", "localhost"):
+            result = self.request(
+                "/assets/yandex-noscript.gif", "--header=Host: " + host
+            )
+            self.assertIn("204 No Content", result.stderr)
+            self.assertNotIn("Location:", result.stderr)
 
     def test_yandex_ownership_verification(self):
         route = "/yandex_457093ed2da9a3f7.html"
