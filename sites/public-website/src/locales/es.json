@@ -12,9 +12,8 @@
     "skip": "ir al contenido",
     "pricing": "planes"
   },
-  "launch": "disponible pronto",
   "hero": {
-    "title": "tu internet.\ntus reglas.",
+    "title": "tu internet,\ntus reglas.",
     "text": "VPN para tus tareas diarias en varios dispositivos",
     "button": "descargar",
     "link": "cómo funciona"
@@ -48,20 +47,20 @@
     "open": "descargar",
     "planned": "plataformas",
     "names": {
-      "android": "android",
-      "windows": "windows",
-      "ios": "ios",
-      "macos": "macos",
-      "linux": "linux",
-      "android-tv": "tv",
-      "chrome": "chrome"
+      "android": "Android",
+      "windows": "Windows",
+      "ios": "iOS",
+      "macos": "macOS",
+      "linux": "Linux",
+      "android-tv": "TV",
+      "chrome": "Chrome"
     },
     "descriptions": {
       "android": "para móviles y tabletas",
       "windows": "para ordenadores de sobremesa y portátiles",
-      "ios": "para iphone y ipad",
-      "macos": "para ordenadores mac",
-      "linux": "para ordenadores con linux",
+      "ios": "para iPhone y iPad",
+      "macos": "para ordenadores Mac",
+      "linux": "para ordenadores con Linux",
       "android-tv": "para televisores y dispositivos de tv",
       "chrome": "extensión para el tráfico del navegador"
     },

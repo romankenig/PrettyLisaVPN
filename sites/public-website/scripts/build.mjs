@@ -12,6 +12,7 @@ import path from "node:path";
 import { pages } from "../src/pages.mjs";
 import { website, releaseBlockers } from "../src/model.mjs";
 import { languageFlags } from "../src/structure.mjs";
+import { publicRobots, sitemap } from "../src/seo.mjs";
 
 export const root = fileURLToPath(new URL("..", import.meta.url));
 export const dist = path.join(root, "dist");
@@ -41,6 +42,10 @@ export async function build() {
     path.join(root, "public/shop-verification-xO2ZZeK02A.txt"),
     path.join(dist, "shop-verification-xO2ZZeK02A.txt"),
   );
+  await copyFile(
+    path.join(root, "public/yandex_457093ed2da9a3f7.html"),
+    path.join(dist, "yandex_457093ed2da9a3f7.html"),
+  );
   await writeFile(
     path.join(dist, "build-identity.json"),
     JSON.stringify(
@@ -63,7 +68,8 @@ export async function build() {
     await writeFile(target, html);
   }
   const sources = {
-    "brand-mark.png": "../../apps/apple/Resources-iOS/Assets.xcassets/BrandMark.imageset/mark.png",
+    "brand-mark.png":
+      "../../apps/apple/Resources-iOS/Assets.xcassets/BrandMark.imageset/mark.png",
     "lock.svg": "../../apps/windows/src/assets/lock.svg",
     "Rubik.ttf": "../../apps/apple/Resources-iOS/Fonts/Rubik.ttf",
     "OFL.txt": "../../apps/windows/public/fonts/rubik/OFL.txt",
@@ -100,10 +106,8 @@ export async function build() {
     path.join(dist, "assets/screenshots"),
     { recursive: true },
   );
-  await writeFile(
-    path.join(dist, "robots.txt"),
-    "User-agent: *\nDisallow: /\n",
-  );
+  await writeFile(path.join(dist, "robots.txt"), publicRobots);
+  await writeFile(path.join(dist, "sitemap.xml"), sitemap());
   await writeFile(
     path.join(dist, "_headers"),
     "/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://ipinfo.io; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n",

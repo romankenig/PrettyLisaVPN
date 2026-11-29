@@ -12,9 +12,8 @@
     "skip": "к содержимому",
     "pricing": "тарифы"
   },
-  "launch": "запуск скоро",
   "hero": {
-    "title": "ваш интернет.\nваши правила.",
+    "title": "ваш интернет,\nваши правила.",
     "text": "VPN для повседневных задач на нескольких устройствах",
     "button": "скачать",
     "link": "как это работает"
@@ -48,20 +47,20 @@
     "open": "скачать",
     "planned": "платформы",
     "names": {
-      "android": "android",
-      "windows": "windows",
-      "ios": "ios",
-      "macos": "macos",
-      "linux": "linux",
-      "android-tv": "tv",
-      "chrome": "chrome"
+      "android": "Android",
+      "windows": "Windows",
+      "ios": "iOS",
+      "macos": "macOS",
+      "linux": "Linux",
+      "android-tv": "TV",
+      "chrome": "Chrome"
     },
     "descriptions": {
       "android": "для телефонов и планшетов",
       "windows": "для компьютеров и ноутбуков",
-      "ios": "для iphone и ipad",
-      "macos": "для компьютеров mac",
-      "linux": "для компьютеров на linux",
+      "ios": "для iPhone и iPad",
+      "macos": "для компьютеров Mac",
+      "linux": "для компьютеров на Linux",
       "android-tv": "для телевизоров и приставок",
       "chrome": "расширение для трафика браузера"
     },

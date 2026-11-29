@@ -42,7 +42,7 @@
 - Продакшен: dashboard 0.19.0 and regular private snapshot delivery are published.
   Encrypted offsite backups, synthetic restore, persistent incident events and
   SMTP notification are verified; independent private ingress serves candidate API/site.
-  Production API/data cutover and fault/fencing acceptance remain pending. See the
+  Production API/data cutover and final client acceptance remain pending. See the
   [contract, validation and handoff](infra/ha/http-monitoring.md).
 
 ### HA authority candidate — version unchanged
@@ -61,9 +61,10 @@
 - Тестовый контур: prepare a three-member private mTLS quorum and a Patroni-managed
   PostgreSQL pair on the approved new hosts. Synchronous streaming and a synthetic
   replicated write were observed; Valkey/application ownership follows Patroni.
-- Продакшен: authorized cutover is still pending. The execution tool rejected
-  fault tests with `blocked by policy`; the responsible policy is not identified.
-  No failover/fencing completion or production readiness is claimed. The owner
+- Продакшен: authorized cutover is still pending. Historical fault-test
+  requests were rejected with `blocked by policy`; the owner-reported removal
+  was confirmed by successful isolated tests on 2026-11-29. Production readiness
+  is not yet claimed. The owner
   requested a final real-application test with the entire active primary stopped,
   after the implementation, isolated tests and verified cutover are complete.
   See [implemented boundary, evidence and remaining work](infra/ha/README.md).
@@ -85,6 +86,32 @@
   failure/restore checks. Existing production storage and routes remain active.
 - No application/schema/version changes or production cutover. See the
   [placement, checks and migration handoff](docs/self-managed-data-rehearsal.md).
+
+### Website header and copy — 1.0.7
+
+- Remove the general launch notice, use a comma between headline clauses in all six languages and preserve
+  Android, Windows, Chrome, TV, iOS, macOS and Linux casing in platform labels.
+- Add localized header sign-in to the existing email OTP/subscription portal;
+  retain authenticated sessions and responsive navigation across six languages.
+- Preserve the published 1.0.6 indexing and webmaster verification changes.
+  Backend, clients and platform availability are unchanged. See
+  [scope, validation and publication handoff](docs/website-header-copy.md).
+
+### Public website indexing — website 1.0.6
+
+- Продакшен: website 1.0.5 → 1.0.6, approved by the owner. Backend and clients
+  unchanged; no API, billing, authentication or database changes.
+- Allow indexing of 36 public localized homepage, Android and legal pages on
+  prettylisavpn.com. Generate sitemap.xml and self-canonical URLs; retain noindex
+  for account, payment, upcoming-platform and operational pages.
+- Keep preview/test hosts excluded through robots.txt and HTTP headers. Preserve
+  the public-file allowlist and existing private dashboard boundary.
+- Include the owner-supplied Yandex Webmaster HTML verification file in website
+  builds and allow its exact GET/HEAD path through Caddy; keep it out of the sitemap.
+- Synchronize the approved website build and proxy routes with the test environment
+  while preserving the test domain's indexing exclusion and isolated configuration.
+- See [indexing and webmaster setup](docs/website-indexing.md) for publication,
+  verification and the remaining account-owned Search Console/Webmaster steps.
 
 ### Per-device app version history — backend 1.2.0
 

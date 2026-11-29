@@ -1356,3 +1356,10 @@ retains its request UUID until recovered, before a fresh action can replace it.
 Return-to-app and verified subscription refresh are unchanged. Backend integration
 is implemented in 1.1.1, website 1.0.5; cancellation behavior is deliberately
 unchanged. See [handoff](fresh-checkout-111.md) for actual validation/publication.
+## Website 1.0.7 — header account entry
+
+Website header → localized `/account/` → existing email OTP for guests or the
+current subscription view for authenticated users. This reuses the purchase/manage
+destination without issuing a payment or changing native Windows routes and guards.
+All six languages preserve their account route; integration already exists, with
+no pending backend work. See [website handoff](website-header-copy.md).

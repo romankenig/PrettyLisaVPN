@@ -12,9 +12,8 @@
     "skip": "skip to content",
     "pricing": "plans"
   },
-  "launch": "launching soon",
   "hero": {
-    "title": "your internet.\nyour rules.",
+    "title": "your internet,\nyour rules.",
     "text": "VPN for everyday tasks across your devices",
     "button": "download",
     "link": "how it works"
@@ -48,20 +47,20 @@
     "open": "download",
     "planned": "platforms",
     "names": {
-      "android": "android",
-      "windows": "windows",
-      "ios": "ios",
-      "macos": "macos",
-      "linux": "linux",
-      "android-tv": "tv",
-      "chrome": "chrome"
+      "android": "Android",
+      "windows": "Windows",
+      "ios": "iOS",
+      "macos": "macOS",
+      "linux": "Linux",
+      "android-tv": "TV",
+      "chrome": "Chrome"
     },
     "descriptions": {
       "android": "for phones and tablets",
       "windows": "for desktops and laptops",
-      "ios": "for iphone and ipad",
-      "macos": "for mac computers",
-      "linux": "for linux computers",
+      "ios": "for iPhone and iPad",
+      "macos": "for Mac computers",
+      "linux": "for Linux computers",
       "android-tv": "for televisions and set-top boxes",
       "chrome": "an extension for browser traffic"
     },
