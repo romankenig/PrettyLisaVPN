@@ -1,0 +1,46 @@
+# Website Google Tag Manager — 1.0.8
+
+Owner request on 2026-11-29; target **Продакшен**. Public website **1.0.7 →
+1.0.8**, an owner-approved PATCH. Backend, clients and database schema are unchanged.
+Base: develop `f44bddd3980e7fd50ba4d462393f17050a44d3f6`.
+
+The shared head loads `/assets/google-tag.js` on all 102 localized pages. On the
+exact production hostname `prettylisavpn.com`, it preserves `window.dataLayer`,
+defines `gtag`, queues `gtag('js', new Date())`, and asynchronously loads the
+owner-supplied `https://www.googletagmanager.com/gtm.js?id=GTM-WJ3FT55D`.
+This is the supplied Google snippet with initialization moved to a local script
+and completed before starting the asynchronous download. Local/test hosts never
+initialize the queue or request the production container.
+
+Production Caddy, preview headers and the packaged `_headers` allow the documented
+Google Analytics transport origins. Inline/eval script execution remains blocked;
+no advertising endpoint, remote style/font or unrestricted origin is added.
+Existing IP-location, indexing, billing and download policies are preserved.
+
+The initializer adds no custom events, account identifiers, email, OTP, payment
+data or VPN traffic information. The external container's tags, destinations and
+data-collection settings remain controlled in Google Tag Manager; source tests
+do not establish that a GA property receives events. Review those settings there
+before enabling additional tags. No Google account/container configuration is
+changed by this repository task.
+
+Verification includes Node syntax/unit tests, the 102-page build, agreement of
+all CSP copies, a real Chromium fixture verifying async initialization and a
+Google Analytics request under CSP, preview isolation, the existing checkout
+browser suite and Caddy routing integration in CI. Fixture Google endpoints do
+not send analytics. Local Docker is unavailable; Caddy runs in GitHub Actions.
+
+Publication must use the verified push artifact with its original source SHA,
+run and attempt. Production now serves website artifacts from **both HA origins**,
+behind the independent edge and compatibility ingress; the legacy website deploy
+job alone does not publish this topology. Preserve the current configurations and
+website directories for rollback, update only the website CSP on the ingress,
+and verify the actual HTTPS response and container load. Application/data workers
+must not be deployed or restarted for this static-site change.
+
+Final HEAD, workflow/job results, artifact identity and observed publication
+state are recorded in the task PR after the final push. This document alone is
+not proof of deployment. No backend follow-up is required by the implementation.
+
+Sources: [Google installation instructions](https://support.google.com/tagmanager/answer/14847097)
+and [Google CSP requirements](https://developers.google.com/tag-platform/security/guides/csp).

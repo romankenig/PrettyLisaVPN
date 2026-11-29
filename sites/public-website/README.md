@@ -1,4 +1,9 @@
-# PrettyLisaVPN website · 1.0.7
+# PrettyLisaVPN website · 1.0.8
+
+The production apex loads Google Tag Manager `GTM-WJ3FT55D` through a local
+initializer on every localized page. Testing hosts and local previews do not
+initialize it. CSP permits the Google Analytics endpoints while retaining strict
+script execution. See the [analytics handoff](../../docs/website-google-tag.md).
 
 Production search indexing includes 36 public localized pages with canonical URLs
 and a generated sitemap. Account, payment, operational and upcoming-platform pages

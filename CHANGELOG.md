@@ -6,6 +6,13 @@
 
 ## Unreleased
 
+### Public website — 1.0.8
+
+- Продакшен: connect the owner-supplied Google Tag Manager `GTM-WJ3FT55D`
+  on all localized website pages; exclude local/test hosts from initialization.
+  Permit Google Analytics transport in CSP without unsafe inline/eval execution.
+  Backend and client versions are unchanged. See [handoff](docs/website-google-tag.md).
+
 ### Backend HTTP availability — dashboard 0.19.0
 
 - Продакшен: restore the previous HTTPS forwarding address after Android could
