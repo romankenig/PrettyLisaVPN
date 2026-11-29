@@ -9,6 +9,7 @@ import { build } from "../scripts/build.mjs";
 import { createPreviewServer } from "../scripts/preview.mjs";
 import { portalCopy } from "../src/portal-copy.mjs";
 import { reviewFreshCheckout } from "./fresh-checkout-review.mjs";
+import { reviewGoogleTag } from "./google-tag-review.mjs";
 
 // Real rendered website, simulated account/provider API. No merchant credentials or charges.
 await build();
@@ -93,6 +94,7 @@ const overview = () => ({
   },
 });
 try {
+  await reviewGoogleTag(browser, origin);
   await reviewFreshCheckout(browser, origin);
   const page = await browser.newPage({
     viewport: { width: 1280, height: 1000 },

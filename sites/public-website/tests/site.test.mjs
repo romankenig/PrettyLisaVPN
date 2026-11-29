@@ -14,7 +14,7 @@ import {
 import { website, releaseBlockers } from "../src/model.mjs";
 import { releaseMetadata } from "../src/downloads.mjs";
 import { build, dist, root } from "../scripts/build.mjs";
-import { createPreviewServer } from "../scripts/preview.mjs";
+import { createPreviewServer, headers } from "../scripts/preview.mjs";
 import { portalCopy } from "../src/portal-copy.mjs";
 import {
   indexableRoutes,
@@ -518,6 +518,15 @@ test("clean build removes stale routes and HTTP serves localized assets without 
     await readFile(path.join(dist, "sitemap.xml"), "utf8"),
     sitemap(),
   );
+  assert.ok(
+    (await readFile(path.join(dist, "_headers"), "utf8")).includes(
+      `Content-Security-Policy: ${headers["Content-Security-Policy"]}`,
+    ),
+  );
+  assert.equal(
+    await readFile(path.join(dist, "assets/google-tag.js"), "utf8"),
+    await readFile(path.join(root, "src/google-tag.js"), "utf8"),
+  );
   const server = createPreviewServer();
   await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
   t.after(() => new Promise((resolve) => server.close(resolve)));
@@ -576,6 +585,7 @@ test("clean build removes stale routes and HTTP serves localized assets without 
     "Rubik.ttf",
     "OFL.txt",
     "app.js",
+    "google-tag.js",
     "downloads.mjs",
     "style.css",
     "screenshots/windows-home.png",

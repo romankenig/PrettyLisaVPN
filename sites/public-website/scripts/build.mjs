@@ -74,6 +74,7 @@ export async function build() {
     "Rubik.ttf": "../../apps/apple/Resources-iOS/Fonts/Rubik.ttf",
     "OFL.txt": "../../apps/windows/public/fonts/rubik/OFL.txt",
     "app.js": "./src/app.js",
+    "google-tag.js": "./src/google-tag.js",
     "downloads.mjs": "./src/downloads.mjs",
     "pricing.mjs": "./src/pricing.mjs",
     "portal.mjs": "./src/portal.mjs",
@@ -110,7 +111,7 @@ export async function build() {
   await writeFile(path.join(dist, "sitemap.xml"), sitemap());
   await writeFile(
     path.join(dist, "_headers"),
-    "/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self'; connect-src 'self' https://ipinfo.io; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n",
+    "/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: default-src 'none'; script-src 'self' https://www.googletagmanager.com; style-src 'self'; img-src 'self' https://www.googletagmanager.com https://*.google-analytics.com; font-src 'self'; connect-src 'self' https://ipinfo.io https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n",
   );
   console.log(`Built ${pages().size} localized pages in ${dist}`);
 }

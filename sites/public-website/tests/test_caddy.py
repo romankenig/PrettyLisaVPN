@@ -104,8 +104,13 @@ class PublicWebsiteTests(unittest.TestCase):
                 self.assertIn("noindex, nofollow", result.stderr)
                 self.assertIn("no-store", result.stderr)
                 self.assertIn("form-action 'none'", result.stderr)
+                self.assertIn("https://www.googletagmanager.com", result.stderr)
+                self.assertIn("https://*.google-analytics.com", result.stderr)
+                self.assertNotIn("unsafe-inline", result.stderr)
+                self.assertNotIn("unsafe-eval", result.stderr)
         for asset in (
             "app.js",
+            "google-tag.js",
             "downloads.mjs",
             "style.css",
             "lock.svg",
