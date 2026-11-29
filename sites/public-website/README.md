@@ -6,7 +6,7 @@ remain excluded, as do local previews and the testing host. See the
 [indexing handoff](../../docs/website-indexing.md) for deployment and webmaster setup.
 
 The shared header now includes sign-in to the existing localized account portal.
-The homepage drops the launch notice, fixes Russian hero punctuation and preserves
+The homepage drops the launch notice, fixes hero punctuation in all six languages and preserves
 platform name casing. See [handoff](../../docs/website-header-copy.md).
 
 Current behavior: Russian language or persisted initial country RU enables RUB

@@ -148,6 +148,7 @@ try {
       assert.equal(await page.locator(".launch").count(), 0);
       assert.deepEqual(await page.locator(".platform-card strong").allTextContents(), ["Android", "Windows", "Chrome", "TV", "iOS", "macOS", "Linux"]);
       if (!language) assert.equal(await page.locator(".hero h1").innerText(), "ваш интернет,\nваши правила.");
+      assert.match(await page.locator(".hero h1").innerText(), /[,，]\n/);
       if (!language && [390, 1280].includes(width)) {
         await page.screenshot({ path: `${output}/00-header-hero-${width}.png` });
       }
