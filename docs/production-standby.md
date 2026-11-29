@@ -4,8 +4,10 @@ Current deployment (2026-11-29): this original mirror preparation is historical.
 Working data and public routing moved to the self-managed HA cluster; Netcup now
 serves production after the whole-Timeweb shutdown test. See the
 [current topology, build identities and acceptance limits](../infra/ha/operations-evidence.md).
-The old 95.140.152.42 is retired as an application writer and forwards cached DNS
-traffic to the independent edge. Do not apply the earlier same-managed-DB plan.
+The old 95.140.152.42 is retired as an application writer, but public DNS was
+returned to its HTTPS proxy after Android could not reach the new edge address.
+It and edge 130.0.234.51 are required ingress dependencies; do not stop this proxy
+as a backend-failover test. Do not apply the earlier same-managed-DB plan.
 
 
 > Historical shared-storage design below. On 2026-11-28 the owner approved

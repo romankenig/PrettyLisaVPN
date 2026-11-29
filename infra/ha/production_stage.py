@@ -14,6 +14,9 @@ VERSION = "1.2.0+g" + SOURCE_SHA
 IMAGE = "sha256:c20374050abaa707d5aee033c68123210c33483ee9227b26c1eca57be429cd50"
 SERVICES = ("backend", "fleet-worker", "product-analytics")
 DATABASE = "ha_production_app"
+# Only the local origin, private edge and legacy HTTPS forwarding host may
+# contribute forwarded client IPs. VPN egress probes must see the actual node.
+TRUSTED_PROXIES = "127.0.0.1,10.77.29.3,95.140.152.42"
 
 
 def environment(source: dict[str, str], postgres: str, valkey: str) -> dict[str, str]:
@@ -28,7 +31,7 @@ def environment(source: dict[str, str], postgres: str, valkey: str) -> dict[str,
         "POSTGRES_URL": f"postgresql+asyncpg://ha_app:{postgres}@127.0.0.1:5432/{DATABASE}",
         "VALKEY_URL": f"redis://default:{valkey}@127.0.0.1:6379/0",
         "EMAIL_SMTP_PORT": "1465",
-        "FORWARDED_ALLOW_IPS": "127.0.0.1",
+        "FORWARDED_ALLOW_IPS": TRUSTED_PROXIES,
     }
 
 

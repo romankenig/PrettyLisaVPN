@@ -3,6 +3,7 @@
 import unittest
 
 from production_stage import DATABASE, IMAGE, SERVICES, VERSION, compose, environment
+from uvicorn.middleware.proxy_headers import ProxyHeadersMiddleware
 
 
 class ProductionStageTests(unittest.TestCase):
@@ -57,6 +58,43 @@ class ProductionStageTests(unittest.TestCase):
     def test_refuses_partial_bundle(self):
         with self.assertRaises(ValueError):
             compose({"backend": self.source()})
+
+
+class ForwardedClientTests(unittest.IsolatedAsyncioTestCase):
+    async def observed(self, peer, forwarded):
+        result = []
+
+        async def application(scope, receive, send):
+            result.append(scope["client"][0])
+
+        settings = environment(ProductionStageTests().source(), "a" * 64, "b" * 64)
+        scope = {
+            "type": "http",
+            "scheme": "http",
+            "client": (peer, 12345),
+            "headers": [(b"x-forwarded-for", forwarded.encode())],
+        }
+        middleware = ProxyHeadersMiddleware(
+            application, trusted_hosts=settings["FORWARDED_ALLOW_IPS"]
+        )
+        await middleware(scope, None, None)
+        return result[0]
+
+    async def test_vpn_egress_survives_direct_and_compatibility_proxy_chains(self):
+        for forwarded in (
+            "198.51.100.7, 10.77.29.3",
+            "198.51.100.7, 95.140.152.42, 10.77.29.3",
+        ):
+            self.assertEqual(await self.observed("127.0.0.1", forwarded), "198.51.100.7")
+
+    async def test_untrusted_peer_cannot_replace_its_address(self):
+        self.assertEqual(await self.observed("198.51.100.8", "198.51.100.7"), "198.51.100.8")
+
+    async def test_untrusted_intermediate_stops_forwarded_chain_traversal(self):
+        self.assertEqual(
+            await self.observed("127.0.0.1", "198.51.100.7, 198.51.100.8, 10.77.29.3"),
+            "198.51.100.8",
+        )
 
 
 if __name__ == "__main__":
