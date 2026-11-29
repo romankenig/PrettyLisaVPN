@@ -34,7 +34,7 @@
 
 - Correct idle API accounting using fresh healthy-replica evidence; retain old
   failures, show waiting separately, align GMT+3 date markers and explain filters.
-  Same unfinished HA task, version unchanged. Prepare explicitly scoped production
+  Same HA task, version unchanged. Prepare explicitly scoped production
   backup jobs; synthetic copies cannot satisfy production backup health.
 
 - Тестовый контур: dashboard 0.18.1 → 0.19.0 adds separate primary/reserve hourly
@@ -51,7 +51,7 @@
 - Продакшен: dashboard 0.19.0 and regular private snapshot delivery are published.
   Encrypted offsite backups, synthetic restore, persistent incident events and
   SMTP notification are verified; independent private ingress serves candidate API/site.
-  Production API/data cutover and final client acceptance remain pending. See the
+  These earlier candidate checks preceded the production cutover above. See the
   [contract, validation and handoff](infra/ha/http-monitoring.md).
 
 ### HA authority candidate — version unchanged
@@ -70,10 +70,10 @@
 - Тестовый контур: prepare a three-member private mTLS quorum and a Patroni-managed
   PostgreSQL pair on the approved new hosts. Synchronous streaming and a synthetic
   replicated write were observed; Valkey/application ownership follows Patroni.
-- Продакшен: authorized cutover is still pending. Historical fault-test
+- Earlier production preparation: historical fault-test
   requests were rejected with `blocked by policy`; the owner-reported removal
   was confirmed by successful isolated tests on 2026-11-29. Production readiness
-  is not yet claimed. The owner
+  was not claimed by those earlier synthetic checks. The owner
   requested a final real-application test with the entire active primary stopped,
   after the implementation, isolated tests and verified cutover are complete.
   See [implemented boundary, evidence and remaining work](infra/ha/README.md).
@@ -95,6 +95,15 @@
   failure/restore checks. Existing production storage and routes remain active.
 - No application/schema/version changes or production cutover. See the
   [placement, checks and migration handoff](docs/self-managed-data-rehearsal.md).
+
+### netcup-de-002 PREMIUM enrollment — version unchanged
+
+- Продакшен и Тестовый контур: подключён Netcup-узел в Нюрнберге
+  `62.83.148.70`, Premium/Platinum, с выбранным владельцем лимитом 10 подключений.
+- После согласованной переустановки на Ubuntu 24.04 настроены WireGuard,
+  managed-протоколы и HTTPS-прокси с доверенным IP-сертификатом и автопродлением.
+- Версии приложений, API и схема БД не изменены. Подробности, реальные проверки
+  и идентичность сборок: [handoff](docs/netcup-de-002-enrollment.md).
 
 ### Website header and copy — 1.0.7
 
