@@ -17,6 +17,7 @@ from prettylisavpn.auth.tokens import AccessTokenService
 from prettylisavpn.connections import Postgres
 from prettylisavpn.main import create_app
 from prettylisavpn.support.delivery import SupportWorker
+from prettylisavpn.support.domain import Report
 from prettylisavpn.support.model import SupportAttachmentRecord, SupportRequestRecord
 from prettylisavpn.users.model import UserRecord
 
@@ -78,6 +79,28 @@ async def test_android_report_keeps_server_email_and_checks_session_ownership(su
         assert len(diagnostic["logs"]["events"]) == 2
     data["diagnostics"]["logs"]["events"] = []
     assert (await submit(client, own.access_token, data, screenshots=False)).status_code == 409
+
+
+async def test_chrome_report_checks_session_ownership_and_retries_same_attachments(support_state):
+    from test_chrome_support import chrome_diagnostics
+
+    postgres, own, other, _, client = support_state
+    data = report(diagnostics=chrome_diagnostics())
+    data["diagnostics"]["auth_session_id"] = str(other.sessions[0].session.id)
+    data["diagnostics"]["vpn"]["session_id"] = str(uuid4())
+    first = await submit(client, own.access_token, data)
+    assert first.status_code == 202
+    assert (await submit(client, own.access_token, data)).json() == first.json()
+    async with postgres.session() as session:
+        row = await session.get(SupportRequestRecord, (own.user.id, UUID(data["request_id"])))
+        assert row.payload["account_email"] == own.user.email
+        assert row.payload["reply_email"] == data["reply_email"]
+        assert row.payload["diagnostics"]["auth_session_id"] is None
+        assert row.payload["diagnostics"]["vpn"]["session_id"] is None
+        assert (
+            row.payload["diagnostics"]["events"]
+            == Report.model_validate(data).model_dump(mode="json")["diagnostics"]["events"]
+        )
 
 
 async def test_concurrent_retries_cross_device_status_and_foreign_account(support_state):

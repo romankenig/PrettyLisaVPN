@@ -19,6 +19,10 @@ const controller = vi.hoisted(() => ({
   tick: vi.fn(async () => {}),
   refreshAccount: vi.fn(async () => {}),
   checkProxy: vi.fn(async () => {}),
+  cancel: vi.fn(),
+  connect: vi.fn<(country: string) => Promise<void>>(async () => {}),
+  disconnect: vi.fn(async () => {}),
+  snapshot: vi.fn(() => ({ phase: "DISCONNECTED" })),
   fail: vi.fn<(error: unknown) => Promise<void>>(async () => {}),
 }));
 vi.mock("./controller", () => ({
@@ -49,6 +53,8 @@ beforeEach(async () => {
     },
     alarms: { create: async () => {}, onAlarm: event() },
     runtime: {
+      id: "fixture-extension",
+      getURL: (path: string) => "chrome-extension://fixture-extension/" + path,
       getManifest: () => ({ version: "0.4.1" }),
       onStartup: event(),
       onInstalled: event(),
@@ -64,6 +70,37 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Chrome proxy-error events", () => {
+  it("cancels a connect still queued behind an earlier worker action", async () => {
+    let release!: () => void;
+    controller.checkProxy.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    proxyError.addListener.mock.calls[0][0]();
+    await vi.waitFor(() =>
+      expect(controller.checkProxy).toHaveBeenCalledOnce(),
+    );
+    const listener = vi.mocked(chrome.runtime.onMessage.addListener).mock
+      .calls[0][0];
+    const sender = {
+      id: chrome.runtime.id,
+      url: chrome.runtime.getURL("popup.html"),
+    };
+    const connected = vi.fn(),
+      disconnected = vi.fn();
+    listener({ type: "connect", country: "AUTO" }, sender, connected);
+    listener({ type: "disconnect" }, sender, disconnected);
+    expect(controller.cancel).toHaveBeenCalledOnce();
+    release();
+    await vi.waitFor(() =>
+      expect(controller.disconnect).toHaveBeenCalledOnce(),
+    );
+    expect(controller.connect).not.toHaveBeenCalled();
+    expect(connected).toHaveBeenCalled();
+    expect(disconnected).toHaveBeenCalled();
+  });
   it.each(["onCompleted", "onErrorOccurred"] as const)(
     "releases the authentication guard on %s without retaining destinations",
     async (eventName) => {

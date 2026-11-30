@@ -64,6 +64,87 @@ function fixture() {
   return { controller, io, calls, saved: () => saved };
 }
 describe("browser lease lifecycle", () => {
+  it("persists revoked auth even if the support journal cannot be cleared", async () => {
+    const { controller, io, saved } = fixture();
+    io.supportStore = {
+      load: async () => undefined,
+      save: async () => {
+        throw Error("SUPPORT_STORAGE_UNAVAILABLE");
+      },
+    };
+    io.fetch = async () => new Response("", { status: 401 });
+    await expect(controller.devices()).rejects.toThrow(
+      "SUPPORT_STORAGE_UNAVAILABLE",
+    );
+    expect(saved()?.session).toBeUndefined();
+    expect(saved()?.account).toBeNull();
+    expect(controller.snapshot().signedIn).toBe(false);
+  });
+  it("persists the OTP cooldown through popup/worker restart and changing email", async () => {
+    vi.useFakeTimers();
+    try {
+      const { controller, io } = fixture();
+      delete controller.state.session;
+      io.fetch = vi.fn(async () =>
+        Response.json({ status: "accepted" }, { status: 202 }),
+      );
+      await controller.requestOtp("preview@example.com");
+      const deadline = Date.now() + 60000;
+      expect(controller.snapshot().otpResendAt).toBe(deadline);
+      const restarted = new Controller(io);
+      await restarted.init();
+      await restarted.resetOtp();
+      await expect(restarted.requestOtp("other@example.com")).rejects.toThrow(
+        "OTP_COOLDOWN",
+      );
+      vi.advanceTimersByTime(59999);
+      await expect(restarted.requestOtp("other@example.com")).rejects.toThrow(
+        "OTP_COOLDOWN",
+      );
+      vi.advanceTimersByTime(1);
+      await restarted.requestOtp("other@example.com");
+      expect(io.fetch).toHaveBeenCalledTimes(2);
+      expect(restarted.snapshot().otpResendAt).toBe(deadline + 60000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("publishes CONNECTING before network work and honors cancellation during lease lookup", async () => {
+    const { controller, io } = fixture();
+    let resolve!: (value: Response) => void;
+    io.fetch = vi.fn(
+      () =>
+        new Promise<Response>((r) => {
+          resolve = r;
+        }),
+    );
+    const connecting = controller.connect("AUTO");
+    expect(controller.snapshot().phase).toBe("CONNECTING");
+    await vi.waitFor(() => expect(io.fetch).toHaveBeenCalledOnce());
+    controller.cancel();
+    resolve(Response.json(null));
+    await connecting;
+    await controller.disconnect();
+    expect(controller.state.wanted).toBe(false);
+    expect(controller.snapshot().phase).toBe("DISCONNECTED");
+    expect(io.fetch).toHaveBeenCalledOnce();
+    expect(io.apply).not.toHaveBeenCalled();
+  });
+  it("ignores legacy split and direct fallback settings for registered accounts too", async () => {
+    const { controller, io } = fixture();
+    controller.state.traffic = {
+      ...emptyTraffic(),
+      mode: "include",
+      automatic_route: true,
+    };
+    controller.state.traffic.include.masks = ["example.com"];
+    await controller.connect("AUTO");
+    expect(io.apply).toHaveBeenCalledWith(expect.anything(), {
+      mode: "all",
+      domains: [],
+      automatic_route: false,
+    });
+  });
   it.each([
     [502, "<html>Bad gateway</html>", "SERVICE_UNAVAILABLE"],
     [503, "", "SERVICE_UNAVAILABLE"],
@@ -222,6 +303,10 @@ describe("browser lease lifecycle", () => {
         request_id: id,
         subject: "test",
         description: "test",
+        reply_email: "test@example.com",
+        images: [],
+        includeDiagnostics: false,
+        language: "en",
       }),
     ).rejects.toThrow("DEVICE_LIMIT_REACHED");
     await expect(controller.devices()).resolves.toEqual([]);
@@ -419,7 +504,7 @@ describe("browser lease lifecycle", () => {
     expect(io.apply).toHaveBeenCalledWith(ready().configuration!.proxy, {
       mode: "all",
       domains: [],
-      automatic_route: true,
+      automatic_route: false,
     });
     expect(io.verify).toHaveBeenCalledTimes(2);
     expect(calls.some((c) => c.path.endsWith("/probe"))).toBe(true);

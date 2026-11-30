@@ -4,11 +4,14 @@ import { Controller } from "./controller";
 import { applyProxy, clearProxy, verifyProxy } from "./browser";
 import { UUID, errorCode, proxyAuth } from "./model";
 import { stateStorage } from "./storage";
+import { supportStore } from "./supportStorage";
+import type { SupportInput } from "./support";
 import type { TrafficSelection } from "../../../packages/client-routing/traffic";
 
 const storage = stateStorage(chrome.storage.local, chrome.storage.session);
 
 const controller = new Controller({
+  supportStore,
   appVersion: chrome.runtime.getManifest().version,
   load: storage.load,
   save: async (value) => {
@@ -47,7 +50,7 @@ const ready = (async () => {
     accessLevel: "TRUSTED_CONTEXTS",
   });
   await controller.init();
-  await rememberInitialCountry(
+  void rememberInitialCountry(
     chrome.storage.local,
     fetch,
     () =>
@@ -153,6 +156,7 @@ chrome.proxy.onProxyError.addListener(() => {
     });
 });
 
+let connectionCommand = 0;
 chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
   if (
     sender.id !== chrome.runtime.id ||
@@ -170,11 +174,15 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
     subject?: string;
     description?: string;
     traffic?: TrafficSelection;
+    submission?: SupportInput;
   };
   if (!data || typeof data.type !== "string") return;
   const text = (value: unknown, max: number) =>
     typeof value === "string" && value.length <= max ? value : "";
-  if (data.type === "disconnect") controller.cancel();
+  const command = ["connect", "disconnect", "logout"].includes(data.type)
+    ? ++connectionCommand
+    : connectionCommand;
+  if (data.type === "disconnect" || data.type === "logout") controller.cancel();
   const task =
     data.type === "snapshot"
       ? ready.then(() => controller.snapshot())
@@ -202,7 +210,10 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
               await controller.refreshAccount();
               break;
             case "connect":
-              background(() => controller.connect(text(data.country, 4)));
+              background(async () => {
+                if (command === connectionCommand)
+                  await controller.connect(text(data.country, 4));
+              });
               break;
             case "disconnect":
               background(() => controller.disconnect());
@@ -235,11 +246,12 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
             case "billing":
               return controller.billing();
             case "support":
-              return controller.support({
-                request_id: text(data.id, 36),
-                subject: text(data.subject, 120),
-                description: text(data.description, 4000),
-              });
+              if (!data.submission) throw new Error("INVALID_REQUEST");
+              return controller.support(data.submission);
+            case "supportPending":
+              return controller.supportPending();
+            case "diagnostics":
+              return controller.diagnostics(languageCode(data.language));
             default:
               throw new Error("INVALID_REQUEST");
           }

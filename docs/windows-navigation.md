@@ -1374,3 +1374,18 @@ responses and enters the OTP screen only after confirmed acceptance; a successfu
 retry clears the displayed error. About renders uppercase FAQ with the shared
 catalogue. Existing backend integration and Windows routes are unchanged. See
 [Chrome diagnosis and acceptance](chrome-connection-auth-fixes.md).
+
+Chrome 0.9.0 (test): guest Home has an explicit back-to-sign-in action that confirms
+lease cleanup/logout before returning. Connect immediately exposes Disconnect and
+an animated pending status; cancelling a queued/starting connection prevents late
+activation. OTP offers a 60-second resend countdown, retained through popup/worker
+restart; changing email does not bypass it. Home and advanced settings no longer
+expose split/direct-fallback controls. About keeps the shared FAQ catalogue with
+an explicit Chrome-specific scope notice on conflicting answers.
+
+Support now edits reply email, adds/removes up to three screenshots and previews
+optional diagnostic logs. An uncertain submission survives popup/worker/browser
+restart as one frozen account-scoped report; reopening Support offers status/retry
+for that same request. Existing support POST/status integration is implemented;
+Chrome diagnostics require backend 1.3.0. No new Windows transitions. See
+[Chrome flow and support handoff](chrome-flow-support.md).
