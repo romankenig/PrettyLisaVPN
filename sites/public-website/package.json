@@ -1,13 +1,13 @@
 {
   "name": "prettylisavpn-public-website",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "node scripts/preview.mjs",
     "build": "node scripts/build.mjs",
     "test": "node --test tests/*.test.mjs",
-    "check": "node --check src/app.js && node --check src/google-tag.js && node --check src/yandex-metrika.js && node --check src/content-security-policy.mjs && node --check src/pages.mjs && node --check src/seo.mjs && node --check src/downloads.mjs && node --check scripts/build.mjs && node --check scripts/preview.mjs",
+    "check": "node --check src/app.js && node --check src/header-session.mjs && node --check src/google-tag.js && node --check src/yandex-metrika.js && node --check src/content-security-policy.mjs && node --check src/pages.mjs && node --check src/seo.mjs && node --check src/downloads.mjs && node --check scripts/build.mjs && node --check scripts/preview.mjs",
     "check:release": "node scripts/release-check.mjs"
   }
 }

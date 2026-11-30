@@ -1363,3 +1363,8 @@ current subscription view for authenticated users. This reuses the purchase/mana
 destination without issuing a payment or changing native Windows routes and guards.
 All six languages preserve their account route; integration already exists, with
 no pending backend work. See [website handoff](website-header-copy.md).
+
+Website 1.0.9: the authenticated public-site header now performs the existing
+server logout and returns to web OTP sign-in; anonymous visitors retain the
+localized account link. Windows routes and backend contracts are unchanged.
+See [website header session](website-header-session.md).

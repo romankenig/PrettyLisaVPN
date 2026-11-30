@@ -80,6 +80,7 @@ export async function build() {
     "downloads.mjs": "./src/downloads.mjs",
     "pricing.mjs": "./src/pricing.mjs",
     "portal.mjs": "./src/portal.mjs",
+    "header-session.mjs": "./src/header-session.mjs",
     "portal-copy.mjs": "./src/portal-copy.mjs",
     "style.css": "./src/style.css",
   };
