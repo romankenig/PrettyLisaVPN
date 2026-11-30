@@ -1,3 +1,4 @@
+import { setHeaderSession } from "./header-session.mjs";
 import { portalCopy } from "./portal-copy.mjs";
 import {
   cachedPrices,
@@ -280,6 +281,7 @@ export async function mountPortal(root) {
   }
   function login() {
     account = accountEmail = overview = null;
+    setHeaderSession(false);
     screen(t.signIn, t.signInText);
     const form = el("form"),
       emailLabel = el("label", t.email),
@@ -379,6 +381,7 @@ export async function mountPortal(root) {
       return;
     }
     account = value.account_id;
+    setHeaderSession(true, () => guard(logout));
     accountEmail = value.email;
     overview = value.billing;
     try {
@@ -507,11 +510,12 @@ export async function mountPortal(root) {
     }
     root.append(
       button(t.refresh, load),
-      button(t.logout, async () => {
-        await request("/logout", {});
-        login();
-      }),
+      button(t.logout, logout),
     );
+  }
+  async function logout() {
+    await request("/logout", {});
+    login();
   }
   function cancel() {
     screen(t.cancelSubscription, overview.auto_renew ? t.cancelText : t.stopReminders);

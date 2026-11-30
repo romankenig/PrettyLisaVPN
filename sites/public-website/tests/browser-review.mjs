@@ -28,6 +28,8 @@ let authenticated = false,
   operation = null;
 let loseResponse = false;
 let overviewAvailable = true;
+let logoutAvailable = true;
+let logoutRequests = 0;
 let providerMode = "LIVE",
   offersAvailable = true;
 const commands = [];
@@ -259,6 +261,14 @@ try {
       return reply({ status: "authenticated" });
     }
     if (!authenticated) return reply({ error: { code: "AUTH_INVALID" } }, 401);
+    if (path === "/logout") {
+      logoutRequests++;
+      assert.equal(route.request().method(), "POST");
+      assert.equal(route.request().headers()["x-prettylisa-web"], "1");
+      if (!logoutAvailable) return reply({ error: { code: "UNAVAILABLE" } }, 503);
+      authenticated = false;
+      return reply({ status: "logged_out" });
+    }
     if (path === "/overview")
       return overviewAvailable
         ? reply(overview())
@@ -296,20 +306,36 @@ try {
     }
     return reply({ error: { code: "NOT_FOUND" } }, 404);
   });
-  // Header entry uses the same OTP guard and account view as purchase links.
+  // Server-confirmed header state and real logout interaction in every locale.
   for (const language of ["", "en", "de", "fr", "es", "zh"]) {
     const prefix = language ? `/${language}` : "";
+    const copy = portalCopy[language === "zh" ? "zh-CN" : language || "ru"];
     authenticated = false;
     await page.goto(origin + prefix + "/");
-    await page.locator(".header-login").click();
+    await page.locator("a.header-login").click();
     await page.locator('input[type="email"]').waitFor();
     assert.equal(new URL(page.url()).pathname, prefix + "/account/");
-    authenticated = true;
-    await page.goto(origin + prefix + "/");
-    await page.locator(".header-login").click();
-    await page.locator("[data-purchase-offer]").waitFor();
-    assert.equal(await page.locator('input[type="email"]').count(), 0);
-    assert.equal(commands.length, 0);
+    assert.equal(await page.locator(".header-login").textContent(), copy.signIn);
+    for (const path of ["/", "/account/"]) {
+      authenticated = true;
+      await page.goto(origin + prefix + path);
+      await page.locator("button.header-login").waitFor();
+      assert.equal(await page.locator(".header-login").textContent(), copy.logout);
+      logoutAvailable = false;
+      const before = logoutRequests;
+      await page.locator(".header-login").click();
+      await page.locator(path === "/" ? "[data-header-session-error]" : "[data-portal] [role=alert]").waitFor();
+      assert.equal(logoutRequests, before + 1);
+      assert.equal(authenticated, true);
+      assert.equal(await page.locator("button.header-login").isEnabled(), true);
+      logoutAvailable = true;
+      await page.locator(".header-login").click();
+      await page.locator('input[type="email"]').waitFor();
+      assert.equal(authenticated, false);
+      assert.equal(await page.locator("a.header-login").textContent(), copy.signIn);
+      assert.equal(new URL(page.url()).pathname, prefix + "/account/");
+      assert.equal(commands.length, 0);
+    }
   }
   authenticated = false;
   // Unavailable checkout stays on the offer: no dead-end page or payment POST.
@@ -323,6 +349,7 @@ try {
   await page.getByLabel("Код из письма").fill("123456");
   await page.getByRole("button", { name: "войти", exact: true }).click();
   await page.locator("[data-payment-unavailable]").waitFor();
+  assert.equal(await page.locator("button.header-login").textContent(), portalCopy.ru.logout);
   assert.equal(new URL(page.url()).pathname, "/account/");
   assert.equal(new URL(page.url()).searchParams.get("currency"), "RUB");
   assert.equal(
