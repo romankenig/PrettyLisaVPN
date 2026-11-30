@@ -1,6 +1,12 @@
 import { parseBilling, portalURL } from "./billing";
 import { parseDevices } from "./devices";
 import {
+  collectDiagnostics,
+  diagnosticEvent,
+  type DiagnosticEvent,
+} from "./diagnostics";
+import { SupportClient, type SupportInput, type SupportStore } from "./support";
+import {
   emptyTraffic,
   routingPolicy,
   parseTrafficCatalog,
@@ -23,9 +29,11 @@ import {
 } from "./model";
 
 export interface PrivateState {
+  diagnostics?: DiagnosticEvent[];
   traffic?: TrafficSelection;
   session?: Session;
   otpEmail?: string;
+  otpResendAt?: number;
   lease?: Lease;
   pending?: { id: string; key: string; country: string };
   wanted: boolean;
@@ -37,6 +45,7 @@ export interface PrivateState {
   ip: string | null;
 }
 export interface Ports {
+  supportStore?: SupportStore;
   appVersion?: string;
   load(): Promise<Partial<PrivateState> | undefined>;
   save(value: PrivateState): Promise<void>;
@@ -59,6 +68,7 @@ export class Controller {
   };
   private refresh?: Promise<void>;
   private cancelled = false;
+  private cancelEpoch = 0;
   constructor(private readonly io: Ports) {}
   async init() {
     this.state = { ...this.state, ...(await this.io.load()) };
@@ -79,6 +89,17 @@ export class Controller {
     await this.persist();
   }
   private persist() {
+    const event = diagnosticEvent(this.state);
+    const previous = this.state.diagnostics?.at(-1);
+    if (
+      !previous ||
+      previous.phase !== event.phase ||
+      previous.code !== event.code
+    ) {
+      this.state.diagnostics = [...(this.state.diagnostics ?? []), event]
+        .filter((item) => Date.parse(item.at) >= Date.now() - 7 * 86400000)
+        .slice(-100);
+    }
     return this.io.save(this.state);
   }
   snapshot(): Snapshot {
@@ -89,6 +110,7 @@ export class Controller {
       signedIn: Boolean(this.state.session),
       deviceLimitReached: this.deviceLimited,
       otpEmail: this.state.session ? null : (this.state.otpEmail ?? null),
+      otpResendAt: this.state.otpResendAt ?? 0,
       account: this.state.account,
       countries: this.state.countries,
       backend: this.state.backend,
@@ -106,14 +128,14 @@ export class Controller {
     await this.persist();
   }
   cancel() {
+    this.cancelEpoch++;
     this.cancelled = true;
     this.state.wanted = false;
   }
   routing(): RoutingPolicy {
-    return routingPolicy(
-      this.state.traffic ?? emptyTraffic(),
-      this.state.account?.plan === "DEMO",
-    );
+    // Chrome currently protects all browser traffic. Ignore saved split/direct
+    // preferences from older builds; no automatic unencrypted fallback.
+    return { mode: "all", domains: [], automatic_route: false };
   }
   async saveTraffic(selection: TrafficSelection) {
     this.requireActiveDevice();
@@ -202,11 +224,13 @@ export class Controller {
         delete this.state.session;
         delete this.state.lease;
         delete this.state.pending;
+        this.state.diagnostics = [];
         this.state.account = null;
         this.state.countries = [];
         this.state.phase = "DISCONNECTED";
         this.state.error = "SIGN_IN_REQUIRED";
         await this.persist();
+        await this.io.supportStore?.save(undefined);
         throw new Error("SIGN_IN_REQUIRED");
       }
       if (response.status === 429) throw new Error("RATE_LIMITED");
@@ -257,6 +281,8 @@ export class Controller {
   async requestOtp(email: string) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
       throw new Error("INVALID_EMAIL");
+    if (Date.now() < (this.state.otpResendAt ?? 0))
+      throw new Error("OTP_COOLDOWN");
     const result = (await this.request(
       "/auth/request-otp",
       this.json({ email }),
@@ -264,6 +290,7 @@ export class Controller {
     )) as { status?: string } | null;
     if (result?.status !== "accepted") throw new Error("INVALID_RESPONSE");
     this.state.otpEmail = email;
+    this.state.otpResendAt = Date.now() + 60000;
     this.state.error = null;
     await this.persist();
   }
@@ -274,6 +301,7 @@ export class Controller {
   async login(email: string, code: string) {
     if (!/^\d{6}$/.test(code)) throw new Error("INVALID_OTP");
     if (this.state.session) throw new Error("ALREADY_SIGNED_IN");
+    this.state.diagnostics = [];
     this.acceptSession(
       await this.request(
         "/auth/verify-otp",
@@ -296,6 +324,7 @@ export class Controller {
   }
   async demo() {
     if (this.state.session) throw new Error("ALREADY_SIGNED_IN");
+    this.state.diagnostics = [];
     // Profile-local identity, not a hardware fingerprint. Logout and browser
     // restart keep the quota identity; uninstall/profile deletion may reset it.
     const digest = await crypto.subtle.digest(
@@ -394,12 +423,21 @@ export class Controller {
     this.requireActiveDevice();
     if (!/^(AUTO|[A-Z]{2})$/.test(country)) throw new Error("INVALID_COUNTRY");
     if (!this.state.session) throw new Error("SIGN_IN_REQUIRED");
+    const epoch = this.cancelEpoch;
+    this.cancelled = false;
+    this.state.wanted = true;
+    this.state.phase = "CONNECTING";
+    this.state.error = null;
+    await this.persist();
     if (!this.state.lease && !this.state.pending) {
       const current = await this.request("/vpn/sessions/current");
       if (current) this.state.lease = validateLease(current);
     }
+    if (this.cancelEpoch !== epoch) return;
     if (this.state.lease || this.state.pending) {
       await this.disconnect();
+      // disconnect above cancels once; a second cancellation belongs to the user.
+      if (this.cancelEpoch !== epoch + 1) return;
       if (this.state.lease || this.state.pending)
         throw new Error("VPN_CLEANUP_PENDING");
     }
@@ -560,7 +598,9 @@ export class Controller {
     delete this.state.session;
     this.state.account = null;
     this.state.countries = [];
+    this.state.diagnostics = [];
     await this.persist();
+    await this.io.supportStore?.save(undefined);
   }
   async devices() {
     await this.activateDevice();
@@ -593,7 +633,9 @@ export class Controller {
     this.state.account = null;
     this.state.countries = [];
     this.state.error = null;
+    this.state.diagnostics = [];
     await this.persist();
+    await this.io.supportStore?.save(undefined);
   }
   async revokeDevice(id: string) {
     if (!UUID.test(id)) throw new Error("INVALID_REQUEST");
@@ -606,7 +648,9 @@ export class Controller {
       await this.clearLocalConnection();
       delete this.state.session;
       this.state.account = null;
+      this.state.diagnostics = [];
       await this.persist();
+      await this.io.supportStore?.save(undefined);
     } else {
       await this.activateDevice();
     }
@@ -634,30 +678,29 @@ export class Controller {
     this.requireActiveDevice();
     return parseBilling(await this.request("/billing/overview"));
   }
-  async support(input: {
-    request_id: string;
-    subject: string;
-    description: string;
-  }) {
+  diagnostics(language: string) {
+    return collectDiagnostics(this.state, this.io.appVersion, language);
+  }
+  private supportClient() {
     this.requireActiveDevice();
-    if (
-      !UUID.test(input.request_id) ||
-      input.subject.length > 120 ||
-      input.description.length > 4000 ||
-      !input.subject.trim() ||
-      !input.description.trim() ||
-      !this.state.account
-    )
-      throw new Error("INVALID_REQUEST");
-    const body = new FormData();
-    body.append(
-      "report",
-      JSON.stringify({
-        ...input,
-        reply_email: this.state.account.email,
-        diagnostics: null,
-      }),
+    if (!this.state.account || this.state.account.plan === "DEMO")
+      throw new Error("REGISTRATION_REQUIRED");
+    if (!this.io.supportStore) throw new Error("SUPPORT_STORAGE_UNAVAILABLE");
+    return new SupportClient(this.io.supportStore, (path, options) =>
+      this.request(path, options),
     );
-    return this.request("/support/requests", { method: "POST", body });
+  }
+  async supportPending() {
+    const client = this.supportClient();
+    const pending = await client.pending(this.state.account!.id);
+    return pending
+      ? { report: pending.report, imageCount: pending.images.length }
+      : null;
+  }
+  async support(input: SupportInput) {
+    const client = this.supportClient();
+    return client.submit(this.state.account!.id, input, () =>
+      this.diagnostics(input.language),
+    );
   }
 }

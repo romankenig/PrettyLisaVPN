@@ -74,6 +74,7 @@ export interface Snapshot {
   signedIn: boolean;
   deviceLimitReached?: boolean;
   otpEmail: string | null;
+  otpResendAt?: number;
   account: Account | null;
   countries: Country[];
   backend: string | null;

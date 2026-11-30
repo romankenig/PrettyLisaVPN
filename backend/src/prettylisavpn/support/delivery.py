@@ -65,9 +65,12 @@ class SupportSmtpMailer:
         message["Date"] = request.created_at
         diagnostics = payload["diagnostics"]
         android = diagnostics is not None and diagnostics.get("platform") == "ANDROID"
+        chrome = diagnostics is not None and diagnostics.get("platform") == "CHROME_EXTENSION"
         technical = (
             "Android technical data and local event history: see diagnostics.json.\n"
             if android
+            else "Chrome extension technical data and local event history: see diagnostics.json.\n"
+            if chrome
             else "Technical data (user supplied, session IDs ownership checked):\n"
             + json.dumps(diagnostics, ensure_ascii=False, indent=2)
         )
@@ -84,7 +87,7 @@ class SupportSmtpMailer:
                 subtype="png",
                 filename=f"screenshot-{file.position + 1}.png",
             )
-        if android:
+        if android or chrome:
             message.add_attachment(
                 json.dumps(diagnostics, ensure_ascii=False, indent=2).encode(),
                 maintype="application",

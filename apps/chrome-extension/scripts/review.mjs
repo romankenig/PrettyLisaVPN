@@ -43,9 +43,18 @@ let limited = false;
 const restrictedRequests = [];
 const otherDevice = "33333333-3333-4333-8333-333333333333";
 const demoKeys = [];
+let currentGate;
+let allocationCalls = 0;
+let supportReport;
+let supportPosts = 0;
+let loseSupportResponse = true;
+
 async function mockAPI() {
   context.on("page", (page) =>
     page.on("pageerror", (e) => errors.push(e.message)),
+  );
+  await context.route("https://ipwho.is/", (route) =>
+    route.fulfill({ json: { success: true, country_code: "DE" } }),
   );
   await context.route(`${website}/account/**`, (route) =>
     route.fulfill({
@@ -198,8 +207,28 @@ async function mockAPI() {
       value = {
         url: `${website}/account/#handoff=` + "a".repeat(43),
       };
-    else if (p === "/support/requests") value = { status: "ACCEPTED" };
-    else if (p === "/vpn/traffic/services")
+    else if (p === "/support/requests" && route.request().method() === "POST") {
+      supportPosts++;
+      const body = route.request().postDataBuffer().toString();
+      const match = body.match(/name="report"\r\n\r\n([^\r]+)/);
+      assert.ok(match);
+      supportReport = JSON.parse(match[1]);
+      assert.equal(supportReport.reply_email, "reply@example.com");
+      assert.equal(supportReport.diagnostics.platform, "CHROME_EXTENSION");
+      assert.match(body, /filename="screenshot-1"/);
+      if (loseSupportResponse) {
+        loseSupportResponse = false;
+        return route.abort("failed");
+      }
+      value = { request_id: supportReport.request_id, status: "ACCEPTED" };
+    } else if (p.startsWith("/support/requests/")) {
+      if (supportReport)
+        value = { request_id: supportReport.request_id, status: "ACCEPTED" };
+      else {
+        status = 404;
+        value = { error: { code: "SUPPORT_NOT_FOUND" } };
+      }
+    } else if (p === "/vpn/traffic/services")
       value = {
         services: [
           {
@@ -211,8 +240,11 @@ async function mockAPI() {
           },
         ],
       };
-    else if (p === "/vpn/sessions/current") value = null;
-    else if (p === "/vpn/sessions") {
+    else if (p === "/vpn/sessions/current") {
+      if (currentGate) await currentGate;
+      value = null;
+    } else if (p === "/vpn/sessions") {
+      allocationCalls++;
       status = 503;
       value = { error: { code: "VPN_NO_AVAILABLE_NODE" } };
     } else {
@@ -232,6 +264,15 @@ try {
     context.serviceWorkers()[0] ??
     (await context.waitForEvent("serviceworker"));
   const extensionId = new URL(worker.url()).host;
+  // Exercise the actual generated CSP in the extension service worker.
+  assert.equal(
+    await worker.evaluate(
+      async () =>
+        (await (await globalThis.fetch("https://ipwho.is/")).json())
+          .country_code,
+    ),
+    "DE",
+  );
   let page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
   assert.equal(
@@ -397,9 +438,7 @@ try {
     true,
   );
   await cdp.detach();
-  await page
-    .getByRole("button", { name: "войти или зарегистрироваться" })
-    .click();
+  await page.getByRole("button", { name: "назад к авторизации" }).click();
   await page
     .getByRole("button", { name: "попробовать без регистрации" })
     .click();
@@ -429,6 +468,12 @@ try {
   assert.equal(
     await page.getByLabel("ваша почта").inputValue(),
     "preview@example.com",
+  );
+  assert.equal(
+    await page
+      .getByRole("button", { name: /отправить код повторно/ })
+      .isDisabled(),
+    true,
   );
   await page.screenshot({
     path: path.join(output, "otp-reopened-fixture.png"),
@@ -483,56 +528,31 @@ try {
   await page.getByText("preview@example.com", { exact: true }).click();
   assert.equal(await page.getByRole("listbox").count(), 0);
 
-  const automatic = page.getByRole("checkbox", { name: "Автоподбор маршрута" });
-  assert.equal(await automatic.count(), 0);
-  async function openAutomaticSettings() {
-    await page.getByRole("button", { name: "настройки", exact: true }).click();
-    await page
-      .getByRole("button", {
-        name: "расширенные настройки способы подключения",
-      })
-      .click();
-    await automatic.waitFor();
-  }
-  await openAutomaticSettings();
-  assert.equal(await automatic.isChecked(), true);
-  await automatic.click();
-  await page.waitForFunction(
-    async () =>
-      (await chrome.storage.local.get("traffic")).traffic?.automatic_route ===
-      false,
+  assert.equal(await page.getByLabel("Что защищаем").count(), 0);
+  await page.getByRole("button", { name: "настройки", exact: true }).click();
+  await page
+    .getByRole("button", { name: "расширенные настройки способы подключения" })
+    .click();
+  assert.equal(
+    await page.getByRole("checkbox", { name: "Автоподбор маршрута" }).count(),
+    0,
   );
-  await page.reload();
-  await page.getByText("preview@example.com", { exact: true }).waitFor();
-  assert.equal(await automatic.count(), 0);
-  await openAutomaticSettings();
-  assert.equal(await automatic.isChecked(), false);
-  await page.screenshot({ path: path.join(output, "automatic-routing.png") });
+  await page.screenshot({ path: path.join(output, "all-browser-traffic.png") });
   await page.getByRole("button", { name: "главная", exact: true }).click();
-  await page.getByLabel("Что защищаем").selectOption("include");
-  await page.waitForFunction(
-    async () =>
-      (await chrome.storage.local.get("traffic")).traffic?.mode === "include",
-  );
-  await page.getByRole("button", { name: /^выбрать сервисы$/i }).click();
-  await page.getByRole("checkbox", { name: /^youtube$/i }).check();
-  await page.getByLabel("Маска сайта").fill("*.example.com");
-  await page.getByRole("button", { name: /^добавить$/i }).click();
-  await page.getByRole("button", { name: /^сохранить$/i }).click();
-  await page.waitForFunction(
-    async () =>
-      (await chrome.storage.local.get("traffic")).traffic?.include.services
-        .length === 1,
-  );
-  await page.getByLabel("Что защищаем").selectOption("all");
-  await openAutomaticSettings();
-  await automatic.click();
-  await page.waitForFunction(
-    async () =>
-      (await chrome.storage.local.get("traffic")).traffic?.automatic_route ===
-      true,
-  );
-  await page.getByRole("button", { name: "главная", exact: true }).click();
+  let releaseCurrent;
+  currentGate = new Promise((resolve) => {
+    releaseCurrent = resolve;
+  });
+  const allocationsBefore = allocationCalls;
+  await page.getByRole("button", { name: "подключить", exact: true }).click();
+  await page.getByRole("button", { name: "отключить", exact: true }).waitFor();
+  await page.locator(".loading-spinner").waitFor();
+  await page.screenshot({ path: path.join(output, "connecting-spinner.png") });
+  await page.getByRole("button", { name: "отключить", exact: true }).click();
+  releaseCurrent();
+  currentGate = undefined;
+  await page.getByText("не подключено", { exact: true }).waitFor();
+  assert.equal(allocationCalls, allocationsBefore);
 
   // Presentation-only snapshots exercise the connected row and every plan.
   // They never claim a real proxy route or change the worker's lease state.
@@ -794,7 +814,7 @@ try {
     .locator(".faq-entry")
     .filter({ has: page.getByText("что даёт ⭐ PREMIUM?", { exact: true }) });
   await premiumFAQ.locator("summary").click();
-  assert.equal(await premiumFAQ.locator("p").count(), 6);
+  assert.equal(await premiumFAQ.locator("p").count(), 7);
   assert.equal(
     await premiumFAQ
       .locator("summary")
@@ -830,8 +850,37 @@ try {
   await page
     .getByLabel("что случилось?")
     .fill("Локальная проверка интерфейса; сообщение не отправляется.");
+  await page
+    .getByLabel("email для ответа", { exact: true })
+    .fill("reply@example.com");
+  await page.getByLabel("скриншоты", { exact: true }).setInputFiles({
+    name: "fixture.png",
+    mimeType: "image/png",
+    buffer: await readFile(path.join(extension, "icon.png")),
+  });
+  await page.locator(".support-image img").waitFor();
+  await page.getByText("посмотреть логи", { exact: true }).click();
+  await page.screenshot({ path: path.join(output, "support-attachments.png") });
   await page.getByRole("button", { name: "отправить", exact: true }).click();
+  await page
+    .getByText("результат отправки уточняется.", { exact: false })
+    .waitFor();
+  assert.equal(
+    await page.getByLabel("email для ответа", { exact: true }).isDisabled(),
+    true,
+  );
+  await page.close();
+  page = await context.newPage();
+  await page.goto(`chrome-extension://${extensionId}/popup.html`);
+  await page.getByRole("button", { name: "о приложении", exact: true }).click();
+  await page
+    .getByRole("button", { name: "написать в поддержку", exact: true })
+    .click();
+  await page
+    .getByRole("button", { name: "проверить и повторить", exact: true })
+    .click();
   await page.getByText("обращение принято.", { exact: false }).waitFor();
+  assert.equal(supportPosts, 1);
   await page.getByRole("button", { name: "главная", exact: true }).click();
   await page.getByRole("button", { name: "подключить", exact: true }).click();
   await page
