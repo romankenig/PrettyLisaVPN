@@ -69,6 +69,18 @@ try {
     const page = await context.newPage();
     await page.goto(`chrome-extension://${id}/popup.html`);
     pages.push(page);
+    // Simulate an existing unpacked installation before registering the host.
+    // Otherwise init can legitimately seed a random ID before this fixture sets it.
+    await page.evaluate(
+      async (seed) => {
+        await chrome.runtime.sendMessage({ type: "snapshot" });
+        await chrome.runtime.sendMessage({ type: "refresh" });
+        await chrome.storage.local.set({ installation: seed });
+      },
+      suffix === "first"
+        ? "11111111-1111-4111-8111-111111111111"
+        : "22222222-2222-4222-8222-222222222222",
+    );
     await cdp.detach();
     execFileSync(
       "powershell.exe",
@@ -85,13 +97,8 @@ try {
     );
   }
   assert.notEqual(ids[0], ids[1]);
-  for (let index = 0; index < pages.length; index++) {
-    const seed =
-      index === 0
-        ? "11111111-1111-4111-8111-111111111111"
-        : "22222222-2222-4222-8222-222222222222";
-    const result = await pages[index].evaluate(async (seed) => {
-      await chrome.storage.local.set({ installation: seed });
+  for (const page of pages) {
+    const result = await page.evaluate(async () => {
       const response = await chrome.runtime.sendMessage({
         type: "selectMethod",
         method: "wireguard_relay",
@@ -106,7 +113,7 @@ try {
         method: response.value?.method,
         ...stored,
       };
-    }, seed);
+    });
     assert.deepEqual(result, {
       ok: true,
       available: true,

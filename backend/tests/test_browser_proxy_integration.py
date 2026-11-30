@@ -103,7 +103,8 @@ async def test_unconfigured_proxy_node_is_not_allocated(browser_state):
         await connect(service, method="https_proxy")
 
 
-async def test_chrome_demo_proxy_uses_900_second_budget_auto_and_confirmed_cleanup(browser_state):
+@pytest.mark.parametrize("method", ["https_proxy", "wireguard", "amneziawg", "vless_reality_relay"])
+async def test_chrome_demo_uses_900_second_budget_auto_and_confirmed_cleanup(browser_state, method):
     from types import SimpleNamespace
 
     from pydantic import SecretStr
@@ -114,7 +115,7 @@ async def test_chrome_demo_proxy_uses_900_second_budget_auto_and_confirmed_clean
     from prettylisavpn.demo.service import DemoService
     from prettylisavpn.users.model import UserRecord
 
-    postgres, service, worker, managed, _, _ = browser_state
+    postgres, service, worker, managed, wireguard, _ = browser_state
     config = service.settings.model_copy(
         update={
             "demo_enabled": True,
@@ -134,19 +135,20 @@ async def test_chrome_demo_proxy_uses_900_second_budget_auto_and_confirmed_clean
         ]:
             with pytest.raises(FleetError, match="REGISTRATION_REQUIRED"):
                 await service.connect(
-                    token, ConnectRequest(public_key=KEY, method="https_proxy", **options), uuid4()
+                    token, ConnectRequest(public_key=KEY, method=method, **options), uuid4()
                 )
-        with pytest.raises(FleetError, match="ACCOUNT_UNAVAILABLE"):
-            await service.connect(token, ConnectRequest(public_key=KEY), uuid4())
         before = datetime.now(UTC)
         created = await service.connect(
-            token, ConnectRequest(public_key=KEY, method="https_proxy"), uuid4()
+            token, ConnectRequest(public_key=KEY, method=method), uuid4()
         )
         identifier = UUID(created["id"])
         midnight = (before + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
         assert created["expires_at"] <= min(before + timedelta(seconds=901), midnight)
         assert await worker.tick()
-        assert (await service.get(token, identifier))["configuration"]["scope"] == "browser"
+        ready = await service.get(token, identifier)
+        assert ready["status"] == "READY" and ready["method"] == method
+        if method == "https_proxy":
+            assert ready["configuration"]["scope"] == "browser"
         assert (await service.get(token, identifier, "probe", "1.1.1.1"))["verified"]
         async with postgres.session() as session:
             assert (
@@ -155,7 +157,12 @@ async def test_chrome_demo_proxy_uses_900_second_budget_auto_and_confirmed_clean
         await service.get(token, identifier, "revoke")
         assert await worker.tick()
         assert (await service.get(token, identifier))["status"] == "CLOSED"
-        managed.revoke_access.assert_awaited_once()
+        (wireguard if method == "wireguard" else managed).revoke_access.assert_awaited_once()
+        async with postgres.session() as session:
+            remaining = await ClientQuotaRepository(session).display(
+                guest.user.id, datetime.now(UTC)
+            )
+            assert remaining.daily_limit_seconds == 900 and remaining.running_sessions == 0
     finally:
         async with postgres.session() as session, session.begin():
             await session.execute(
