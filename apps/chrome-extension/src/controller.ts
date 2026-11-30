@@ -427,7 +427,9 @@ export class Controller {
         return;
       }
       const countries = (await this.request(
-        `/vpn/countries?method=${this.state.method ?? "https_proxy"}`,
+        (this.state.method ?? "https_proxy") === "https_proxy"
+          ? "/vpn/countries?method=https_proxy"
+          : "/vpn/countries",
       )) as { countries: Country[] };
       if (
         !countries ||

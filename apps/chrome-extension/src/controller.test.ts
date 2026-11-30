@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { Controller, type Ports, type PrivateState } from "./controller";
 import { emptyTraffic } from "../../../packages/client-routing/traffic";
+import { methods } from "./methods";
 import {
   controlsProxy,
   proxyAuth,
@@ -716,6 +717,40 @@ describe("proxy credential boundaries", () => {
 });
 
 describe("browser native transports and foreground interruption", () => {
+  it.each(methods)(
+    "uses the country API contract for $id",
+    async ({ id: method }) => {
+      const { controller, io } = fixture();
+      controller.state.method = method;
+      let countryQuery: string | null | undefined;
+      io.fetch = async (input) => {
+        const url = new URL(String(input));
+        if (url.pathname === "/version")
+          return Response.json({ application_version: "1.4.0" });
+        if (url.pathname === "/me")
+          return Response.json({ id, email: null, plan: "DEMO" });
+        if (url.pathname === "/vpn/countries") {
+          countryQuery = url.searchParams.get("method");
+          // The live endpoint accepts only the optional HTTPS-proxy selector.
+          // Native clients use the same unfiltered country endpoint as Android.
+          if (countryQuery !== null && countryQuery !== "https_proxy")
+            return Response.json({ code: "validation_error" }, { status: 422 });
+          return Response.json({
+            countries: [{ country_code: "NL", available: true, quality: 98 }],
+          });
+        }
+        throw Error("UNEXPECTED_REQUEST");
+      };
+      await controller.refreshAccount();
+      expect(countryQuery).toBe(
+        method === "https_proxy" ? "https_proxy" : null,
+      );
+      expect(controller.snapshot().countries).toEqual([
+        { country_code: "NL", available: true, quality: 98 },
+      ]);
+      expect(controller.snapshot().signedIn).toBe(true);
+    },
+  );
   const key = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
   function nativeFixture() {
     const f = fixture();
