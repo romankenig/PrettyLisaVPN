@@ -58,6 +58,21 @@ VPN errors appear on Home, not as an unrelated support submission error. Support
 durable idempotency journal, attachment bytes and retry semantics are unchanged.
 Country rating uses the API's 0–100 score, Android's three-bar thresholds, and the
 maximum available country score for AUTO; missing/invalid data displays a dash.
+Live acceptance found that the country API accepts only the optional
+`method=https_proxy` selector. Native methods now omit that selector, as Android
+does, so DEMO/login refresh and method changes do not fail with validation_error.
+This is a correction within the same 0.10.0/1.4.0 task; backend is unchanged.
+
+Live acceptance also found a shared-worker compatibility prerequisite. The test
+host uses `SHARED_CONTROL_PLANE=true` (not the historical isolated secondary
+controller). Production 1.2.0's worker processes the same lease table and rejects
+native `CHROME_EXTENSION` principals. Test native leases were closed with
+`VPN_ACCESS_ENDED` while their account, device and auth session remained valid;
+some were closed before activation. All workers that process this shared table
+must admit the new platform/method pair before live native egress can be accepted.
+The test-only deployment does not authorize updating production or its standby;
+that scope requires the owner's separate decision. Never work around this by
+registering Chrome as a different client platform or disabling principal checks.
 
 ## Packaging and evidence
 
