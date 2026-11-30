@@ -1,3 +1,4 @@
+import { initHeaderSession } from "./header-session.mjs";
 import { releaseMetadata } from "./downloads.mjs";
 import {
   cachedPrices,
@@ -8,6 +9,8 @@ import {
   acquisitionReferencePrices,
   formatMonthlyPrice,
 } from "./pricing.mjs";
+
+initHeaderSession();
 
 const favicon = document.querySelector('link[rel="icon"]');
 if (favicon) {

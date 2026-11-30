@@ -1,4 +1,4 @@
-# PrettyLisaVPN website · 1.0.8
+# PrettyLisaVPN website · 1.0.9
 
 Yandex.Metrika `114764646` is installed on production public pages alongside GTM,
 with the supplied Webvisor/clickmap/link/ecommerce options. Account/payment screens
