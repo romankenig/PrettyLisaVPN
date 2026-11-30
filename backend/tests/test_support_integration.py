@@ -17,6 +17,7 @@ from prettylisavpn.auth.tokens import AccessTokenService
 from prettylisavpn.connections import Postgres
 from prettylisavpn.main import create_app
 from prettylisavpn.support.delivery import SupportWorker
+from prettylisavpn.support.domain import Report
 from prettylisavpn.support.model import SupportAttachmentRecord, SupportRequestRecord
 from prettylisavpn.users.model import UserRecord
 
@@ -96,7 +97,9 @@ async def test_chrome_report_checks_session_ownership_and_retries_same_attachmen
         assert row.payload["reply_email"] == data["reply_email"]
         assert row.payload["diagnostics"]["auth_session_id"] is None
         assert row.payload["diagnostics"]["vpn"]["session_id"] is None
-        assert row.payload["diagnostics"]["events"] == data["diagnostics"]["events"]
+        assert row.payload["diagnostics"]["events"] == Report.model_validate(data).model_dump(
+            mode="json"
+        )["diagnostics"]["events"]
 
 
 async def test_concurrent_retries_cross_device_status_and_foreign_account(support_state):

@@ -82,14 +82,16 @@ and changes to the shared production fleet are outside this test-only deployment
 
 ## Validation and publication
 
-Local: Chrome unit tests, lint/types/format/build; installed-browser fixture review
+Local: 85 Chrome unit tests, lint/types/format/build; installed-browser fixture review
 including cancellation, OTP reopen, screenshots/edited email, interrupted support
-submission and recovery without a duplicate POST. Backend support tests plus
+submission and recovery without a duplicate POST (Chromium 156 and Chrome 147).
+70 backend support tests plus
 Ruff/mypy pass. Full local backend run has Windows-only deployment test failures
 (POSIX mode 0600/bash paths); these are verified on Linux CI, not bypassed. Local
 Docker daemon is unavailable; integration/image checks run in disposable CI services.
 
-The PR records the final product HEAD, all push/PR workflow runs and jobs, actual
+[PR 160](https://github.com/romankenig/PrettyLisaVPN/pull/160) records the final
+product HEAD, all push/PR workflow runs and jobs, actual
 develop build SHA/run/attempt, runtime `/version`, and published ZIP identity/hash.
 Publication is only from the successful develop build through the verified client
 publisher. A fixture screenshot is not live VPN acceptance. Old historical 0.8.1
