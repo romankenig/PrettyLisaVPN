@@ -54,6 +54,7 @@ Every foreground async action shows a sticky animated status, including support
 loading/submission and device refresh. The connection status keeps its own spinner
 and immediate Disconnect control. Foreground work interrupts only an outstanding
 egress probe; mutations remain serialized. Alarm ticks and proxy errors coalesce.
+Home places the connection-method shortcut and guest sign-in on separate rows.
 VPN errors appear on Home, not as an unrelated support submission error. Support's
 durable idempotency journal, attachment bytes and retry semantics are unchanged.
 Country rating uses the API's 0–100 score, Android's three-bar thresholds, and the
