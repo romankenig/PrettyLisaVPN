@@ -40,7 +40,7 @@ SIMULATOR_DOWNLOAD = "ios-simulator.zip"
 
 
 def sources(directory: Path, platform: str, version: str, sha: str) -> dict[str, bytes]:
-    if platform == "chrome":
+    if platform == "chrome" and tuple(map(int, version.split("."))) < (0, 10, 0):
         return {}
     minimum = (0, 15, 0) if platform == "android" else (0, 18, 0)
     if platform in ("android", "windows") and tuple(map(int, version.split("."))) < minimum:
@@ -62,6 +62,7 @@ def sources(directory: Path, platform: str, version: str, sha: str) -> dict[str,
         if (
             source_sha != sha
             or "source/engines/managed/go.mod" not in names
+            or (platform == "chrome" and "source/apps/chrome-extension/native/go.mod" not in names)
             or not any(name.startswith("licenses/") for name in names)
         ):
             raise ValueError("Corresponding source or license mismatch")
@@ -142,6 +143,32 @@ def archive_version(payload: bytes, platform: str, *, simulator: bool = False) -
             version = info.get("CFBundleShortVersionString")
         if not isinstance(version, str) or not VERSION.fullmatch(version):
             raise ValueError("Invalid archive version")
+        if platform == "chrome" and tuple(map(int, version.split("."))) >= (0, 10, 0):
+            required = {
+                "native/PrettyLisaVPN-ChromeBridge.exe",
+                "native/install.cmd",
+                "native/install.ps1",
+                "native/README.md",
+                "native/build-identity.json",
+            }
+            if not required.issubset(names) or "nativeMessaging" not in manifest.get(
+                "permissions", []
+            ):
+                raise ValueError("Chrome native bridge package is incomplete")
+            bridge = archive.read("native/PrettyLisaVPN-ChromeBridge.exe")
+            native_identity = json.loads(read_metadata("native/build-identity.json"))
+            original = json.loads(read_metadata("build-identity.json"))
+            if (
+                not bridge.startswith(b"MZ")
+                or native_identity.get("version") != version
+                or any(
+                    native_identity.get(key) != original.get(key)
+                    for key in ("source_sha", "run", "attempt")
+                )
+                or native_identity.get("sha256") != hashlib.sha256(bridge).hexdigest()
+                or native_identity.get("bytes") != len(bridge)
+            ):
+                raise ValueError("Chrome native bridge identity mismatch")
         return version
 
 

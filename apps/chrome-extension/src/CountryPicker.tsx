@@ -8,6 +8,43 @@ export function countryName(code: string | null, language: Language) {
     : translate("unavailable", language);
 }
 
+export function Quality({
+  value,
+  language,
+}: {
+  value: number | null;
+  language: Language;
+}) {
+  const quality =
+    typeof value === "number" &&
+    Number.isInteger(value) &&
+    value >= 0 &&
+    value <= 100
+      ? value
+      : null;
+  return (
+    <span
+      className="location-quality"
+      aria-label={`${translate("locationQuality", language)}: ${quality ?? "—"}`}
+    >
+      <svg width="20" height="18" viewBox="0 0 20 18" aria-hidden="true">
+        {[1, 2, 3].map((level) => (
+          <rect
+            key={level}
+            x={(level - 1) * 7}
+            y={18 - (5 + level * 4)}
+            width="5"
+            height={5 + level * 4}
+            rx="1"
+            opacity={(quality ?? 0) > ((level - 1) * 100) / 3 ? 1 : 0.25}
+          />
+        ))}
+      </svg>
+      <span>{quality ?? "—"}</span>
+    </span>
+  );
+}
+
 export function CountryLabel({
   code,
   language,
@@ -52,7 +89,17 @@ export function CountryPicker({
   const root = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const id = useId();
-  const options = [{ country_code: "AUTO", available: true }, ...countries];
+  const options = [
+    {
+      country_code: "AUTO",
+      available: true,
+      quality: Math.max(
+        0,
+        ...countries.filter((c) => c.available).map((c) => c.quality),
+      ),
+    },
+    ...countries,
+  ];
   const shown = open && !disabled;
   const selected = Math.max(
     0,
@@ -142,6 +189,10 @@ export function CountryPicker({
         }}
       >
         {label(value)}
+        <Quality
+          value={options[selected]?.quality ?? null}
+          language={language}
+        />
         <span aria-hidden="true">⌄</span>
       </button>
       {shown && (
@@ -164,6 +215,7 @@ export function CountryPicker({
               onClick={() => choose(index)}
             >
               {label(option.country_code)}
+              <Quality value={option.quality} language={language} />
               {!option.available && (
                 <small>{translate("unavailable", language)}</small>
               )}

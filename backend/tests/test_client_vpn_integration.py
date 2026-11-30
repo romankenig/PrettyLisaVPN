@@ -130,7 +130,7 @@ async def test_shared_connect_requires_current_owner_snapshot(vpn_state):
     provider.grant_access.assert_not_awaited()
 
 
-@pytest.mark.parametrize("platform", ["ANDROID", "WINDOWS", "IOS", "MACOS"])
+@pytest.mark.parametrize("platform", ["ANDROID", "WINDOWS", "IOS", "MACOS", "CHROME_EXTENSION"])
 async def test_grant_probe_scope_idempotency_and_confirmed_quota_release(vpn_state, platform):
     postgres, service, worker, provider, identity = vpn_state
     async with postgres.session() as session, session.begin():

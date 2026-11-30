@@ -47,6 +47,7 @@ let currentGate;
 let allocationCalls = 0;
 let supportReport;
 let supportPosts = 0;
+let supportGate;
 let loseSupportResponse = true;
 
 async function mockAPI() {
@@ -209,6 +210,7 @@ async function mockAPI() {
       };
     else if (p === "/support/requests" && route.request().method() === "POST") {
       supportPosts++;
+      if (supportGate) await supportGate;
       const body = route.request().postDataBuffer().toString();
       const match = body.match(/name="report"\r\n\r\n([^\r]+)/);
       assert.ok(match);
@@ -356,7 +358,7 @@ try {
   await page
     .getByRole("button", { name: "расширенные настройки способы подключения" })
     .click();
-  await page.getByRole("checkbox", { name: "HTTPS proxy" }).waitFor();
+  await page.locator("#vpn-method").waitFor();
   assert.equal(
     (
       await page.evaluate(() =>
@@ -498,7 +500,7 @@ try {
   );
   const picker = page.locator("button.country[role=combobox]");
   await picker.click();
-  await page.getByRole("option", { name: "Нидерланды", exact: true }).waitFor();
+  await page.getByRole("option", { name: /Нидерланды/ }).waitFor();
   assert.equal(
     await page.getByRole("option", { name: /Германия/ }).isDisabled(),
     true,
@@ -513,7 +515,7 @@ try {
   await page.screenshot({
     path: path.join(output, "country-flags-fixture.png"),
   });
-  await page.getByRole("option", { name: "Нидерланды", exact: true }).click();
+  await page.getByRole("option", { name: /Нидерланды/ }).click();
   assert.match(await picker.textContent(), /Нидерланды/);
   await picker.press("ArrowDown"); // Skip unavailable DE.
   await picker.press("Enter");
@@ -546,7 +548,7 @@ try {
   const allocationsBefore = allocationCalls;
   await page.getByRole("button", { name: "подключить", exact: true }).click();
   await page.getByRole("button", { name: "отключить", exact: true }).waitFor();
-  await page.locator(".loading-spinner").waitFor();
+  await page.locator(".status .loading-spinner").waitFor();
   await page.screenshot({ path: path.join(output, "connecting-spinner.png") });
   await page.getByRole("button", { name: "отключить", exact: true }).click();
   releaseCurrent();
@@ -645,15 +647,16 @@ try {
   await page
     .getByRole("heading", { name: "расширенные настройки", exact: true })
     .waitFor();
+  assert.equal(await page.locator("#vpn-method").inputValue(), "https_proxy");
+  assert.equal(await page.locator("#vpn-method option").count(), 23);
   assert.equal(
-    await page.getByRole("checkbox", { name: "HTTPS proxy" }).isChecked(),
-    true,
+    await page.getByRole("option", { name: "WireGuard", exact: true }).count(),
+    1,
   );
   assert.equal(
-    await page.getByRole("checkbox", { name: "HTTPS proxy" }).isDisabled(),
-    true,
+    await page.getByRole("option", { name: "AmneziaWG+", exact: true }).count(),
+    1,
   );
-  assert.equal(await page.getByText("WireGuard", { exact: true }).count(), 0);
   await page.screenshot({ path: path.join(output, "advanced-fixture.png") });
   await page.getByRole("button", { name: "← назад", exact: true }).click();
   await page.getByRole("heading", { name: "настройки", exact: true }).waitFor();
@@ -683,8 +686,11 @@ try {
     has: page.getByRole("heading", { name: "Other device", exact: true }),
   });
   await otherCard.getByRole("button").click();
-  await otherCard.getByText("доступ отозван", { exact: true }).waitFor();
-  assert.equal(await otherCard.getByRole("button").isDisabled(), true);
+  await otherCard.waitFor({ state: "detached" });
+  assert.equal(
+    await page.getByText("доступ отозван", { exact: true }).count(),
+    0,
+  );
   await page.getByRole("button", { name: "главная", exact: true }).click();
   await page.getByRole("button", { name: "улучшить", exact: true }).click();
   await page.getByRole("heading", { name: "FREE 🕊️", exact: true }).waitFor();
@@ -861,7 +867,32 @@ try {
   await page.locator(".support-image img").waitFor();
   await page.getByText("посмотреть логи", { exact: true }).click();
   await page.screenshot({ path: path.join(output, "support-attachments.png") });
+  await page.evaluate(() => {
+    globalThis.supportPresentationSend = chrome.runtime.sendMessage;
+    globalThis.supportSnapshotCount = 0;
+    chrome.runtime.sendMessage = async (...args) => {
+      const response = await globalThis.supportPresentationSend(...args);
+      if (args[0]?.type === "snapshot" && response.ok) {
+        response.value.error = "NETWORK_ERROR";
+        globalThis.supportSnapshotCount++;
+      }
+      return response;
+    };
+  });
+  await page.waitForFunction(() => globalThis.supportSnapshotCount > 0);
+  assert.equal(
+    await page.getByText("NETWORK_ERROR", { exact: true }).count(),
+    0,
+  );
+  let releaseSupport;
+  supportGate = new Promise((resolve) => {
+    releaseSupport = resolve;
+  });
   await page.getByRole("button", { name: "отправить", exact: true }).click();
+  await page.locator(".global-activity .loading-spinner").waitFor();
+  await page.screenshot({ path: path.join(output, "support-loading.png") });
+  releaseSupport();
+
   await page
     .getByText("результат отправки уточняется.", { exact: false })
     .waitFor();
@@ -968,6 +999,13 @@ try {
   console.log(
     "Installed MV3 artifact: reopened OTP, browser restart, Home/Settings/About, devices, support, languages and honest failure passed. API fixtures; no live proxy claim.",
   );
+} catch (error) {
+  const current = context
+    .pages()
+    .find((page) => page.url().endsWith("popup.html"));
+  if (current)
+    await current.screenshot({ path: path.join(output, "failure.png") });
+  throw error;
 } finally {
   await context.close();
   // The unique directory was created by this script under the OS temp folder.

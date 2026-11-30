@@ -65,6 +65,7 @@ async def principals_valid(
                     DevicePlatform.WINDOWS,
                     DevicePlatform.IOS,
                     DevicePlatform.MACOS,
+                    DevicePlatform.CHROME_EXTENSION,
                 )
             )
         )

@@ -127,7 +127,8 @@ async def test_new_user_login_creates_free_subscription_device_and_hashed_sessio
         await cleanup_user(postgres, email)
 
 
-async def test_existing_user_and_installation_are_reused_without_duplicates():
+@pytest.mark.parametrize("platform", ["WINDOWS", "CHROME_EXTENSION"])
+async def test_existing_user_and_installation_are_reused_without_duplicates(platform):
     config = settings()
     postgres, valkey = Postgres(config), Valkey(config)
     provider = CapturingEmailProvider()
@@ -139,11 +140,17 @@ async def test_existing_user_and_installation_are_reused_without_duplicates():
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
             first_code = await request_code(client, provider, email)
             first = await client.post(
-                "/auth/verify-otp", json=verify_body(email, first_code, installation_id)
+                "/auth/verify-otp",
+                json={**verify_body(email, first_code, installation_id), "platform": platform},
             )
+            logged_out = await client.post(
+                "/auth/logout", headers={"Authorization": "Bearer " + first.json()["access_token"]}
+            )
+            assert logged_out.status_code == 200
             second_code = await request_code(client, provider, email)
             second = await client.post(
-                "/auth/verify-otp", json=verify_body(email, second_code, installation_id)
+                "/auth/verify-otp",
+                json={**verify_body(email, second_code, installation_id), "platform": platform},
             )
 
         assert first.status_code == second.status_code == 200

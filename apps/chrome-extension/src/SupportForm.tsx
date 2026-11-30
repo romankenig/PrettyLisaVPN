@@ -13,6 +13,7 @@ interface Props {
   language: Language;
   send<T>(type: string, fields?: Record<string, unknown>): Promise<T>;
   onError(value: string | null): void;
+  onBusyChange(value: boolean): void;
 }
 type Pending = { report: PendingSupport["report"]; imageCount: number };
 async function readImage(file: File): Promise<SupportImage> {
@@ -41,7 +42,13 @@ async function readImage(file: File): Promise<SupportImage> {
   });
   return { media: file.type, data };
 }
-export function SupportForm({ email, language, send, onError }: Props) {
+export function SupportForm({
+  email,
+  language,
+  send,
+  onError,
+  onBusyChange,
+}: Props) {
   const t = (key: Parameters<typeof translate>[0]) => translate(key, language);
   const [subject, setSubject] = useState(""),
     [description, setDescription] = useState(""),
@@ -57,6 +64,10 @@ export function SupportForm({ email, language, send, onError }: Props) {
     [id, setId] = useState(() => crypto.randomUUID());
   const [loadFailed, setLoadFailed] = useState(false),
     [reload, setReload] = useState(0);
+  useEffect(() => {
+    onBusyChange(busy);
+    return () => onBusyChange(false);
+  }, [busy, onBusyChange]);
   const restore = async () => {
     const saved = await send<Pending | null>("supportPending");
     setPending(saved);

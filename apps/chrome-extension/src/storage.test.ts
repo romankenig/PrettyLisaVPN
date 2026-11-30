@@ -75,7 +75,7 @@ describe("auth persistence and OTP popup recovery", () => {
     const reopened = new Controller(io);
     await reopened.init();
     expect(reopened.snapshot().otpEmail).toBe("preview@example.com");
-    expect(local.data).toEqual({ auth: null });
+    expect(local.data).toEqual({ auth: null, method: "https_proxy" });
     io.fetch = async () =>
       Response.json({ error: { code: "invalid_otp" } }, { status: 401 });
     await expect(

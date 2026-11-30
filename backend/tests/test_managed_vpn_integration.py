@@ -16,6 +16,8 @@ from test_fleet_integration import fleet_state  # noqa: F401
 from prettylisavpn.client_vpn.methods import MANAGED_METHODS
 from prettylisavpn.client_vpn.model import ClientLeaseRecord
 from prettylisavpn.client_vpn.quota import ClientQuotaRepository
+from prettylisavpn.devices.domain import DevicePlatform
+from prettylisavpn.devices.model import DeviceRecord
 from prettylisavpn.fleet.domain import FleetError, ManagedAccess
 from prettylisavpn.fleet.model import FleetMethodRecord, FleetNodeRecord
 
@@ -76,8 +78,14 @@ async def managed_state(vpn_state):  # noqa: F811
 
 @pytest.mark.parametrize("method", tuple(MANAGED_METHODS))
 @pytest.mark.parametrize("relay", [False, True])
-async def test_managed_grant_probe_relay_and_confirmed_cleanup(managed_state, method, relay):
+@pytest.mark.parametrize("platform", [DevicePlatform.ANDROID, DevicePlatform.CHROME_EXTENSION])
+async def test_managed_grant_probe_relay_and_confirmed_cleanup(
+    managed_state, method, relay, platform
+):
     postgres, service, worker, managed, wireguard, identity = managed_state
+    async with postgres.session() as session, session.begin():
+        device = await session.get(DeviceRecord, identity.device_id)
+        device.platform = platform
     selected = method + ("_relay" if relay else "")
     created = await connect(service, method=selected, country="DE")
     identifier = UUID(created["id"])

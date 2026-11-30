@@ -44,5 +44,6 @@ async def test_platform_access_preserves_every_existing_fence(platform, invalid)
         DevicePlatform.WINDOWS,
         DevicePlatform.IOS,
         DevicePlatform.MACOS,
+        DevicePlatform.CHROME_EXTENSION,
     )
     assert await principals_valid(session, identity, now) == (allowed and invalid is None)

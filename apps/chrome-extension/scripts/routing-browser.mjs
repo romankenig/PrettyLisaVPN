@@ -8,12 +8,25 @@ import path from "node:path";
 import assert from "node:assert/strict";
 
 // Real Chromium PAC failover on loopback sockets; no account or live VPN.
-// Compile the current policy generator, substituting only its build origin.
+// Compile the current policy generator and its method validation dependency.
+const methodCode = await transformWithEsbuild(
+  await readFile("src/methods.ts", "utf8"),
+  "methods.ts",
+  { target: "es2022" },
+);
+const methodURL =
+  "data:text/javascript;base64," +
+  Buffer.from(methodCode.code).toString("base64");
 const { code } = await transformWithEsbuild(
-  (await readFile("src/model.ts", "utf8")).replace(
-    'import { target } from "./deployment";',
-    'const target = {api:"https://api.prettylisavpn.com",website:"https://prettylisavpn.com"};',
-  ),
+  (await readFile("src/model.ts", "utf8"))
+    .replace(
+      'import { isMethod, type Method } from "./methods";',
+      `import { isMethod } from "${methodURL}";`,
+    )
+    .replace(
+      'import { target } from "./deployment";',
+      'const target = {api:"https://api.prettylisavpn.com",website:"https://prettylisavpn.com"};',
+    ),
   "model.ts",
   { target: "es2022" },
 );

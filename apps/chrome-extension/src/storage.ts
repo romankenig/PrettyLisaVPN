@@ -13,15 +13,18 @@ export function stateStorage(local: Area, session: Area) {
     async load(): Promise<Partial<PrivateState> | undefined> {
       const volatile = (await session.get("private")).private as
         PrivateState | undefined;
+      const method = (await local.get("method"))
+        .method as PrivateState["method"];
       const durable = await local.get("auth");
       const traffic = (await local.get("traffic"))
         .traffic as PrivateState["traffic"];
       // Upgrade a running 0.1.0 worker without forcing another OTP.
       const auth = ("auth" in durable ? durable.auth : volatile?.session) as
         Session | null | undefined;
-      return volatile || auth || traffic
+      return volatile || auth || traffic || method
         ? {
             ...volatile,
+            method: method ?? volatile?.method,
             traffic: traffic ?? volatile?.traffic,
             session: auth ?? undefined,
           }
@@ -31,6 +34,7 @@ export function stateStorage(local: Area, session: Area) {
       // Persist rotation/logout before publishing volatile state. A null marker
       // prevents a stale session record from resurrecting a signed-out account.
       await local.set({ auth: value.session ?? null });
+      if (value.method) await local.set({ method: value.method });
       if (value.traffic) await local.set({ traffic: value.traffic });
       await session.set({ private: value });
     },
