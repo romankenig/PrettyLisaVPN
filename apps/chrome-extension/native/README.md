@@ -33,7 +33,10 @@ To uninstall: disconnect and remove that registry key and binary folder. Preserv
 the separate installation identity to avoid creating another account device.
 
 The unsigned executable is built from this repository's exact CI SHA. The private
-dashboard offers matching `chrome-sources.tar.gz` with complete corresponding
+download catalog includes matching `chrome-sources.tar.gz` with complete corresponding
 source and third-party licenses (including MPL-2.0 dependencies). Build with Go
 1.27.3: prepare `engines/managed/prepare_core.py`, then from this directory run
 `go build -trimpath -ldflags="-s -w -checklinkname=0" .`.
+
+[Download the exact corresponding sources and licenses](SOURCE_DOWNLOAD)
+(private dashboard sign-in required; same build as this ZIP).

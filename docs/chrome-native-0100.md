@@ -3,7 +3,9 @@
 **Тестовый контур.** Owner approved Chrome **0.9.0 → 0.10.0** (including the
 Windows native component), backend **1.3.0 → 1.4.0**, and explicitly **only the
 test backend**. MINOR: real native transports and additive Chrome admission.
-Base develop: `1c55a0ac068a9fdadea3422dd6abe1797f343283`. Other clients and the
+Base develop: `1c55a0ac068a9fdadea3422dd6abe1797f343283`.
+Initial product commit: `8e526194225b9df0e9f664466f1d8058ece583ff`; final product/build
+identities and CI results are recorded in PR #161. Other clients and the
 shared managed engine remain unchanged (engine dependency 0.9.2). No migration.
 Common publisher/CI rules serve both environments; this task deploys only test.
 
@@ -63,7 +65,9 @@ The shared verified publisher checks the native binary's hash, bytes, version an
 source SHA/run/attempt against the extension. Chrome ≥0.10.0 requires matching
 `chrome-sources.tar.gz`, including native/managed sources, pinned core patches,
 vendored dependencies and third-party licenses. Existing stable download URLs and
-older Chrome packages remain compatible. The executable is honestly unsigned.
+older Chrome packages remain compatible. The installed README links directly to
+the authenticated sources download; the existing dashboard UI is unchanged.
+The executable is honestly unsigned.
 
 Local validation: TypeScript lifecycle/transport/identity/privacy tests, Python
 principal/publisher tests, Go host tests and vet/license checks. Installed Windows
@@ -72,7 +76,7 @@ actual background adapter, key generation, local proxy startup and confirmed sto
 This fixture check does **not** prove live VPN egress. PostgreSQL admission,
 quota/cleanup and repeated Chrome OTP/logout/login tests run in Linux CI.
 
-The task PR records the verified product HEAD, every push/PR workflow and jobs,
+[Task PR #161](https://github.com/romankenig/PrettyLisaVPN/pull/161) records the verified product HEAD, every push/PR workflow and jobs,
 then the actual develop artifact SHA/run/attempt, test backend runtime identity,
 publication and live egress results. Until those results are recorded, deployment
 and a fixed workstation connection remain **pending**. Previous 0.9.0 evidence is

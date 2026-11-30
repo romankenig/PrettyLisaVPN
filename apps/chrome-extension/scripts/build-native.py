@@ -39,6 +39,16 @@ def main() -> None:
     )
     for name in ("install.cmd", "install.ps1", "README.md"):
         shutil.copyfile(ROOT / "native" / name, target / name)
+    backend = identity.get("backend")
+    if backend not in ("https://api.test.prettylisavpn.com", "https://api.prettylisavpn.com"):
+        raise ValueError("Unknown source download origin")
+    readme = target / "README.md"
+    readme.write_text(
+        readme.read_text(encoding="utf-8").replace(
+            "SOURCE_DOWNLOAD", backend + "/dashboard/downloads/chrome-sources.tar.gz"
+        ),
+        encoding="utf-8",
+    )
     payload = binary.read_bytes()
     (target / "build-identity.json").write_text(
         json.dumps(
