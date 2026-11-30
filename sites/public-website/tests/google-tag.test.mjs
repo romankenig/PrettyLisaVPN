@@ -77,7 +77,7 @@ test("production and preview CSP agree and allow Google Analytics without unsafe
   assert.ok(caddy.includes(`Content-Security-Policy "${policy}"`));
   assert.match(
     policy,
-    /script-src 'self' https:\/\/www\.googletagmanager\.com;/,
+    /script-src 'self' https:\/\/www\.googletagmanager\.com(?: |;)/,
   );
   assert.match(policy, /connect-src [^;]*https:\/\/\*\.google-analytics\.com/);
   assert.match(policy, /img-src [^;]*https:\/\/\*\.google-analytics\.com/);

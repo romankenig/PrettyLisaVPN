@@ -96,10 +96,17 @@ function shell(lang, route, content) {
   const t = locales[lang],
     home = routeFor(lang);
   const localizedRoute = routeFor(lang, route);
+  const publicAnalytics = !/^\/(account|payment)(\/|$)/.test(route);
+  const metrikaScript = publicAnalytics
+    ? '<script src="/assets/yandex-metrika.js"></script>'
+    : "";
+  const metrikaFallback = publicAnalytics
+    ? '<!-- Yandex.Metrika counter --><noscript><div><img src="/assets/yandex-noscript.gif" class="analytics-noscript" alt="" width="1" height="1"></div></noscript><!-- /Yandex.Metrika counter -->'
+    : "";
   const searchMetadata = indexableRoutes.has(localizedRoute)
     ? `<link rel="canonical" href="${publicOrigin}${localizedRoute}">`
     : '<meta name="robots" content="noindex,nofollow">';
-  return `<!doctype html><html lang="${lang === "zh" ? "zh-CN" : lang}"><head><meta charset="utf-8"><script src="/assets/google-tag.js"></script><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escape(t.description)}">${searchMetadata}<meta name="theme-color" content="#2c016d"><title>PrettyLisaVPN</title><link rel="icon" href="/assets/favicon-light.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css">${languages.map((code) => `<link rel="alternate" hreflang="${code === "zh" ? "zh-CN" : code}" href="https://prettylisavpn.com${routeFor(code, route)}">`).join("")}<script src="/assets/app.js" type="module"></script></head><body>
+  return `<!doctype html><html lang="${lang === "zh" ? "zh-CN" : lang}"><head><meta charset="utf-8"><script src="/assets/google-tag.js"></script>${metrikaScript}<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="description" content="${escape(t.description)}">${searchMetadata}<meta name="theme-color" content="#2c016d"><title>PrettyLisaVPN</title><link rel="icon" href="/assets/favicon-light.svg" type="image/svg+xml"><link rel="stylesheet" href="/assets/style.css">${languages.map((code) => `<link rel="alternate" hreflang="${code === "zh" ? "zh-CN" : code}" href="https://prettylisavpn.com${routeFor(code, route)}">`).join("")}<script src="/assets/app.js" type="module"></script></head><body>${metrikaFallback}
   <a class="skip" href="#main">${text(t.nav.skip)}</a><header class="header wrap"><a class="brand" href="${home}" aria-label="PrettyLisaVPN — ${escape(t.nav.home)}"><img src="/assets/lock.svg" width="28" height="38" alt=""><span class="product-name">PrettyLisaVPN</span></a>
   <nav aria-label="${escape(t.nav.menu)}"><a href="${home}#features">${text(t.nav.features)}</a><a href="${home}#pricing">${text(t.nav.pricing)}</a><a href="${home}#download">${text(t.nav.download)}</a><a href="${home}#help">${text(t.nav.help)}</a><a href="#documents">${text(t.footer.documents)}</a></nav>
   <div class="header-actions"><a class="button header-login" href="${routeFor(lang, "/account/")}">${text(portalCopy[lang === "zh" ? "zh-CN" : lang].signIn)}</a><details class="language"><summary aria-label="${escape(t.nav.language)}">${languageFlag(lang)} ${lang} <span aria-hidden="true">⌄</span></summary><div>${languages.map((code) => `<a lang="${code}" hreflang="${code}" href="${routeFor(code, route)}" ${code === lang ? 'aria-current="true"' : ""}>${languageFlag(code)}${escape(locales[code].name)}</a>`).join("")}</div></details></div></header>

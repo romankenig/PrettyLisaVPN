@@ -6,6 +6,24 @@ export async function reviewGoogleTag(browser, origin) {
   try {
     let downloads = 0;
     let measurements = 0;
+    let yandexDownloads = 0;
+    let yandexMeasurements = 0;
+    await context.route(
+      "https://mc.yandex.ru/metrika/tag.js?id=114764646",
+      (route) => {
+        yandexDownloads++;
+        return route.fulfill({
+          contentType: "text/javascript",
+          body: `
+        window.yandexFixture = Array.from(window.ym.a[0]);
+        fetch("https://mc.yandex.ru/watch/114764646", {method: "POST", mode: "no-cors", body: "fixture"});`,
+        });
+      },
+    );
+    await context.route("https://mc.yandex.ru/watch/114764646", (route) => {
+      yandexMeasurements++;
+      return route.fulfill({ status: 204 });
+    });
     const violations = [];
     await context.addInitScript(() => {
       window.addEventListener("securitypolicyviolation", (event) =>
@@ -47,6 +65,12 @@ export async function reviewGoogleTag(browser, origin) {
     await page.goto("https://prettylisavpn.com/");
     await page.waitForFunction(() => window.googleTagFixture === "js");
     await page.waitForLoadState("networkidle");
+    assert.equal(yandexDownloads, 1);
+    assert.equal(yandexMeasurements, 1);
+    const yandex = await page.evaluate(() => window.yandexFixture);
+    assert.deepEqual(yandex.slice(0, 2), [114764646, "init"]);
+    assert.equal(yandex[2].webvisor, true);
+    assert.equal(yandex[2].ecommerce, "dataLayer");
     assert.equal(downloads, 1);
     assert.equal(measurements, 1);
     assert.deepEqual(violations, []);
@@ -58,8 +82,15 @@ export async function reviewGoogleTag(browser, origin) {
     );
     assert.equal(downloads, 1);
     assert.equal(measurements, 1);
+    assert.equal(yandexDownloads, 1);
+    assert.equal(yandexMeasurements, 1);
+    assert.equal(await page.evaluate(() => typeof window.ym), "undefined");
+    await page.goto("https://prettylisavpn.com/en/account/");
+    await page.waitForLoadState("networkidle");
+    assert.equal(await page.evaluate(() => typeof window.ym), "undefined");
+    assert.equal(yandexDownloads, 1);
     console.log(
-      "Google tag: production initialization, CSP and preview isolation passed",
+      "Google and Yandex tags: initialization, CSP, preview/account isolation passed",
     );
   } finally {
     await context.close();

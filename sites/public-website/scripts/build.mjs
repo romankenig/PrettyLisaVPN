@@ -10,6 +10,7 @@ import {
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import { pages } from "../src/pages.mjs";
+import { websiteCsp } from "../src/content-security-policy.mjs";
 import { website, releaseBlockers } from "../src/model.mjs";
 import { languageFlags } from "../src/structure.mjs";
 import { publicRobots, sitemap } from "../src/seo.mjs";
@@ -75,6 +76,7 @@ export async function build() {
     "OFL.txt": "../../apps/windows/public/fonts/rubik/OFL.txt",
     "app.js": "./src/app.js",
     "google-tag.js": "./src/google-tag.js",
+    "yandex-metrika.js": "./src/yandex-metrika.js",
     "downloads.mjs": "./src/downloads.mjs",
     "pricing.mjs": "./src/pricing.mjs",
     "portal.mjs": "./src/portal.mjs",
@@ -111,7 +113,7 @@ export async function build() {
   await writeFile(path.join(dist, "sitemap.xml"), sitemap());
   await writeFile(
     path.join(dist, "_headers"),
-    "/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: default-src 'none'; script-src 'self' https://www.googletagmanager.com; style-src 'self'; img-src 'self' https://www.googletagmanager.com https://*.google-analytics.com; font-src 'self'; connect-src 'self' https://ipinfo.io https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\n",
+    `/*\n  X-Robots-Tag: noindex, nofollow\n  X-Content-Type-Options: nosniff\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: ${websiteCsp}\n`,
   );
   console.log(`Built ${pages().size} localized pages in ${dist}`);
 }

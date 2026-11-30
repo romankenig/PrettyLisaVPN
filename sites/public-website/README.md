@@ -1,5 +1,10 @@
 # PrettyLisaVPN website · 1.0.8
 
+Yandex.Metrika `114764646` is installed on production public pages alongside GTM,
+with the supplied Webvisor/clickmap/link/ecommerce options. Account/payment screens
+and test hosts are excluded. Version unchanged by owner instruction.
+See the [Yandex handoff](../../docs/website-yandex-metrika.md).
+
 The production apex loads Google Tag Manager `GTM-WJ3FT55D` through a local
 initializer on every localized page. Testing hosts and local previews do not
 initialize it. CSP permits the Google Analytics endpoints while retaining strict

@@ -6,6 +6,15 @@
 
 ## Unreleased
 
+### Website Yandex.Metrika — version unchanged (1.0.8)
+
+- Продакшен: add counter `114764646` alongside GTM with the supplied Webvisor,
+  clickmap, link tracking and dataLayer settings on public pages. Account/payment
+  screens and previews are excluded. A same-origin noscript fallback redirects
+  to Yandex only on production. Extend CSP for the documented collector/viewer
+  origins. Owner explicitly requested no version change; backend/clients/schema
+  are unchanged. See [handoff](docs/website-yandex-metrika.md).
+
 ### Public website — 1.0.8
 
 - Продакшен: connect the owner-supplied Google Tag Manager `GTM-WJ3FT55D`
