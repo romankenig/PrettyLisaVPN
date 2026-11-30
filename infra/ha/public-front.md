@@ -48,6 +48,13 @@ private hops do not depend on the old edge's publicly issued certificate renewal
 `deployment_config.py` preserves explicit listener bindings and individual trusted
 proxy IPs across releases; invalid ports, hostnames and broad trust ranges abort
 before rewriting any environment file. Real Docker Compose tests verify this.
+Existing host listener settings take precedence over generated release defaults;
+an explicit operator environment override is required to replace them. The first
+post-merge test deploy exposed hard-coded public bindings in the CI bundle and
+failed to start inner Caddy on occupied port 80. Production front stayed running.
+The test listener was repaired and its runtime configuration verified; the follow-up
+removes those generated bindings and tests this exact regression. Final corrected
+deployment/observation evidence is attached to the follow-up PR.
 An ordinary test deploy can recreate its inner Caddy without taking production
 ports or replacing the separate `prettylisavpn-ha-public-front` project.
 

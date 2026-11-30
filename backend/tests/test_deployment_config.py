@@ -97,7 +97,13 @@ class DeploymentConfigurationTests(unittest.TestCase):
             self.prepare()
         previous = self.root / "previous.env"
         self.environment.rename(previous)
-        self.environment.write_text("OTP_HMAC_SECRET='new-secret'\n")
+        # Reproduce the CI bundle which previously reset persisted private ports.
+        self.environment.write_text(
+            "OTP_HMAC_SECRET='new-secret'\n"
+            "HTTP_BIND_ADDRESS='0.0.0.0'\nHTTP_PORT='80'\n"
+            "HTTPS_BIND_ADDRESS='0.0.0.0'\nHTTPS_PORT='443'\n"
+            "CADDY_TRUSTED_PROXIES='127.0.0.1/32'\n"
+        )
         self.environment.chmod(0o600)
         self.prepare(previous)
         values = CONFIG.read_values(self.environment)

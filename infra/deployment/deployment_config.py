@@ -49,7 +49,9 @@ def prepare(environment_file: Path, previous: Path | None, root: Path) -> None:
         "CADDY_TRUSTED_PROXIES": "127.0.0.1/32",
     }
     for key, default in listeners.items():
-        value = os.environ.get(key) or current.get(key) or old.get(key) or default
+        # Generated release defaults must never reclaim the public front's ports.
+        # An explicit operator environment override can still change the binding.
+        value = os.environ.get(key) or old.get(key) or current.get(key) or default
         if key.endswith("BIND_ADDRESS"):
             if ip_address(value).version != 4:
                 raise ValueError(f"{key} must be a literal IPv4 address")
