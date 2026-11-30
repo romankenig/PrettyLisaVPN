@@ -686,7 +686,7 @@ function App() {
               <>
                 <h1 className="white">{t("about")}</h1>
                 <section className="card">
-                  <h2>faq</h2>
+                  <h2 className="faq-title">FAQ</h2>
                   {catalog[language].map((entry) => {
                     let linkIndex = 0;
                     return (

@@ -646,6 +646,22 @@ export const labels = {
     "Red no disponible. La conexión al proxy no está verificada.",
     "网络不可用。代理连接未经验证。",
   ],
+  SERVICE_UNAVAILABLE: [
+    "Сервис временно недоступен. Повторите попытку позже.",
+    "The service is temporarily unavailable. Try again later.",
+    "Der Dienst ist vorübergehend nicht verfügbar. Versuchen Sie es später erneut.",
+    "Le service est temporairement indisponible. Réessayez plus tard.",
+    "El servicio no está disponible temporalmente. Inténtalo más tarde.",
+    "服务暂时不可用，请稍后重试。",
+  ],
+  INVALID_RESPONSE: [
+    "Сервис вернул неожиданный ответ. Повторите попытку; если ошибка сохраняется, обратитесь в поддержку.",
+    "The service returned an unexpected response. Retry; if it persists, contact support.",
+    "Der Dienst hat unerwartet geantwortet. Versuchen Sie es erneut; wenden Sie sich bei weiteren Fehlern an den Support.",
+    "Le service a renvoyé une réponse inattendue. Réessayez ; si le problème persiste, contactez l’assistance.",
+    "El servicio devolvió una respuesta inesperada. Reinténtalo; si persiste, contacta con soporte.",
+    "服务返回了意外响应。请重试；如果问题持续，请联系支持。",
+  ],
   EGRESS_MISMATCH: [
     "Выход через выбранный сервер не подтверждён.",
     "Server exit IP was not confirmed.",

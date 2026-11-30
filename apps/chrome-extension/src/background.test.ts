@@ -1,7 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const controller = vi.hoisted(() => ({
-  state: { wanted: true },
+  state: {
+    wanted: true,
+    lease: {
+      configuration: {
+        proxy: {
+          scheme: "https",
+          host: "proxy-nl.prettylisavpn.com",
+          port: 40001,
+          username: "fixture",
+          password: "fixture",
+        },
+      },
+    },
+  },
   init: vi.fn(async () => {}),
   tick: vi.fn(async () => {}),
   refreshAccount: vi.fn(async () => {}),
@@ -29,7 +42,11 @@ beforeEach(async () => {
       local: { setAccessLevel: async () => {} },
       session: { setAccessLevel: async () => {} },
     },
-    webRequest: { onAuthRequired: event() },
+    webRequest: {
+      onAuthRequired: event(),
+      onCompleted: event(),
+      onErrorOccurred: event(),
+    },
     alarms: { create: async () => {}, onAlarm: event() },
     runtime: {
       getManifest: () => ({ version: "0.4.1" }),
@@ -47,6 +64,43 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Chrome proxy-error events", () => {
+  it.each(["onCompleted", "onErrorOccurred"] as const)(
+    "releases the authentication guard on %s without retaining destinations",
+    async (eventName) => {
+      const authenticate = vi.mocked(
+        chrome.webRequest.onAuthRequired.addListener,
+      ).mock.calls[0][0];
+      const finish = vi.mocked(chrome.webRequest[eventName].addListener).mock
+        .calls[0][0];
+      const details = (requestId: string) =>
+        ({
+          requestId,
+          isProxy: true,
+          challenger: { host: "proxy-nl.prettylisavpn.com", port: 40001 },
+          realm: "PrettyLisaVPN",
+        }) as chrome.webRequest.OnAuthRequiredDetails;
+      for (let i = 0; i < 1030; i++) {
+        const respond = vi.fn();
+        authenticate(details(String(i)), respond);
+        await Promise.resolve();
+        expect(respond).toHaveBeenCalledWith({
+          authCredentials: { username: "fixture", password: "fixture" },
+        });
+        finish({
+          ...details(String(i)),
+          fromCache: false,
+          error: "net::ERR_FAILED",
+        });
+      }
+      const respond = vi.fn();
+      authenticate(details("pending"), respond);
+      await flush();
+      respond.mockClear();
+      authenticate(details("pending"), respond);
+      await flush();
+      expect(respond).toHaveBeenCalledWith({ cancel: true });
+    },
+  );
   it("coalesces events during verification, including errors from the probe itself", async () => {
     let finish!: () => void;
     controller.checkProxy.mockImplementationOnce(

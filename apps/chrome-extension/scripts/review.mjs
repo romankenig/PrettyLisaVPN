@@ -33,6 +33,7 @@ const id = "11111111-1111-4111-8111-111111111111";
 const device = "22222222-2222-4222-8222-222222222222";
 const errors = [];
 let billingAvailable = true;
+let otpAvailable = false;
 let billingState = "FREE";
 let guest = false;
 let deviceResponse = "valid";
@@ -54,6 +55,12 @@ async function mockAPI() {
   );
   await context.route(`${backend}/**`, async (route) => {
     const p = new URL(route.request().url()).pathname;
+    if (p === "/auth/request-otp" && !otpAvailable)
+      return route.fulfill({
+        status: 502,
+        contentType: "text/html",
+        body: "Bad gateway",
+      });
     if (limited && /^\/(vpn|billing|support|messages)\b/.test(p)) {
       restrictedRequests.push(p);
       return route.fulfill({
@@ -405,7 +412,16 @@ try {
   await page.getByLabel("ваша почта").fill("preview@example.com");
   await page.screenshot({ path: path.join(output, "login-fixture.png") });
   await page.getByRole("button", { name: "получить код" }).click();
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "SERVICE_UNAVAILABLE" })
+    .waitFor();
+  assert.equal(await page.getByLabel("код из письма").count(), 0);
+  await page.screenshot({ path: path.join(output, "otp-gateway-failure.png") });
+  otpAvailable = true;
+  await page.getByRole("button", { name: "получить код" }).click();
   await page.getByLabel("код из письма").waitFor();
+  assert.equal(await page.getByRole("alert").count(), 0);
   await page.close(); // Switching to webmail closes a real action popup.
   page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
@@ -765,6 +781,15 @@ try {
 
   await page.getByRole("button", { name: "о приложении", exact: true }).click();
   assert.equal(await page.locator(".faq-entry").count(), 9);
+  const faqTitle = page.getByRole("heading", { name: "FAQ", exact: true });
+  assert.equal(await faqTitle.count(), 1);
+  assert.equal(
+    await faqTitle.evaluate(
+      (node) =>
+        node.ownerDocument.defaultView.getComputedStyle(node).textTransform,
+    ),
+    "none",
+  );
   const premiumFAQ = page
     .locator(".faq-entry")
     .filter({ has: page.getByText("что даёт ⭐ PREMIUM?", { exact: true }) });

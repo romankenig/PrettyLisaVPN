@@ -69,6 +69,8 @@ describe("auth persistence and OTP popup recovery", () => {
   });
   it("preserves the requested email after popup closes and worker restarts, never the OTP", async () => {
     const { controller, io, local } = fixture();
+    io.fetch = async () =>
+      Response.json({ status: "accepted" }, { status: 202 });
     await controller.requestOtp("preview@example.com");
     const reopened = new Controller(io);
     await reopened.init();
