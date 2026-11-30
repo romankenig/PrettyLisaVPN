@@ -1,20 +1,16 @@
 # PrettyLisaVPN production HA
 
-**Current production state, 2026-11-29:** migration and public cutover are complete.
-Netcup 62.83.149.83 serves API/workers/PostgreSQL/Valkey after the verified whole
-Timeweb VPS outage; Timeweb 72.56.83.148 is its synchronous inactive replica.
-Public DNS was returned to the HTTPS forwarding host 95.140.152.42 after Android
-network access to 130.0.234.51 failed. It forwards to that edge, then the active HA
-origin; both ingress hosts are currently required. Do not stop the old forwarding
-host as an application-failover test. Authenticated recovery measured 24.781 s;
-sessions, refresh retry, new writes and reverse catch-up passed. No automatic
-preferred failback. Backend 1.2.0 and dashboard 0.19.0 remain unchanged.
+**Current production state, 2026-11-30:** Netcup 62.83.149.83 serves production;
+Timeweb 72.56.83.148 is its synchronous inactive replica. The public API/apex
+entry is now 5.129.211.150, with two protected paths to the edge through the
+independent data providers. The retired 95.140.152.42 is outside the new serving
+path; cached DNS may temporarily retain it. Read [deployment and acceptance](public-front.md)
+and [historical production evidence](operations-evidence.md). No automatic preferred
+failback. Backend 1.2.0 and dashboard 0.19.0 remain unchanged.
 
-Read [current evidence and acceptance limits](operations-evidence.md) before
-operating this cluster. The native client interaction check remains incomplete.
 Do not run rehearsal bootstrap/drill scripts against production-marked hosts.
-The old 95.140.152.42 is retired as an application writer; production deployment
-must target the HA hosts after the owner's explicit target choice. Existing
+The old server's writers remain stopped; never reactivate stale managed data.
+Future backend deployment requires the owner's explicit target choice. Existing
 client/website publication jobs still stage on their legacy environment host:
 future production publication must also install verified downloads on the edge
 and accepted website artifacts on both HA origins before claiming publication.

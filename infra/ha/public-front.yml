@@ -1,0 +1,131 @@
+---
+- name: Prepare independent ingress credentials on the reachable public host
+  hosts: ha_shared_test
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  tasks:
+    - name: Restrict the public front host
+      ansible.builtin.assert:
+        that:
+          - ansible_host == '5.129.211.150'
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+    - name: Create protected forwarding directory
+      ansible.builtin.file:
+        path: /etc/prettylisavpn-ha-public-front
+        state: directory
+        mode: '0700'
+    - name: Generate separate ingress keys for both providers
+      ansible.builtin.command:
+        argv: [ssh-keygen, -q, -t, ed25519, -N, '', -C, 'PrettyLisaVPN public ingress', -f, '/etc/prettylisavpn-ha-public-front/{{ item }}.key']
+        creates: '/etc/prettylisavpn-ha-public-front/{{ item }}.key'
+      loop: [timeweb, netcup]
+      no_log: true
+    - name: Read public forwarding keys
+      ansible.builtin.slurp:
+        src: '/etc/prettylisavpn-ha-public-front/{{ item }}.key.pub'
+      loop: [timeweb, netcup]
+      register: front_public_keys
+
+- name: Permit only private edge forwarding through either data provider
+  hosts: ha_data
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  vars:
+    data_node: "{{ {'ha-primary':'timeweb', 'ha-replica':'netcup'}[inventory_hostname] }}"
+  tasks:
+    - name: Restrict the data pair
+      ansible.builtin.assert:
+        that:
+          - ansible_host == {'ha-primary':'72.56.83.148', 'ha-replica':'62.83.149.83'}[inventory_hostname]
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+    - name: Create unprivileged ingress identity
+      ansible.builtin.user:
+        name: ha-ingress-relay
+        system: true
+        home: /var/lib/prettylisavpn-ha-ingress-relay
+        shell: /usr/sbin/nologin
+        create_home: true
+    - name: Create private SSH directory
+      ansible.builtin.file:
+        path: /var/lib/prettylisavpn-ha-ingress-relay/.ssh
+        state: directory
+        owner: ha-ingress-relay
+        mode: '0700'
+    - name: Restrict the key to the exact ingress source and WireGuard destination
+      ansible.builtin.copy:
+        dest: /var/lib/prettylisavpn-ha-ingress-relay/.ssh/authorized_keys
+        owner: ha-ingress-relay
+        mode: '0600'
+        content: |
+          from="5.129.211.150",restrict,port-forwarding,permitopen="10.77.29.3:18095",command="/usr/bin/false" {{ (hostvars['ha-existing-shared-test'].front_public_keys.results | selectattr('item','equalto',data_node) | first).content | b64decode | trim }}
+    - name: Install ingress account restrictions
+      ansible.builtin.template:
+        src: templates/public-front.sshd.j2
+        dest: /etc/ssh/sshd_config.d/62-prettylisavpn-ha-ingress-relay.conf
+        mode: '0644'
+    - name: Validate SSH before reload
+      ansible.builtin.command: /usr/sbin/sshd -t
+      changed_when: false
+    - name: Reload SSH without interrupting sessions
+      ansible.builtin.systemd_service:
+        name: ssh
+        state: reloaded
+    - name: Read pinned host identity
+      ansible.builtin.slurp:
+        src: /etc/ssh/ssh_host_ed25519_key.pub
+      register: front_host_key
+
+- name: Stage ingress without taking public listener ports
+  hosts: ha_shared_test
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Pin data host identities
+      ansible.builtin.copy:
+        dest: /etc/prettylisavpn-ha-public-front/known_hosts
+        mode: '0600'
+        content: |
+          {% for node in groups['ha_data'] %}
+          {{ hostvars[node].ansible_host }} {{ hostvars[node].front_host_key.content | b64decode | trim }}
+          {% endfor %}
+    - name: Install independent relay services
+      ansible.builtin.template:
+        src: templates/public-front-tunnel.service.j2
+        dest: '/etc/systemd/system/prettylisavpn-ha-public-front-{{ item.name }}.service'
+        mode: '0644'
+      vars:
+        data_node: '{{ item.name }}'
+        public_ip: '{{ item.public }}'
+        relay_port: '{{ item.port }}'
+      loop:
+        - {name: timeweb, public: 72.56.83.148, port: 21443}
+        - {name: netcup, public: 62.83.149.83, port: 22443}
+    - name: Start only the private forwarding services
+      ansible.builtin.systemd_service:
+        name: 'prettylisavpn-ha-public-front-{{ item }}'
+        enabled: true
+        state: started
+        daemon_reload: true
+      loop: [timeweb, netcup]
+    - name: Create ingress directories
+      ansible.builtin.file:
+        path: '/opt/prettylisavpn-ha/public-front/{{ item }}'
+        state: directory
+        mode: '0700'
+      loop: ['', caddy-data, caddy-config]
+    - name: Stage the inert Compose definition
+      ansible.builtin.copy:
+        src: public-front.compose.json
+        dest: /opt/prettylisavpn-ha/public-front/compose.json
+        mode: '0600'
+    - name: Render non-public-port configuration for validation
+      ansible.builtin.template:
+        src: templates/public-front.Caddyfile.j2
+        dest: /opt/prettylisavpn-ha/public-front/Caddyfile.staged
+        mode: '0600'
+      vars:
+        http_port: 18085
+        https_port: 18445

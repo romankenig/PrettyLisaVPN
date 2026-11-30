@@ -6,6 +6,14 @@
 
 ## Unreleased
 
+### Independent production ingress — version unchanged
+
+- Продакшен и Тестовый контур: move the reachable public entry to 5.129.211.150,
+  with independent SSH/WireGuard paths through both HA providers. Preserve
+  real VPN client IPs, protected download routes and inner test listener settings
+  across deploys. Backend, dashboard, clients and schema remain unchanged.
+  See [deployment and acceptance](infra/ha/public-front.md).
+
 ### Website Yandex.Metrika — version unchanged (1.0.8)
 
 - Продакшен: add counter `114764646` alongside GTM with the supplied Webvisor,

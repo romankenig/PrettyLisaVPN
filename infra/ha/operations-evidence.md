@@ -1,5 +1,11 @@
 # Production HA operations evidence
 
+## Reachable independent ingress — 2026-11-30
+
+See [new topology, deployment and acceptance](public-front.md). API/apex DNS now
+points to 5.129.211.150, with two protected paths to the edge. This supersedes
+the temporary 95.140.152.42 entry described in the historical incident below.
+
 ## Android access and VPN verification recovery — 2026-11-29
 
 Продакшен; infrastructure/DNS correction, all application versions unchanged.

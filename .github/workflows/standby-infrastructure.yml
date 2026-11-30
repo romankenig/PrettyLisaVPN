@@ -48,6 +48,7 @@ jobs:
           uv run --project backend mypy --strict --platform linux infra/ha/http_history.py infra/ha/http_probe.py infra/ha/node_guard.py infra/ha/monitor.py infra/ha/pull_snapshot.py infra/ha/backup.py infra/ha/backup_copy.py infra/ha/incidents.py
           uv run --project backend mypy --strict --platform linux infra/ha/production_stage.py
           uv run --project backend mypy --strict --platform linux infra/ha/ingress_stage.py
+          uv run --project backend mypy --strict --platform linux infra/ha/public_front.py
           uv run --project backend mypy --strict --platform linux infra/ha/backup_scope.py infra/ha/fleet_access.py
           uv run --project backend mypy --strict --platform linux infra/ha/cache_transfer.py
       - name: Test integrity, restricted copies and inactive standby
@@ -74,4 +75,5 @@ jobs:
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/ingress.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/mail-egress.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/test-data.yml --syntax-check
+          uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/public-front.yml --syntax-check
           systemd-analyze verify infra/standby/*.service infra/standby/*.timer
