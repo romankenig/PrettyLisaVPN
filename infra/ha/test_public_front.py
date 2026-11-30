@@ -3,12 +3,33 @@ import unittest
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
-from public_front import private_ingress
+from public_front import private_ingress, share_health_handlers
 
 ROOT = Path(__file__).resolve().parent
 
 
 class PublicFrontTests(unittest.TestCase):
+    def test_identical_health_checks_are_shared_without_changing_auth_or_policy(self):
+        proxy = {
+            "handler": "reverse_proxy",
+            "upstreams": [{"dial": "10.77.29.1:18092"}, {"dial": "10.77.29.2:18092"}],
+            "health_checks": {"active": {"uri": "/_ha/ready", "fails": 2, "passes": 2}},
+            "load_balancing": {"try_duration": 0},
+        }
+        auth = {"handler": "authentication", "providers": {"http_basic": {}}}
+        server = {
+            "routes": [{"handle": [copy.deepcopy(auth), copy.deepcopy(proxy)]} for _ in range(13)]
+        }
+        share_health_handlers(server)
+        self.assertEqual(len(server["named_routes"]), 1)
+        name, route = next(iter(server["named_routes"].items()))
+        self.assertEqual(route, {"handle": [proxy]})
+        for row in server["routes"]:
+            self.assertEqual(row["handle"], [auth, {"handler": "invoke", "name": name}])
+        before = copy.deepcopy(server)
+        share_health_handlers(server)
+        self.assertEqual(server, before)
+
     def test_download_alias_reenters_local_route_without_public_dns(self):
         proxy = {
             "handler": "reverse_proxy",

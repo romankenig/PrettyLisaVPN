@@ -3,7 +3,41 @@
 from __future__ import annotations
 
 import copy
+import hashlib
+import json
 from typing import Any
+
+
+def share_health_handlers(server: dict[str, Any]) -> None:
+    """Provision identical proxy health loops once per server, not per route."""
+    found: dict[str, list[dict[str, Any]]] = {}
+
+    def collect(value: Any) -> None:
+        if isinstance(value, dict):
+            if value.get("handler") == "reverse_proxy" and value.get("health_checks", {}).get(
+                "active"
+            ):
+                key = json.dumps(value, sort_keys=True, separators=(",", ":"))
+                found.setdefault(key, []).append(value)
+            for child in value.values():
+                collect(child)
+        elif isinstance(value, list):
+            for child in value:
+                collect(child)
+
+    collect(server["routes"])
+    for key, handlers in found.items():
+        if len(handlers) < 2:
+            continue
+        name = "ha_shared_" + hashlib.sha256(key.encode()).hexdigest()[:16]
+        routes = server.setdefault("named_routes", {})
+        candidate = {"handle": [json.loads(key)]}
+        if name in routes and routes[name] != candidate:
+            raise ValueError("named_health_route_collision")
+        routes[name] = candidate
+        for handler in handlers:
+            handler.clear()
+            handler.update(handler="invoke", name=name)
 
 
 def private_ingress(source: dict[str, Any]) -> dict[str, Any]:
@@ -49,4 +83,6 @@ def private_ingress(source: dict[str, Any]) -> dict[str, Any]:
                 visit(child)
 
     visit(result)
+    for server in servers.values():
+        share_health_handlers(server)
     return result

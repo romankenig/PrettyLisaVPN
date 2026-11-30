@@ -303,10 +303,8 @@ jobs:
             printf "DEPENDENCY_TIMEOUT_SECONDS='5'\n"
             printf "POSTGRES_POOL_SIZE='5'\n"
             printf "POSTGRES_MAX_OVERFLOW='5'\n"
-            printf "HTTP_BIND_ADDRESS='0.0.0.0'\n"
-            printf "HTTP_PORT='80'\n"
-            printf "HTTPS_BIND_ADDRESS='0.0.0.0'\n"
-            printf "HTTPS_PORT='443'\n"
+            # Listener bindings belong to the host owner, not each CI release.
+            # deployment_config.py preserves them or supplies fresh-install defaults.
           } > "$TRANSFER_DIRECTORY/development.env"
 
           tar -czf "$TRANSFER_DIRECTORY/deployment.tar.gz" \

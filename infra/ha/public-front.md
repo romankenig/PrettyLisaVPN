@@ -48,6 +48,23 @@ private hops do not depend on the old edge's publicly issued certificate renewal
 `deployment_config.py` preserves explicit listener bindings and individual trusted
 proxy IPs across releases; invalid ports, hostnames and broad trust ranges abort
 before rewriting any environment file. Real Docker Compose tests verify this.
+Existing host listener settings take precedence over generated release defaults;
+an explicit operator environment override is required to replace them. The first
+post-merge test deploy exposed hard-coded public bindings in the CI bundle and
+failed to start inner Caddy on occupied port 80. Production front stayed running.
+The test listener was repaired and its runtime configuration verified; the follow-up
+removes those generated bindings and tests this exact regression. Final corrected
+deployment/observation evidence is attached to the follow-up PR.
+The continuous observer also found six short production routing failures while
+the backend itself stayed ready. Cloned route trees provisioned many identical
+active checks and produced timeouts at the origin readiness listener. Identical
+proxy handlers now share one named route per server; authorization, health policy,
+fencing and no-write-retry semantics are preserved. This uses the pinned Caddy
+2.10.2 [named-route implementation](https://github.com/caddyserver/caddy/blob/v2.10.2/modules/caddyhttp/server.go)
+and [invoke handler](https://github.com/caddyserver/caddy/blob/v2.10.2/modules/caddyhttp/invoke.go).
+The obsolete staged edge container on port 18443 was stopped with restart disabled.
+Repeat readiness observations and download/authentication checks after installing
+the normalized edge configuration; do not infer success from local unit tests.
 An ordinary test deploy can recreate its inner Caddy without taking production
 ports or replacing the separate `prettylisavpn-ha-public-front` project.
 

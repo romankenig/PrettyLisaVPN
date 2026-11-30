@@ -13,6 +13,10 @@
   real VPN client IPs, protected download routes and inner test listener settings
   across deploys. Backend, dashboard, clients and schema remain unchanged.
   See [deployment and acceptance](infra/ha/public-front.md).
+  Preserve the owner's bindings ahead of CI-generated defaults; the first automatic
+  test rollout exposed a port conflict, fixed without changing production's front.
+  Share duplicate proxy health handlers to avoid false origin outages under
+  concurrent checks; retain the existing readiness and fencing conditions.
 
 ### Website — 1.0.9
 
