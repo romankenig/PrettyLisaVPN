@@ -6,6 +6,15 @@
 
 ## Unreleased
 
+### Chrome Extension — 0.8.1
+
+- Тестовый контур: release completed proxy-authentication guard entries, preserve
+  gateway/network/auth errors and validate OTP acceptance before code entry.
+  Render uppercase FAQ using the existing synchronized nine-question catalogue.
+  Backend and other clients unchanged. Live workstation-to-proxy timeout and
+  Chrome's unexplained disable toggle remain open; see
+  [diagnosis and acceptance](docs/chrome-connection-auth-fixes.md).
+
 ### Independent production ingress — version unchanged
 
 - Продакшен и Тестовый контур: move the reachable public entry to 5.129.211.150,

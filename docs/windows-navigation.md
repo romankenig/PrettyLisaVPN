@@ -1368,3 +1368,9 @@ Website 1.0.9: the authenticated public-site header now performs the existing
 server logout and returns to web OTP sign-in; anonymous visitors retain the
 localized account link. Windows routes and backend contracts are unchanged.
 See [website header session](website-header-session.md).
+
+Chrome 0.8.1 (test): sign-in stays on the email screen after gateway/malformed
+responses and enters the OTP screen only after confirmed acceptance; a successful
+retry clears the displayed error. About renders uppercase FAQ with the shared
+catalogue. Existing backend integration and Windows routes are unchanged. See
+[Chrome diagnosis and acceptance](chrome-connection-auth-fixes.md).

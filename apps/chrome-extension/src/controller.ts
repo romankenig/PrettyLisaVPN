@@ -167,12 +167,19 @@ export class Controller {
       return this.request(path, options, authenticated, false, origin);
     }
     let value: unknown;
-    const raw = await response.text();
+    let raw: string;
+    try {
+      raw = await response.text();
+    } catch {
+      throw new Error("NETWORK_ERROR");
+    }
     if (raw.length > 262144) throw new Error("INVALID_RESPONSE");
     try {
       value = JSON.parse(raw);
     } catch {
-      throw new Error("INVALID_RESPONSE");
+      // Gateways may return HTML or an empty body during an outage. Preserve
+      // the HTTP failure instead of misreporting a successful API contract.
+      if (response.ok) throw new Error("INVALID_RESPONSE");
     }
     if (!response.ok) {
       const code = (value as { error?: { code?: string } })?.error?.code;
@@ -206,7 +213,9 @@ export class Controller {
       throw new Error(
         typeof code === "string" && /^[a-zA-Z][a-zA-Z0-9_]{0,63}$/.test(code)
           ? code.toUpperCase()
-          : "REQUEST_FAILED",
+          : response.status >= 500
+            ? "SERVICE_UNAVAILABLE"
+            : "REQUEST_FAILED",
       );
     }
     return value;
@@ -248,8 +257,14 @@ export class Controller {
   async requestOtp(email: string) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
       throw new Error("INVALID_EMAIL");
-    await this.request("/auth/request-otp", this.json({ email }), false);
+    const result = (await this.request(
+      "/auth/request-otp",
+      this.json({ email }),
+      false,
+    )) as { status?: string } | null;
+    if (result?.status !== "accepted") throw new Error("INVALID_RESPONSE");
     this.state.otpEmail = email;
+    this.state.error = null;
     await this.persist();
   }
   async resetOtp() {

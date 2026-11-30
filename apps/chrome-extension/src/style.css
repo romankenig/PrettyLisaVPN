@@ -483,6 +483,7 @@ code,
   color: #b81820;
 }
 
+.faq-title,
 .faq-entry,
 .faq-entry summary {
   text-transform: none;

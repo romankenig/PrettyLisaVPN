@@ -106,6 +106,18 @@ chrome.webRequest.onAuthRequired.addListener(
   { urls: ["<all_urls>"] },
   ["asyncBlocking"],
 );
+// Track only in-flight challenges. Keeping completed requests for a minute
+// exhausts the guard on busy pages and rejects unrelated valid proxy requests.
+// Retain only request IDs, never destinations or request contents.
+const forgetAttempt = (details: { requestId: string }) => {
+  attempts.delete(details.requestId);
+};
+chrome.webRequest.onCompleted.addListener(forgetAttempt, {
+  urls: ["<all_urls>"],
+});
+chrome.webRequest.onErrorOccurred.addListener(forgetAttempt, {
+  urls: ["<all_urls>"],
+});
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === "connection") background(() => controller.tick());
 });

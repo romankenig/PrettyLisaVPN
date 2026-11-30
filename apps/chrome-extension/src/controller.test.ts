@@ -64,6 +64,60 @@ function fixture() {
   return { controller, io, calls, saved: () => saved };
 }
 describe("browser lease lifecycle", () => {
+  it.each([
+    [502, "<html>Bad gateway</html>", "SERVICE_UNAVAILABLE"],
+    [503, "", "SERVICE_UNAVAILABLE"],
+    [429, "", "RATE_LIMITED"],
+    [200, "<html>Unexpected page</html>", "INVALID_RESPONSE"],
+    [200, "{}", "INVALID_RESPONSE"],
+    [
+      503,
+      '{"error":{"code":"email_service_unavailable"}}',
+      "EMAIL_SERVICE_UNAVAILABLE",
+    ],
+  ])(
+    "handles OTP response %s without advancing or replaying the request",
+    async (status, body, code) => {
+      const { controller, io } = fixture();
+      delete controller.state.session;
+      io.fetch = vi.fn(async () => new Response(body, { status }));
+      await expect(
+        controller.requestOtp("preview@example.com"),
+      ).rejects.toThrow(code);
+      expect(controller.snapshot().otpEmail).toBeNull();
+      expect(io.fetch).toHaveBeenCalledOnce();
+      io.fetch = vi.fn(async () =>
+        Response.json({ status: "accepted" }, { status: 202 }),
+      );
+      controller.state.error = "NETWORK_ERROR";
+      await controller.requestOtp("preview@example.com");
+      expect(controller.snapshot()).toMatchObject({
+        otpEmail: "preview@example.com",
+        error: null,
+      });
+    },
+  );
+  it("classifies a broken response stream as a network failure", async () => {
+    const { controller, io } = fixture();
+    io.fetch = async () =>
+      new Response(
+        new ReadableStream({
+          start(stream) {
+            stream.error(new Error("connection lost"));
+          },
+        }),
+      );
+    await expect(controller.requestOtp("preview@example.com")).rejects.toThrow(
+      "NETWORK_ERROR",
+    );
+  });
+  it("clears revoked auth even when the gateway returns a non-JSON 401", async () => {
+    const { controller, io } = fixture();
+    io.fetch = async () => new Response("", { status: 401 });
+    await expect(controller.devices()).rejects.toThrow("SIGN_IN_REQUIRED");
+    expect(controller.snapshot().signedIn).toBe(false);
+    expect(io.clear).toHaveBeenCalled();
+  });
   it("saves route preferences only after cleanup and keeps DEMO's primary full mode", async () => {
     const { controller, io } = fixture();
     await controller.connect("NL");
