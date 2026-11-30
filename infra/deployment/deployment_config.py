@@ -9,6 +9,7 @@ import os
 import stat
 import subprocess
 import tempfile
+from ipaddress import ip_address, ip_network
 from pathlib import Path
 
 ENV_FILES = ("FLEET", "DEMO", "CARDLINK", "PLATEGA")
@@ -38,6 +39,33 @@ def prepare(environment_file: Path, previous: Path | None, root: Path) -> None:
     old = read_values(previous) if previous and previous.is_file() else {}
     current = read_values(environment_file)
     selected = {}
+    # A separate public front owns 80/443 on the shared test host. Preserve the
+    # inner listener and exact proxy trust across ordinary application releases.
+    listeners = {
+        "HTTP_BIND_ADDRESS": "0.0.0.0",
+        "HTTPS_BIND_ADDRESS": "0.0.0.0",
+        "HTTP_PORT": "80",
+        "HTTPS_PORT": "443",
+        "CADDY_TRUSTED_PROXIES": "127.0.0.1/32",
+    }
+    for key, default in listeners.items():
+        value = os.environ.get(key) or current.get(key) or old.get(key) or default
+        if key.endswith("BIND_ADDRESS"):
+            if ip_address(value).version != 4:
+                raise ValueError(f"{key} must be a literal IPv4 address")
+        elif key.endswith("PORT"):
+            if not value.isdecimal() or not 1 <= int(value) <= 65535:
+                raise ValueError(f"{key} must be a valid port")
+        else:
+            proxies = value.split()
+            if not 1 <= len(proxies) <= 8:
+                raise ValueError("CADDY_TRUSTED_PROXIES requires explicit addresses")
+            for proxy in proxies:
+                network = ip_network(proxy)
+                if network.prefixlen != network.max_prefixlen:
+                    raise ValueError("CADDY_TRUSTED_PROXIES must not trust a whole subnet")
+            value = " ".join(str(ip_network(proxy)) for proxy in proxies)
+        selected[key] = value
     for key, default in defaults.items():
         value = os.environ.get(key) or current.get(key) or old.get(key) or default
         if not Path(value).is_absolute() or any(char in value for char in "\r\n\0'\"$\\"):

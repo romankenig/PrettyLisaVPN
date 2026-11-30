@@ -85,6 +85,41 @@ class DeploymentConfigurationTests(unittest.TestCase):
             self.prepare()
         self.assertEqual(self.environment.read_text(), original)
 
+    def test_next_release_preserves_private_listeners_without_copying_credentials(self):
+        listeners = {
+            "HTTP_BIND_ADDRESS": "127.0.0.1",
+            "HTTPS_BIND_ADDRESS": "127.0.0.1",
+            "HTTP_PORT": "18080",
+            "HTTPS_PORT": "18443",
+            "CADDY_TRUSTED_PROXIES": "127.0.0.1/32 172.18.0.1/32",
+        }
+        with patch.dict(os.environ, listeners):
+            self.prepare()
+        previous = self.root / "previous.env"
+        self.environment.rename(previous)
+        self.environment.write_text("OTP_HMAC_SECRET='new-secret'\n")
+        self.environment.chmod(0o600)
+        self.prepare(previous)
+        values = CONFIG.read_values(self.environment)
+        for key, value in listeners.items():
+            self.assertEqual(values[key], value)
+        self.assertEqual(values["OTP_HMAC_SECRET"], "new-secret")
+
+    def test_bad_listener_and_broad_proxy_trust_abort_without_rewriting(self):
+        original = self.environment.read_text()
+        for key, value in (
+            ("HTTP_PORT", "0"),
+            ("HTTPS_PORT", "65536"),
+            ("HTTP_PORT", "$PORT"),
+            ("HTTP_BIND_ADDRESS", "hostname.invalid"),
+            ("CADDY_TRUSTED_PROXIES", "172.18.0.0/16"),
+            ("CADDY_TRUSTED_PROXIES", "127.0.0.1/32\n} bad_directive {"),
+        ):
+            with self.subTest(key=key, value=value), patch.dict(os.environ, {key: value}):
+                with self.assertRaises(ValueError):
+                    self.prepare()
+            self.assertEqual(self.environment.read_text(), original)
+
     def test_next_release_cannot_forget_required_file(self):
         fleet = self.fleet_file()
         self.prepare()

@@ -1,0 +1,65 @@
+{
+    admin off
+    http_port {{ http_port }}
+    https_port {{ https_port }}
+    log {
+        format filter {
+            wrap json
+            fields {
+                request delete
+                resp_headers delete
+                user_id delete
+                err_id delete
+                err_trace delete
+                error delete
+            }
+        }
+    }
+}
+
+# The front accepts no client-supplied forwarding identity. Each production
+# tunnel is pinned and reaches only the private WireGuard edge listener.
+{% for domain in ['api.prettylisavpn.com', 'prettylisavpn.com'] %}
+{{ domain }} {
+    reverse_proxy 127.0.0.1:21443 127.0.0.1:22443 {
+        header_up Host {{ domain }}
+        transport http {
+            dial_timeout 2s
+            response_header_timeout 30s
+        }
+        health_uri /_ha/front-ready
+        health_headers {
+            Host {{ domain }}
+        }
+        health_status 200
+        health_interval 2s
+        health_timeout 3s
+        health_passes 2
+        health_fails 2
+        lb_policy first
+        lb_try_duration 0
+    }
+}
+{% endfor %}
+
+# Test deployment may recreate its own inner Caddy without replacing the front.
+{% for domain in ['api.test.prettylisavpn.com', 'test.prettylisavpn.com'] %}
+{{ domain }} {
+    reverse_proxy https://127.0.0.1:18443 {
+        header_up Host {{ domain }}
+        transport http {
+            tls_server_name {{ domain }}
+            dial_timeout 2s
+            response_header_timeout 30s
+        }
+    }
+}
+http://{{ domain }} {
+    handle /.well-known/acme-challenge/* {
+        reverse_proxy 127.0.0.1:18080
+    }
+    handle {
+        redir https://{host}{uri} 308
+    }
+}
+{% endfor %}

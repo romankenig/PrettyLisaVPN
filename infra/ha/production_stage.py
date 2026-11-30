@@ -16,7 +16,7 @@ SERVICES = ("backend", "fleet-worker", "product-analytics")
 DATABASE = "ha_production_app"
 # Only the local origin, private edge and legacy HTTPS forwarding host may
 # contribute forwarded client IPs. VPN egress probes must see the actual node.
-TRUSTED_PROXIES = "127.0.0.1,10.77.29.3,95.140.152.42"
+TRUSTED_PROXIES = "127.0.0.1,10.77.29.1,10.77.29.2,10.77.29.3,95.140.152.42"
 
 
 def environment(source: dict[str, str], postgres: str, valkey: str) -> dict[str, str]:

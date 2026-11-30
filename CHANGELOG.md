@@ -6,6 +6,14 @@
 
 ## Unreleased
 
+### Independent production ingress — version unchanged
+
+- Продакшен и Тестовый контур: move the reachable public entry to 5.129.211.150,
+  with independent SSH/WireGuard paths through both HA providers. Preserve
+  real VPN client IPs, protected download routes and inner test listener settings
+  across deploys. Backend, dashboard, clients and schema remain unchanged.
+  See [deployment and acceptance](infra/ha/public-front.md).
+
 ### Website — 1.0.9
 
 - Show a working localized logout button in the header after server-confirmed authentication, on public pages and in the account portal. Restore sign-in after logout/session expiry; failed logout retains session state. Backend and clients unchanged.

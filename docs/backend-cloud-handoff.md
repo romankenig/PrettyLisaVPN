@@ -1,5 +1,14 @@
 # Backend: актуальный статус и журнал продолжения
 
+## Independent reachable ingress — 2026-11-30
+
+Продакшен и Тестовый контур; all application versions unchanged. API/apex DNS
+moved to 5.129.211.150 after Android confirmed its reachability on both networks.
+Two restricted SSH/WireGuard paths reach the edge through independent HA hosts;
+95.140.152.42 is outside the new serving path. Test deploys preserve private
+inner Caddy listeners. See [topology, checks and final acceptance location](../infra/ha/public-front.md).
+This supersedes the temporary DNS route and old-host shutdown restriction below.
+
 ## Android public ingress recovery — 2026-11-29 11:45 UTC
 
 Продакшен; backend 1.2.0/dashboard 0.19.0/Android 1.0.4 unchanged.

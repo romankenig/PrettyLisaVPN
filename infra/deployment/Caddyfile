@@ -1,6 +1,10 @@
 {
 	email {$ACME_EMAIL}
 	admin off
+	servers {
+		trusted_proxies static {$CADDY_TRUSTED_PROXIES:127.0.0.1/32}
+		trusted_proxies_strict
+	}
 }
 
 # Public website and client files are separate from private monitoring.

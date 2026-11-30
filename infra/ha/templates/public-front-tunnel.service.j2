@@ -1,0 +1,18 @@
+[Unit]
+Description=PrettyLisaVPN independent public ingress tunnel via {{ data_node }}
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/ssh -NT -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=/etc/prettylisavpn-ha-public-front/known_hosts -o ExitOnForwardFailure=yes -o ConnectTimeout=5 -o ServerAliveInterval=5 -o ServerAliveCountMax=2 -i /etc/prettylisavpn-ha-public-front/{{ data_node }}.key -L 127.0.0.1:{{ relay_port }}:10.77.29.3:18095 ha-ingress-relay@{{ public_ip }}
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_UNIX AF_INET
+
+[Install]
+WantedBy=multi-user.target
