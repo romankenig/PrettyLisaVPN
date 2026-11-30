@@ -40,11 +40,13 @@ def prepare(
             for path in sorted(directory.rglob("*")):
                 if path.is_symlink():
                     raise ValueError("Unexpected symlink in extension")
-                if path.is_file():
+                if path.is_file() and path.name != SOURCES:
                     zip_member = zipfile.ZipInfo(path.relative_to(directory).as_posix())
                     zip_member.compress_type = zipfile.ZIP_DEFLATED
                     zip_member.external_attr = 0o100644 << 16
                     archive.writestr(zip_member, path.read_bytes())
+        if (directory / SOURCES).is_file():
+            shutil.copyfile(directory / SOURCES, output / SOURCES)
     else:
         shutil.copyfile(directory / FILES[platform], binary)
         # Retain the original corresponding sources/licenses and add an explicit

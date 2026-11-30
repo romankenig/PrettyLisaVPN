@@ -48,12 +48,8 @@ async def browser_state(managed_state):  # noqa: F811
     return postgres, service, worker, managed, wireguard, identity
 
 
-async def test_browser_cannot_create_system_tunnel_and_native_cannot_create_proxy(browser_state):
+async def test_native_platform_cannot_create_chrome_https_proxy(browser_state):
     postgres, service, _, _, _, identity = browser_state
-    with pytest.raises(FleetError, match="ACCOUNT_UNAVAILABLE"):
-        await connect(service, method="wireguard")
-    with pytest.raises(FleetError, match="ACCOUNT_UNAVAILABLE"):
-        await connect(service, method="vless")
     async with postgres.session() as session, session.begin():
         await session.execute(
             update(DeviceRecord)

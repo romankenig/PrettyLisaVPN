@@ -15,6 +15,14 @@ const device = {
 };
 
 describe("device API response", () => {
+  it("hides revoked devices without hiding pending management access", () => {
+    expect(
+      parseDevices([
+        { ...device, status: "REVOKED" },
+        { ...device, status: "PENDING" },
+      ]).map((d) => d.status),
+    ).toEqual(["PENDING"]);
+  });
   it("accepts the actual top-level list and a guest's null OTP login time", () => {
     expect(parseDevices([device])).toEqual([
       {

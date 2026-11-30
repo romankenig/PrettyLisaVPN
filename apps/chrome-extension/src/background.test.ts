@@ -20,6 +20,8 @@ const controller = vi.hoisted(() => ({
   refreshAccount: vi.fn(async () => {}),
   checkProxy: vi.fn(async () => {}),
   cancel: vi.fn(),
+  interruptProbe: vi.fn(),
+  currentProxy: () => controller.state.lease.configuration.proxy,
   connect: vi.fn<(country: string) => Promise<void>>(async () => {}),
   disconnect: vi.fn(async () => {}),
   snapshot: vi.fn(() => ({ phase: "DISCONNECTED" })),

@@ -92,6 +92,50 @@ class DownloadArchiveTests(unittest.TestCase):
         PREPARE.prepare(self.original(platform), output, platform, SHA, 100, 1, event)
         return output
 
+    def test_chrome_native_requires_matching_binary_and_corresponding_sources(self):
+        directory = self.original("chrome")
+        manifest = json.loads((directory / "manifest.json").read_text())
+        manifest.update(version="0.10.0", permissions=["nativeMessaging"])
+        (directory / "manifest.json").write_text(json.dumps(manifest))
+        native = directory / "native"
+        native.mkdir()
+        payload = b"MZtest-only-never-distribute"
+        (native / "PrettyLisaVPN-ChromeBridge.exe").write_bytes(payload)
+        for name in ("install.cmd", "install.ps1", "README.md"):
+            (native / name).write_text("test-only")
+        native_identity = {
+            "source_sha": SHA,
+            "run": "100",
+            "attempt": "1",
+            "version": "0.10.0",
+            "sha256": hashlib.sha256(payload).hexdigest(),
+            "bytes": len(payload),
+        }
+        (native / "build-identity.json").write_text(json.dumps(native_identity))
+        with tarfile.open(directory / PUBLISHER.SOURCES, "w:gz") as archive:
+            for name, content in {
+                "source-sha.txt": SHA,
+                "source/engines/managed/go.mod": "test-only",
+                "source/apps/chrome-extension/native/go.mod": "test-only",
+                "licenses/test/LICENSE": "test-only",
+            }.items():
+                member = tarfile.TarInfo(name)
+                member.size = len(content.encode())
+                archive.addfile(member, io.BytesIO(content.encode()))
+        output = self.base / "native-download"
+        PREPARE.prepare(directory, output, "chrome", SHA, 100, 1, "push")
+        entry, zipped, companions = PUBLISHER.validate(output, "chrome", SHA, 100, 1)
+        self.assertEqual(entry["sources_url"], "/dashboard/downloads/chrome-sources.tar.gz")
+        self.assertIn("chrome-sources.tar.gz", companions)
+        with zipfile.ZipFile(io.BytesIO(zipped)) as archive:
+            self.assertNotIn(PUBLISHER.SOURCES, archive.namelist())
+        (output / PUBLISHER.SOURCES).unlink()
+        with self.assertRaisesRegex(ValueError, "sources"):
+            PUBLISHER.validate(output, "chrome", SHA, 100, 1)
+        (native / "PrettyLisaVPN-ChromeBridge.exe").write_bytes(b"MZchanged")
+        with self.assertRaisesRegex(ValueError, "identity mismatch"):
+            PREPARE.prepare(directory, self.base / "changed-native", "chrome", SHA, 100, 1, "push")
+
     def test_all_archives_preserve_identity_version_kind_and_sources(self):
         for platform in PUBLISHER.PACKAGE_KINDS:
             directory = self.package(platform)

@@ -1,3 +1,4 @@
+import { methods } from "./methods";
 import catalog from "./faq.json";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -42,6 +43,7 @@ function App() {
   const [state, setState] = useState<Snapshot | null>(null),
     [error, setError] = useState<string | null>(null),
     [busy, setBusy] = useState(false);
+  const [supportBusy, setSupportBusy] = useState(false);
   const [draftEmail, setEmail] = useState(""),
     [code, setCode] = useState(""),
     [country, setCountry] = useState("AUTO");
@@ -152,7 +154,12 @@ function App() {
       : page === "support"
         ? "about"
         : page;
-  const shownError = error ?? state?.error;
+  const shownError = error ?? (page === "home" ? state?.error : null);
+  const working =
+    busy ||
+    supportBusy ||
+    !state ||
+    ["CONNECTING", "VERIFYING", "DISCONNECTING"].includes(state.phase);
   return (
     <div className="shell">
       <aside>
@@ -195,6 +202,12 @@ function App() {
         </div>
       </aside>
       <main>
+        {working && (
+          <div className="global-activity" role="status" aria-live="polite">
+            <span className="loading-spinner" aria-hidden="true" />
+            {t("working")}
+          </div>
+        )}
         <header>
           {demo && (
             <button
@@ -366,6 +379,18 @@ function App() {
                   <strong className="email">
                     {demo ? t("guest") : (state.account?.email ?? "…")}
                   </strong>
+                  <button
+                    className="text product-name"
+                    disabled={busy}
+                    onClick={() => navigate("advanced")}
+                  >
+                    {
+                      methods.find(
+                        (method) =>
+                          method.id === (state.method ?? "https_proxy"),
+                      )?.name
+                    }
+                  </button>
                   {demo && (
                     <button className="text" disabled={busy} onClick={register}>
                       {t("register")}
@@ -538,16 +563,55 @@ function App() {
 
                 <section className="card">
                   <h2>{t("connectionMethods")}</h2>
-                  <div className="connection-method">
-                    <input
-                      type="checkbox"
-                      checked
-                      disabled
-                      aria-label="HTTPS proxy"
-                    />
-                    <strong>HTTPS proxy</strong>
-                  </div>
+                  <label htmlFor="vpn-method">{t("connectionMethods")}</label>
+                  <select
+                    id="vpn-method"
+                    value={state.method ?? "https_proxy"}
+                    disabled={busy}
+                    onChange={(event) =>
+                      void action(async () => {
+                        await send("selectMethod", {
+                          method: event.target.value,
+                        });
+                        setCountry("AUTO");
+                      })
+                    }
+                  >
+                    {methods.map((method) => (
+                      <option key={method.id} value={method.id}>
+                        {method.name}
+                      </option>
+                    ))}
+                  </select>
                   <p className="muted product-name">{t("browserMethodHint")}</p>
+                  <p>
+                    {t(
+                      state.nativeAvailable
+                        ? "nativeReady"
+                        : "NATIVE_UNAVAILABLE",
+                    )}
+                  </p>
+                  {!state.nativeAvailable && (
+                    <>
+                      <p>{t("nativeInstall")}</p>
+                      <code className="installation-id">
+                        {chrome.runtime.id}
+                      </code>
+                    </>
+                  )}
+                  <button
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      void action(() =>
+                        send("selectMethod", {
+                          method: state.method ?? "https_proxy",
+                        }),
+                      )
+                    }
+                  >
+                    {t("refresh")}
+                  </button>
                 </section>
               </>
             )}
@@ -806,6 +870,7 @@ function App() {
                     language={language}
                     send={send}
                     onError={setError}
+                    onBusyChange={setSupportBusy}
                   />
                   <a href="mailto:help@prettylisavpn.com">
                     help@prettylisavpn.com

@@ -606,3 +606,45 @@ code,
   display: block;
   margin-top: 12px;
 }
+.global-activity {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #e4e4e4;
+  color: #5f22d9;
+  border-radius: 10px;
+  box-shadow: 0 2px 8px #2c016d33;
+}
+.location-quality {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: #5f22d9;
+  font-variant-numeric: tabular-nums;
+}
+.location-quality svg {
+  fill: currentColor;
+  flex: none;
+}
+
+#vpn-method {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #ac73ff;
+  border-radius: 12px;
+  background: #fff;
+  color: #5f22d9;
+  font: inherit;
+}
+.installation-id {
+  display: block;
+  font-size: 12px;
+  user-select: all;
+  overflow-wrap: anywhere;
+}

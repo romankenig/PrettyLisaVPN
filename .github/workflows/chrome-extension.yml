@@ -34,7 +34,7 @@ jobs:
   check:
     name: MV3 build, lifecycle tests and installed browser UI
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: apps/chrome-extension
@@ -54,6 +54,33 @@ jobs:
       - run: pnpm build
         env:
           VITE_BACKEND_BASE_URL: ${{ github.ref == 'refs/heads/main' && 'https://api.prettylisavpn.com' || 'https://api.test.prettylisavpn.com' }}
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.3'
+          cache-dependency-path: apps/chrome-extension/native/go.sum
+      - name: Prepare pinned managed core
+        working-directory: engines/managed
+        run: python3 prepare_core.py
+      - name: Check browser-only native host
+        working-directory: apps/chrome-extension/native
+        run: |
+          test -z "$(gofmt -l *.go)"
+          go vet ./...
+          go test -race -ldflags=-checklinkname=0 ./...
+      - name: Build Windows browser bridge
+        run: python3 scripts/build-native.py
+      - name: Enforce native dependency licenses and package corresponding sources
+        working-directory: apps/chrome-extension/native
+        run: |
+          go install github.com/google/go-licenses/v2@v2.0.1
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go-licenses check . --allowed_licenses=MIT,MPL-2.0,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC
+          mkdir -p "$RUNNER_TEMP/chrome-native-source/source"
+          git -C ../../.. archive HEAD engines/managed apps/chrome-extension | tar -x -C "$RUNNER_TEMP/chrome-native-source/source"
+          cp -R ../../../engines/managed/patched "$RUNNER_TEMP/chrome-native-source/source/engines/managed/patched"
+          go mod vendor -o "$RUNNER_TEMP/chrome-native-source/source/apps/chrome-extension/native/vendor"
+          GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go-licenses save . --save_path="$RUNNER_TEMP/chrome-native-source/licenses"
+          printf '%s\n' "$GITHUB_SHA" > "$RUNNER_TEMP/chrome-native-source/source-sha.txt"
+          tar -czf ../dist/managed-source.tar.gz -C "$RUNNER_TEMP/chrome-native-source" .
       - run: pnpm exec playwright install --with-deps chromium
       - run: node scripts/review.mjs
       - run: node scripts/routing-browser.mjs
@@ -76,8 +103,45 @@ jobs:
             apps/chrome-extension/dist/
             apps/chrome-extension/review/
           if-no-files-found: error
+  windows-native:
+    name: Installed Chrome Native Messaging on Windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/chrome-extension
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '12.3.4'
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.3'
+          cache-dependency-path: apps/chrome-extension/native/go.sum
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+        env:
+          VITE_BACKEND_BASE_URL: https://api.test.prettylisavpn.com
+      - name: Prepare pinned core
+        working-directory: engines/managed
+        run: python prepare_core.py
+      - name: Native unit checks on Windows
+        working-directory: apps/chrome-extension/native
+        run: go test -ldflags=-checklinkname=0 ./...
+      - run: python scripts/build-native.py
+      - run: node scripts/native-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chrome-native-windows-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/chrome-extension/review/native-browser.json
+          if-no-files-found: error
   publish-client:
-    needs: [check, publication-scope]
+    needs: [check, windows-native, publication-scope]
     if: github.event_name == 'push' && needs.publication-scope.outputs.changed == 'true' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
     uses: ./.github/workflows/client-download-publish.yml
     with:
