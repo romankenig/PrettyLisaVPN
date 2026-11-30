@@ -320,6 +320,9 @@ strong {
 .text {
   color: #5f22d9;
 }
+.account > .text {
+  display: block;
+}
 .back {
   margin-bottom: 12px;
 }
