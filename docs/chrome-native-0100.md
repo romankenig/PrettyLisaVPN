@@ -1,5 +1,71 @@
 # Chrome 0.10.0: browser transports, identity and responsive actions
 
+## AUTO reachability follow-up — same component versions
+
+The post-promotion workstation could reach the US FREE node's public measurement
+port, but not the DE/NL FREE nodes or the RU relay. On one live READY VLESS Reality+
+lease, the test host reached the allocated RU port while the workstation's TCP
+connection and authenticated proxy request timed out. Kaspersky was not changed.
+
+Chrome now retries a failed AUTO egress check up to three total allocations, only
+for direct methods and NETWORK_ERROR after READY. It retains the previous proxy
+override (fail-closed) and waits up to 60 seconds for confirmed removal before
+allocating again. Cancellation, pending cleanup, explicit country selection,
+egress mismatch and explicitly chosen relay methods do not silently select a
+different country/protocol. A fresh native installation defaults to VLESS Reality
+without a relay; existing saved choices remain intact.
+
+The backend prefers another eligible exit after this Chrome device's unverified
+AUTO session was confirmed removed within five minutes (bounded to 16 recent
+attempts, same method/account/device). Normal quality ordering remains within each
+group. Verified sessions and other client platforms retain their previous
+selection. All existing capacity, plan, country and quota checks still apply;
+no request fields or database migration are added. Regressions cover three
+attempts, fresh idempotency keys, retained proxy enforcement, cancellation, cleanup
+failure, successful/old history and FREE-only admission. Real egress acceptance
+and the final build/deployment identities must be recorded in the follow-up PR.
+
+## Production backend promotion — 2026-12-01
+
+**Продакшен, оба сервера**, explicitly approved by the owner after the test-only
+implementation below. Backend **1.2.0 → 1.4.0**; Chrome remains **0.10.0** within
+the same logical task. Other clients and schema unchanged. Kaspersky remains on.
+
+Live Patroni role checks supersede historical host labels: Timeweb
+`72.56.83.148` / `10.77.29.1` is primary, Netcup `62.83.149.83` / `10.77.29.2`
+is the inactive synchronous replica (timeline 10 at promotion). Both now have
+backend/fleet-worker/product-analytics containers and saved Compose definitions
+for `1.4.0+g19d0bcfc2678638a9b6d1e52391e5dad505698da`. Standby containers remain
+stopped. The installed ownership guard reconciled the primary; no independent
+writer start, data migration, routing change or client publication was performed.
+Public `/version` reports the new production identity; `/ready` returned 200.
+
+The exact tested development image was exported and imported, not rebuilt:
+
+- source SHA `19d0bcfc2678638a9b6d1e52391e5dad505698da`, original build
+  `46466749678/1`;
+- source Docker image ID
+  `sha256:a2c60e4355a8de36132c7a1634c52d5d2bf2aa4638d28459ac01106f32736a26`;
+- imported Docker image ID
+  `sha256:6f1ebce6373fe7e6c7861f3ec3125923662dc924fa794d29eaf830b338faa284`;
+- exported archive SHA256
+  `0648cd9d7b94ec80ba29bf293b466fd34029d0f5b8ab71fb7fa3d3121a933767`.
+
+Docker import materialized absent empty/false configuration fields; filesystem
+layers, architecture, OS and effective image configuration were compared before
+activation. Both hosts retain the old image and root-only rollback Compose at
+`/opt/prettylisavpn-ha/app/rollback-backend140/compose.yaml`, with promotion
+provenance in `backend140-identity.json`. Rollback to 1.2.0 would restore the known
+Chrome native admission incompatibility and requires an explicit operational
+decision. Business-data replication and HA fencing remain active.
+
+Post-promotion real Chrome checks reached READY for VLESS Reality+, WireGuard,
+WireGuard+, AmneziaWG and HTTPS without the former `VPN_ACCESS_ENDED` rejection.
+They still failed egress verification with `NETWORK_ERROR`; this promotion alone
+does **not** establish working browser VPN. Synthetic leases were closed and the
+test login logged out. Further live diagnostics and final PR/CI identities belong
+to the follow-up PR; do not substitute build or authentication success for egress.
+
 **Тестовый контур.** Owner approved Chrome **0.9.0 → 0.10.0** (including the
 Windows native component), backend **1.3.0 → 1.4.0**, and explicitly **only the
 test backend**. MINOR: real native transports and additive Chrome admission.

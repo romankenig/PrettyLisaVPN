@@ -247,6 +247,32 @@ class ClientVpnService:
             is_free, expires = deadline(subscription, now, quota.usable_seconds if quota else 0)
             if quota and quota.available_seconds <= 0:
                 raise FleetError("FREE_QUOTA_RESERVED", 409)
+            device = await session.get(DeviceRecord, identity.device_id)
+            if (
+                data.country == "AUTO"
+                and device is not None
+                and device.platform == DevicePlatform.CHROME_EXTENSION
+            ):
+                # A node can be healthy globally but unreachable on this device's
+                # network. Prefer another eligible exit after an unverified attempt
+                # has actually been removed. Never alter quota or entitlement filters.
+                tried = set(
+                    await session.scalars(
+                        select(ClientLeaseRecord.node_id)
+                        .where(
+                            ClientLeaseRecord.device_id == identity.device_id,
+                            ClientLeaseRecord.user_id == identity.user_id,
+                            ClientLeaseRecord.method == data.method,
+                            ClientLeaseRecord.country == "AUTO",
+                            ClientLeaseRecord.verified_at.is_(None),
+                            ClientLeaseRecord.removed_at.is_not(None),
+                            ClientLeaseRecord.created_at > now - timedelta(minutes=5),
+                        )
+                        .order_by(ClientLeaseRecord.created_at.desc())
+                        .limit(16)
+                    )
+                )
+                candidates.sort(key=lambda item: UUID(item["id"]) in tried)
             # Acquire the small candidate roster in UUID order. Exit/relay capacity
             # reservations and administrative group changes share these locks.
             locked = (

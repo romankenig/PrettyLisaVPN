@@ -60,6 +60,49 @@ async def test_native_platform_cannot_create_chrome_https_proxy(browser_state):
         await connect(service, method="https_proxy")
 
 
+@pytest.mark.parametrize("scenario", ["failed", "verified", "old", "android", "premium_only"])
+async def test_chrome_auto_rotates_only_recent_unverified_removed_exits(browser_state, scenario):
+    postgres, service, worker, _, _, identity = browser_state
+    async with postgres.session() as session, session.begin():
+        nodes = list(await session.scalars(select(FleetNodeRecord)))
+        exits = [n for n in nodes if n.group != "INTERMEDIATE"]
+        for n in exits:
+            n.group, n.is_available_for_free = "FREE", True
+        if scenario == "android":
+            device = await session.get(DeviceRecord, identity.device_id)
+            device.platform = DevicePlatform.ANDROID
+    # Stable health preference makes the retry's choice observable regardless of UUID order.
+    service.fleet.monitoring.return_value = {
+        "nodes": [
+            {"id": str(n.id), "available": True, "quality": 100 - i} for i, n in enumerate(exits)
+        ]
+    }
+    first = await connect(service, method="wireguard")
+    first_id = UUID(first["id"])
+    assert await worker.tick()
+    if scenario == "verified":
+        assert (await service.get("token", first_id, "probe", exits[0].host))["verified"]
+    await service.get("token", first_id, "revoke")
+    # Replacement must remain forbidden until the worker confirms peer removal.
+    with pytest.raises(FleetError, match="VPN_CLEANUP_PENDING"):
+        await connect(service, method="wireguard")
+    assert await worker.tick()
+    assert (await service.get("token", first_id))["status"] == "CLOSED"
+    async with postgres.session() as session, session.begin():
+        if scenario == "old":
+            row = await session.get(ClientLeaseRecord, first_id)
+            row.created_at = datetime.now(UTC) - timedelta(minutes=6)
+        if scenario == "premium_only":
+            node = await session.get(FleetNodeRecord, exits[1].id)
+            node.group, node.is_available_for_free = "PREMIUM", False
+    second = await connect(service, method="wireguard")
+    async with postgres.session() as session:
+        row = await session.get(ClientLeaseRecord, UUID(second["id"]))
+        assert row.node_id == exits[1 if scenario == "failed" else 0].id
+    await service.get("token", UUID(second["id"]), "revoke")
+    assert await worker.tick()
+
+
 async def test_proxy_lifecycle_and_missed_heartbeat_revoke(browser_state):
     postgres, service, worker, managed, wireguard, _ = browser_state
     created = await connect(service, method="https_proxy", country="DE")

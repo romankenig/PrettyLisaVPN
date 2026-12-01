@@ -103,7 +103,7 @@ export class Controller {
     }
     if (!isMethod(this.state.method))
       this.state.method = this.state.nativeAvailable
-        ? "vless_reality_relay"
+        ? "vless_reality"
         : "https_proxy";
     // A new host never inherits another process's loopback credentials.
     delete this.state.nativeProxy;
@@ -466,6 +466,31 @@ export class Controller {
     }
   }
   async connect(country: string) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await this.connectOnce(country);
+        return;
+      } catch (error) {
+        if (
+          country !== "AUTO" ||
+          attempt >= 2 ||
+          errorCode(error) !== "NETWORK_ERROR" ||
+          this.state.lease?.status !== "READY" ||
+          this.state.phase !== "VERIFYING" ||
+          this.cancelled ||
+          !this.state.wanted ||
+          this.state.method?.endsWith("_relay")
+        )
+          throw error;
+        const epoch = this.cancelEpoch;
+        await this.disconnect(true);
+        if (this.cancelEpoch !== epoch + 1) return;
+        if (this.state.lease || this.state.pending)
+          throw Error("VPN_CLEANUP_PENDING");
+      }
+    }
+  }
+  private async connectOnce(country: string) {
     this.requireActiveDevice();
     if (!/^(AUTO|[A-Z]{2})$/.test(country)) throw new Error("INVALID_COUNTRY");
     if (!this.state.session) throw new Error("SIGN_IN_REQUIRED");
@@ -601,14 +626,20 @@ export class Controller {
         await this.fail(error);
     }
   }
-  async disconnect() {
+  async disconnect(preserveProtection = false) {
     this.cancel();
-    this.state.phase = "DISCONNECTING";
+    if (preserveProtection) {
+      this.cancelled = false;
+      this.state.wanted = true;
+    }
+    this.state.phase = preserveProtection ? "CONNECTING" : "DISCONNECTING";
     this.state.ip = null;
     await this.persist();
     // Clear only this extension's overrides; Chrome restores the preexisting
     // system/enterprise/other-extension policy, rather than forcing DIRECT.
-    await this.io.clear();
+    // During AUTO retry keep the old proxy override fail-closed until the next
+    // authenticated proxy replaces it. An explicit disconnect always clears it.
+    if (!preserveProtection) await this.io.clear();
     await this.stopNative();
     try {
       await this.recover();
@@ -617,7 +648,13 @@ export class Controller {
         this.state.lease = validateLease(
           await this.request("/vpn/sessions/" + id, { method: "DELETE" }),
         );
-        for (let i = 0; i < 12 && this.state.lease.status !== "CLOSED"; i++) {
+        for (
+          let i = 0;
+          i < (preserveProtection ? 120 : 12) &&
+          this.state.lease.status !== "CLOSED" &&
+          (!preserveProtection || !this.cancelled);
+          i++
+        ) {
           await this.io.sleep(500);
           this.state.lease = validateLease(
             await this.request("/vpn/sessions/" + id),
@@ -629,7 +666,7 @@ export class Controller {
     } catch {
       this.state.error = "VPN_CLEANUP_PENDING";
     }
-    this.state.phase = "DISCONNECTED";
+    this.state.phase = preserveProtection ? "CONNECTING" : "DISCONNECTED";
     await this.persist();
   }
   async tick() {
