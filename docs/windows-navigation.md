@@ -1414,3 +1414,13 @@ restart as one frozen account-scoped report; reopening Support offers status/ret
 for that same request. Existing support POST/status integration is implemented;
 Chrome diagnostics require backend 1.3.0. No new Windows transitions. See
 [Chrome flow and support handoff](chrome-flow-support.md).
+
+## Chrome 0.10.1 navigation follow-up
+
+Тестовый контур: Advanced settings retains its method selector. HTTPS no longer
+shows native setup text. Selecting a native method without a host reveals a
+collapsed setup section; expanding it provides installation instructions and
+refresh. Home updates quota every second using the existing backend observation.
+Popup account refresh resumes interrupted VPN verification promptly. These are
+implemented transitions, without pending backend endpoints. See
+[Chrome 0.10.1 handoff](chrome-account-0101.md) for stable-ID upgrade limitations.

@@ -576,6 +576,36 @@ try {
   const account = (
     await page.evaluate(() => chrome.runtime.sendMessage({ type: "snapshot" }))
   ).value.account;
+  await page.evaluate((account) => {
+    globalThis.presentationOverride = {
+      account: {
+        ...account,
+        plan: "DEMO",
+        entitlements: {
+          free_seconds_usable: 862,
+          free_running_sessions: 1,
+          quota_observed_at: new Date().toISOString(),
+        },
+      },
+    };
+  }, account);
+  await page.getByText("DEMO ⏳", { exact: true }).waitFor();
+  const balance = page.locator(".balance b");
+  const before = await balance.innerText();
+  await page.waitForFunction(
+    (previous) =>
+      globalThis.document.querySelector(".balance b")?.textContent !== previous,
+    before,
+  );
+  const after = await balance.innerText();
+  const seconds = (value) =>
+    value
+      .split(":")
+      .reduce((minutes, value) => minutes * 60 + Number(value), 0);
+  assert.ok(
+    seconds(after) < seconds(before),
+    "visible balance must decrease without another API response",
+  );
   for (const [plan, emoji] of [
     ["PREMIUM", "⭐"],
     ["PLATINUM", "💎"],
@@ -648,6 +678,7 @@ try {
     .getByRole("heading", { name: "расширенные настройки", exact: true })
     .waitFor();
   assert.equal(await page.locator("#vpn-method").inputValue(), "https_proxy");
+  assert.equal(await page.locator(".method-help").count(), 0);
   assert.equal(await page.locator("#vpn-method option").count(), 23);
   assert.equal(
     await page.getByRole("option", { name: "WireGuard", exact: true }).count(),
@@ -658,6 +689,18 @@ try {
     1,
   );
   await page.screenshot({ path: path.join(output, "advanced-fixture.png") });
+  await page.locator("#vpn-method").selectOption("wireguard");
+  await page.getByText("настроить подключение", { exact: true }).waitFor();
+  assert.equal(await page.locator(".installation-id").isVisible(), false);
+  await page.locator(".method-help summary").click();
+  assert.equal(await page.locator(".installation-id").isVisible(), true);
+  await page.screenshot({
+    path: path.join(output, "native-setup-fixture.png"),
+  });
+  await page.locator("#vpn-method").selectOption("https_proxy");
+  await page.waitForFunction(
+    () => !globalThis.document.querySelector(".method-help"),
+  );
   await page.getByRole("button", { name: "← назад", exact: true }).click();
   await page.getByRole("heading", { name: "настройки", exact: true }).waitFor();
   for (const [screen, label] of [

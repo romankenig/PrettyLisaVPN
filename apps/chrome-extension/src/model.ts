@@ -17,6 +17,8 @@ export interface Account {
   entitlements?: {
     free_seconds_remaining?: number | null;
     free_seconds_usable?: number | null;
+    free_running_sessions?: number | null;
+    quota_observed_at?: string | null;
   };
 }
 export interface Country {

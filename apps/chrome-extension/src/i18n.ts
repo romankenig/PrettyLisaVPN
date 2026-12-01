@@ -8,6 +8,14 @@ export const languages = [
 ] as const;
 export type Language = (typeof languages)[number]["code"];
 export const labels = {
+  nativeSetup: [
+    "настроить подключение",
+    "set up connection",
+    "Verbindung einrichten",
+    "configurer la connexion",
+    "configurar conexión",
+    "设置连接",
+  ],
   NATIVE_SERVICE_UNAVAILABLE: [
     "этот способ пока недоступен на сервере. выберите HTTPS-прокси.",
     "this connection method is not yet available on the server. select HTTPS proxy.",
