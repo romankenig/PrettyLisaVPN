@@ -13,13 +13,15 @@ network requests. Paid accounts have no countdown. A failed quota refresh does
 not turn a working proxy into a connection failure. Older API responses retain
 a balance/lease-expiry fallback. The server still enforces all quota rules.
 
-Advanced settings keeps the method selector and removes duplicate captions and
+The initial 0.10.1 settings change kept the method selector and removed duplicate captions and
 unconditional technical instructions. HTTPS has no native warning or refresh
 button. A selected native method without a host exposes a collapsed setup section
 with the existing instructions/ID/refresh. This is presentation simplification,
 not Android's multi-method selection or randomization engine.
 Selecting an unavailable native method previews its setup locally; the active
 method changes only after the host is available and backend admission succeeds.
+This initial dropdown behavior is superseded by the owner's same-version
+[checkbox and automatic selection follow-up](chrome-method-selection.md).
 
 ## Device identity and transition
 

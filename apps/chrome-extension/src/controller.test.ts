@@ -793,6 +793,7 @@ describe("browser native transports and foreground interruption", () => {
     async ({ id: method }) => {
       const { controller, io } = fixture();
       controller.state.method = method;
+      controller.state.nativeAvailable = true;
       let countryQuery: string | null | undefined;
       io.fetch = async (input) => {
         const url = new URL(String(input));
@@ -863,6 +864,142 @@ describe("browser native transports and foreground interruption", () => {
     };
     return f;
   }
+  it.each(["network", "admission", "setup", "allocation"])(
+    "selects a working checked method after %s failure",
+    async (failure) => {
+      const { controller, io } = nativeFixture();
+      controller.state.selectedMethods = ["wireguard", "https_proxy"];
+      const attempted: string[] = [],
+        countries: string[] = [],
+        keys: string[] = [];
+      let closed = true;
+      let method = "wireguard";
+      const lease = () => ({
+        ...ready(),
+        method,
+        status: closed ? "CLOSED" : "READY",
+        configuration:
+          method === "https_proxy"
+            ? ready().configuration
+            : {
+                endpoint: "8.8.8.8:51820",
+                address: "172.30.1.2/32",
+                server_public_key: key,
+                expected_egress_ips: ["81.31.245.143"],
+              },
+      });
+      io.fetch = vi.fn(async (input, options = {}) => {
+        const path = new URL(String(input)).pathname;
+        if (path.endsWith("/current")) return Response.json(null);
+        if (path === "/vpn/sessions" && options.method === "POST") {
+          expect(
+            closed || (failure === "allocation" && keys.length === 1),
+          ).toBe(true);
+          const body = JSON.parse(options.body as string);
+          method = body.method;
+          attempted.push(method);
+          countries.push(body.country);
+          keys.push(new Headers(options.headers).get("Idempotency-Key")!);
+          if (failure === "admission" && method === "wireguard")
+            return Response.json(
+              { error: { code: "vpn_no_available_node" } },
+              { status: 503 },
+            );
+          closed = false;
+          if (failure === "allocation" && keys.length === 1)
+            throw TypeError("response lost after allocation");
+        }
+        if (options.method === "DELETE") closed = true;
+        if (path.endsWith("/probe")) {
+          if (method === "wireguard") throw TypeError("unreachable");
+          return Response.json({ verified: true, ip: "81.31.245.143" });
+        }
+        if (
+          failure === "setup" &&
+          method === "wireguard" &&
+          options.method !== "DELETE"
+        )
+          return Response.json({
+            ...lease(),
+            status: "REVOKING",
+            code: "VPN_ENGINE_UNAVAILABLE",
+          });
+        return Response.json(lease());
+      });
+      await controller.connect("DE");
+      expect(attempted).toEqual(
+        failure === "allocation"
+          ? ["wireguard", "wireguard", "https_proxy"]
+          : ["wireguard", "https_proxy"],
+      );
+      expect(countries).toEqual(attempted.map(() => "DE"));
+      if (failure === "allocation") expect(keys[0]).toBe(keys[1]);
+      expect(new Set(keys).size).toBe(2);
+      expect(controller.snapshot()).toMatchObject({
+        phase: "CONNECTED",
+        method: "https_proxy",
+      });
+      expect(controller.state.lastSuccessfulMethod).toBe("https_proxy");
+      expect(io.clear).not.toHaveBeenCalled();
+      expect(io.native!.stop).toHaveBeenCalled();
+    },
+  );
+  it.each([
+    "FREE_QUOTA_RESERVED",
+    "RATE_LIMITED",
+    "EGRESS_MISMATCH",
+    "PROXY_CONTROL_LOST",
+  ])("does not switch protocols to hide %s", async (code) => {
+    const { controller, io } = nativeFixture();
+    controller.state.selectedMethods = ["wireguard", "https_proxy"];
+    let posts = 0;
+    io.fetch = async (input, options = {}) => {
+      if (String(input).endsWith("/current")) return Response.json(null);
+      if (options.method === "POST") posts++;
+      return Response.json({ error: { code } }, { status: 409 });
+    };
+    await expect(controller.connect("AUTO")).rejects.toThrow(code);
+    expect(posts).toBe(1);
+  });
+  it("never silently uses HTTPS when only native methods are checked and host is absent", async () => {
+    const { controller, io } = fixture();
+    controller.state.selectedMethods = ["wireguard"];
+    await expect(controller.connect("AUTO")).rejects.toThrow(
+      "NATIVE_UNAVAILABLE",
+    );
+    expect(io.fetch).not.toHaveBeenCalled();
+  });
+  it.each(["pending", "cancel"])(
+    "does not try another protocol during %s cleanup",
+    async (mode) => {
+      const { controller, io } = nativeFixture();
+      controller.state.selectedMethods = ["wireguard_relay", "https_proxy"];
+      controller.state.lastSuccessfulMethod = "wireguard_relay";
+      const original = io.fetch;
+      let posts = 0;
+      io.fetch = async (input, options = {}) => {
+        if (String(input).includes("/probe")) throw TypeError("unreachable");
+        if (options.method === "POST") posts++;
+        if (options.method === "DELETE") {
+          if (mode === "cancel") controller.cancel();
+          const r = await original(input, {});
+          const data = await r.json();
+          return Response.json({
+            ...data,
+            status: mode === "cancel" ? "CLOSED" : "REVOKING",
+          });
+        }
+        return original(input, options);
+      };
+      if (mode === "pending")
+        await expect(controller.connect("AUTO")).rejects.toThrow(
+          "VPN_CLEANUP_PENDING",
+        );
+      else await controller.connect("AUTO");
+      expect(posts).toBe(1);
+      expect(io.clear).not.toHaveBeenCalled();
+    },
+  );
   it("provisions the selected method with the matching key and verifies real egress", async () => {
     const { controller, io, calls, saved } = nativeFixture();
     await controller.connect("AUTO");

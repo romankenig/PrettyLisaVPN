@@ -211,6 +211,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
     code?: string;
     country?: string;
     method?: string;
+    methods?: unknown;
     language?: string;
     action?: string;
     id?: string;
@@ -234,6 +235,9 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
       ? ready.then(() => controller.snapshot())
       : enqueue(async () => {
           switch (data.type) {
+            case "selectMethods":
+              await controller.selectMethods(data.methods);
+              break;
             case "selectMethod":
               await controller.selectMethod(data.method);
               break;

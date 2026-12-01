@@ -38,3 +38,35 @@ export const methods: { id: Method; name: string }[] = [
 export function isMethod(value: unknown): value is Method {
   return methods.some(({ id }) => id === value);
 }
+export const allMethods = methods.map(({ id }) => id);
+export function parseMethods(value: unknown): Method[] {
+  if (
+    !Array.isArray(value) ||
+    !value.length ||
+    value.length > allMethods.length ||
+    !value.every(isMethod)
+  )
+    throw Error("INVALID_REQUEST");
+  return [...new Set(value)];
+}
+export function candidateMethods(
+  selected: Method[],
+  native: boolean,
+  last?: Method,
+): Method[] {
+  const preferred: Method[] = [
+    "vless_reality",
+    "wireguard",
+    "amneziawg",
+    "https_proxy",
+  ];
+  const order = [
+    ...(last ? [last] : []),
+    ...preferred,
+    ...allMethods.filter((id) => !id.endsWith("_relay")),
+    ...allMethods,
+  ];
+  return [...new Set(order)].filter(
+    (id) => selected.includes(id) && (native || id === "https_proxy"),
+  );
+}

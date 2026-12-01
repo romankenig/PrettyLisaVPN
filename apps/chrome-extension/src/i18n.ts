@@ -8,6 +8,38 @@ export const languages = [
 ] as const;
 export type Language = (typeof languages)[number]["code"];
 export const labels = {
+  allMethods: [
+    "все способы",
+    "all methods",
+    "alle Methoden",
+    "toutes les méthodes",
+    "todos los métodos",
+    "所有连接方式",
+  ],
+  automaticMethod: [
+    "автоподбор способа",
+    "automatic method",
+    "automatische Methode",
+    "méthode automatique",
+    "método automático",
+    "自动选择连接方式",
+  ],
+  methodSelectionHint: [
+    "при подключении подберём рабочий способ из отмеченных",
+    "connect tries the selected methods until one works",
+    "Beim Verbinden werden die ausgewählten Methoden versucht",
+    "la connexion choisit une méthode fonctionnelle parmi celles cochées",
+    "al conectar se busca un método disponible entre los seleccionados",
+    "连接时自动尝试已选的连接方式",
+  ],
+  nativeSelectionHint: [
+    "без компонента подключения доступен только HTTPS proxy. остальные отмеченные способы будут доступны после установки",
+    "without the connection component, only HTTPS proxy is available. other selected methods become available after installation",
+    "Ohne Verbindungskomponente ist nur HTTPS proxy verfügbar. Weitere ausgewählte Methoden benötigen die Installation",
+    "sans le composant de connexion, seul HTTPS proxy est disponible. les autres méthodes cochées nécessitent son installation",
+    "sin el componente de conexión solo está disponible HTTPS proxy. los otros métodos seleccionados requieren su instalación",
+    "未安装连接组件时仅 HTTPS proxy 可用。安装后可使用其他已选方式",
+  ],
   nativeSetup: [
     "настроить подключение",
     "set up connection",
