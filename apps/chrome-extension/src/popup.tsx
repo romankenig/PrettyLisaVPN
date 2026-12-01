@@ -1,4 +1,5 @@
 import { methods } from "./methods";
+import { remainingSeconds } from "./quota";
 import catalog from "./faq.json";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
@@ -145,9 +146,7 @@ function App() {
   const active =
     state &&
     ["CONNECTED", "CONNECTING", "VERIFYING", "FAILED"].includes(state.phase);
-  const seconds =
-    state?.account?.entitlements?.free_seconds_usable ??
-    state?.account?.entitlements?.free_seconds_remaining;
+  const seconds = remainingSeconds(state, now);
   const mainTab =
     page === "devices" || page === "subscription" || page === "advanced"
       ? "settings"
@@ -563,8 +562,8 @@ function App() {
 
                 <section className="card">
                   <h2>{t("connectionMethods")}</h2>
-                  <label htmlFor="vpn-method">{t("connectionMethods")}</label>
                   <select
+                    aria-label={t("connectionMethods")}
                     id="vpn-method"
                     value={state.method ?? "https_proxy"}
                     disabled={busy}
@@ -583,35 +582,31 @@ function App() {
                       </option>
                     ))}
                   </select>
-                  <p className="muted product-name">{t("browserMethodHint")}</p>
-                  <p>
-                    {t(
-                      state.nativeAvailable
-                        ? "nativeReady"
-                        : "NATIVE_UNAVAILABLE",
-                    )}
-                  </p>
-                  {!state.nativeAvailable && (
-                    <>
+                  {state.method !== "https_proxy" && !state.nativeAvailable && (
+                    <details className="method-help">
+                      <summary>{t("nativeSetup")}</summary>
+                      <p className="muted product-name">
+                        {t("browserMethodHint")}
+                      </p>
                       <p>{t("nativeInstall")}</p>
                       <code className="installation-id">
                         {chrome.runtime.id}
                       </code>
-                    </>
+                      <button
+                        className="secondary"
+                        disabled={busy}
+                        onClick={() =>
+                          void action(() =>
+                            send("selectMethod", {
+                              method: state.method ?? "https_proxy",
+                            }),
+                          )
+                        }
+                      >
+                        {t("refresh")}
+                      </button>
+                    </details>
                   )}
-                  <button
-                    className="secondary"
-                    disabled={busy}
-                    onClick={() =>
-                      void action(() =>
-                        send("selectMethod", {
-                          method: state.method ?? "https_proxy",
-                        }),
-                      )
-                    }
-                  >
-                    {t("refresh")}
-                  </button>
                 </section>
               </>
             )}

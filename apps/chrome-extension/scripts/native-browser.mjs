@@ -95,8 +95,19 @@ try {
       ],
       { env, windowsHide: true, stdio: "pipe" },
     );
+    // Seed the first profile before a second profile with the same stable
+    // extension origin can reach the newly registered host during init.
+    if (suffix === "first") {
+      const seeded = await page.evaluate(() =>
+        chrome.runtime.sendMessage({
+          type: "selectMethod",
+          method: "https_proxy",
+        }),
+      );
+      assert.equal(seeded.value.nativeAvailable, true);
+    }
   }
-  assert.notEqual(ids[0], ids[1]);
+  assert.equal(ids[0], ids[1]);
   for (const page of pages) {
     const result = await page.evaluate(async () => {
       const response = await chrome.runtime.sendMessage({

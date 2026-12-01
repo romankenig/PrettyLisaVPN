@@ -1,7 +1,8 @@
-# PrettyLisaVPN Chrome Bridge 0.10.0
+# PrettyLisaVPN Chrome Bridge 0.10.1
 
 Windows x64: extract the complete Chrome ZIP, then run `native/install.cmd`.
-Paste the extension ID shown under **Settings → Connection methods**.
+Select a native method in **Settings → Connection methods**, expand its setup
+instructions, and paste the extension ID shown there.
 Administrator rights are not required. Close Chrome before upgrading an already
 installed bridge executable. Reload the extension, refresh connection
 methods, then select WireGuard, WireGuard+, AmneziaWG or another method.

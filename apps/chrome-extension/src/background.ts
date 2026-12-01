@@ -153,6 +153,7 @@ function scheduleTick() {
   background(async () => {
     try {
       await controller.tick();
+      await controller.refreshAccount().catch(() => undefined);
     } finally {
       tickPending = false;
     }
@@ -259,12 +260,17 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
               break;
             case "connect":
               background(async () => {
-                if (command === connectionCommand)
+                if (command === connectionCommand) {
                   await controller.connect(text(data.country, 4));
+                  await controller.refreshAccount().catch(() => undefined);
+                }
               });
               break;
             case "disconnect":
-              background(() => controller.disconnect());
+              background(async () => {
+                await controller.disconnect();
+                await controller.refreshAccount().catch(() => undefined);
+              });
               break;
             case "logout":
               await controller.logout();
@@ -308,6 +314,15 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
   void task
     .finally(() => {
       if (foreground) foregroundPending--;
+      // Opening the popup can interrupt an egress probe for /me refresh.
+      // Resume immediately once foreground work drains, not at the next alarm.
+      if (
+        foreground &&
+        foregroundPending === 0 &&
+        controller.state.wanted &&
+        controller.state.phase === "VERIFYING"
+      )
+        scheduleTick();
     })
     .then((value) => respond({ ok: true, value }))
     .catch((error) => respond({ ok: false, code: errorCode(error) }));

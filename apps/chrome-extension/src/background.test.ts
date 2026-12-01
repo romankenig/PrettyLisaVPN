@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const controller = vi.hoisted(() => ({
   state: {
+    phase: "DISCONNECTED",
     wanted: true,
     lease: {
       configuration: {
@@ -42,6 +43,7 @@ beforeEach(async () => {
   vi.resetModules();
   vi.clearAllMocks();
   controller.state.wanted = true;
+  controller.state.phase = "DISCONNECTED";
   proxyError = event();
   vi.stubGlobal("chrome", {
     storage: {
@@ -72,6 +74,21 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Chrome proxy-error events", () => {
+  it("resumes verification after popup refresh interrupted its probe", async () => {
+    controller.state.phase = "VERIFYING";
+    const listener = vi.mocked(chrome.runtime.onMessage.addListener).mock
+      .calls[0][0];
+    const response = vi.fn();
+    controller.tick.mockClear();
+    listener(
+      { type: "refresh" },
+      { id: chrome.runtime.id, url: chrome.runtime.getURL("popup.html") },
+      response,
+    );
+    await vi.waitFor(() => expect(response).toHaveBeenCalled());
+    await vi.waitFor(() => expect(controller.tick).toHaveBeenCalledOnce());
+    expect(controller.interruptProbe).toHaveBeenCalledOnce();
+  });
   it("cancels a connect still queued behind an earlier worker action", async () => {
     let release!: () => void;
     controller.checkProxy.mockImplementationOnce(

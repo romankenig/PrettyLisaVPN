@@ -17,6 +17,9 @@ const website =
     ? "https://test.prettylisavpn.com"
     : "https://prettylisavpn.com";
 const pkg = JSON.parse(readFileSync("package.json", "utf8"));
+// Public development identities, never signing keys or per-device identities.
+// Keep unpacked upgrades stable across folders and isolate test/production auth.
+const extensionKeys = JSON.parse(readFileSync("extension-keys.json", "utf8"));
 export default defineConfig({
   base: "./",
   plugins: [
@@ -27,6 +30,12 @@ export default defineConfig({
         const manifest = JSON.parse(readFileSync("dist/manifest.json", "utf8"));
         if (manifest.version !== pkg.version)
           throw new Error("Extension version mismatch");
+        manifest.key =
+          extensionKeys[
+            backend === "https://api.test.prettylisavpn.com"
+              ? "test"
+              : "production"
+          ];
         manifest.content_security_policy.extension_pages = `script-src 'self'; object-src 'none'; connect-src ${backend} ${website} https://ipwho.is; base-uri 'none'`;
         writeFileSync("dist/manifest.json", JSON.stringify(manifest, null, 2));
         writeFileSync(

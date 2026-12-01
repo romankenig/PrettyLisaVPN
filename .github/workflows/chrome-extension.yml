@@ -83,6 +83,7 @@ jobs:
           tar -czf ../dist/managed-source.tar.gz -C "$RUNNER_TEMP/chrome-native-source" .
       - run: pnpm exec playwright install --with-deps chromium
       - run: node scripts/review.mjs
+      - run: node scripts/identity-browser.mjs
       - run: node scripts/routing-browser.mjs
       - name: Package installable extension directory
         run: >-
