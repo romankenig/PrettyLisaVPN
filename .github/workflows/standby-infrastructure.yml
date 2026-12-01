@@ -56,6 +56,10 @@ jobs:
           python -m unittest discover -s infra/standby -p 'test_*.py' -v
           python -m unittest discover -s infra/data-rehearsal -p 'test_*.py' -v
           uv run --project backend python -m unittest discover -s infra/ha -p 'test_*.py' -v
+      - name: Reconcile stale stopped and running containers with real Compose
+        run: uv run --project backend python -m unittest discover -s infra/ha -p 'test_node_guard_docker.py' -v
+        env:
+          HA_GUARD_DOCKER_TEST: "1"
       - name: Validate Ansible and systemd definitions without deployment
         run: |
           uv run --project backend ansible-playbook -i infra/standby/inventory.example.ini infra/standby/bootstrap.yml --syntax-check
@@ -66,6 +70,7 @@ jobs:
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/transfers.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/data.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/guard.yml --syntax-check
+          uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/guard-update.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/rehearsal-app.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/monitor.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/origin.yml --syntax-check

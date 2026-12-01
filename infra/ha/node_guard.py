@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import socket
 import subprocess
 import time
@@ -20,6 +21,7 @@ from typing import Any, Protocol
 
 NODES = {"timeweb": "10.77.29.1", "netcup": "10.77.29.2"}
 ROOT = Path("/opt/prettylisavpn-ha")
+PROJECT = "prettylisavpn-ha-app"
 
 
 def primary(address: str) -> bool:
@@ -77,14 +79,34 @@ class Runtime:
         self.address = address
         self.services = services
 
+    def configuration_hashes(self) -> dict[str, str]:
+        # Compose resolves interpolation/overrides itself. Only hashes leave the
+        # subprocess: never print rendered configuration or application secrets.
+        output = command(
+            ["docker", "compose", "-f", str(ROOT / "app/compose.yaml"), "config", "--hash", "*"]
+        )
+        hashes: dict[str, str] = {}
+        for line in output.splitlines():
+            parts = line.split()
+            if len(parts) != 2 or not re.fullmatch(r"[0-9a-f]{64}", parts[1]):
+                raise RuntimeError("invalid_application_configuration_hash")
+            service, digest = parts
+            if service in hashes:
+                raise RuntimeError("duplicate_application_configuration_hash")
+            hashes[service] = digest
+        if not set(self.services) <= hashes.keys():
+            raise RuntimeError("missing_application_configuration_hash")
+        return hashes
+
     def application_state(self) -> tuple[set[str], set[str]]:
+        expected = self.configuration_hashes()
         identifiers = command(
             [
                 "docker",
                 "ps",
                 "-aq",
                 "--filter",
-                "label=com.docker.compose.project=prettylisavpn-ha-app",
+                f"label=com.docker.compose.project={PROJECT}",
             ]
         ).split()
         if not identifiers:
@@ -92,6 +114,7 @@ class Runtime:
         # Inspect only state/labels, never environment variables or health-log bodies.
         template = (
             '{"Service":{{json (index .Config.Labels "com.docker.compose.service")}},'
+            '"ConfigHash":{{json (index .Config.Labels "com.docker.compose.config-hash")}},'
             '"Running":{{.State.Running}},"Paused":{{.State.Paused}},'
             '"Restarting":{{.State.Restarting}},"StartedAt":{{json .State.StartedAt}},'
             '"Health":{{if .State.Health}}{{json .State.Health.Status}}{{else}}null{{end}}}'
@@ -101,6 +124,10 @@ class Runtime:
         for line in output.splitlines():
             row = json.loads(line)
             service = row["Service"]
+            # A healthy old container is not the approved configuration. Exclude
+            # it from readiness and let Compose reconcile it before activation.
+            if service not in self.services or row.get("ConfigHash") != expected[service]:
+                continue
             if row["Running"] and not row["Paused"] and not row["Restarting"]:
                 running.add(service)
                 uptime = (
@@ -184,7 +211,7 @@ class Runtime:
                 "ps",
                 "-q",
                 "--filter",
-                "label=com.docker.compose.project=prettylisavpn-ha-app",
+                f"label=com.docker.compose.project={PROJECT}",
             ]
         )
         if running.strip():
@@ -217,7 +244,10 @@ class Runtime:
                     str(ROOT / "app/compose.yaml"),
                     "up",
                     "-d",
-                    "--no-recreate",
+                    "--no-build",
+                    "--pull",
+                    "never",
+                    "--no-deps",
                     *self.services,
                 ]
             )

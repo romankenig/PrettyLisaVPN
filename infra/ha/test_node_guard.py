@@ -75,7 +75,10 @@ class ApplicationServicesTests(unittest.TestCase):
         ):
             self.assertTrue(self.runtime.start_application())
         args = cmd.call_args.args[0]
-        self.assertIn("--no-recreate", args)
+        self.assertNotIn("--no-recreate", args)
+        self.assertIn("--no-build", args)
+        self.assertEqual(args[args.index("--pull") + 1], "never")
+        self.assertIn("--no-deps", args)
         self.assertEqual(set(args[-3:]), self.services)
 
     @patch("node_guard.Path.is_file", return_value=True)
@@ -111,6 +114,7 @@ class ApplicationServicesTests(unittest.TestCase):
                 "Restarting": False,
                 "Health": None,
                 "StartedAt": "2026-11-28T10:00:00Z",
+                "ConfigHash": "a" * 64,
                 **updates,
             }
 
@@ -120,6 +124,11 @@ class ApplicationServicesTests(unittest.TestCase):
             row("product-analytics", StartedAt="2026-11-28T10:00:59Z"),
         ]
         with (
+            patch.object(
+                self.runtime,
+                "configuration_hashes",
+                return_value=dict.fromkeys(self.services, "a" * 64),
+            ),
             patch(
                 "node_guard.command", side_effect=["id1 id2 id3", "\n".join(map(json.dumps, rows))]
             ),
@@ -132,12 +141,70 @@ class ApplicationServicesTests(unittest.TestCase):
         rows[1]["Paused"] = False
         rows[2]["StartedAt"] = "2026-11-28T10:00:00Z"
         with (
+            patch.object(
+                self.runtime,
+                "configuration_hashes",
+                return_value=dict.fromkeys(self.services, "a" * 64),
+            ),
             patch(
                 "node_guard.command", side_effect=["id1 id2 id3", "\n".join(map(json.dumps, rows))]
             ),
             patch("node_guard.time.time", return_value=1795860060),
         ):
             self.assertEqual(self.runtime.application_state(), (self.services, self.services))
+
+    def test_healthy_stale_container_is_not_ready_or_current(self):
+        for digest in [None, "b" * 64]:
+            with (
+                self.subTest(digest=digest),
+                patch.object(
+                    self.runtime,
+                    "configuration_hashes",
+                    return_value=dict.fromkeys(self.services, "a" * 64),
+                ),
+                patch(
+                    "node_guard.command",
+                    side_effect=[
+                        "id1",
+                        json.dumps(
+                            {
+                                "Service": "backend",
+                                "ConfigHash": digest,
+                                "Running": True,
+                                "Paused": False,
+                                "Restarting": False,
+                                "Health": "healthy",
+                                "StartedAt": "2026-11-28T10:00:00Z",
+                            }
+                        ),
+                    ],
+                ),
+            ):
+                self.assertEqual(self.runtime.application_state(), (set(), set()))
+
+    def test_configuration_hashes_require_every_approved_service(self):
+        valid = "\n".join(f"{name} {'a' * 64}" for name in self.services)
+        with patch("node_guard.command", return_value=valid):
+            self.assertEqual(
+                self.runtime.configuration_hashes(), dict.fromkeys(self.services, "a" * 64)
+            )
+        for output in [
+            "",
+            "backend secret",
+            "backend " + "a" * 64,
+            valid + "\nbackend " + "b" * 64,
+        ]:
+            with self.subTest(output=output), patch("node_guard.command", return_value=output):
+                with self.assertRaises(RuntimeError):
+                    self.runtime.configuration_hashes()
+
+    @patch("node_guard.Path.is_file", return_value=True)
+    @patch("node_guard.primary", return_value=True)
+    @patch("node_guard.command", return_value="")
+    def test_recreation_must_produce_current_healthy_containers(self, cmd, *_):
+        with patch.object(self.runtime, "application_state", return_value=(set(), set())):
+            self.assertFalse(self.runtime.start_application())
+        self.assertNotIn("--no-recreate", cmd.call_args.args[0])
 
     def test_service_configuration_cannot_select_data_or_duplicate_workers(self):
         for services in [("backend", "postgres"), ("fleet-worker",), ("backend", "backend")]:

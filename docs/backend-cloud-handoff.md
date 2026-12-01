@@ -1,5 +1,13 @@
 # Backend: актуальный статус и журнал продолжения
 
+## VPN verification after production takeover — 2026-11-30
+
+Продакшен, both HA data hosts; backend 1.2.0 and Android 1.0.4 unchanged.
+Timeweb restarted a stale container despite corrected saved forwarded-IP trust.
+Recreating the active backend restored a verified AmneziaWG connection on the
+owner's phone. The guard now checks Compose configuration hashes and reconciles
+stale containers before readiness. See [incident, rollout and acceptance boundaries](../infra/ha/vpn-failover-config.md).
+
 ## Independent reachable ingress — 2026-11-30
 
 Продакшен и Тестовый контур; all application versions unchanged. API/apex DNS
