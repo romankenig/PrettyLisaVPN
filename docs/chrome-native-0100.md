@@ -1,5 +1,77 @@
 # Chrome 0.10.0: browser transports, identity and responsive actions
 
+## Final acceptance — 2026-12-01
+
+**Тестовый контур и Продакшен.** The owner subsequently approved backend 1.4.0
+on both production servers and merging all PRs. Chrome stays on the test channel.
+This evidence update is docs-only, `version unchanged`; component versions remain
+Chrome **0.10.0**, backend **1.4.0**, other clients unchanged. The earlier test-only
+scope and initial promotion below are historical, superseded by this section.
+
+Verified product/build source: `2db4e04c5bfd2cbe5cd615bcab5ef6ce73076ff5`.
+[PR #164](https://github.com/romankenig/PrettyLisaVPN/pull/164) merged the AUTO fix;
+[PR #159](https://github.com/romankenig/PrettyLisaVPN/pull/159) merged the previously
+deployed HA reconciliation fix. Every current-head run, job, check suite and commit
+status was reviewed, including push and PR events. Product develop workflows:
+[Backend 46596531374/1](https://github.com/romankenig/PrettyLisaVPN/actions/runs/46596531374)
+and [Chrome extension 46596531393/1](https://github.com/romankenig/PrettyLisaVPN/actions/runs/46596531393)
+completed successfully, including test deployment, real Native Messaging and the
+shared verified publisher. PR metadata records the full branch run inventories.
+
+Both production hosts now contain backend, fleet-worker and product-analytics
+from that final source/build, with runtime
+`1.4.0+g2db4e04c5bfd2cbe5cd615bcab5ef6ce73076ff5`. Timeweb is the active primary;
+Netcup's matching containers stay stopped under the existing ownership guard.
+Primary `/version` and `/ready` returned 200. No migration or independent writer
+start was needed. The exact image was promoted, not rebuilt:
+
+- backend original build `46596531374/1`;
+- source image `sha256:4c2365e4885e1085c44f27bc374c8ae1f042998527a94cdf2bb773a2baf0c01e`;
+- imported image `sha256:f82e4d6a10870da97b3c42b895400d8ed7ebc1c06d2d684f990945cfe69afc70`;
+- image archive SHA256 `719421fac0acf687b7778f630362ed0b6f9f33039cddb008d654bb9105dbcb3c`.
+
+The import's filesystem layers and effective configuration were compared as in
+the initial promotion. Both hosts retain the immediately previous Compose in
+`/opt/prettylisavpn-ha/app/rollback-backend140-auto/compose.yaml` and final
+provenance in `backend140-auto-identity.json` in the same app directory.
+
+The US FREE node previously lacked `proxy_host`, so HTTPS AUTO could not select
+the reachable US exit. The existing managed configuration operation enabled
+`204.48.17.50` without changing native identity/settings. Operation
+`9ec6536a-c9b9-42fa-833f-b436228bc781` succeeded. Its existing publicly trusted
+IP certificate passed trust/SAN checks and a Certbot renewal dry-run; the existing
+four-hour renewal timer is active. No insecure TLS bypass was introduced.
+
+Real Windows Chrome **147.0.7727.138**, using the published ZIP and unchanged
+Kaspersky, confirmed:
+
+| Method | Live result |
+| --- | --- |
+| HTTPS proxy, AUTO | CONNECTED, US `204.48.17.50`; public test page HTTP 200 and independent browser IP check HTTP 200 with exact expected IP |
+| VLESS Reality, AUTO | CONNECTED, same US exit; independent browser IP check HTTP 200 with exact expected IP |
+| WireGuard / AmneziaWG, AUTO | READY allocations but NETWORK_ERROR after three attempts; no verified browser egress |
+| Relay (`+`) methods | Earlier live RU endpoint timed out from this workstation while reachable from the test server; not accepted as working here |
+
+Synthetic sessions were closed and logged out; the same durable DEMO installation
+identity and quota were retained. No system routing, DNS, Kaspersky settings or
+other users' devices were changed. Working HTTPS needs no native installation.
+Native methods use the bundled `native/install.cmd`; saved method preferences
+remain intact, so users with an unreachable saved method must select HTTPS or
+VLESS Reality explicitly. UDP/relay reachability remains a follow-up, not a claim
+that every offered protocol works on this network.
+
+Published test Chrome **0.10.0**, build **46596531393/1**, source **2db4e04c**:
+ZIP SHA256 `99402f71929b47f0ee74d63360cb4fc4d4fd8c86a2b2dad61bac0d9327bf282f`
+(12,432,977 bytes); sources SHA256
+`867e0721e93d79006a2b5f6dcb6d003dda7e923f13cb6a8fe45e4ed361f16802`.
+Downloaded artifacts matched the server catalog and shared publisher validation.
+The [stable test ZIP](https://api.test.prettylisavpn.com/dashboard/downloads/chrome-extension.zip)
+and [matching sources](https://api.test.prettylisavpn.com/dashboard/downloads/chrome-sources.tar.gz)
+require dashboard access. Test backend runtime is
+`1.4.0-dev.46596531374+g2db4e04c5bfd2cbe5cd615bcab5ef6ce73076ff5`.
+Production client installers were not republished. Later docs-only commits do not
+change these accepted binary identities.
+
 ## AUTO reachability follow-up — same component versions
 
 The post-promotion workstation could reach the US FREE node's public measurement
@@ -33,7 +105,7 @@ the same logical task. Other clients and schema unchanged. Kaspersky remains on.
 
 Live Patroni role checks supersede historical host labels: Timeweb
 `72.56.83.148` / `10.77.29.1` is primary, Netcup `62.83.149.83` / `10.77.29.2`
-is the inactive synchronous replica (timeline 10 at promotion). Both now have
+is the inactive synchronous replica (timeline 10 at promotion). Initially both received
 backend/fleet-worker/product-analytics containers and saved Compose definitions
 for `1.4.0+g19d0bcfc2678638a9b6d1e52391e5dad505698da`. Standby containers remain
 stopped. The installed ownership guard reconciled the primary; no independent
@@ -102,7 +174,8 @@ Common publisher/CI rules serve both environments; this task deploys only test.
 - Missing/expired native host cannot produce CONNECTED. Browser restart drops
   connection credentials, restores previous Chrome settings and requires a new
   connection. Existing HTTPS-only clients remain compatible with backend 1.4.0.
-  Chrome native methods require backend 1.4.0; production is not upgraded here.
+  Chrome native methods require backend 1.4.0; the final acceptance section records
+  the separately approved production upgrade.
 
 ## Devices and UI
 
@@ -137,8 +210,8 @@ native `CHROME_EXTENSION` principals. Test native leases were closed with
 `VPN_ACCESS_ENDED` while their account, device and auth session remained valid;
 some were closed before activation. All workers that process this shared table
 must admit the new platform/method pair before live native egress can be accepted.
-The test-only deployment does not authorize updating production or its standby;
-that scope requires the owner's separate decision. Never work around this by
+The original test-only deployment did not authorize updating production or its
+standby; the owner subsequently approved both, as recorded above. Never work around this by
 registering Chrome as a different client platform or disabling principal checks.
 
 ## Packaging and evidence
@@ -160,6 +233,6 @@ quota/cleanup and repeated Chrome OTP/logout/login tests run in Linux CI.
 
 [Task PR #161](https://github.com/romankenig/PrettyLisaVPN/pull/161) records the verified product HEAD, every push/PR workflow and jobs,
 then the actual develop artifact SHA/run/attempt, test backend runtime identity,
-publication and live egress results. Until those results are recorded, deployment
-and a fixed workstation connection remain **pending**. Previous 0.9.0 evidence is
+publication and historical live egress results. Final deployment and accepted
+HTTPS/VLESS workstation egress are recorded above and in PR #164. Previous 0.9.0 evidence is
 historical in [chrome-flow-support.md](chrome-flow-support.md).
