@@ -65,6 +65,77 @@ function fixture() {
   return { controller, io, calls, saved: () => saved };
 }
 describe("browser lease lifecycle", () => {
+  it.each([2, 3, 4])(
+    "retries AUTO at most three times without a DIRECT gap (success %s)",
+    async (successAt) => {
+      const { controller, io } = fixture();
+      let allocations = 0;
+      let closed = false;
+      const keys: string[] = [];
+      io.fetch = vi.fn(async (input, options = {}) => {
+        const path = new URL(String(input)).pathname;
+        if (path.endsWith("/current")) return Response.json(null);
+        if (path.endsWith("/probe")) {
+          if (allocations < successAt) throw TypeError("network unavailable");
+          return Response.json({ verified: true, ip: "81.31.245.143" });
+        }
+        if (path === "/vpn/sessions" && options.method === "POST") {
+          if (allocations) expect(closed).toBe(true);
+          allocations++;
+          closed = false;
+          keys.push(new Headers(options.headers).get("Idempotency-Key")!);
+        }
+        if (options.method === "DELETE") closed = true;
+        return Response.json({
+          ...ready(),
+          status: closed ? "CLOSED" : "READY",
+        });
+      });
+      if (successAt <= 3) {
+        await controller.connect("AUTO");
+        expect(controller.snapshot().phase).toBe("CONNECTED");
+      } else
+        await expect(controller.connect("AUTO")).rejects.toThrow(
+          "NETWORK_ERROR",
+        );
+      expect(allocations).toBe(Math.min(successAt, 3));
+      expect(new Set(keys).size).toBe(allocations);
+      expect(io.clear).not.toHaveBeenCalled();
+      await controller.disconnect();
+      expect(io.clear).toHaveBeenCalledOnce();
+    },
+  );
+  it.each(["pending", "cancelled"])(
+    "does not retry AUTO after %s cleanup",
+    async (mode) => {
+      const { controller, io } = fixture();
+      let allocations = 0;
+      let closed = false;
+      io.fetch = vi.fn(async (input, options = {}) => {
+        const path = new URL(String(input)).pathname;
+        if (path.endsWith("/current")) return Response.json(null);
+        if (path.endsWith("/probe")) throw TypeError("network unavailable");
+        if (path === "/vpn/sessions" && options.method === "POST")
+          allocations++;
+        if (options.method === "DELETE" && mode === "cancelled") {
+          controller.cancel();
+          closed = true;
+        }
+        return Response.json({
+          ...ready(),
+          status: closed ? "CLOSED" : "READY",
+        });
+      });
+      if (mode === "pending")
+        await expect(controller.connect("AUTO")).rejects.toThrow(
+          "VPN_CLEANUP_PENDING",
+        );
+      else await controller.connect("AUTO");
+      expect(allocations).toBe(1);
+      expect(controller.snapshot().phase).not.toBe("CONNECTED");
+      expect(io.clear).not.toHaveBeenCalled();
+    },
+  );
   it("persists revoked auth even if the support journal cannot be cleared", async () => {
     const { controller, io, saved } = fixture();
     io.supportStore = {
