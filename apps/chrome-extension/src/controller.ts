@@ -1,5 +1,13 @@
+import { isMethod, type Method } from "./methods";
+import { nativeProfile, type NativePort } from "./native";
 import { parseBilling, portalURL } from "./billing";
 import { parseDevices } from "./devices";
+import {
+  collectDiagnostics,
+  diagnosticEvent,
+  type DiagnosticEvent,
+} from "./diagnostics";
+import { SupportClient, type SupportInput, type SupportStore } from "./support";
 import {
   emptyTraffic,
   routingPolicy,
@@ -23,11 +31,17 @@ import {
 } from "./model";
 
 export interface PrivateState {
+  method?: Method;
+  nativeAvailable?: boolean;
+  nativeKey?: string;
+  nativeProxy?: ProxyConfig;
+  diagnostics?: DiagnosticEvent[];
   traffic?: TrafficSelection;
   session?: Session;
   otpEmail?: string;
+  otpResendAt?: number;
   lease?: Lease;
-  pending?: { id: string; key: string; country: string };
+  pending?: { id: string; key: string; country: string; method?: Method };
   wanted: boolean;
   phase: Phase;
   error: string | null;
@@ -37,6 +51,9 @@ export interface PrivateState {
   ip: string | null;
 }
 export interface Ports {
+  native?: NativePort;
+  foregroundPending?(): boolean;
+  supportStore?: SupportStore;
   appVersion?: string;
   load(): Promise<Partial<PrivateState> | undefined>;
   save(value: PrivateState): Promise<void>;
@@ -59,6 +76,11 @@ export class Controller {
   };
   private refresh?: Promise<void>;
   private cancelled = false;
+  private cancelEpoch = 0;
+  private probeAbort?: AbortController;
+  interruptProbe() {
+    this.probeAbort?.abort();
+  }
   constructor(private readonly io: Ports) {}
   async init() {
     this.state = { ...this.state, ...(await this.io.load()) };
@@ -71,6 +93,20 @@ export class Controller {
     if (!this.state.session) {
       this.state.wanted = false;
     }
+    this.state.nativeAvailable = (await this.io.native?.available()) ?? false;
+    if (this.state.nativeAvailable) {
+      try {
+        await this.io.installation();
+      } catch (error) {
+        this.state.error = errorCode(error);
+      }
+    }
+    if (!isMethod(this.state.method))
+      this.state.method = this.state.nativeAvailable
+        ? "vless_reality_relay"
+        : "https_proxy";
+    // A new host never inherits another process's loopback credentials.
+    delete this.state.nativeProxy;
     // Browser exit drops lease credentials, while Chrome proxy settings persist.
     // Keep auth but remove stale overrides; reconnect requires a fresh lease.
     if (!this.state.wanted) await this.io.clear();
@@ -79,16 +115,30 @@ export class Controller {
     await this.persist();
   }
   private persist() {
+    const event = diagnosticEvent(this.state);
+    const previous = this.state.diagnostics?.at(-1);
+    if (
+      !previous ||
+      previous.phase !== event.phase ||
+      previous.code !== event.code
+    ) {
+      this.state.diagnostics = [...(this.state.diagnostics ?? []), event]
+        .filter((item) => Date.parse(item.at) >= Date.now() - 7 * 86400000)
+        .slice(-100);
+    }
     return this.io.save(this.state);
   }
   snapshot(): Snapshot {
     return {
+      method: this.state.method ?? "https_proxy",
+      nativeAvailable: this.state.nativeAvailable ?? false,
       traffic: this.state.traffic ?? emptyTraffic(),
       phase: this.state.phase,
       error: this.state.error,
       signedIn: Boolean(this.state.session),
       deviceLimitReached: this.deviceLimited,
       otpEmail: this.state.session ? null : (this.state.otpEmail ?? null),
+      otpResendAt: this.state.otpResendAt ?? 0,
       account: this.state.account,
       countries: this.state.countries,
       backend: this.state.backend,
@@ -106,14 +156,15 @@ export class Controller {
     await this.persist();
   }
   cancel() {
+    this.interruptProbe();
+    this.cancelEpoch++;
     this.cancelled = true;
     this.state.wanted = false;
   }
   routing(): RoutingPolicy {
-    return routingPolicy(
-      this.state.traffic ?? emptyTraffic(),
-      this.state.account?.plan === "DEMO",
-    );
+    // Chrome currently protects all browser traffic. Ignore saved split/direct
+    // preferences from older builds; no automatic unencrypted fallback.
+    return { mode: "all", domains: [], automatic_route: false };
   }
   async saveTraffic(selection: TrafficSelection) {
     this.requireActiveDevice();
@@ -136,6 +187,7 @@ export class Controller {
     authenticated = true,
     retry = true,
     origin: typeof API | typeof PROBE = API,
+    probeSignal?: AbortSignal,
   ): Promise<unknown> {
     const headers = new Headers(options.headers);
     if (authenticated) {
@@ -154,9 +206,12 @@ export class Controller {
         credentials: "omit",
         redirect: "error",
         cache: "no-store",
-        signal: AbortSignal.timeout(15000),
+        signal: probeSignal
+          ? AbortSignal.any([AbortSignal.timeout(15000), probeSignal])
+          : AbortSignal.timeout(15000),
       });
     } catch {
+      if (probeSignal?.aborted) throw new Error("PROBE_INTERRUPTED");
       throw new Error("NETWORK_ERROR");
     }
     if (response.status === 401 && authenticated && retry) {
@@ -164,13 +219,21 @@ export class Controller {
         this.refresh = undefined;
       });
       await this.refresh;
-      return this.request(path, options, authenticated, false, origin);
+      return this.request(
+        path,
+        options,
+        authenticated,
+        false,
+        origin,
+        probeSignal,
+      );
     }
     let value: unknown;
     let raw: string;
     try {
       raw = await response.text();
     } catch {
+      if (probeSignal?.aborted) throw new Error("PROBE_INTERRUPTED");
       throw new Error("NETWORK_ERROR");
     }
     if (raw.length > 262144) throw new Error("INVALID_RESPONSE");
@@ -199,14 +262,19 @@ export class Controller {
         // any old grant independently; a new login can recover its cleanup.
         this.cancel();
         await this.io.clear();
+        await this.io.native?.stop().catch(() => undefined);
+        delete this.state.nativeKey;
+        delete this.state.nativeProxy;
         delete this.state.session;
         delete this.state.lease;
         delete this.state.pending;
+        this.state.diagnostics = [];
         this.state.account = null;
         this.state.countries = [];
         this.state.phase = "DISCONNECTED";
         this.state.error = "SIGN_IN_REQUIRED";
         await this.persist();
+        await this.io.supportStore?.save(undefined);
         throw new Error("SIGN_IN_REQUIRED");
       }
       if (response.status === 429) throw new Error("RATE_LIMITED");
@@ -257,6 +325,8 @@ export class Controller {
   async requestOtp(email: string) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
       throw new Error("INVALID_EMAIL");
+    if (Date.now() < (this.state.otpResendAt ?? 0))
+      throw new Error("OTP_COOLDOWN");
     const result = (await this.request(
       "/auth/request-otp",
       this.json({ email }),
@@ -264,6 +334,7 @@ export class Controller {
     )) as { status?: string } | null;
     if (result?.status !== "accepted") throw new Error("INVALID_RESPONSE");
     this.state.otpEmail = email;
+    this.state.otpResendAt = Date.now() + 60000;
     this.state.error = null;
     await this.persist();
   }
@@ -274,6 +345,7 @@ export class Controller {
   async login(email: string, code: string) {
     if (!/^\d{6}$/.test(code)) throw new Error("INVALID_OTP");
     if (this.state.session) throw new Error("ALREADY_SIGNED_IN");
+    this.state.diagnostics = [];
     this.acceptSession(
       await this.request(
         "/auth/verify-otp",
@@ -296,6 +368,7 @@ export class Controller {
   }
   async demo() {
     if (this.state.session) throw new Error("ALREADY_SIGNED_IN");
+    this.state.diagnostics = [];
     // Profile-local identity, not a hardware fingerprint. Logout and browser
     // restart keep the quota identity; uninstall/profile deletion may reset it.
     const digest = await crypto.subtle.digest(
@@ -354,7 +427,9 @@ export class Controller {
         return;
       }
       const countries = (await this.request(
-        "/vpn/countries?method=https_proxy",
+        (this.state.method ?? "https_proxy") === "https_proxy"
+          ? "/vpn/countries?method=https_proxy"
+          : "/vpn/countries",
       )) as { countries: Country[] };
       if (
         !countries ||
@@ -375,10 +450,10 @@ export class Controller {
       const current = await this.request("/vpn/sessions/current");
       if (current) this.state.lease = validateLease(current);
       else {
-        const { key, id, country } = this.state.pending;
+        const { key, id, country, method = "https_proxy" } = this.state.pending;
         this.state.lease = validateLease(
           await this.request("/vpn/sessions", {
-            ...this.json({ country, method: "https_proxy", public_key: key }),
+            ...this.json({ country, method, public_key: key }),
             headers: {
               "Content-Type": "application/json",
               "Idempotency-Key": id,
@@ -394,12 +469,23 @@ export class Controller {
     this.requireActiveDevice();
     if (!/^(AUTO|[A-Z]{2})$/.test(country)) throw new Error("INVALID_COUNTRY");
     if (!this.state.session) throw new Error("SIGN_IN_REQUIRED");
+    if ((this.state.method ?? "https_proxy") !== "https_proxy")
+      this.requireNativeBackend();
+    const epoch = this.cancelEpoch;
+    this.cancelled = false;
+    this.state.wanted = true;
+    this.state.phase = "CONNECTING";
+    this.state.error = null;
+    await this.persist();
     if (!this.state.lease && !this.state.pending) {
       const current = await this.request("/vpn/sessions/current");
       if (current) this.state.lease = validateLease(current);
     }
+    if (this.cancelEpoch !== epoch) return;
     if (this.state.lease || this.state.pending) {
       await this.disconnect();
+      // disconnect above cancels once; a second cancellation belongs to the user.
+      if (this.cancelEpoch !== epoch + 1) return;
       if (this.state.lease || this.state.pending)
         throw new Error("VPN_CLEANUP_PENDING");
     }
@@ -410,7 +496,22 @@ export class Controller {
     const key = btoa(
       String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))),
     );
-    this.state.pending = { id: crypto.randomUUID(), key, country };
+    const method = this.state.method ?? "https_proxy";
+    if (method !== "https_proxy") {
+      if (!this.io.native || !(await this.io.native.available()))
+        throw Error("NATIVE_UNAVAILABLE");
+      if (this.cancelled) return;
+      const keys = await this.io.native.keys();
+      if (this.cancelled) return;
+      this.state.nativeKey = keys.privateKey;
+      this.state.pending = {
+        id: crypto.randomUUID(),
+        key: keys.publicKey,
+        country,
+        method,
+      };
+    } else
+      this.state.pending = { id: crypto.randomUUID(), key, country, method };
     await this.persist();
     await this.recover();
     for (let i = 0; i < 55 && !this.cancelled; i++) {
@@ -435,23 +536,45 @@ export class Controller {
     if (this.cancelled || !this.state.wanted) return;
     if (Date.parse(lease.expires_at) <= Date.now())
       throw new Error("VPN_SESSION_EXPIRED");
-    const config = lease.configuration!;
+    if (lease.method !== "https_proxy" && !this.state.nativeProxy) {
+      if (!this.io.native) throw Error("NATIVE_UNAVAILABLE");
+      this.state.nativeProxy = await this.io.native.start(
+        nativeProfile(lease, this.state.nativeKey),
+        this.nativeDeadline(),
+      );
+      if (this.cancelled || !this.state.wanted) {
+        await this.io.native.stop();
+        delete this.state.nativeProxy;
+        return;
+      }
+    }
+    const proxy = this.currentProxy();
+    if (!proxy) throw Error("UNSUPPORTED_CONFIGURATION");
     this.state.phase = "VERIFYING";
+    this.state.error = null;
     await this.persist();
-    await this.io.apply(config.proxy, this.routing());
-    await this.io.verify(config.proxy, this.routing());
+    await this.io.apply(proxy, this.routing());
+    await this.io.verify(proxy, this.routing());
     await this.verifyTraffic();
   }
   private async verifyTraffic() {
     const lease = this.state.lease!;
-    await this.io.verify(lease.configuration!.proxy, this.routing());
+    const proxy = this.currentProxy();
+    if (!proxy) throw Error("NATIVE_UNAVAILABLE");
+    await this.io.verify(proxy, this.routing());
+    if (this.io.foregroundPending?.()) throw Error("PROBE_INTERRUPTED");
+    const abort = new AbortController();
+    this.probeAbort = abort;
     const proof = (await this.request(
       "/vpn/sessions/" + lease.id + "/probe?nonce=" + crypto.randomUUID(),
       {},
       true,
       true,
       PROBE,
-    )) as { verified: boolean; ip: string };
+      abort.signal,
+    ).finally(() => {
+      if (this.probeAbort === abort) this.probeAbort = undefined;
+    })) as { verified: boolean; ip: string };
     if (
       !proof ||
       proof.verified !== true ||
@@ -474,7 +597,8 @@ export class Controller {
       await this.verifyTraffic();
     } catch (error) {
       // Disconnect can cancel an in-flight probe before its queued cleanup.
-      if (this.state.wanted) await this.fail(error);
+      if (this.state.wanted && errorCode(error) !== "PROBE_INTERRUPTED")
+        await this.fail(error);
     }
   }
   async disconnect() {
@@ -485,6 +609,7 @@ export class Controller {
     // Clear only this extension's overrides; Chrome restores the preexisting
     // system/enterprise/other-extension policy, rather than forcing DIRECT.
     await this.io.clear();
+    await this.stopNative();
     try {
       await this.recover();
       if (this.state.lease) {
@@ -546,6 +671,15 @@ export class Controller {
       }
       return;
     }
+    if (lease.method !== "https_proxy" && this.state.nativeProxy) {
+      try {
+        await this.io.native!.renew(this.nativeDeadline());
+      } catch {
+        delete this.state.nativeProxy;
+        await this.io.native!.stop();
+        throw Error("NATIVE_UNAVAILABLE");
+      }
+    }
     // Recheck actual Chrome ownership and end-to-end egress after wake/network change.
     if (this.state.phase === "CONNECTED") await this.verifyTraffic();
     else await this.activate();
@@ -560,7 +694,9 @@ export class Controller {
     delete this.state.session;
     this.state.account = null;
     this.state.countries = [];
+    this.state.diagnostics = [];
     await this.persist();
+    await this.io.supportStore?.save(undefined);
   }
   async devices() {
     await this.activateDevice();
@@ -593,7 +729,9 @@ export class Controller {
     this.state.account = null;
     this.state.countries = [];
     this.state.error = null;
+    this.state.diagnostics = [];
     await this.persist();
+    await this.io.supportStore?.save(undefined);
   }
   async revokeDevice(id: string) {
     if (!UUID.test(id)) throw new Error("INVALID_REQUEST");
@@ -606,7 +744,9 @@ export class Controller {
       await this.clearLocalConnection();
       delete this.state.session;
       this.state.account = null;
+      this.state.diagnostics = [];
       await this.persist();
+      await this.io.supportStore?.save(undefined);
     } else {
       await this.activateDevice();
     }
@@ -614,12 +754,61 @@ export class Controller {
   }
   private async clearLocalConnection() {
     await this.io.clear();
+    await this.stopNative();
     delete this.state.lease;
     delete this.state.pending;
     this.state.wanted = false;
     this.state.phase = "DISCONNECTED";
     this.state.ip = null;
     this.state.error = null;
+  }
+  currentProxy(): ProxyConfig | undefined {
+    return this.state.lease?.method === "https_proxy"
+      ? this.state.lease.configuration?.proxy
+      : this.state.nativeProxy;
+  }
+  private nativeDeadline() {
+    return Math.floor(
+      Math.min(Date.now() + 90000, Date.parse(this.state.lease!.expires_at)) /
+        1000,
+    );
+  }
+  private async stopNative() {
+    try {
+      await this.io.native?.stop();
+    } finally {
+      delete this.state.nativeProxy;
+      delete this.state.nativeKey;
+    }
+  }
+  private requireNativeBackend() {
+    const version = /^(\d+)\.(\d+)\.(\d+)(?:[-+]|$)/.exec(
+      this.state.backend ?? "",
+    );
+    if (
+      !version ||
+      !(
+        Number(version[1]) > 1 ||
+        (Number(version[1]) === 1 && Number(version[2]) >= 4)
+      )
+    )
+      throw Error("NATIVE_SERVICE_UNAVAILABLE");
+  }
+  async selectMethod(value: unknown) {
+    if (!isMethod(value)) throw Error("INVALID_REQUEST");
+    if (value !== "https_proxy") this.requireNativeBackend();
+    if (this.state.wanted || this.state.lease || this.state.pending) {
+      await this.disconnect();
+      if (this.state.lease || this.state.pending)
+        throw Error("VPN_CLEANUP_PENDING");
+    }
+    this.state.nativeAvailable = (await this.io.native?.available()) ?? false;
+    if (value !== "https_proxy" && !this.state.nativeAvailable)
+      throw Error("NATIVE_UNAVAILABLE");
+    if (this.state.nativeAvailable) await this.io.installation();
+    this.state.method = value;
+    await this.persist();
+    await this.refreshAccount();
   }
   async billingPortal(language = "en", initialCountry: string | null = null) {
     this.requireActiveDevice();
@@ -634,30 +823,29 @@ export class Controller {
     this.requireActiveDevice();
     return parseBilling(await this.request("/billing/overview"));
   }
-  async support(input: {
-    request_id: string;
-    subject: string;
-    description: string;
-  }) {
+  diagnostics(language: string) {
+    return collectDiagnostics(this.state, this.io.appVersion, language);
+  }
+  private supportClient() {
     this.requireActiveDevice();
-    if (
-      !UUID.test(input.request_id) ||
-      input.subject.length > 120 ||
-      input.description.length > 4000 ||
-      !input.subject.trim() ||
-      !input.description.trim() ||
-      !this.state.account
-    )
-      throw new Error("INVALID_REQUEST");
-    const body = new FormData();
-    body.append(
-      "report",
-      JSON.stringify({
-        ...input,
-        reply_email: this.state.account.email,
-        diagnostics: null,
-      }),
+    if (!this.state.account || this.state.account.plan === "DEMO")
+      throw new Error("REGISTRATION_REQUIRED");
+    if (!this.io.supportStore) throw new Error("SUPPORT_STORAGE_UNAVAILABLE");
+    return new SupportClient(this.io.supportStore, (path, options) =>
+      this.request(path, options),
     );
-    return this.request("/support/requests", { method: "POST", body });
+  }
+  async supportPending() {
+    const client = this.supportClient();
+    const pending = await client.pending(this.state.account!.id);
+    return pending
+      ? { report: pending.report, imageCount: pending.images.length }
+      : null;
+  }
+  async support(input: SupportInput) {
+    const client = this.supportClient();
+    return client.submit(this.state.account!.id, input, () =>
+      this.diagnostics(input.language),
+    );
   }
 }

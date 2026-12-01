@@ -54,12 +54,10 @@ class VpnDiagnostics(StrictModel):
     )
 
 
-class Diagnostics(StrictModel):
-    schema_version: Literal[1]
+class DiagnosticContext(StrictModel):
     collected_at: datetime
     frontend_version: Version | None
     backend_version: Version | None
-    platform: Literal["WINDOWS"]
     language: Annotated[str, Field(max_length=40, pattern=r"^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$")]
     timezone: Annotated[str, Field(max_length=80, pattern=r"^[A-Za-z0-9_+/-]+$")]
     plan: Literal["FREE", "PREMIUM", "PLATINUM"] | None
@@ -75,12 +73,59 @@ class Diagnostics(StrictModel):
         return value
 
 
+class Diagnostics(DiagnosticContext):
+    schema_version: Literal[1]
+    platform: Literal["WINDOWS"]
+
+
+class ChromeEvent(StrictModel):
+    at: datetime
+    phase: Literal[
+        "DISCONNECTED", "CONNECTING", "VERIFYING", "CONNECTED", "DISCONNECTING", "FAILED"
+    ]
+    code: (
+        Literal[
+            "NETWORK_ERROR",
+            "EGRESS_MISMATCH",
+            "PROXY_CONTROL_LOST",
+            "PRIVACY_CONTROL_LOST",
+            "VPN_SESSION_EXPIRED",
+            "CONNECTION_TIMEOUT",
+            "VPN_CLEANUP_PENDING",
+            "SERVICE_UNAVAILABLE",
+            "INVALID_RESPONSE",
+            "SIGN_IN_REQUIRED",
+            "REQUEST_FAILED",
+        ]
+        | None
+    )
+
+    @field_validator("at")
+    @classmethod
+    def utc_required(cls, value: datetime) -> datetime:
+        offset = value.utcoffset()
+        if offset is None or offset.total_seconds() != 0:
+            raise ValueError("UTC required")
+        return value
+
+
+class ChromeDiagnostics(DiagnosticContext):
+    schema_version: Literal[3]
+    platform: Literal["CHROME_EXTENSION"]
+    events: list[ChromeEvent] = Field(max_length=100)
+
+
 class Report(StrictModel):
     request_id: UUID
     subject: str = Field(min_length=1, max_length=120)
     description: str = Field(min_length=1, max_length=4000)
     reply_email: EmailStr = Field(max_length=254)
-    diagnostics: Annotated[Diagnostics | AndroidDiagnostics, Field(discriminator="platform")] | None
+    diagnostics: (
+        Annotated[
+            Diagnostics | AndroidDiagnostics | ChromeDiagnostics, Field(discriminator="platform")
+        ]
+        | None
+    )
 
     @model_validator(mode="after")
     def valid_text(self) -> Self:

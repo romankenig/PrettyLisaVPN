@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { Controller, type Ports, type PrivateState } from "./controller";
 import { emptyTraffic } from "../../../packages/client-routing/traffic";
+import { methods } from "./methods";
 import {
   controlsProxy,
   proxyAuth,
@@ -64,6 +65,87 @@ function fixture() {
   return { controller, io, calls, saved: () => saved };
 }
 describe("browser lease lifecycle", () => {
+  it("persists revoked auth even if the support journal cannot be cleared", async () => {
+    const { controller, io, saved } = fixture();
+    io.supportStore = {
+      load: async () => undefined,
+      save: async () => {
+        throw Error("SUPPORT_STORAGE_UNAVAILABLE");
+      },
+    };
+    io.fetch = async () => new Response("", { status: 401 });
+    await expect(controller.devices()).rejects.toThrow(
+      "SUPPORT_STORAGE_UNAVAILABLE",
+    );
+    expect(saved()?.session).toBeUndefined();
+    expect(saved()?.account).toBeNull();
+    expect(controller.snapshot().signedIn).toBe(false);
+  });
+  it("persists the OTP cooldown through popup/worker restart and changing email", async () => {
+    vi.useFakeTimers();
+    try {
+      const { controller, io } = fixture();
+      delete controller.state.session;
+      io.fetch = vi.fn(async () =>
+        Response.json({ status: "accepted" }, { status: 202 }),
+      );
+      await controller.requestOtp("preview@example.com");
+      const deadline = Date.now() + 60000;
+      expect(controller.snapshot().otpResendAt).toBe(deadline);
+      const restarted = new Controller(io);
+      await restarted.init();
+      await restarted.resetOtp();
+      await expect(restarted.requestOtp("other@example.com")).rejects.toThrow(
+        "OTP_COOLDOWN",
+      );
+      vi.advanceTimersByTime(59999);
+      await expect(restarted.requestOtp("other@example.com")).rejects.toThrow(
+        "OTP_COOLDOWN",
+      );
+      vi.advanceTimersByTime(1);
+      await restarted.requestOtp("other@example.com");
+      expect(io.fetch).toHaveBeenCalledTimes(2);
+      expect(restarted.snapshot().otpResendAt).toBe(deadline + 60000);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("publishes CONNECTING before network work and honors cancellation during lease lookup", async () => {
+    const { controller, io } = fixture();
+    let resolve!: (value: Response) => void;
+    io.fetch = vi.fn(
+      () =>
+        new Promise<Response>((r) => {
+          resolve = r;
+        }),
+    );
+    const connecting = controller.connect("AUTO");
+    expect(controller.snapshot().phase).toBe("CONNECTING");
+    await vi.waitFor(() => expect(io.fetch).toHaveBeenCalledOnce());
+    controller.cancel();
+    resolve(Response.json(null));
+    await connecting;
+    await controller.disconnect();
+    expect(controller.state.wanted).toBe(false);
+    expect(controller.snapshot().phase).toBe("DISCONNECTED");
+    expect(io.fetch).toHaveBeenCalledOnce();
+    expect(io.apply).not.toHaveBeenCalled();
+  });
+  it("ignores legacy split and direct fallback settings for registered accounts too", async () => {
+    const { controller, io } = fixture();
+    controller.state.traffic = {
+      ...emptyTraffic(),
+      mode: "include",
+      automatic_route: true,
+    };
+    controller.state.traffic.include.masks = ["example.com"];
+    await controller.connect("AUTO");
+    expect(io.apply).toHaveBeenCalledWith(expect.anything(), {
+      mode: "all",
+      domains: [],
+      automatic_route: false,
+    });
+  });
   it.each([
     [502, "<html>Bad gateway</html>", "SERVICE_UNAVAILABLE"],
     [503, "", "SERVICE_UNAVAILABLE"],
@@ -222,6 +304,10 @@ describe("browser lease lifecycle", () => {
         request_id: id,
         subject: "test",
         description: "test",
+        reply_email: "test@example.com",
+        images: [],
+        includeDiagnostics: false,
+        language: "en",
       }),
     ).rejects.toThrow("DEVICE_LIMIT_REACHED");
     await expect(controller.devices()).resolves.toEqual([]);
@@ -416,10 +502,10 @@ describe("browser lease lifecycle", () => {
     const { controller, io, calls } = fixture();
     await controller.connect("NL");
     expect(controller.snapshot().phase).toBe("CONNECTED");
-    expect(io.apply).toHaveBeenCalledWith(ready().configuration!.proxy, {
+    expect(io.apply).toHaveBeenCalledWith(ready().configuration!.proxy!, {
       mode: "all",
       domains: [],
-      automatic_route: true,
+      automatic_route: false,
     });
     expect(io.verify).toHaveBeenCalledTimes(2);
     expect(calls.some((c) => c.path.endsWith("/probe"))).toBe(true);
@@ -444,7 +530,7 @@ describe("browser lease lifecycle", () => {
     for (const secret of [
       "test-access",
       "test-refresh",
-      ready().configuration!.proxy.password,
+      ready().configuration!.proxy!.password,
     ])
       expect(visible).not.toContain(secret);
   });
@@ -552,7 +638,7 @@ describe("browser lease lifecycle", () => {
   });
 });
 describe("proxy credential boundaries", () => {
-  const proxy = ready().configuration!.proxy;
+  const proxy = ready().configuration!.proxy!;
   it("never sends proxy credentials to website or unrelated proxy challenges", () => {
     const challenge = {
       isProxy: true,
@@ -580,7 +666,7 @@ describe("proxy credential boundaries", () => {
       { username: "wrong" },
     ]) {
       const value = ready();
-      Object.assign(value.configuration!.proxy, changed);
+      Object.assign(value.configuration!.proxy!, changed);
       expect(() => validateLease(value)).toThrow("UNSUPPORTED_CONFIGURATION");
     }
   });
@@ -606,7 +692,7 @@ describe("proxy credential boundaries", () => {
   });
   it("accepts an advertised public exit IP with HTTPS and rejects private or unrelated IPs", () => {
     const value = ready();
-    value.configuration!.proxy.host = "81.31.245.143";
+    value.configuration!.proxy!.host = "81.31.245.143";
     expect(validateLease(value)).toEqual(value);
     for (const host of [
       "5.181.49.183",
@@ -622,10 +708,173 @@ describe("proxy credential boundaries", () => {
       "999.1.1.1",
       "081.31.245.143",
     ]) {
-      value.configuration!.proxy.host = host;
+      value.configuration!.proxy!.host = host;
       if (host !== "5.181.49.183")
         value.configuration!.expected_egress_ips = [host];
       expect(() => validateLease(value)).toThrow("UNSUPPORTED_CONFIGURATION");
     }
+  });
+});
+
+describe("browser native transports and foreground interruption", () => {
+  it.each(methods)(
+    "uses the country API contract for $id",
+    async ({ id: method }) => {
+      const { controller, io } = fixture();
+      controller.state.method = method;
+      let countryQuery: string | null | undefined;
+      io.fetch = async (input) => {
+        const url = new URL(String(input));
+        if (url.pathname === "/version")
+          return Response.json({ application_version: "1.4.0" });
+        if (url.pathname === "/me")
+          return Response.json({ id, email: null, plan: "DEMO" });
+        if (url.pathname === "/vpn/countries") {
+          countryQuery = url.searchParams.get("method");
+          // The live endpoint accepts only the optional HTTPS-proxy selector.
+          // Native clients use the same unfiltered country endpoint as Android.
+          if (countryQuery !== null && countryQuery !== "https_proxy")
+            return Response.json({ code: "validation_error" }, { status: 422 });
+          return Response.json({
+            countries: [{ country_code: "NL", available: true, quality: 98 }],
+          });
+        }
+        throw Error("UNEXPECTED_REQUEST");
+      };
+      await controller.refreshAccount();
+      expect(countryQuery).toBe(
+        method === "https_proxy" ? "https_proxy" : null,
+      );
+      expect(controller.snapshot().countries).toEqual([
+        { country_code: "NL", available: true, quality: 98 },
+      ]);
+      expect(controller.snapshot().signedIn).toBe(true);
+    },
+  );
+  const key = "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=";
+  function nativeFixture() {
+    const f = fixture();
+    f.io.native = {
+      available: vi.fn(async () => true),
+      identity: vi.fn(async (seed) => seed),
+      keys: vi.fn(async () => ({ publicKey: key, privateKey: key })),
+      start: vi.fn(async () => ({
+        scheme: "http" as const,
+        host: "127.0.0.1",
+        port: 45678,
+        username: "a".repeat(32),
+        password: "b".repeat(64),
+      })),
+      renew: vi.fn(async () => {}),
+      stop: vi.fn(async () => {}),
+    };
+    f.controller.state.method = "wireguard_relay";
+    f.controller.state.backend = "1.4.0-dev.123+gabcdef";
+    const original = f.io.fetch;
+    f.io.fetch = async (...args) => {
+      const response = await original(...args);
+      const data = await response.json();
+      if (data?.method)
+        return Response.json({
+          ...data,
+          method: "wireguard_relay",
+          configuration:
+            data.status === "READY"
+              ? {
+                  endpoint: "8.8.8.8:25000",
+                  address: "172.30.1.2/32",
+                  server_public_key: key,
+                  expected_egress_ips: ["81.31.245.143"],
+                }
+              : undefined,
+        });
+      return Response.json(data);
+    };
+    return f;
+  }
+  it("provisions the selected method with the matching key and verifies real egress", async () => {
+    const { controller, io, calls, saved } = nativeFixture();
+    await controller.connect("AUTO");
+    expect(
+      JSON.parse(
+        calls.find((c) => c.path === "/vpn/sessions")!.options.body as string,
+      ),
+    ).toMatchObject({ method: "wireguard_relay", public_key: key });
+    expect(io.native!.start).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: "WIREGUARD",
+        secret: key,
+        server: "8.8.8.8",
+        port: 25000,
+      }),
+      expect.any(Number),
+    );
+    expect(io.apply).toHaveBeenCalledWith(
+      expect.objectContaining({ scheme: "http", host: "127.0.0.1" }),
+      expect.objectContaining({ automatic_route: false }),
+    );
+    expect(controller.snapshot().phase).toBe("CONNECTED");
+    expect(JSON.stringify(controller.snapshot())).not.toContain(key);
+    expect(saved()?.nativeKey).toBe(key);
+    await controller.tick();
+    expect(io.native!.renew).toHaveBeenCalled();
+    await controller.disconnect();
+    expect(io.native!.stop).toHaveBeenCalled();
+    expect(saved()?.nativeKey).toBeUndefined();
+    expect(saved()?.nativeProxy).toBeUndefined();
+  });
+  it("does not send native credentials to an older backend or lose the signed-in session", async () => {
+    const { controller, calls } = nativeFixture();
+    controller.state.backend = "1.3.0-dev.123+gabcdef";
+    await expect(controller.connect("AUTO")).rejects.toThrow(
+      "NATIVE_SERVICE_UNAVAILABLE",
+    );
+    expect(calls).toHaveLength(0);
+    expect(controller.snapshot().signedIn).toBe(true);
+  });
+  it("never reports connected from native startup alone", async () => {
+    const { controller, io } = nativeFixture();
+    const original = io.fetch;
+    io.fetch = async (...args) =>
+      String(args[0]).includes("/probe?")
+        ? Response.json({ verified: false, ip: "8.8.4.4" })
+        : original(...args);
+    await expect(controller.connect("AUTO")).rejects.toThrow("EGRESS_MISMATCH");
+    expect(controller.snapshot().phase).toBe("VERIFYING");
+    expect(controller.snapshot().ip).toBeNull();
+  });
+  it("stops a cancelled native startup before applying Chrome proxy", async () => {
+    const { controller, io } = nativeFixture();
+    const start = io.native!.start;
+    io.native!.start = async (...args) => {
+      controller.cancel();
+      return start(...args);
+    };
+    await controller.connect("AUTO");
+    expect(io.native!.stop).toHaveBeenCalled();
+    expect(io.apply).not.toHaveBeenCalled();
+  });
+  it("interrupts an unreachable egress probe without cancelling the lease or setting a support error", async () => {
+    const { controller, io } = fixture();
+    const original = io.fetch;
+    io.fetch = async (...args) => {
+      if (!String(args[0]).includes("/probe?")) return original(...args);
+      return new Promise<Response>((_, reject) =>
+        args[1]!.signal!.addEventListener(
+          "abort",
+          () => reject(Error("aborted")),
+          { once: true },
+        ),
+      );
+    };
+    const connecting = controller.connect("AUTO");
+    const rejected = expect(connecting).rejects.toThrow("PROBE_INTERRUPTED");
+    await vi.waitFor(() =>
+      expect(controller.snapshot().phase).toBe("VERIFYING"),
+    );
+    controller.interruptProbe();
+    await rejected;
+    expect(controller.state.wanted).toBe(true);
+    expect(controller.snapshot().error).toBeNull();
   });
 });

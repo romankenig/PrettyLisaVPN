@@ -1,3 +1,4 @@
+import { isMethod, type Method } from "./methods";
 import { target } from "./deployment";
 import type {
   RoutingPolicy,
@@ -32,7 +33,7 @@ export interface Device {
   last_login_at: string | null;
 }
 export interface ProxyConfig {
-  scheme: "https";
+  scheme: "https" | "http";
   host: string;
   port: number;
   username: string;
@@ -43,14 +44,18 @@ export interface Lease {
   status: "PROVISIONING" | "READY" | "REVOKING" | "CLOSED";
   code: string | null;
   country: string;
-  method: "https_proxy";
+  method: Method;
   expires_at: string;
   configuration?: {
-    proxy: ProxyConfig;
+    proxy?: ProxyConfig;
+    engine_profile?: Record<string, unknown>;
+    endpoint?: string;
+    address?: string;
+    server_public_key?: string;
     expected_egress_ips: string[];
-    scope: "browser";
-    dns: "remote";
-    ipv6: "blocked";
+    scope?: "browser";
+    dns?: "remote" | string[];
+    ipv6?: "blocked";
   };
 }
 export interface Session {
@@ -68,12 +73,15 @@ export type Phase =
   | "DISCONNECTING"
   | "FAILED";
 export interface Snapshot {
+  method?: Method;
+  nativeAvailable?: boolean;
   traffic?: TrafficSelection;
   phase: Phase;
   error: string | null;
   signedIn: boolean;
   deviceLimitReached?: boolean;
   otpEmail: string | null;
+  otpResendAt?: number;
   account: Account | null;
   countries: Country[];
   backend: string | null;
@@ -113,12 +121,23 @@ export function validateLease(value: unknown): Lease {
   if (
     !row ||
     !UUID.test(row.id) ||
-    row.method !== "https_proxy" ||
+    !isMethod(row.method) ||
     !["PROVISIONING", "READY", "REVOKING", "CLOSED"].includes(row.status) ||
     !Number.isFinite(Date.parse(row.expires_at))
   )
     throw new Error("INVALID_RESPONSE");
-  if (row.status === "READY") {
+  if (row.status === "READY" && row.method !== "https_proxy") {
+    const ips = row.configuration?.expected_egress_ips;
+    if (
+      !Array.isArray(ips) ||
+      !ips.length ||
+      ips.some(
+        (ip) => typeof ip !== "string" || !/^\d{1,3}(\.\d{1,3}){3}$/.test(ip),
+      )
+    )
+      throw Error("UNSUPPORTED_CONFIGURATION");
+  }
+  if (row.status === "READY" && row.method === "https_proxy") {
     const config = row.configuration,
       proxy = config?.proxy;
     if (
@@ -149,7 +168,7 @@ export function proxySettings(
   routing?: RoutingPolicy,
 ): chrome.proxy.ProxyConfig {
   if (routing) {
-    const encrypted = `HTTPS ${proxy.host}:${proxy.port}`;
+    const encrypted = `${proxy.scheme === "http" ? "PROXY" : "HTTPS"} ${proxy.host}:${proxy.port}`;
     const vpn = encrypted + (routing.automatic_route ? "; DIRECT" : "");
     const direct = "DIRECT" + (routing.automatic_route ? `; ${encrypted}` : "");
     // The browser owns retry eligibility and timeouts. Never reload a tab,
@@ -181,7 +200,7 @@ export function proxySettings(
   return {
     mode: "fixed_servers",
     rules: {
-      singleProxy: { scheme: "https", host: proxy.host, port: proxy.port },
+      singleProxy: { scheme: proxy.scheme, host: proxy.host, port: proxy.port },
       bypassList: ["<-loopback>", new URL(API).hostname],
     },
   };
@@ -205,7 +224,7 @@ export function controlsProxy(
   return (
     details.levelOfControl === "controlled_by_this_extension" &&
     value.mode === "fixed_servers" &&
-    actual?.scheme === "https" &&
+    actual?.scheme === proxy.scheme &&
     actual.host === proxy.host &&
     actual.port === proxy.port &&
     value.rules?.bypassList?.join() === `<-loopback>,${new URL(API).hostname}`
@@ -223,7 +242,7 @@ export function proxyAuth(
     details.isProxy &&
     details.challenger.host.toLowerCase() === proxy.host &&
     details.challenger.port === proxy.port &&
-    details.realm === "PrettyLisaVPN",
+    details.realm === (proxy.scheme === "http" ? "proxy" : "PrettyLisaVPN"),
   );
 }
 export function errorCode(error: unknown): string {

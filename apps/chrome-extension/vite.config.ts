@@ -27,7 +27,7 @@ export default defineConfig({
         const manifest = JSON.parse(readFileSync("dist/manifest.json", "utf8"));
         if (manifest.version !== pkg.version)
           throw new Error("Extension version mismatch");
-        manifest.content_security_policy.extension_pages = `script-src 'self'; object-src 'none'; connect-src ${backend} ${website}; base-uri 'none'`;
+        manifest.content_security_policy.extension_pages = `script-src 'self'; object-src 'none'; connect-src ${backend} ${website} https://ipwho.is; base-uri 'none'`;
         writeFileSync("dist/manifest.json", JSON.stringify(manifest, null, 2));
         writeFileSync(
           "dist/build-identity.json",

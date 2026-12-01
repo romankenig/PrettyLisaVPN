@@ -1,10 +1,11 @@
+import { methods } from "./methods";
 import catalog from "./faq.json";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { NavigationIcon } from "./NavigationIcon";
 import { CountryLabel, CountryPicker } from "./CountryPicker";
 import { PlanName } from "./PlanName";
-import { AutomaticRouteSetting, TrafficSettings } from "./TrafficSettings";
+import { SupportForm } from "./SupportForm";
 import type { Device, Snapshot } from "./model";
 import type { Billing, Money } from "./billing";
 import "./style.css";
@@ -42,6 +43,7 @@ function App() {
   const [state, setState] = useState<Snapshot | null>(null),
     [error, setError] = useState<string | null>(null),
     [busy, setBusy] = useState(false);
+  const [supportBusy, setSupportBusy] = useState(false);
   const [draftEmail, setEmail] = useState(""),
     [code, setCode] = useState(""),
     [country, setCountry] = useState("AUTO");
@@ -49,17 +51,30 @@ function App() {
   const email = state?.otpEmail ?? draftEmail;
   const [devices, setDevices] = useState<Device[]>([]),
     [billing, setBilling] = useState<Billing | null>(null);
-  const [subject, setSubject] = useState(""),
-    [description, setDescription] = useState(""),
-    [requestId, setRequestId] = useState(() => crypto.randomUUID()),
-    [sent, setSent] = useState(false);
+  const startIntent = useRef(false);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const resendSeconds = Math.max(
+    0,
+    Math.ceil(((state?.otpResendAt ?? 0) - now) / 1000),
+  );
   const t = (key: Label) => translate(key, language);
   const limited = state?.deviceLimitReached === true;
   useEffect(() => {
     document.querySelector("main")?.scrollTo(0, 0);
   }, [page, state?.signedIn]);
   const refresh = useCallback(async () => {
-    setState(await send<Snapshot>("snapshot"));
+    const next = await send<Snapshot>("snapshot");
+    if (next.phase !== "DISCONNECTED" || next.error)
+      startIntent.current = false;
+    setState(
+      startIntent.current
+        ? { ...next, phase: "CONNECTING", error: null }
+        : next,
+    );
   }, []);
   useEffect(() => {
     void chrome.storage.local
@@ -139,7 +154,12 @@ function App() {
       : page === "support"
         ? "about"
         : page;
-  const shownError = error ?? state?.error;
+  const shownError = error ?? (page === "home" ? state?.error : null);
+  const working =
+    busy ||
+    supportBusy ||
+    !state ||
+    ["CONNECTING", "VERIFYING", "DISCONNECTING"].includes(state.phase);
   return (
     <div className="shell">
       <aside>
@@ -182,7 +202,24 @@ function App() {
         </div>
       </aside>
       <main>
+        {working && (
+          <div className="global-activity" role="status" aria-live="polite">
+            <span className="loading-spinner" aria-hidden="true" />
+            {t("working")}
+          </div>
+        )}
         <header>
+          {demo && (
+            <button
+              className="header-back"
+              aria-label={t("backLogin")}
+              title={t("backLogin")}
+              disabled={busy}
+              onClick={register}
+            >
+              ←
+            </button>
+          )}
           <img src="logo.svg" alt="PrettyLisaVPN" />
           <span>chrome extension</span>
         </header>
@@ -260,24 +297,50 @@ function App() {
                   />
                 </label>
               )}
-              <button className="primary" disabled={busy}>
+              <button
+                className="primary"
+                disabled={busy || (!otp && resendSeconds > 0)}
+              >
                 {t(otp ? "enter" : "sendCode")}
               </button>
               {otp && (
-                <button
-                  type="button"
-                  className="text"
-                  disabled={busy}
-                  onClick={() => {
-                    void action(async () => {
-                      await send("resetOtp");
-                      setEmail("");
-                      setCode("");
-                    });
-                  }}
-                >
-                  {t("otherEmail")}
-                </button>
+                <div className="otp-actions">
+                  <button
+                    type="button"
+                    className="text"
+                    disabled={busy || resendSeconds > 0}
+                    onClick={() =>
+                      void action(async () => {
+                        await send("requestOtp", { email });
+                        setCode("");
+                      })
+                    }
+                  >
+                    {t("resendCode")}
+                    {resendSeconds > 0
+                      ? ` (${resendSeconds} ${t("secondsShort")})`
+                      : ""}
+                  </button>
+                  <button
+                    type="button"
+                    className="text"
+                    disabled={busy}
+                    onClick={() =>
+                      void action(async () => {
+                        await send("resetOtp");
+                        setEmail("");
+                        setCode("");
+                      })
+                    }
+                  >
+                    {t("otherEmail")}
+                  </button>
+                </div>
+              )}
+              {!otp && resendSeconds > 0 && (
+                <p role="status">
+                  {t("resendCode")} ({resendSeconds} {t("secondsShort")})
+                </p>
               )}
             </form>
             <button
@@ -316,6 +379,18 @@ function App() {
                   <strong className="email">
                     {demo ? t("guest") : (state.account?.email ?? "…")}
                   </strong>
+                  <button
+                    className="text product-name"
+                    disabled={busy}
+                    onClick={() => navigate("advanced")}
+                  >
+                    {
+                      methods.find(
+                        (method) =>
+                          method.id === (state.method ?? "https_proxy"),
+                      )?.name
+                    }
+                  </button>
                   {demo && (
                     <button className="text" disabled={busy} onClick={register}>
                       {t("register")}
@@ -393,17 +468,37 @@ function App() {
                       state.phase === "DISCONNECTING" ||
                       state.cleanupPending
                     }
-                    onClick={() =>
-                      void action(() =>
-                        send(active ? "disconnect" : "connect", {
-                          country: demo ? "AUTO" : country,
-                        }),
-                      )
-                    }
+                    onClick={() => {
+                      const type = active ? "disconnect" : "connect";
+                      startIntent.current = type === "connect";
+                      setError(null);
+                      setState({
+                        ...state,
+                        phase:
+                          type === "connect" ? "CONNECTING" : "DISCONNECTING",
+                        error: null,
+                      });
+                      void send(type, { country: demo ? "AUTO" : country })
+                        .then(refresh)
+                        .catch((error) => {
+                          startIntent.current = false;
+                          setError(
+                            error instanceof Error
+                              ? error.message
+                              : "REQUEST_FAILED",
+                          );
+                          void refresh();
+                        });
+                    }}
                   >
                     {t(active ? "disconnect" : "connect")}
                   </button>
-                  <h2 className="status" role="status">
+                  <h2 className="status" role="status" aria-live="polite">
+                    {["CONNECTING", "VERIFYING", "DISCONNECTING"].includes(
+                      state.phase,
+                    ) && (
+                      <span className="loading-spinner" aria-hidden="true" />
+                    )}
                     {t(state.phase)}
                   </h2>
                   {connected && (
@@ -418,17 +513,6 @@ function App() {
                   <strong className="purple">{t("browser")}</strong>
                   <p className="muted">{t("scopeDetail")}</p>
                 </section>
-                <TrafficSettings
-                  value={state.traffic}
-                  language={language}
-                  disabled={busy || limited}
-                  demo={demo}
-                  catalog={() => send("trafficCatalog")}
-                  save={async (traffic) => {
-                    await send("saveTraffic", { traffic });
-                    await refresh();
-                  }}
-                />
               </>
             )}
             {page === "settings" && (
@@ -476,27 +560,58 @@ function App() {
             {page === "advanced" && (
               <>
                 <h1 className="white">{t("advanced")}</h1>
-                <AutomaticRouteSetting
-                  value={state.traffic}
-                  language={language}
-                  disabled={busy || limited}
-                  save={async (traffic) => {
-                    await send("saveTraffic", { traffic });
-                    await refresh();
-                  }}
-                />
+
                 <section className="card">
                   <h2>{t("connectionMethods")}</h2>
-                  <div className="connection-method">
-                    <input
-                      type="checkbox"
-                      checked
-                      disabled
-                      aria-label="HTTPS proxy"
-                    />
-                    <strong>HTTPS proxy</strong>
-                  </div>
+                  <label htmlFor="vpn-method">{t("connectionMethods")}</label>
+                  <select
+                    id="vpn-method"
+                    value={state.method ?? "https_proxy"}
+                    disabled={busy}
+                    onChange={(event) =>
+                      void action(async () => {
+                        await send("selectMethod", {
+                          method: event.target.value,
+                        });
+                        setCountry("AUTO");
+                      })
+                    }
+                  >
+                    {methods.map((method) => (
+                      <option key={method.id} value={method.id}>
+                        {method.name}
+                      </option>
+                    ))}
+                  </select>
                   <p className="muted product-name">{t("browserMethodHint")}</p>
+                  <p>
+                    {t(
+                      state.nativeAvailable
+                        ? "nativeReady"
+                        : "NATIVE_UNAVAILABLE",
+                    )}
+                  </p>
+                  {!state.nativeAvailable && (
+                    <>
+                      <p>{t("nativeInstall")}</p>
+                      <code className="installation-id">
+                        {chrome.runtime.id}
+                      </code>
+                    </>
+                  )}
+                  <button
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() =>
+                      void action(() =>
+                        send("selectMethod", {
+                          method: state.method ?? "https_proxy",
+                        }),
+                      )
+                    }
+                  >
+                    {t("refresh")}
+                  </button>
                 </section>
               </>
             )}
@@ -692,6 +807,9 @@ function App() {
                     return (
                       <details key={entry.id} className="faq-entry">
                         <summary>{entry.q}</summary>
+                        {["premium", "protect", "split"].includes(entry.id) && (
+                          <p className="notice">{t("chromeTrafficScope")}</p>
+                        )}
                         {entry.a.split("\n\n").map((paragraph, index) => (
                           <p key={index}>
                             {paragraph
@@ -746,58 +864,14 @@ function App() {
               <>
                 <h1 className="white">{t("support")}</h1>
                 <section className="card">
-                  {sent ? (
-                    <p role="status">{t("accepted")}</p>
-                  ) : (
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void action(async () => {
-                          const receipt = await send<{ status: string }>(
-                            "support",
-                            { id: requestId, subject, description },
-                          );
-                          if (
-                            ["ACCEPTED", "RETRYING", "SENT"].includes(
-                              receipt.status,
-                            )
-                          )
-                            setSent(true);
-                          else throw new Error("SUPPORT_FAILED");
-                        });
-                      }}
-                    >
-                      <label>
-                        {t("subject")}
-                        <input
-                          value={subject}
-                          maxLength={120}
-                          required
-                          onChange={(e) => {
-                            setSubject(e.target.value);
-                            setRequestId(crypto.randomUUID());
-                          }}
-                        />
-                      </label>
-                      <label>
-                        {t("description")}
-                        <textarea
-                          value={description}
-                          rows={5}
-                          maxLength={4000}
-                          required
-                          onChange={(e) => {
-                            setDescription(e.target.value);
-                            setRequestId(crypto.randomUUID());
-                          }}
-                        />
-                      </label>
-                      <p>{state.account?.email}</p>
-                      <button className="primary" disabled={busy}>
-                        {t("send")}
-                      </button>
-                    </form>
-                  )}
+                  <SupportForm
+                    key={state.account?.id}
+                    email={state.account?.email ?? ""}
+                    language={language}
+                    send={send}
+                    onError={setError}
+                    onBusyChange={setSupportBusy}
+                  />
                   <a href="mailto:help@prettylisavpn.com">
                     help@prettylisavpn.com
                   </a>

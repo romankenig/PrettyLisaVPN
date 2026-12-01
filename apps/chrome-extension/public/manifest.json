@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PrettyLisaVPN",
-  "version": "0.8.1",
+  "version": "0.10.0",
   "description": "Защищённое подключение сайтов в Chrome через PrettyLisaVPN. Трафик других приложений не изменяется.",
   "minimum_chrome_version": "120",
   "permissions": [
@@ -10,7 +10,8 @@
     "storage",
     "alarms",
     "webRequest",
-    "webRequestAuthProvider"
+    "webRequestAuthProvider",
+    "nativeMessaging"
   ],
   "host_permissions": ["<all_urls>"],
   "background": { "service_worker": "background.js", "type": "module" },
