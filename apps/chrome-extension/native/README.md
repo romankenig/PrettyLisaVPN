@@ -8,12 +8,24 @@ installed bridge executable. Reload the extension, refresh connection
 methods, then select WireGuard, WireGuard+, AmneziaWG or another method.
 `+` uses a relay; availability depends on the selected country and plan.
 
-Upgrade an unpacked extension by replacing files **in its existing folder** and
-clicking Reload in `chrome://extensions`. Install this bridge before moving to a
-different folder: its first login seeds the persistent Windows-user identity from
-the existing extension installation. Subsequent folders reuse that identity.
-Existing duplicate devices are not merged; revoke obsolete entries in Devices.
-Separate Chrome profiles on the same Windows account share this device identity.
+Starting with 0.10.1, each build environment has a fixed extension ID. Updates
+within that environment retain Chrome profile storage even when the unpacked
+folder changes. Do not remove the extension or delete its profile storage.
+
+**One-time transition from 0.10.0:** its old folder-based ID differs from the new
+fixed ID, even if you overwrite files in the same folder. To keep the existing
+backend device, first install the **0.10.0 bridge from your previous archive**
+while that old extension is still loaded. Refresh its connection methods so the
+bridge seeds the current installation identity. Then close Chrome, install this
+0.10.1 bridge for the new extension ID, and sign in to the same account. Preserve
+`%APPDATA%\PrettyLisaVPN\ChromeBridge\installation-id` throughout. The old
+extension expects its matching 0.10.0 host; do not replace that host before seeding.
+
+Without this transfer, the first fixed-ID installation is a new device; subsequent
+folder upgrades keep it without requiring a bridge. Existing duplicate devices
+are not merged automatically; revoke only entries you recognize as obsolete in
+Devices. Separate Chrome profiles are independent without a bridge; with the
+bridge, profiles on the same Windows account share its installation identity.
 
 This is an authenticated loopback HTTP proxy backed by the same encrypted managed
 engine as the other clients. It never creates TUN adapters, changes system routes,
