@@ -6,6 +6,15 @@
 
 ## Unreleased
 
+### Production VPN verification after failover — version unchanged
+
+- Продакшен, both HA data hosts: reconcile stopped or running containers with the
+  approved Compose configuration before reporting application readiness. An old
+  Timeweb container retained localhost-only forwarded-IP trust after promotion,
+  causing new VPN egress verification to fail. Keep backend 1.2.0, Android 1.0.4,
+  accepted images and schema unchanged. Add real Docker regression coverage and
+  a production-only guard update playbook; see [handoff](infra/ha/vpn-failover-config.md).
+
 ### Chrome Extension — 0.10.0; backend — 1.4.0
 
 - Тестовый контур: добавлен Windows-компонент Chrome Bridge с настоящими

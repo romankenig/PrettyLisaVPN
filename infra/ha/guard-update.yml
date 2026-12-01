@@ -1,0 +1,41 @@
+---
+- name: Update the production ownership guard without replacing application settings
+  hosts: ha_data
+  become: true
+  gather_facts: true
+  serial: 1
+  any_errors_fatal: true
+  tasks:
+    - name: Require explicit production scope and the established host identity
+      ansible.builtin.assert:
+        that:
+          - ha_phase == 'production'
+          - ansible_host == {'ha-primary':'72.56.83.148', 'ha-replica':'62.83.149.83'}[inventory_hostname]
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+    - name: Check established production installation
+      ansible.builtin.stat:
+        path: '{{ item }}'
+      loop:
+        - /opt/prettylisavpn-ha/PRODUCTION_DATA
+        - /opt/prettylisavpn-ha/guard.json
+        - /opt/prettylisavpn-ha/app/compose.yaml
+        - /etc/systemd/system/prettylisavpn-ha-guard.service
+      register: guard_installation
+    - name: Refuse bootstrap or incomplete production configuration
+      ansible.builtin.assert:
+        that: guard_installation.results | map(attribute='stat.exists') | min
+    - name: Install the verified guard, retaining a rollback copy
+      ansible.builtin.copy:
+        src: node_guard.py
+        dest: /opt/prettylisavpn-ha/bin/node_guard.py
+        mode: '0600'
+        backup: true
+        validate: /usr/bin/python3 -m py_compile %s
+      notify: Restart ownership guard
+    - name: Apply guard before returning
+      ansible.builtin.meta: flush_handlers
+  handlers:
+    - name: Restart ownership guard
+      ansible.builtin.systemd_service:
+        name: prettylisavpn-ha-guard
+        state: restarted
