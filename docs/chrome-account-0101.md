@@ -18,6 +18,8 @@ unconditional technical instructions. HTTPS has no native warning or refresh
 button. A selected native method without a host exposes a collapsed setup section
 with the existing instructions/ID/refresh. This is presentation simplification,
 not Android's multi-method selection or randomization engine.
+Selecting an unavailable native method previews its setup locally; the active
+method changes only after the host is available and backend admission succeeds.
 
 ## Device identity and transition
 

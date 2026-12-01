@@ -1,4 +1,4 @@
-import { methods } from "./methods";
+import { methods, type Method } from "./methods";
 import { remainingSeconds } from "./quota";
 import catalog from "./faq.json";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -53,6 +53,7 @@ function App() {
   const [devices, setDevices] = useState<Device[]>([]),
     [billing, setBilling] = useState<Billing | null>(null);
   const startIntent = useRef(false);
+  const [setupMethod, setSetupMethod] = useState<Method | null>(null);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -565,16 +566,22 @@ function App() {
                   <select
                     aria-label={t("connectionMethods")}
                     id="vpn-method"
-                    value={state.method ?? "https_proxy"}
+                    value={setupMethod ?? state.method ?? "https_proxy"}
                     disabled={busy}
-                    onChange={(event) =>
+                    onChange={(event) => {
+                      const method = event.target.value as Method;
+                      if (method !== "https_proxy" && !state.nativeAvailable) {
+                        setSetupMethod(method);
+                        return;
+                      }
+                      setSetupMethod(null);
                       void action(async () => {
                         await send("selectMethod", {
-                          method: event.target.value,
+                          method,
                         });
                         setCountry("AUTO");
-                      })
-                    }
+                      });
+                    }}
                   >
                     {methods.map((method) => (
                       <option key={method.id} value={method.id}>
@@ -582,31 +589,34 @@ function App() {
                       </option>
                     ))}
                   </select>
-                  {state.method !== "https_proxy" && !state.nativeAvailable && (
-                    <details className="method-help">
-                      <summary>{t("nativeSetup")}</summary>
-                      <p className="muted product-name">
-                        {t("browserMethodHint")}
-                      </p>
-                      <p>{t("nativeInstall")}</p>
-                      <code className="installation-id">
-                        {chrome.runtime.id}
-                      </code>
-                      <button
-                        className="secondary"
-                        disabled={busy}
-                        onClick={() =>
-                          void action(() =>
-                            send("selectMethod", {
-                              method: state.method ?? "https_proxy",
-                            }),
-                          )
-                        }
-                      >
-                        {t("refresh")}
-                      </button>
-                    </details>
-                  )}
+                  {(setupMethod || state.method !== "https_proxy") &&
+                    !state.nativeAvailable && (
+                      <details className="method-help">
+                        <summary>{t("nativeSetup")}</summary>
+                        <p className="muted product-name">
+                          {t("browserMethodHint")}
+                        </p>
+                        <p>{t("nativeInstall")}</p>
+                        <code className="installation-id">
+                          {chrome.runtime.id}
+                        </code>
+                        <button
+                          className="secondary"
+                          disabled={busy}
+                          onClick={() =>
+                            void action(async () => {
+                              await send("selectMethod", {
+                                method:
+                                  setupMethod ?? state.method ?? "https_proxy",
+                              });
+                              setSetupMethod(null);
+                            })
+                          }
+                        >
+                          {t("refresh")}
+                        </button>
+                      </details>
+                    )}
                 </section>
               </>
             )}

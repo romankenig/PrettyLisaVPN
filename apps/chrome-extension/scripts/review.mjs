@@ -689,6 +689,18 @@ try {
     1,
   );
   await page.screenshot({ path: path.join(output, "advanced-fixture.png") });
+  await page.locator("#vpn-method").selectOption("wireguard");
+  await page.getByText("настроить подключение", { exact: true }).waitFor();
+  assert.equal(await page.locator(".installation-id").isVisible(), false);
+  await page.locator(".method-help summary").click();
+  assert.equal(await page.locator(".installation-id").isVisible(), true);
+  await page.screenshot({
+    path: path.join(output, "native-setup-fixture.png"),
+  });
+  await page.locator("#vpn-method").selectOption("https_proxy");
+  await page.waitForFunction(
+    () => !globalThis.document.querySelector(".method-help"),
+  );
   await page.getByRole("button", { name: "← назад", exact: true }).click();
   await page.getByRole("heading", { name: "настройки", exact: true }).waitFor();
   for (const [screen, label] of [
