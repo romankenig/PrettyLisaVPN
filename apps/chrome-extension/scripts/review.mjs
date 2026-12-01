@@ -358,7 +358,9 @@ try {
   await page
     .getByRole("button", { name: "расширенные настройки способы подключения" })
     .click();
-  await page.locator("#vpn-method").waitFor();
+  await page
+    .getByRole("checkbox", { name: "все способы", exact: true })
+    .waitFor();
   assert.equal(
     (
       await page.evaluate(() =>
@@ -677,19 +679,34 @@ try {
   await page
     .getByRole("heading", { name: "расширенные настройки", exact: true })
     .waitFor();
-  assert.equal(await page.locator("#vpn-method").inputValue(), "https_proxy");
-  assert.equal(await page.locator(".method-help").count(), 0);
-  assert.equal(await page.locator("#vpn-method option").count(), 23);
   assert.equal(
-    await page.getByRole("option", { name: "WireGuard", exact: true }).count(),
-    1,
+    await page.locator(".method-grid input[type=checkbox]").count(),
+    23,
   );
-  assert.equal(
-    await page.getByRole("option", { name: "AmneziaWG+", exact: true }).count(),
-    1,
+  const wireguard = page.getByRole("checkbox", {
+    name: "WireGuard",
+    exact: true,
+  });
+  assert.equal(await wireguard.isChecked(), true);
+  await wireguard.click();
+  await page.waitForFunction(
+    () => !globalThis.document.querySelector(".method-grid input").disabled,
+  );
+  await page.reload();
+  await page.getByRole("button", { name: "настройки", exact: true }).click();
+  await page
+    .getByRole("button", { name: "расширенные настройки способы подключения" })
+    .click();
+  assert.equal(await wireguard.isChecked(), false);
+  await page
+    .getByRole("checkbox", { name: "все способы", exact: true })
+    .click();
+  await page.waitForFunction(() =>
+    [...globalThis.document.querySelectorAll(".method-grid input")].every(
+      (input) => input.checked,
+    ),
   );
   await page.screenshot({ path: path.join(output, "advanced-fixture.png") });
-  await page.locator("#vpn-method").selectOption("wireguard");
   await page.getByText("настроить подключение", { exact: true }).waitFor();
   assert.equal(await page.locator(".installation-id").isVisible(), false);
   await page.locator(".method-help summary").click();
@@ -697,9 +714,20 @@ try {
   await page.screenshot({
     path: path.join(output, "native-setup-fixture.png"),
   });
-  await page.locator("#vpn-method").selectOption("https_proxy");
+  await page.evaluate(() =>
+    chrome.runtime.sendMessage({
+      type: "selectMethods",
+      methods: ["https_proxy"],
+    }),
+  );
   await page.waitForFunction(
     () => !globalThis.document.querySelector(".method-help"),
+  );
+  assert.equal(
+    await page
+      .getByRole("checkbox", { name: "HTTPS proxy", exact: true })
+      .isDisabled(),
+    true,
   );
   await page.getByRole("button", { name: "← назад", exact: true }).click();
   await page.getByRole("heading", { name: "настройки", exact: true }).waitFor();

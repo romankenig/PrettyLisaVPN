@@ -1,4 +1,10 @@
-import { isMethod, type Method } from "./methods";
+import {
+  isMethod,
+  allMethods,
+  parseMethods,
+  candidateMethods,
+  type Method,
+} from "./methods";
 import { nativeProfile, type NativePort } from "./native";
 import { parseBilling, portalURL } from "./billing";
 import { parseDevices } from "./devices";
@@ -31,6 +37,8 @@ import {
 } from "./model";
 
 export interface PrivateState {
+  selectedMethods?: Method[];
+  lastSuccessfulMethod?: Method;
   method?: Method;
   nativeAvailable?: boolean;
   nativeKey?: string;
@@ -85,6 +93,11 @@ export class Controller {
   async init() {
     this.state = { ...this.state, ...(await this.io.load()) };
     try {
+      this.state.selectedMethods = parseMethods(this.state.selectedMethods);
+    } catch {
+      this.state.selectedMethods = [...allMethods];
+    }
+    try {
       for (const mode of ["all", "include", "exclude"] as const)
         routingPolicy({ ...(this.state.traffic ?? emptyTraffic()), mode });
     } catch {
@@ -131,6 +144,9 @@ export class Controller {
   snapshot(): Snapshot {
     return {
       method: this.state.method ?? "https_proxy",
+      selectedMethods: this.state.selectedMethods ?? [
+        this.state.method ?? "https_proxy",
+      ],
       nativeAvailable: this.state.nativeAvailable ?? false,
       traffic: this.state.traffic ?? emptyTraffic(),
       phase: this.state.phase,
@@ -427,7 +443,10 @@ export class Controller {
         return;
       }
       const countries = (await this.request(
-        (this.state.method ?? "https_proxy") === "https_proxy"
+        !this.state.nativeAvailable ||
+          (
+            this.state.selectedMethods ?? [this.state.method ?? "https_proxy"]
+          ).every((id) => id === "https_proxy")
           ? "/vpn/countries?method=https_proxy"
           : "/vpn/countries",
       )) as { countries: Country[] };
@@ -466,6 +485,75 @@ export class Controller {
     }
   }
   async connect(country: string) {
+    // Older internal callers without a selection retain the single-method path.
+    const selected = this.state.selectedMethods;
+    if (!selected) return this.connectSameMethod(country);
+    this.requireActiveDevice();
+    if (!this.state.session) throw Error("SIGN_IN_REQUIRED");
+    if (!/^(AUTO|[A-Z]{2})$/.test(country)) throw Error("INVALID_COUNTRY");
+    const epoch = this.cancelEpoch;
+    this.cancelled = false;
+    this.state.wanted = true;
+    this.state.phase = "CONNECTING";
+    this.state.error = null;
+    await this.persist();
+    this.state.nativeAvailable = (await this.io.native?.available()) ?? false;
+    if (this.cancelEpoch !== epoch) return;
+    const candidates = candidateMethods(
+      selected,
+      this.state.nativeAvailable,
+      this.state.lastSuccessfulMethod,
+    );
+    if (!candidates.length) throw Error("NATIVE_UNAVAILABLE");
+    for (let index = 0; index < candidates.length; index++) {
+      if (this.cancelled || !this.state.wanted) return;
+      const attemptEpoch = this.cancelEpoch;
+      this.state.method = candidates[index];
+      await this.persist();
+      if (this.cancelEpoch !== attemptEpoch) return;
+      try {
+        if (candidates.length === 1) await this.connectSameMethod(country);
+        else await this.connectOnce(country);
+        return;
+      } catch (error) {
+        const code = errorCode(error);
+        // Admission errors guarantee no lease was created. An ambiguous network
+        // failure must instead recover the original idempotent journal and clean it.
+        const rejected = [
+          "VPN_METHOD_UNAVAILABLE",
+          "VPN_NO_AVAILABLE_NODE",
+          "VPN_NO_AVAILABLE_RELAY",
+        ].includes(code);
+        if (rejected && !this.state.lease) delete this.state.pending;
+        if (
+          this.cancelled ||
+          !this.state.wanted ||
+          !this.state.session ||
+          index === candidates.length - 1 ||
+          ![
+            "NETWORK_ERROR",
+            "CONNECTION_TIMEOUT",
+            "VPN_SETUP_TIMEOUT",
+            "VPN_ENGINE_UNAVAILABLE",
+            "VPN_NODE_UNAVAILABLE",
+            "NATIVE_UNAVAILABLE",
+            "NATIVE_START_FAILED",
+            "NATIVE_SERVICE_UNAVAILABLE",
+            "VPN_METHOD_UNAVAILABLE",
+            "VPN_NO_AVAILABLE_NODE",
+            "VPN_NO_AVAILABLE_RELAY",
+          ].includes(code)
+        )
+          throw error;
+        const cleanupEpoch = this.cancelEpoch;
+        await this.disconnect(true);
+        if (this.cancelEpoch !== cleanupEpoch + 1) return;
+        if (this.state.lease || this.state.pending || this.state.error)
+          throw Error("VPN_CLEANUP_PENDING");
+      }
+    }
+  }
+  private async connectSameMethod(country: string) {
     for (let attempt = 0; ; attempt++) {
       try {
         await this.connectOnce(country);
@@ -608,6 +696,7 @@ export class Controller {
       throw new Error("EGRESS_MISMATCH");
     if (this.cancelled || !this.state.wanted) return;
     this.state.phase = "CONNECTED";
+    this.state.lastSuccessfulMethod = lease.method;
     this.state.ip = proof.ip;
     this.state.error = null;
     await this.persist();
@@ -844,6 +933,17 @@ export class Controller {
       throw Error("NATIVE_UNAVAILABLE");
     if (this.state.nativeAvailable) await this.io.installation();
     this.state.method = value;
+    this.state.selectedMethods = [value];
+    await this.persist();
+    await this.refreshAccount();
+  }
+  async selectMethods(value: unknown) {
+    const selected = parseMethods(value);
+    // Saving preferences doesn't interrupt an established tunnel. They apply
+    // to the next Connect; in-flight selection changes remain serialized.
+    this.state.selectedMethods = selected;
+    this.state.nativeAvailable = (await this.io.native?.available()) ?? false;
+    if (this.state.nativeAvailable) await this.io.installation();
     await this.persist();
     await this.refreshAccount();
   }

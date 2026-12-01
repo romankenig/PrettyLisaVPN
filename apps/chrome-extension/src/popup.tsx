@@ -1,4 +1,4 @@
-import { methods, type Method } from "./methods";
+import { methods, allMethods } from "./methods";
 import { remainingSeconds } from "./quota";
 import catalog from "./faq.json";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -53,7 +53,6 @@ function App() {
   const [devices, setDevices] = useState<Device[]>([]),
     [billing, setBilling] = useState<Billing | null>(null);
   const startIntent = useRef(false);
-  const [setupMethod, setSetupMethod] = useState<Method | null>(null);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
@@ -148,6 +147,9 @@ function App() {
     state &&
     ["CONNECTED", "CONNECTING", "VERIFYING", "FAILED"].includes(state.phase);
   const seconds = remainingSeconds(state, now);
+  const selectedMethods = state?.selectedMethods ?? allMethods;
+  const saveMethods = (selection: typeof allMethods) =>
+    void action(() => send("selectMethods", { methods: selection }));
   const mainTab =
     page === "devices" || page === "subscription" || page === "advanced"
       ? "settings"
@@ -384,12 +386,15 @@ function App() {
                     disabled={busy}
                     onClick={() => navigate("advanced")}
                   >
-                    {
-                      methods.find(
-                        (method) =>
-                          method.id === (state.method ?? "https_proxy"),
-                      )?.name
-                    }
+                    {!active && selectedMethods.length > 1
+                      ? t("automaticMethod")
+                      : methods.find(
+                          (method) =>
+                            method.id ===
+                            (active
+                              ? (state.method ?? "https_proxy")
+                              : selectedMethods[0]),
+                        )?.name}
                   </button>
                   {demo && (
                     <button className="text" disabled={busy} onClick={register}>
@@ -563,59 +568,74 @@ function App() {
 
                 <section className="card">
                   <h2>{t("connectionMethods")}</h2>
-                  <select
-                    aria-label={t("connectionMethods")}
-                    id="vpn-method"
-                    value={setupMethod ?? state.method ?? "https_proxy"}
-                    disabled={busy}
-                    onChange={(event) => {
-                      const method = event.target.value as Method;
-                      if (method !== "https_proxy" && !state.nativeAvailable) {
-                        setSetupMethod(method);
-                        return;
+                  <label className="connection-method">
+                    <input
+                      type="checkbox"
+                      checked={selectedMethods.length === allMethods.length}
+                      disabled={
+                        working || selectedMethods.length === allMethods.length
                       }
-                      setSetupMethod(null);
-                      void action(async () => {
-                        await send("selectMethod", {
-                          method,
-                        });
-                        setCountry("AUTO");
-                      });
-                    }}
+                      onChange={() => saveMethods([...allMethods])}
+                    />
+                    {t("allMethods")}
+                  </label>
+                  <div
+                    className="method-grid"
+                    role="group"
+                    aria-label={t("connectionMethods")}
                   >
-                    {methods.map((method) => (
-                      <option key={method.id} value={method.id}>
-                        {method.name}
-                      </option>
-                    ))}
-                  </select>
-                  {(setupMethod || state.method !== "https_proxy") &&
-                    !state.nativeAvailable && (
-                      <details className="method-help">
-                        <summary>{t("nativeSetup")}</summary>
-                        <p className="muted product-name">
-                          {t("browserMethodHint")}
-                        </p>
-                        <p>{t("nativeInstall")}</p>
-                        <code className="installation-id">
-                          {chrome.runtime.id}
-                        </code>
-                        <button
-                          className="secondary"
-                          disabled={busy}
-                          onClick={() =>
-                            void action(async () => {
-                              await send("selectMethod", {
-                                method:
-                                  setupMethod ?? state.method ?? "https_proxy",
-                              });
-                              setSetupMethod(null);
-                            })
-                          }
+                    {[...methods]
+                      .sort((a, b) => a.name.localeCompare(b.name))
+                      .map((method) => (
+                        <label
+                          className="connection-method product-name"
+                          key={method.id}
                         >
-                          {t("refresh")}
-                        </button>
-                      </details>
+                          <input
+                            type="checkbox"
+                            checked={selectedMethods.includes(method.id)}
+                            disabled={
+                              working ||
+                              (selectedMethods.length === 1 &&
+                                selectedMethods.includes(method.id))
+                            }
+                            onChange={() =>
+                              saveMethods(
+                                selectedMethods.includes(method.id)
+                                  ? selectedMethods.filter(
+                                      (id) => id !== method.id,
+                                    )
+                                  : [...selectedMethods, method.id],
+                              )
+                            }
+                          />
+                          {method.name}
+                        </label>
+                      ))}
+                  </div>
+                  <p className="muted">{t("methodSelectionHint")}</p>
+                  {selectedMethods.some((id) => id !== "https_proxy") &&
+                    !state.nativeAvailable && (
+                      <div className="method-help">
+                        <p>{t("nativeSelectionHint")}</p>
+                        <details>
+                          <summary>{t("nativeSetup")}</summary>
+                          <p className="muted product-name">
+                            {t("browserMethodHint")}
+                          </p>
+                          <p>{t("nativeInstall")}</p>
+                          <code className="installation-id">
+                            {chrome.runtime.id}
+                          </code>
+                          <button
+                            className="secondary"
+                            disabled={working}
+                            onClick={() => saveMethods(selectedMethods)}
+                          >
+                            {t("refresh")}
+                          </button>
+                        </details>
+                      </div>
                     )}
                 </section>
               </>

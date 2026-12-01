@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { Controller, type Ports, type PrivateState } from "./controller";
 import { stateStorage } from "./storage";
+import { allMethods } from "./methods";
 
 const auth = {
   access_token: "test-access",
@@ -33,6 +34,16 @@ function fixture() {
   return { local, session, io, controller: new Controller(io) };
 }
 describe("auth persistence and OTP popup recovery", () => {
+  it("retains checked methods and last verified method across browser exit", async () => {
+    const { local, io, controller } = fixture();
+    controller.state.selectedMethods = ["wireguard", "vless_reality"];
+    controller.state.lastSuccessfulMethod = "vless_reality";
+    await io.save(controller.state);
+    const afterExit = stateStorage(local, area());
+    const restored = await afterExit.load();
+    expect(restored?.selectedMethods).toEqual(["wireguard", "vless_reality"]);
+    expect(restored?.lastSuccessfulMethod).toBe("vless_reality");
+  });
   it("keeps auth across browser exit, clears old proxy overrides and drops lease secrets", async () => {
     const { local, session, io, controller } = fixture();
     controller.state.session = auth;
@@ -75,7 +86,11 @@ describe("auth persistence and OTP popup recovery", () => {
     const reopened = new Controller(io);
     await reopened.init();
     expect(reopened.snapshot().otpEmail).toBe("preview@example.com");
-    expect(local.data).toEqual({ auth: null, method: "https_proxy" });
+    expect(local.data).toEqual({
+      auth: null,
+      method: "https_proxy",
+      selectedMethods: allMethods,
+    });
     io.fetch = async () =>
       Response.json({ error: { code: "invalid_otp" } }, { status: 401 });
     await expect(

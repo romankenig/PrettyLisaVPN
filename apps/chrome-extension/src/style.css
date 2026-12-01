@@ -635,15 +635,29 @@ code,
   flex: none;
 }
 
-#vpn-method {
-  width: 100%;
+.method-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px 12px;
+  border-top: 1px solid #999;
+  margin-top: 12px;
+  padding-top: 12px;
+}
+.method-grid .connection-method {
   min-height: 44px;
-  padding: 10px 12px;
-  border: 1px solid #ac73ff;
-  border-radius: 12px;
-  background: #fff;
+  margin: 0;
+  color: #2c016d;
+  font-size: 12px;
+}
+.method-grid input {
+  flex-shrink: 0;
+}
+.method-help {
+  margin-top: 12px;
+}
+.method-help summary {
+  cursor: pointer;
   color: #5f22d9;
-  font: inherit;
 }
 .installation-id {
   display: block;

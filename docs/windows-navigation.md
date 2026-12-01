@@ -1417,10 +1417,16 @@ Chrome diagnostics require backend 1.3.0. No new Windows transitions. See
 
 ## Chrome 0.10.1 navigation follow-up
 
-Тестовый контур: Advanced settings retains its method selector. HTTPS no longer
-shows native setup text. Selecting a native method without a host reveals a
-collapsed setup section; expanding it provides installation instructions and
-refresh. Home updates quota every second using the existing backend observation.
+Тестовый контур: Advanced settings now uses persistent method checkboxes and an
+all-methods checkbox. At least one method remains selected; editing is disabled
+during connection transitions. Home shows automatic selection while disconnected
+with multiple methods, and the actual attempted/connected method while active.
+Selected native methods without a host show a short availability notice and
+collapsed installation instructions/refresh. Preferences apply to the next
+connection without interrupting an established one. Home updates quota every
+second using the existing backend observation.
 Popup account refresh resumes interrupted VPN verification promptly. These are
 implemented transitions, without pending backend endpoints. See
 [Chrome 0.10.1 handoff](chrome-account-0101.md) for stable-ID upgrade limitations.
+The same-version owner-requested selection follow-up is documented in
+[method selection](chrome-method-selection.md); it uses existing backend APIs.
