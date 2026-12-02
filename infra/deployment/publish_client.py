@@ -156,7 +156,23 @@ def archive_version(payload: bytes, platform: str, *, simulator: bool = False) -
             ):
                 raise ValueError("Chrome native bridge package is incomplete")
             bridge_name = "native/PrettyLisaVPN-ChromeBridge.exe"
-            if bridge_name + ".gz" in names:
+            if "native/bridge.tar.xz" in names:
+                with tarfile.open(
+                    fileobj=io.BytesIO(archive.read("native/bridge.tar.xz")),
+                    mode="r:xz",
+                ) as packed:
+                    entry = packed.next()
+                    if (
+                        entry is None
+                        or entry.name != "PrettyLisaVPN-ChromeBridge.exe"
+                        or not entry.isfile()
+                        or entry.size > 64 * 1024 * 1024
+                    ):
+                        raise ValueError("Invalid Chrome bridge payload")
+                    bridge = packed.extractfile(entry).read()
+                    if packed.next() is not None:
+                        raise ValueError("Unexpected Chrome bridge payload member")
+            elif bridge_name + ".gz" in names:
                 with gzip.GzipFile(
                     fileobj=io.BytesIO(archive.read(bridge_name + ".gz"))
                 ) as compressed:

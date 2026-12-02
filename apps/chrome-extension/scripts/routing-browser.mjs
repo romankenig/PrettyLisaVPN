@@ -1,3 +1,4 @@
+import process from "node:process";
 import { chromium } from "@playwright/test";
 import { transformWithEsbuild } from "vite";
 import { createServer } from "node:http";
@@ -58,6 +59,15 @@ let context;
 try {
   context = await chromium.launchPersistentContext(profile, {
     channel: "chromium",
+    env: {
+      ...Object.fromEntries(
+        Object.entries(process.env).filter(
+          ([key]) => !["appdata", "localappdata"].includes(key.toLowerCase()),
+        ),
+      ),
+      APPDATA: path.join(profile, "isolated-appdata"),
+      LOCALAPPDATA: path.join(profile, "isolated-localappdata"),
+    },
     headless: true,
     args: [
       `--disable-extensions-except=${extension}`,

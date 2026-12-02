@@ -140,6 +140,19 @@ class DownloadArchiveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "identity mismatch"):
             PREPARE.prepare(directory, self.base / "changed-compact", "chrome", SHA, 100, 1, "push")
         compressed_bridge.unlink()
+        packed_bridge = native / "bridge.tar.xz"
+        with tarfile.open(packed_bridge, "w:xz") as packed:
+            member = tarfile.TarInfo("PrettyLisaVPN-ChromeBridge.exe")
+            member.size = len(payload)
+            packed.addfile(member, io.BytesIO(payload))
+        PREPARE.prepare(directory, self.base / "xz-native", "chrome", SHA, 100, 1, "push")
+        with tarfile.open(packed_bridge, "w:xz") as packed:
+            member = tarfile.TarInfo("../unexpected.exe")
+            member.size = len(payload)
+            packed.addfile(member, io.BytesIO(payload))
+        with self.assertRaisesRegex(ValueError, "Invalid Chrome bridge payload"):
+            PREPARE.prepare(directory, self.base / "invalid-xz", "chrome", SHA, 100, 1, "push")
+        packed_bridge.unlink()
         (output / PUBLISHER.SOURCES).unlink()
         with self.assertRaisesRegex(ValueError, "sources"):
             PUBLISHER.validate(output, "chrome", SHA, 100, 1)

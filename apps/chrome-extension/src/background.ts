@@ -230,6 +230,19 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
     submission?: SupportInput;
   };
   if (!data || typeof data.type !== "string") return;
+  if (
+    data.type === "connect" &&
+    !controller.state.wanted &&
+    controller.state.phase === "DISCONNECTED" &&
+    controller.state.session &&
+    !controller.state.lease &&
+    !controller.state.pending
+  ) {
+    // A fresh Connect has priority over a slow account refresh from popup open.
+    // No lease allocation or cleanup is interrupted here.
+    ++cancellationGeneration;
+    controller.cancel();
+  }
   if (data.type === "disconnect" || data.type === "logout") {
     ++cancellationGeneration;
     ++connectionCommand;

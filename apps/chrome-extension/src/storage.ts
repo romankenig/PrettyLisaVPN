@@ -21,6 +21,7 @@ export function stateStorage(local: Area, session: Area) {
       const preferences = await local.get("automaticMethod");
       const cleanup = await local.get("cleanupSessions");
       const selection = await local.get("selectedMethods");
+      const automatic = await local.get("automaticMethods");
       const successful = await local.get("lastSuccessfulMethod");
       const traffic = (await local.get("traffic"))
         .traffic as PrivateState["traffic"];
@@ -40,6 +41,8 @@ export function stateStorage(local: Area, session: Area) {
               cleanup.cleanupSessions as PrivateState["cleanupSessions"],
             selectedMethods: (selection.selectedMethods ??
               volatile?.selectedMethods) as PrivateState["selectedMethods"],
+            automaticMethods:
+              automatic.automaticMethods as PrivateState["automaticMethods"],
             lastSuccessfulMethod: (successful.lastSuccessfulMethod ??
               volatile?.lastSuccessfulMethod) as PrivateState["lastSuccessfulMethod"],
             method: method ?? volatile?.method,
@@ -56,6 +59,7 @@ export function stateStorage(local: Area, session: Area) {
         cleanupSessions: value.cleanupSessions ?? [],
       });
       await local.set({ automaticMethod: value.automaticMethod !== false });
+      await local.set({ automaticMethods: value.automaticMethods ?? null });
       if (value.method) await local.set({ method: value.method });
       if (value.selectedMethods)
         await local.set({ selectedMethods: value.selectedMethods });

@@ -1,3 +1,4 @@
+import process from "node:process";
 import { chromium } from "@playwright/test";
 import { mkdir, mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -20,6 +21,15 @@ await mkdir(output, { recursive: true });
 const launch = (offline = false) =>
   chromium.launchPersistentContext(profile, {
     channel: "chromium",
+    env: {
+      ...Object.fromEntries(
+        Object.entries(process.env).filter(
+          ([key]) => !["appdata", "localappdata"].includes(key.toLowerCase()),
+        ),
+      ),
+      APPDATA: path.join(profile, "isolated-appdata"),
+      LOCALAPPDATA: path.join(profile, "isolated-localappdata"),
+    },
     headless: true,
     viewport: { width: 480, height: 600 },
     offline,
@@ -354,6 +364,14 @@ try {
     0,
   );
   await page.screenshot({ path: path.join(output, "demo-home.png") });
+  assert.equal(
+    await page.getByRole("combobox", { name: "способы подключения" }).count(),
+    0,
+  );
+  assert.equal(
+    await page.getByRole("switch", { name: "автоподбор способа" }).count(),
+    0,
+  );
   await page.getByRole("button", { name: "настройки", exact: true }).click();
   await page
     .getByRole("button", { name: "расширенные настройки способы подключения" })
@@ -532,7 +550,36 @@ try {
   await page.getByText("preview@example.com", { exact: true }).click();
   assert.equal(await page.getByRole("listbox").count(), 0);
 
-  assert.equal(await page.getByLabel("Что защищаем").count(), 0);
+  assert.equal(await page.getByLabel("Что защищаем").count(), 1);
+  await page.getByLabel("Что защищаем").selectOption("include");
+  await page
+    .getByRole("button", { name: "выбрать сервисы", exact: true })
+    .click();
+  await page.getByRole("checkbox", { name: /^youtube$/i }).check();
+  await page.getByLabel("Маска сайта").fill("*.example.org");
+  await page.getByRole("button", { name: "добавить", exact: true }).click();
+  await page.getByRole("button", { name: "сохранить", exact: true }).click();
+  await page.reload();
+  assert.equal(await page.getByLabel("Что защищаем").inputValue(), "include");
+  await page
+    .getByRole("button", { name: "выбрать сервисы", exact: true })
+    .click();
+  assert.equal(
+    await page.getByRole("checkbox", { name: /^youtube$/i }).isChecked(),
+    true,
+  );
+  await page.getByLabel("удалить *.example.org", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "закрыть", exact: true }).click();
+  await page.getByLabel("Что защищаем").selectOption("exclude");
+  await page
+    .getByRole("button", { name: "выбрать сервисы", exact: true })
+    .click();
+  assert.equal(
+    await page.getByRole("checkbox", { name: /^youtube$/i }).isChecked(),
+    false,
+  );
+  await page.getByRole("button", { name: "закрыть", exact: true }).click();
+  await page.getByLabel("Что защищаем").selectOption("all");
   await page.getByRole("button", { name: "настройки", exact: true }).click();
   await page
     .getByRole("button", { name: "расширенные настройки способы подключения" })
@@ -704,34 +751,24 @@ try {
   await page
     .getByRole("heading", { name: "расширенные настройки", exact: true })
     .waitFor();
+  // An installation without a native host exposes only usable methods.
   assert.equal(
     await page.locator(".method-grid input[type=checkbox]").count(),
-    23,
+    1,
   );
-  const wireguard = page.getByRole("checkbox", {
-    name: "WireGuard",
-    exact: true,
-  });
-  assert.equal(await wireguard.isChecked(), true);
-  await wireguard.click();
-  await page.waitForFunction(
-    () => !globalThis.document.querySelector(".method-grid input").disabled,
+  assert.equal(
+    await page
+      .getByRole("checkbox", { name: "HTTPS proxy", exact: true })
+      .isChecked(),
+    true,
   );
-  await page.reload();
-  await page.getByRole("button", { name: "настройки", exact: true }).click();
-  await page
-    .getByRole("button", { name: "расширенные настройки способы подключения" })
-    .click();
-  assert.equal(await wireguard.isChecked(), false);
-  await page
-    .getByRole("checkbox", { name: "все способы", exact: true })
-    .click();
-  await page.waitForFunction(() =>
-    [...globalThis.document.querySelectorAll(".method-grid input")].every(
-      (input) => input.checked,
-    ),
+  assert.equal(
+    await page
+      .getByRole("checkbox", { name: "WireGuard", exact: true })
+      .count(),
+    0,
   );
-  await page.screenshot({ path: path.join(output, "advanced-fixture.png") });
+  assert.equal(await page.locator(".method-help").count(), 0);
   const automatic = page.getByRole("switch", { name: "автоподбор способа" });
   await automatic.click();
   await page.waitForFunction(
@@ -742,36 +779,7 @@ try {
   await page.waitForFunction(
     () => globalThis.document.querySelector('[role="switch"]').checked,
   );
-  await page
-    .getByRole("checkbox", { name: "все способы", exact: true })
-    .click();
-  await page.waitForFunction(() =>
-    [...globalThis.document.querySelectorAll(".method-grid input")].every(
-      (input) => input.checked,
-    ),
-  );
-  await page.getByText("настроить подключение", { exact: true }).waitFor();
-  assert.equal(await page.locator(".installation-id").isVisible(), false);
-  await page.locator(".method-help summary").click();
-  assert.equal(await page.locator(".installation-id").isVisible(), true);
-  await page.screenshot({
-    path: path.join(output, "native-setup-fixture.png"),
-  });
-  await page.evaluate(() =>
-    chrome.runtime.sendMessage({
-      type: "selectMethods",
-      methods: ["https_proxy"],
-    }),
-  );
-  await page.waitForFunction(
-    () => !globalThis.document.querySelector(".method-help"),
-  );
-  assert.equal(
-    await page
-      .getByRole("checkbox", { name: "HTTPS proxy", exact: true })
-      .isDisabled(),
-    true,
-  );
+  await page.screenshot({ path: path.join(output, "advanced-fixture.png") });
   await page.getByRole("button", { name: "← назад", exact: true }).click();
   await page.getByRole("heading", { name: "настройки", exact: true }).waitFor();
   for (const [screen, label] of [

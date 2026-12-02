@@ -1,9 +1,15 @@
 param([string]$ExtensionId)
 $ErrorActionPreference = 'Stop'
-if (-not $ExtensionId) { $ExtensionId = Read-Host 'Paste the PrettyLisaVPN extension ID from Connection methods' }
+if (-not $ExtensionId) {
+    $extensionManifest = Get-Content -LiteralPath (Join-Path $PSScriptRoot '..\manifest.json') -Raw | ConvertFrom-Json
+    $digest = [Security.Cryptography.SHA256]::Create()
+    try { $keyHash = $digest.ComputeHash([Convert]::FromBase64String($extensionManifest.key)) }
+    finally { $digest.Dispose() }
+    $ExtensionId = -join ($keyHash[0..15] | ForEach-Object { [char](97 + ($_ -shr 4)); [char](97 + ($_ -band 15)) })
+}
 if ($ExtensionId -cnotmatch '^[a-p]{32}$') { throw 'Invalid Chrome extension ID' }
 $target = Join-Path $env:LOCALAPPDATA 'PrettyLisaVPN\ChromeBridge'
-$binary = Join-Path $PSScriptRoot 'PrettyLisaVPN-ChromeBridge.exe.gz'
+$binary = Join-Path $PSScriptRoot 'bridge.tar.xz'
 if (-not (Test-Path -LiteralPath $binary -PathType Leaf)) { throw 'Bridge executable is missing' }
 New-Item -ItemType Directory -Path $target -Force | Out-Null
 $manifestPath = Join-Path $target 'native-host.json'
@@ -25,11 +31,23 @@ $installedHash = if (Test-Path -LiteralPath $installedBinary) { (Get-BridgeHash 
 if ($installedHash -ne $expectedHash) {
     $temporary = Join-Path $target ([Guid]::NewGuid().ToString() + '.tmp')
     try {
-        $inputStream = [IO.File]::OpenRead($binary)
-        $gzip = [IO.Compression.GZipStream]::new($inputStream, [IO.Compression.CompressionMode]::Decompress)
-        $outputStream = [IO.File]::Create($temporary)
-        try { $gzip.CopyTo($outputStream) }
-        finally { $outputStream.Dispose(); $gzip.Dispose(); $inputStream.Dispose() }
+        $unpack = Join-Path $target ([Guid]::NewGuid().ToString())
+        New-Item -ItemType Directory -Path $unpack | Out-Null
+        try {
+            $members = @(& tar.exe -tf $binary)
+            if ($LASTEXITCODE -ne 0 -or $members.Count -ne 1 -or $members[0] -cne 'PrettyLisaVPN-ChromeBridge.exe') { throw 'Invalid bridge archive' }
+            & tar.exe -xf $binary -C $unpack
+            if ($LASTEXITCODE -ne 0) { throw 'Bridge extraction failed' }
+            $expanded = Join-Path $unpack 'PrettyLisaVPN-ChromeBridge.exe'
+            if ((Get-Item -LiteralPath $expanded).Attributes -band [IO.FileAttributes]::ReparsePoint) { throw 'Invalid bridge file' }
+            Move-Item -LiteralPath $expanded -Destination $temporary
+        } finally {
+            # This newly created directory is inside the verified install target.
+            $resolvedUnpack = [IO.Path]::GetFullPath($unpack)
+            $resolvedTarget = [IO.Path]::GetFullPath($target).TrimEnd('\') + '\'
+            if (-not $resolvedUnpack.StartsWith($resolvedTarget, [StringComparison]::OrdinalIgnoreCase)) { throw 'Invalid extraction directory' }
+            if (Test-Path -LiteralPath $resolvedUnpack) { Remove-Item -LiteralPath $resolvedUnpack -Recurse -Force }
+        }
         if ((Get-BridgeHash $temporary).Replace('-', '') -ne $expectedHash -or (Get-Item -LiteralPath $temporary).Length -ne $identity.bytes) { throw 'Bridge integrity check failed' }
         try { Move-Item -LiteralPath $temporary -Destination $installedBinary -Force }
         catch { throw 'Close Chrome before upgrading PrettyLisaVPN Chrome Bridge, then run this installer again.' }
@@ -46,4 +64,4 @@ $manifest = @{
 $registry = 'HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.prettylisavpn.chrome'
 New-Item -Path $registry -Force | Out-Null
 Set-Item -Path $registry -Value $manifestPath
-Write-Output 'PrettyLisaVPN Chrome Bridge installed. Reload the extension and choose a connection method.'
+Write-Output 'PrettyLisaVPN Chrome Bridge installed. Reload the extension.'

@@ -65,6 +65,23 @@ function fixture() {
   return { controller, io, calls, saved: () => saved };
 }
 describe("browser lease lifecycle", () => {
+  it("retries a cold proxy proof without allocating another session", async () => {
+    const { controller, io, calls } = fixture();
+    const fetch = io.fetch;
+    let probes = 0;
+    io.fetch = async (input, options) => {
+      if (new URL(String(input)).pathname.endsWith("/probe") && ++probes === 1)
+        throw TypeError("cold proxy");
+      return fetch(input, options);
+    };
+    await controller.connect("AUTO");
+    expect(probes).toBe(2);
+    expect(controller.snapshot().phase).toBe("CONNECTED");
+    expect(calls.filter((call) => call.options.method === "POST")).toHaveLength(
+      1,
+    );
+    expect(calls.some((call) => call.options.method === "DELETE")).toBe(false);
+  });
   it("does not continue account refresh after its version request is cancelled", async () => {
     const { controller, io } = fixture();
     io.fetch = vi.fn(
@@ -142,6 +159,29 @@ describe("browser lease lifecycle", () => {
     expect(controller.state.selectedMethods).toEqual(["wireguard"]);
     await controller.setAutomaticMethod(true);
     expect(controller.snapshot().automaticMethod).toBe(true);
+    expect(controller.state.selectedMethods).toEqual([
+      "https_proxy",
+      "wireguard",
+    ]);
+  });
+  it("does not repeat a failed manually selected method on three AUTO nodes", async () => {
+    const { controller, io, calls } = fixture();
+    controller.state.selectedMethods = ["https_proxy"];
+    controller.state.automaticMethod = false;
+    const fetch = io.fetch;
+    io.fetch = async (input, options) => {
+      if (new URL(String(input)).pathname.endsWith("/probe"))
+        throw TypeError("network unavailable");
+      return fetch(input, options);
+    };
+    await expect(controller.connect("AUTO")).rejects.toThrow("NETWORK_ERROR");
+    expect(
+      calls.filter(
+        (call) =>
+          call.path === "/vpn/sessions" && call.options.method === "POST",
+      ),
+    ).toHaveLength(1);
+    expect(io.clear).not.toHaveBeenCalled();
   });
   it.each([2, 3, 4])(
     "retries AUTO at most three times without a DIRECT gap (success %s)",
@@ -280,7 +320,7 @@ describe("browser lease lifecycle", () => {
     expect(io.fetch).toHaveBeenCalledOnce();
     expect(io.apply).not.toHaveBeenCalled();
   });
-  it("ignores legacy split and direct fallback settings for registered accounts too", async () => {
+  it("applies site selection without an unencrypted fallback", async () => {
     const { controller, io } = fixture();
     controller.state.traffic = {
       ...emptyTraffic(),
@@ -290,10 +330,21 @@ describe("browser lease lifecycle", () => {
     controller.state.traffic.include.masks = ["example.com"];
     await controller.connect("AUTO");
     expect(io.apply).toHaveBeenCalledWith(expect.anything(), {
-      mode: "all",
-      domains: [],
+      mode: "include",
+      domains: ["example.com"],
       automatic_route: false,
     });
+  });
+  it("does not repeat current/ready requests on a fresh successful connect", async () => {
+    const { controller, calls } = fixture();
+    await controller.connect("AUTO");
+    expect(calls.filter((call) => call.path.endsWith("/current"))).toHaveLength(
+      1,
+    );
+    expect(calls.some((call) => call.path === "/vpn/sessions/" + id)).toBe(
+      false,
+    );
+    expect(controller.snapshot().phase).toBe("CONNECTED");
   });
   it.each([
     [502, "<html>Bad gateway</html>", "SERVICE_UNAVAILABLE"],
@@ -487,14 +538,18 @@ describe("browser lease lifecycle", () => {
     await controller.connect("AUTO");
     const apiCalls = calls.filter((call) => !call.path.endsWith("/probe"));
     expect(apiCalls.length).toBeGreaterThan(0);
-    for (const call of apiCalls)
+    for (const call of apiCalls) {
+      expect(call.options.credentials).toBe("omit");
       expect(
         new Headers(call.options.headers).get("X-PrettyLisaVPN-App-Version"),
       ).toBe("0.4.1");
-    for (const call of calls.filter((call) => call.path.endsWith("/probe")))
+    }
+    for (const call of calls.filter((call) => call.path.endsWith("/probe"))) {
+      expect(call.options.credentials).toBe("omit");
       expect(
         new Headers(call.options.headers).has("X-PrettyLisaVPN-App-Version"),
       ).toBe(false);
+    }
   });
   it("rechecks transaction errors with real egress proof without restarting a healthy proxy", async () => {
     const { controller, io, calls } = fixture();
@@ -1078,6 +1133,42 @@ describe("browser native transports and foreground interruption", () => {
       expect(io.clear).not.toHaveBeenCalled();
     },
   );
+  it("allows native handshake and DNS before a delayed but valid egress proof", async () => {
+    vi.useFakeTimers();
+    const timeout = vi
+      .spyOn(AbortSignal, "timeout")
+      .mockImplementation((ms) => {
+        const abort = new AbortController();
+        setTimeout(() => abort.abort(), ms);
+        return abort.signal;
+      });
+    try {
+      const { controller, io } = nativeFixture();
+      const original = io.fetch;
+      io.fetch = async (input, options) => {
+        if (String(input).includes("/probe"))
+          await new Promise<void>((resolve, reject) => {
+            const timer = setTimeout(resolve, 7500);
+            options?.signal?.addEventListener(
+              "abort",
+              () => {
+                clearTimeout(timer);
+                reject(Error("aborted"));
+              },
+              { once: true },
+            );
+          });
+        return original(input, options);
+      };
+      const connected = controller.connect("AUTO");
+      await vi.advanceTimersByTimeAsync(7500);
+      await connected;
+      expect(controller.snapshot().phase).toBe("CONNECTED");
+    } finally {
+      timeout.mockRestore();
+      vi.useRealTimers();
+    }
+  });
   it("provisions the selected method with the matching key and verifies real egress", async () => {
     const { controller, io, calls, saved } = nativeFixture();
     await controller.connect("AUTO");

@@ -97,12 +97,12 @@ export const labels = {
     "请求未送达。请创建新请求或发送邮件至 help@prettylisavpn.com",
   ],
   chromeTrafficScope: [
-    "в этой версии Chrome Extension защищается весь трафик браузера. выбор сайтов и автоподбор маршрута пока недоступны. инструкции ниже относятся к другим версиям приложения",
-    "this Chrome Extension version protects all browser traffic. website selection and automatic routing are not available yet. the instructions below apply to other app versions",
-    "Diese Chrome Extension schützt den gesamten Browserverkehr. Website-Auswahl und automatische Routenwahl sind noch nicht verfügbar. Die folgenden Anweisungen gelten für andere App-Versionen",
-    "cette version Chrome Extension protège tout le trafic du navigateur. sélection des sites et routage automatique non disponibles. les instructions suivantes concernent les autres versions",
-    "esta versión de Chrome Extension protege todo el tráfico del navegador. la selección de sitios y rutas automáticas aún no está disponible. las instrucciones siguientes son para otras versiones",
-    "此 Chrome Extension 版本保护所有浏览器流量。暂不支持网站选择或自动路由。以下说明适用于其他应用版本",
+    "Chrome Extension защищает выбранные сайты только в браузере. DEMO защищает все сайты. Автоматическое переключение на прямой маршрут не используется",
+    "Chrome Extension protects selected websites only in the browser. DEMO protects all websites. Automatic fallback to a direct route is disabled",
+    "Chrome Extension schützt ausgewählte Websites nur im Browser. DEMO schützt alle Websites. Kein automatischer Wechsel zur direkten Verbindung",
+    "Chrome Extension protège les sites sélectionnés dans le navigateur. DEMO protège tous les sites. Aucun basculement automatique vers une connexion directe",
+    "Chrome Extension protege los sitios seleccionados en el navegador. DEMO protege todos los sitios. No cambia automáticamente a una conexión directa",
+    "Chrome Extension 仅保护浏览器中选定的网站。DEMO 保护所有网站。不自动回退到直连",
   ],
   backLogin: [
     "назад к авторизации",
