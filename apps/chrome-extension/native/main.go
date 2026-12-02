@@ -25,7 +25,7 @@ import (
 	_ "github.com/xtls/xray-core/proxy/http"
 )
 
-var version = "0.10.2"
+var version = "0.11.0"
 
 const frameLimit = 128 * 1024
 
@@ -76,6 +76,14 @@ func browserConfig(p managed.Profile, port int, user, password string) ([]byte, 
 		return nil, managed.ErrProfile
 	}
 	type obj = map[string]any
+	// Chrome CONNECT carries hostnames, unlike Android's resolved TUN packets.
+	// Resolve A records through the encrypted resolver before forwarding them:
+	// a dual-stack hostname must not hit an exit's IPv6-deny routing rule.
+	for _, outbound := range c["outbounds"].([]any) {
+		if out := outbound.(map[string]any); out["tag"] == "vpn" {
+			out["targetStrategy"] = "ForceIPv4"
+		}
+	}
 	c["inbounds"] = []any{obj{"tag": "browser", "listen": "127.0.0.1", "port": port, "protocol": "http", "settings": obj{"accounts": []any{obj{"user": user, "pass": password}}, "allowTransparent": false}, "sniffing": obj{"enabled": false}}}
 	c["routing"] = obj{"domainStrategy": "AsIs", "rules": []any{
 		obj{"type": "field", "inboundTag": []string{"resolver"}, "outboundTag": "vpn"},

@@ -76,6 +76,41 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Chrome proxy-error events", () => {
+  it("starts a fresh connection without waiting for a stalled popup refresh", async () => {
+    const original = { ...controller.state };
+    Object.assign(controller.state, {
+      wanted: false,
+      lease: undefined,
+      session: {},
+    });
+    let rejectRefresh!: (error: Error) => void;
+    controller.refreshAccount.mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectRefresh = reject;
+        }),
+    );
+    const listener = vi.mocked(chrome.runtime.onMessage.addListener).mock
+      .calls[0][0];
+    const sender = {
+      id: chrome.runtime.id,
+      url: chrome.runtime.getURL("popup.html"),
+    };
+    try {
+      listener({ type: "refresh" }, sender, vi.fn());
+      await vi.waitFor(() => expect(rejectRefresh).toBeDefined());
+      controller.cancel.mockImplementationOnce(() =>
+        rejectRefresh(Error("OPERATION_CANCELLED")),
+      );
+      listener({ type: "connect", country: "AUTO" }, sender, vi.fn());
+      await vi.waitFor(() =>
+        expect(controller.connect).toHaveBeenCalledWith("AUTO"),
+      );
+      expect(controller.cancel).toHaveBeenCalledOnce();
+    } finally {
+      Object.assign(controller.state, original);
+    }
+  });
   it("does not refresh the server after a cancelled background tick", async () => {
     let release!: () => void;
     controller.tick.mockImplementationOnce(

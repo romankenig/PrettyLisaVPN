@@ -65,6 +65,12 @@ export function TrafficSettings({
   return (
     <section className="card traffic-settings">
       <h2>{t("trafficTitle")}</h2>
+      {busy && (
+        <p role="status">
+          <span className="loading-spinner" aria-hidden="true" />
+          {t("working")}
+        </p>
+      )}
       <select
         aria-label={t("trafficTitle")}
         value={demo ? "all" : selection.mode}
@@ -167,6 +173,7 @@ export function TrafficSettings({
         </div>
       )}
       {failed && <p role="alert">{t("trafficError")}</p>}
+      <p className="muted">{t("scopeDetail")}</p>
     </section>
   );
 }

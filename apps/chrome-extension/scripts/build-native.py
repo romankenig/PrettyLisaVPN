@@ -1,12 +1,14 @@
 """Build the Windows browser proxy from the same sources as the extension."""
 
 import argparse
-import gzip
 import hashlib
+import io
 import json
+import lzma
 import os
 import shutil
 import subprocess
+import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -16,7 +18,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--go", default="go")
     args = parser.parse_args()
-    identity = json.loads((ROOT / "dist/build-identity.json").read_text(encoding="utf-8"))
+    identity = json.loads(
+        (ROOT / "dist/build-identity.json").read_text(encoding="utf-8")
+    )
     version = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))["version"]
     if identity["version"] != version:
         raise ValueError("Build extension before native packaging")
@@ -40,6 +44,8 @@ def main() -> None:
     )
     for name in ("install.cmd", "install.ps1", "README.md"):
         shutil.copyfile(ROOT / "native" / name, target / name)
+    for name in ("install.cmd", "setup.ps1"):
+        shutil.copyfile(ROOT / "installer" / name, ROOT / "dist" / name)
     backend = identity.get("backend")
     if backend not in (
         "https://api.test.prettylisavpn.com",
@@ -54,7 +60,14 @@ def main() -> None:
         encoding="utf-8",
     )
     payload = binary.read_bytes()
-    binary.with_suffix(".exe.gz").write_bytes(gzip.compress(payload, compresslevel=9, mtime=0))
+    # Windows' bundled tar.exe reads xz; no extra decompressor or protocol loss.
+    buffer = io.BytesIO()
+    with tarfile.open(fileobj=buffer, mode="w") as archive:
+        entry = tarfile.TarInfo(binary.name)
+        entry.size = len(payload)
+        entry.mode = 0o644
+        archive.addfile(entry, io.BytesIO(payload))
+    (target / "bridge.tar.xz").write_bytes(lzma.compress(buffer.getvalue(), preset=9))
     binary.unlink()
     (target / "build-identity.json").write_text(
         json.dumps(

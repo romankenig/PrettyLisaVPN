@@ -7,6 +7,7 @@ import { NavigationIcon } from "./NavigationIcon";
 import { CountryLabel, CountryPicker } from "./CountryPicker";
 import { PlanName } from "./PlanName";
 import { SupportForm } from "./SupportForm";
+import { TrafficSettings } from "./TrafficSettings";
 import type { Device, Snapshot } from "./model";
 import type { Billing, Money } from "./billing";
 import "./style.css";
@@ -149,6 +150,9 @@ function App() {
     ["CONNECTED", "CONNECTING", "VERIFYING", "FAILED"].includes(state.phase);
   const seconds = remainingSeconds(state, now);
   const selectedMethods = state?.selectedMethods ?? allMethods;
+  const availableMethods = methods.filter(
+    (method) => state?.nativeAvailable || method.id === "https_proxy",
+  );
   const saveMethods = (selection: typeof allMethods) =>
     void action(() => send("selectMethods", { methods: selection }));
   const mainTab =
@@ -525,11 +529,17 @@ function App() {
                     </div>
                   )}
                 </section>
-                <section className="card">
-                  <h2>{t("scope")}</h2>
-                  <strong className="purple">{t("browser")}</strong>
-                  <p className="muted">{t("scopeDetail")}</p>
-                </section>
+                <TrafficSettings
+                  value={state.traffic}
+                  language={language}
+                  disabled={busy || Boolean(active)}
+                  demo={demo}
+                  catalog={() => send("trafficCatalog")}
+                  save={async (traffic) => {
+                    await send("saveTraffic", { traffic });
+                    await refresh();
+                  }}
+                />
               </>
             )}
             {page === "settings" && (
@@ -597,13 +607,19 @@ function App() {
                   <label className="connection-method">
                     <input
                       type="checkbox"
-                      checked={selectedMethods.length === allMethods.length}
+                      checked={availableMethods.every((method) =>
+                        selectedMethods.includes(method.id),
+                      )}
                       disabled={
                         working ||
                         state.automaticMethod === false ||
-                        selectedMethods.length === allMethods.length
+                        availableMethods.every((method) =>
+                          selectedMethods.includes(method.id),
+                        )
                       }
-                      onChange={() => saveMethods([...allMethods])}
+                      onChange={() =>
+                        saveMethods(availableMethods.map((method) => method.id))
+                      }
                     />
                     {t("allMethods")}
                   </label>
@@ -612,7 +628,7 @@ function App() {
                     role="group"
                     aria-label={t("connectionMethods")}
                   >
-                    {[...methods]
+                    {[...availableMethods]
                       .sort((a, b) => a.name.localeCompare(b.name))
                       .map((method) => (
                         <label
@@ -644,29 +660,6 @@ function App() {
                   {state.automaticMethod !== false && (
                     <p className="muted">{t("methodSelectionHint")}</p>
                   )}
-                  {selectedMethods.some((id) => id !== "https_proxy") &&
-                    !state.nativeAvailable && (
-                      <div className="method-help">
-                        <p>{t("nativeSelectionHint")}</p>
-                        <details>
-                          <summary>{t("nativeSetup")}</summary>
-                          <p className="muted product-name">
-                            {t("browserMethodHint")}
-                          </p>
-                          <p>{t("nativeInstall")}</p>
-                          <code className="installation-id">
-                            {chrome.runtime.id}
-                          </code>
-                          <button
-                            className="secondary"
-                            disabled={working}
-                            onClick={() => saveMethods(selectedMethods)}
-                          >
-                            {t("refresh")}
-                          </button>
-                        </details>
-                      </div>
-                    )}
                 </section>
               </>
             )}

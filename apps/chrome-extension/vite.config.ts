@@ -26,6 +26,7 @@ export default defineConfig({
     react(),
     {
       name: "extension-identity",
+      apply: "build",
       closeBundle() {
         const manifest = JSON.parse(readFileSync("dist/manifest.json", "utf8"));
         if (manifest.version !== pkg.version)

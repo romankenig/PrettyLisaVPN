@@ -46,6 +46,7 @@ export interface PrivateState {
     pending?: PrivateState["pending"];
   }[];
   selectedMethods?: Method[];
+  automaticMethods?: Method[];
   lastSuccessfulMethod?: Method;
   method?: Method;
   nativeAvailable?: boolean;
@@ -192,9 +193,13 @@ export class Controller {
     this.state.wanted = false;
   }
   routing(): RoutingPolicy {
-    // Chrome currently protects all browser traffic. Ignore saved split/direct
-    // preferences from older builds; no automatic unencrypted fallback.
-    return { mode: "all", domains: [], automatic_route: false };
+    // Selection applies in Chrome's PAC, including native loopback proxies.
+    // Selected traffic must never silently fall back to an unencrypted route.
+    return routingPolicy({
+      ...(this.state.traffic ?? emptyTraffic()),
+      ...(this.state.account?.plan === "DEMO" ? { mode: "all" as const } : {}),
+      automatic_route: false,
+    });
   }
   async saveTraffic(selection: TrafficSelection) {
     this.requireActiveDevice();
@@ -241,7 +246,16 @@ export class Controller {
         redirect: "error",
         cache: "no-store",
         signal: AbortSignal.any([
-          AbortSignal.timeout(15000),
+          // The native listener starts before its encrypted transport/DNS.
+          // Include that first handshake; a six-second deadline can reject
+          // a working tunnel before the control-plane proof returns.
+          AbortSignal.timeout(
+            origin === PROBE
+              ? this.state.lease?.method === "https_proxy"
+                ? 6000
+                : 12000
+              : 15000,
+          ),
           cancelled.signal,
           ...(probeSignal ? [probeSignal] : []),
         ]),
@@ -485,9 +499,11 @@ export class Controller {
     }
     await this.persist();
   }
-  private async recover() {
+  private async recover(currentChecked = false) {
     if (!this.state.lease && this.state.pending) {
-      const current = await this.request("/vpn/sessions/current");
+      const current = currentChecked
+        ? null
+        : await this.request("/vpn/sessions/current");
       if (current) this.state.lease = validateLease(current);
       else {
         const { key, id, country, method = "https_proxy" } = this.state.pending;
@@ -546,7 +562,8 @@ export class Controller {
       await this.persist();
       if (this.cancelEpoch !== attemptEpoch) return;
       try {
-        if (candidates.length === 1) await this.connectSameMethod(country);
+        if (candidates.length === 1 && this.state.automaticMethod !== false)
+          await this.connectSameMethod(country);
         else await this.connectOnce(country);
         return;
       } catch (error) {
@@ -660,19 +677,22 @@ export class Controller {
     } else
       this.state.pending = { id: crypto.randomUUID(), key, country, method };
     await this.persist();
-    await this.recover();
+    // The current lease was already checked (and, if present, closed) above.
+    // Preserve the recovery GET for persisted/ambiguous pending requests only.
+    await this.recover(true);
     for (let i = 0; i < 55 && !this.cancelled; i++) {
       const lease = this.state.lease!;
-      this.state.lease = validateLease(
-        await this.request("/vpn/sessions/" + lease.id),
-      );
+      if (lease.status !== "READY")
+        this.state.lease = validateLease(
+          await this.request("/vpn/sessions/" + lease.id),
+        );
       await this.persist();
-      if (this.state.lease.status === "READY") {
+      if (this.state.lease!.status === "READY") {
         await this.activate();
         return;
       }
-      if (this.state.lease.status !== "PROVISIONING")
-        throw new Error(this.state.lease.code ?? "VPN_ACCESS_ENDED");
+      if (this.state.lease!.status !== "PROVISIONING")
+        throw new Error(this.state.lease!.code ?? "VPN_ACCESS_ENDED");
       await this.io.sleep(1000);
     }
     if (this.cancelled) return;
@@ -712,16 +732,30 @@ export class Controller {
     if (this.io.foregroundPending?.()) throw Error("PROBE_INTERRUPTED");
     const abort = new AbortController();
     this.probeAbort = abort;
-    const proof = (await this.request(
-      "/vpn/sessions/" + lease.id + "/probe?nonce=" + crypto.randomUUID(),
-      {},
-      true,
-      true,
-      PROBE,
-      abort.signal,
-    ).finally(() => {
-      if (this.probeAbort === abort) this.probeAbort = undefined;
-    })) as { verified: boolean; ip: string };
+    const probe = () =>
+      this.request(
+        "/vpn/sessions/" + lease.id + "/probe?nonce=" + crypto.randomUUID(),
+        {},
+        true,
+        true,
+        PROBE,
+        abort.signal,
+      );
+    const proof = (await probe()
+      .catch((error) => {
+        // Retry a cold proxy's first failed transaction on the same lease.
+        // Never allocate another session or skip the expected-egress proof.
+        if (
+          errorCode(error) !== "NETWORK_ERROR" ||
+          abort.signal.aborted ||
+          this.cancelled
+        )
+          throw error;
+        return probe();
+      })
+      .finally(() => {
+        if (this.probeAbort === abort) this.probeAbort = undefined;
+      })) as { verified: boolean; ip: string };
     if (
       !proof ||
       proof.verified !== true ||
@@ -926,14 +960,19 @@ export class Controller {
   }
   async setAutomaticMethod(value: unknown) {
     if (typeof value !== "boolean") throw Error("INVALID_REQUEST");
+    if (value === (this.state.automaticMethod !== false)) return;
     this.state.automaticMethod = value;
     if (!value) {
       const selected = this.state.selectedMethods ?? allMethods;
+      this.state.automaticMethods ??= [...selected];
       this.state.selectedMethods = [
         selected.includes(this.state.method!)
           ? this.state.method!
           : selected[0],
       ];
+    } else {
+      this.state.selectedMethods = this.state.automaticMethods ?? allMethods;
+      delete this.state.automaticMethods;
     }
     await this.persist();
   }
@@ -1046,6 +1085,10 @@ export class Controller {
       throw Error("NATIVE_UNAVAILABLE");
     if (this.state.nativeAvailable) await this.io.installation();
     this.state.method = value;
+    if (this.state.automaticMethod !== false)
+      this.state.automaticMethods ??= [
+        ...(this.state.selectedMethods ?? allMethods),
+      ];
     this.state.selectedMethods = [value];
     await this.persist();
     await this.refreshAccount();

@@ -50,11 +50,13 @@ describe("auth persistence and OTP popup recovery", () => {
     const { local, io, controller } = fixture();
     controller.state.selectedMethods = ["wireguard", "vless_reality"];
     controller.state.lastSuccessfulMethod = "vless_reality";
+    controller.state.automaticMethods = ["wireguard", "https_proxy"];
     await io.save(controller.state);
     const afterExit = stateStorage(local, area());
     const restored = await afterExit.load();
     expect(restored?.selectedMethods).toEqual(["wireguard", "vless_reality"]);
     expect(restored?.lastSuccessfulMethod).toBe("vless_reality");
+    expect(restored?.automaticMethods).toEqual(["wireguard", "https_proxy"]);
   });
   it("keeps auth across browser exit, clears old proxy overrides and drops lease secrets", async () => {
     const { local, session, io, controller } = fixture();
@@ -69,6 +71,7 @@ describe("auth persistence and OTP popup recovery", () => {
     expect(local.data).toEqual({
       auth,
       automaticMethod: true,
+      automaticMethods: null,
       cleanupSessions: [],
     });
     delete session.data.private; // Chrome clears storage.session on browser exit.
@@ -105,6 +108,7 @@ describe("auth persistence and OTP popup recovery", () => {
     expect(local.data).toEqual({
       auth: null,
       automaticMethod: true,
+      automaticMethods: null,
       cleanupSessions: [],
       method: "https_proxy",
       selectedMethods: allMethods,

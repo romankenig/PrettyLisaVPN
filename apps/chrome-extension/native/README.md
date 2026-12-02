@@ -1,15 +1,21 @@
-# PrettyLisaVPN Chrome Bridge 0.10.2
+# PrettyLisaVPN Chrome Bridge 0.11.0
 
-The bridge is stored as a compressed `.exe.gz` to keep the unpacked extension
-small. The installer verifies and expands the same full-protocol binary into
-LocalAppData; no protocol is removed. Installed bridge disk usage is unchanged.
+The bridge uses lossless `bridge.tar.xz` compression. Windows 10/11's bundled
+`tar.exe` extracts it; the installer verifies SHA-256 and size before activation.
+All protocols remain. The bridge is installed outside Chrome's extension folder.
 
-Windows x64: extract the complete Chrome ZIP, then run `native/install.cmd`.
-Select a native method in **Settings → Connection methods**, expand its setup
-instructions, and paste the extension ID shown there.
+Windows x64: extract the complete Chrome ZIP and run the root `install.cmd`.
+It installs the bridge, derives the allowed extension ID from the manifest key,
+and copies browser files to a stable environment-specific LocalAppData folder.
+No extension ID needs to be copied. The final installer step opens Chrome's
+extensions screen: enable Developer mode and load the copied folder path.
+Chrome requires this explicit action for an unpacked extension; the installer
+does not bypass browser security or modify Chrome profile files. All native
+components are ready before loading the extension.
 Administrator rights are not required. Close Chrome before upgrading an already
-installed bridge executable. Reload the extension, refresh connection
-methods, then select WireGuard, WireGuard+, AmneziaWG or another method.
+installed bridge executable. On subsequent updates, run the same installer and
+reload the existing extension instead of removing it. Select WireGuard,
+WireGuard+, AmneziaWG or another method directly on Home.
 `+` uses a relay; availability depends on the selected country and plan.
 
 Starting with 0.10.1, each build environment has a fixed extension ID. Updates

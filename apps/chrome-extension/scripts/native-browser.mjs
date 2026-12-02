@@ -36,6 +36,12 @@ const contexts = [];
 const pages = [];
 const ids = [];
 try {
+  // An installed developer host must not claim the fixture identity before
+  // the first profile is seeded. The original registration is restored below.
+  if (previous !== null)
+    powershell(
+      `Set-Item -LiteralPath '${registry}' -Value '${path.join(root, "not-installed.json").replaceAll("'", "''")}'`,
+    );
   for (const suffix of ["first", "another-folder"]) {
     const extension = path.join(root, suffix);
     await cp(path.resolve("dist"), extension, {
@@ -89,11 +95,26 @@ try {
         "-ExecutionPolicy",
         "Bypass",
         "-File",
-        path.resolve("dist/native/install.ps1"),
-        "-ExtensionId",
-        id,
+        path.resolve("dist/setup.ps1"),
+        "-NoOpen",
       ],
       { env, windowsHide: true, stdio: "pipe" },
+    );
+    const build = JSON.parse(
+      await readFile("dist/build-identity.json", "utf8"),
+    );
+    const installed = path.join(
+      env.LOCALAPPDATA,
+      "PrettyLisaVPN",
+      "ChromeExtension",
+      build.backend.includes("api.test.") ? "Test" : "Production",
+    );
+    assert.deepEqual(
+      JSON.parse(await readFile(path.join(installed, "manifest.json"), "utf8")),
+      JSON.parse(await readFile("dist/manifest.json", "utf8")),
+    );
+    await assert.rejects(
+      readFile(path.join(installed, "native", "bridge.tar.xz")),
     );
     // Seed the first profile before a second profile with the same stable
     // extension origin can reach the newly registered host during init.

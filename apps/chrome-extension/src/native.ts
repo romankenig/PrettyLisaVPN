@@ -132,7 +132,9 @@ export class NativeBridge implements NativePort {
       const result = await this.request("hello");
       return (
         result.status === "OK" &&
-        ["0.10.0", "0.10.1", "0.10.2"].includes(String(result.version))
+        ["0.10.0", "0.10.1", "0.10.2", "0.11.0"].includes(
+          String(result.version),
+        )
       );
     } catch {
       return false;

@@ -1,3 +1,4 @@
+import process from "node:process";
 import { chromium } from "@playwright/test";
 import { cp, mkdir, mkdtemp, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -28,6 +29,15 @@ for (const folder of ["first", "updated-in-another-folder"]) {
     path.join(root, "profile"),
     {
       channel: "chromium",
+      env: {
+        ...Object.fromEntries(
+          Object.entries(process.env).filter(
+            ([key]) => !["appdata", "localappdata"].includes(key.toLowerCase()),
+          ),
+        ),
+        APPDATA: path.join(root, "isolated-appdata"),
+        LOCALAPPDATA: path.join(root, "isolated-localappdata"),
+      },
       headless: true,
       args: [
         `--disable-extensions-except=${extension}`,

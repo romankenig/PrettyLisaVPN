@@ -46,6 +46,13 @@ func TestBrowserConfigHasNoSystemTunnelOrDirectFallback(t *testing.T) {
 	if log["access"] != "none" || log["error"] != "none" || log["dnsLog"] != false {
 		t.Fatal("logging enabled")
 	}
+	if config["outbounds"].([]any)[0].(map[string]any)["targetStrategy"] != "ForceIPv4" {
+		t.Fatal("browser hostnames can reach the exit's IPv6 deny rule")
+	}
+	dns := config["dns"].(map[string]any)
+	if dns["tag"] != "resolver" || dns["queryStrategy"] != "UseIPv4" {
+		t.Fatal("browser DNS must resolve IPv4 through the encrypted resolver")
+	}
 	p := sample()
 	p.Routing = &managed.Routing{Mode: "all", Automatic: true}
 	if _, err := browserConfig(p, 40001, strings.Repeat("a", 32), strings.Repeat("b", 64)); err == nil {
