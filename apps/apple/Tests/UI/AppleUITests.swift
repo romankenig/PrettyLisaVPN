@@ -54,6 +54,12 @@ final class AppleUITests: XCTestCase {
         app.terminate()
     }
     func testAccountMessagePopups() {
+        // A second cold Simulator can take longer to launch Safari than the
+        // link-handoff assertion allows. Prepare the external application first;
+        // the actual link must still bring it back to the foreground below.
+        let browser = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
+        browser.launch()
+        XCTAssertTrue(browser.wait(for: .runningForeground, timeout: 45))
         for mode in ["once", "repeat", "mandatory"] {
             let app = XCUIApplication()
             app.launchArguments = ["-ui-fixtures", "YES", "-message-fixture", "YES", "-language", "ru"]
@@ -67,8 +73,7 @@ final class AppleUITests: XCTestCase {
                 XCTAssertFalse(app.buttons["message-ack"].exists)
                 app.swipeDown(); XCTAssertTrue(app.staticTexts["message-title"].exists)
                 app.buttons["message-link-0"].tap()
-                let browser = XCUIApplication(bundleIdentifier: "com.apple.mobilesafari")
-                XCTAssertTrue(browser.wait(for: .runningForeground, timeout: 15))
+                XCTAssertTrue(browser.wait(for: .runningForeground, timeout: 45))
                 app.activate()
                 XCTAssertTrue(app.wait(for: .runningForeground, timeout: 10))
                 XCTAssertTrue(app.buttons["message-ack"].waitForExistence(timeout: 10))

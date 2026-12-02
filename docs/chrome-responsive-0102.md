@@ -61,3 +61,11 @@ cancelled tick does not launch another refresh. Local test-API acceptance measur
 about 0.5 seconds for disconnect and 19 ms for logout, followed by confirmed remote
 cleanup. These local measurements are not a substitute for final published-build
 acceptance; the native component in that local check came from PR CI unchanged.
+
+Shared CI follow-up (test/production workflow, Apple versions unchanged): two
+independent runs failed only the second cold iPhone Simulator's Safari foreground
+wait, while the accepted link enabled message dismissal. The UI test now prepares
+Safari before launching the app and allows 45 seconds for the foreground handoff.
+It still taps the real message link and requires Safari foreground plus successful
+return/close; no application code or assertion is removed. Final CI must validate
+this on both Simulator sizes before merge.
