@@ -46,3 +46,10 @@ These fixtures do not claim universal live transport reachability. Final product
 HEAD, all CI runs/jobs, build SHA/run/attempt, measured published archive sizes and
 live acceptance are recorded in the PR after publication, not inferred from the
 baseline artifact. No backend follow-up is required for these client behaviors.
+
+CI follow-up (both branches, application versions unchanged): Windows runner
+TypeScript resolved pnpm store hardlinks as extensionless content-addressed paths
+(TS6231 for vite/client and vitest/globals). Windows build/UI-review installs now
+use pnpm's explicit copy import mode; dependency versions and type checks remain
+unchanged. Failed initial runs remain in Actions history; final HEAD is checked
+again across all events.
