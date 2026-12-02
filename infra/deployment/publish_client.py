@@ -1,6 +1,7 @@
 """Publish verified development clients atomically behind dashboard authentication."""
 
 import argparse
+import gzip
 import hashlib
 import io
 import json
@@ -145,7 +146,6 @@ def archive_version(payload: bytes, platform: str, *, simulator: bool = False) -
             raise ValueError("Invalid archive version")
         if platform == "chrome" and tuple(map(int, version.split("."))) >= (0, 10, 0):
             required = {
-                "native/PrettyLisaVPN-ChromeBridge.exe",
                 "native/install.cmd",
                 "native/install.ps1",
                 "native/README.md",
@@ -155,7 +155,18 @@ def archive_version(payload: bytes, platform: str, *, simulator: bool = False) -
                 "permissions", []
             ):
                 raise ValueError("Chrome native bridge package is incomplete")
-            bridge = archive.read("native/PrettyLisaVPN-ChromeBridge.exe")
+            bridge_name = "native/PrettyLisaVPN-ChromeBridge.exe"
+            if bridge_name + ".gz" in names:
+                with gzip.GzipFile(
+                    fileobj=io.BytesIO(archive.read(bridge_name + ".gz"))
+                ) as compressed:
+                    bridge = compressed.read(64 * 1024 * 1024 + 1)
+                if len(bridge) > 64 * 1024 * 1024:
+                    raise ValueError("Chrome native bridge exceeds size limit")
+            elif bridge_name in names:
+                bridge = archive.read(bridge_name)
+            else:
+                raise ValueError("Chrome native bridge package is incomplete")
             native_identity = json.loads(read_metadata("native/build-identity.json"))
             original = json.loads(read_metadata("build-identity.json"))
             if (

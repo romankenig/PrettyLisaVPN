@@ -1,5 +1,6 @@
 """Archive/CI provenance contracts; fixtures must never be distributed."""
 
+import gzip
 import hashlib
 import importlib.util
 import io
@@ -129,6 +130,16 @@ class DownloadArchiveTests(unittest.TestCase):
         self.assertIn("chrome-sources.tar.gz", companions)
         with zipfile.ZipFile(io.BytesIO(zipped)) as archive:
             self.assertNotIn(PUBLISHER.SOURCES, archive.namelist())
+        (native / "PrettyLisaVPN-ChromeBridge.exe").unlink()
+        compressed_bridge = native / "PrettyLisaVPN-ChromeBridge.exe.gz"
+        compressed_bridge.write_bytes(gzip.compress(payload, mtime=0))
+        compact = self.base / "compact-native"
+        PREPARE.prepare(directory, compact, "chrome", SHA, 100, 1, "push")
+        PUBLISHER.validate(compact, "chrome", SHA, 100, 1)
+        compressed_bridge.write_bytes(gzip.compress(b"MZchanged", mtime=0))
+        with self.assertRaisesRegex(ValueError, "identity mismatch"):
+            PREPARE.prepare(directory, self.base / "changed-compact", "chrome", SHA, 100, 1, "push")
+        compressed_bridge.unlink()
         (output / PUBLISHER.SOURCES).unlink()
         with self.assertRaisesRegex(ValueError, "sources"):
             PUBLISHER.validate(output, "chrome", SHA, 100, 1)

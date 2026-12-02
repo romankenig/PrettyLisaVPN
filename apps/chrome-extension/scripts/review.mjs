@@ -553,6 +553,9 @@ try {
   await page.locator(".status .loading-spinner").waitFor();
   await page.screenshot({ path: path.join(output, "connecting-spinner.png") });
   await page.getByRole("button", { name: "отключить", exact: true }).click();
+  await page
+    .getByText("не подключено", { exact: true })
+    .waitFor({ timeout: 2000 });
   releaseCurrent();
   currentGate = undefined;
   await page.getByText("не подключено", { exact: true }).waitFor();
@@ -578,6 +581,28 @@ try {
   const account = (
     await page.evaluate(() => chrome.runtime.sendMessage({ type: "snapshot" }))
   ).value.account;
+  await page.evaluate(() => {
+    globalThis.presentationOverride = {
+      phase: "CONNECTING",
+      attemptedMethods: ["wireguard"],
+    };
+  });
+  await page.getByText("пробую WireGuard…", { exact: true }).waitFor();
+  await page.evaluate(() => {
+    globalThis.presentationOverride = {
+      phase: "VERIFYING",
+      attemptedMethods: ["wireguard", "vless_reality"],
+    };
+  });
+  await page
+    .getByText("WireGuard не подключился, пробую VLESS Reality…", {
+      exact: true,
+    })
+    .waitFor();
+  await page.screenshot({ path: path.join(output, "method-progress.png") });
+  await page.evaluate(() => {
+    globalThis.presentationOverride = {};
+  });
   await page.evaluate((account) => {
     globalThis.presentationOverride = {
       account: {
@@ -707,6 +732,24 @@ try {
     ),
   );
   await page.screenshot({ path: path.join(output, "advanced-fixture.png") });
+  const automatic = page.getByRole("switch", { name: "автоподбор способа" });
+  await automatic.click();
+  await page.waitForFunction(
+    () => !globalThis.document.querySelector('[role="switch"]').checked,
+  );
+  assert.equal(await page.locator(".method-grid input:checked").count(), 1);
+  await automatic.click();
+  await page.waitForFunction(
+    () => globalThis.document.querySelector('[role="switch"]').checked,
+  );
+  await page
+    .getByRole("checkbox", { name: "все способы", exact: true })
+    .click();
+  await page.waitForFunction(() =>
+    [...globalThis.document.querySelectorAll(".method-grid input")].every(
+      (input) => input.checked,
+    ),
+  );
   await page.getByText("настроить подключение", { exact: true }).waitFor();
   assert.equal(await page.locator(".installation-id").isVisible(), false);
   await page.locator(".method-help summary").click();
@@ -1066,6 +1109,22 @@ try {
   await page.screenshot({
     path: path.join(output, "device-limit-unlocked.png"),
   });
+  await page.getByRole("button", { name: "настройки", exact: true }).click();
+  const logoutRoute = `${backend}/auth/logout`;
+  await context.route(logoutRoute, (route) => route.abort());
+  let logoutDialogs = 0;
+  page.on("dialog", async (dialog) => {
+    logoutDialogs++;
+    await dialog.dismiss();
+  });
+  await page.locator("button.setting.danger").click();
+  await page.getByLabel("ваша почта").waitFor({ timeout: 2000 });
+  assert.equal(logoutDialogs, 0);
+  assert.equal(
+    (await page.evaluate(() => chrome.storage.local.get("auth"))).auth,
+    null,
+  );
+  await context.unroute(logoutRoute);
   assert.deepEqual(errors, []);
   console.log(
     "Installed MV3 artifact: reopened OTP, browser restart, Home/Settings/About, devices, support, languages and honest failure passed. API fixtures; no live proxy claim.",

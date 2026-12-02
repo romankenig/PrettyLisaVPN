@@ -47,7 +47,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: apps/windows/src-tauri
-      - run: pnpm install --frozen-lockfile
+      - run: pnpm install --frozen-lockfile --package-import-method=copy
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test

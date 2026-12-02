@@ -37,6 +37,14 @@ import {
 } from "./model";
 
 export interface PrivateState {
+  automaticMethod?: boolean;
+  attemptedMethods?: Method[];
+  uiDetached?: boolean;
+  cleanupSessions?: {
+    session: Session;
+    leaseId?: string;
+    pending?: PrivateState["pending"];
+  }[];
   selectedMethods?: Method[];
   lastSuccessfulMethod?: Method;
   method?: Method;
@@ -86,6 +94,7 @@ export class Controller {
   private cancelled = false;
   private cancelEpoch = 0;
   private probeAbort?: AbortController;
+  private requests = new Set<AbortController>();
   interruptProbe() {
     this.probeAbort?.abort();
   }
@@ -143,14 +152,16 @@ export class Controller {
   }
   snapshot(): Snapshot {
     return {
+      automaticMethod: this.state.automaticMethod !== false,
+      attemptedMethods: this.state.attemptedMethods ?? [],
       method: this.state.method ?? "https_proxy",
       selectedMethods: this.state.selectedMethods ?? [
         this.state.method ?? "https_proxy",
       ],
       nativeAvailable: this.state.nativeAvailable ?? false,
       traffic: this.state.traffic ?? emptyTraffic(),
-      phase: this.state.phase,
-      error: this.state.error,
+      phase: this.state.uiDetached ? "DISCONNECTED" : this.state.phase,
+      error: this.state.uiDetached ? null : this.state.error,
       signedIn: Boolean(this.state.session),
       deviceLimitReached: this.deviceLimited,
       otpEmail: this.state.session ? null : (this.state.otpEmail ?? null),
@@ -162,7 +173,9 @@ export class Controller {
       country: this.state.lease?.country ?? null,
       expires: this.state.lease?.expires_at ?? null,
       cleanupPending:
-        !this.state.wanted && Boolean(this.state.lease || this.state.pending),
+        !this.state.uiDetached &&
+        !this.state.wanted &&
+        Boolean(this.state.lease || this.state.pending),
     };
   }
   async fail(error: unknown) {
@@ -173,6 +186,7 @@ export class Controller {
   }
   cancel() {
     this.interruptProbe();
+    for (const request of this.requests) request.abort();
     this.cancelEpoch++;
     this.cancelled = true;
     this.state.wanted = false;
@@ -215,6 +229,10 @@ export class Controller {
         headers.set("X-PrettyLisaVPN-Proxy-IP", "1");
     }
     let response: Response;
+    let raw: string;
+    const cancelled = new AbortController();
+    const epoch = this.cancelEpoch;
+    this.requests.add(cancelled);
     try {
       response = await this.io.fetch(origin + path, {
         ...options,
@@ -222,14 +240,21 @@ export class Controller {
         credentials: "omit",
         redirect: "error",
         cache: "no-store",
-        signal: probeSignal
-          ? AbortSignal.any([AbortSignal.timeout(15000), probeSignal])
-          : AbortSignal.timeout(15000),
+        signal: AbortSignal.any([
+          AbortSignal.timeout(15000),
+          cancelled.signal,
+          ...(probeSignal ? [probeSignal] : []),
+        ]),
       });
+      raw = await response.text();
     } catch {
+      if (cancelled.signal.aborted) throw new Error("OPERATION_CANCELLED");
       if (probeSignal?.aborted) throw new Error("PROBE_INTERRUPTED");
       throw new Error("NETWORK_ERROR");
+    } finally {
+      this.requests.delete(cancelled);
     }
+    if (epoch !== this.cancelEpoch) throw new Error("OPERATION_CANCELLED");
     if (response.status === 401 && authenticated && retry) {
       this.refresh ??= this.refreshSession().finally(() => {
         this.refresh = undefined;
@@ -245,13 +270,6 @@ export class Controller {
       );
     }
     let value: unknown;
-    let raw: string;
-    try {
-      raw = await response.text();
-    } catch {
-      if (probeSignal?.aborted) throw new Error("PROBE_INTERRUPTED");
-      throw new Error("NETWORK_ERROR");
-    }
     if (raw.length > 262144) throw new Error("INVALID_RESPONSE");
     try {
       value = JSON.parse(raw);
@@ -413,7 +431,10 @@ export class Controller {
   }
   async refreshAccount() {
     const version = (await this.request("/version", {}, false).catch(
-      () => null,
+      (error) => {
+        if (errorCode(error) === "OPERATION_CANCELLED") throw error;
+        return null;
+      },
     )) as { application_version?: string } | null;
     this.state.backend =
       typeof version?.application_version === "string"
@@ -485,6 +506,13 @@ export class Controller {
     }
   }
   async connect(country: string) {
+    this.state.uiDetached = false;
+    this.state.attemptedMethods = [];
+    if (this.state.cleanupSessions?.length) {
+      await this.drainCleanup();
+      if (this.state.cleanupSessions?.length)
+        throw Error("VPN_CLEANUP_PENDING");
+    }
     // Older internal callers without a selection retain the single-method path.
     const selected = this.state.selectedMethods;
     if (!selected) return this.connectSameMethod(country);
@@ -499,16 +527,22 @@ export class Controller {
     await this.persist();
     this.state.nativeAvailable = (await this.io.native?.available()) ?? false;
     if (this.cancelEpoch !== epoch) return;
-    const candidates = candidateMethods(
+    let candidates = candidateMethods(
       selected,
       this.state.nativeAvailable,
       this.state.lastSuccessfulMethod,
     );
+    if (this.state.automaticMethod === false)
+      candidates = candidates.slice(0, 1);
     if (!candidates.length) throw Error("NATIVE_UNAVAILABLE");
     for (let index = 0; index < candidates.length; index++) {
       if (this.cancelled || !this.state.wanted) return;
       const attemptEpoch = this.cancelEpoch;
       this.state.method = candidates[index];
+      this.state.attemptedMethods = [
+        ...(this.state.attemptedMethods ?? []),
+        candidates[index],
+      ];
       await this.persist();
       if (this.cancelEpoch !== attemptEpoch) return;
       try {
@@ -759,6 +793,7 @@ export class Controller {
     await this.persist();
   }
   async tick() {
+    await this.drainCleanup();
     if (!this.state.session) return;
     if (this.deviceLimited) return;
     if (!this.state.wanted) {
@@ -811,18 +846,96 @@ export class Controller {
     else await this.activate();
   }
   async logout() {
-    if (this.deviceLimited) await this.clearLocalConnection();
-    else await this.disconnect();
-    if (this.state.lease || this.state.pending)
-      throw new Error("VPN_CLEANUP_PENDING");
+    await this.disconnectLocally();
     if (this.state.session)
-      await this.request("/auth/logout", { method: "POST" });
+      this.state.cleanupSessions = [
+        ...(this.state.cleanupSessions ?? []),
+        {
+          session: this.state.session,
+          leaseId: this.state.lease?.id,
+          pending: this.state.pending,
+        },
+      ];
     delete this.state.session;
+    delete this.state.lease;
+    delete this.state.pending;
+    delete this.state.otpEmail;
+    delete this.state.otpResendAt;
     this.state.account = null;
     this.state.countries = [];
     this.state.diagnostics = [];
     await this.persist();
     await this.io.supportStore?.save(undefined);
+  }
+  async disconnectLocally() {
+    this.cancel();
+    await this.io.clear();
+    if (this.io.native?.close) this.io.native.close();
+    else await this.io.native?.stop();
+    delete this.state.nativeProxy;
+    delete this.state.nativeKey;
+    this.state.uiDetached = true;
+    this.state.phase = "DISCONNECTED";
+    this.state.error = null;
+    this.state.ip = null;
+    await this.persist();
+  }
+  async drainCleanup() {
+    const epoch = this.cancelEpoch;
+    for (const entry of [...(this.state.cleanupSessions ?? [])]) {
+      if (epoch !== this.cancelEpoch) return;
+      const cleanup = new Controller({
+        ...this.io,
+        native: undefined,
+        supportStore: undefined,
+        clear: async () => {},
+        save: async (value) => {
+          if (epoch !== this.cancelEpoch) throw Error("OPERATION_CANCELLED");
+          if (value.session) entry.session = value.session;
+          entry.pending = value.pending;
+          entry.leaseId = value.lease?.id;
+          await this.persist();
+        },
+      });
+      cleanup.requests = this.requests;
+      cleanup.state.session = entry.session;
+      cleanup.state.pending = entry.pending;
+      try {
+        const current = entry.leaseId
+          ? await cleanup
+              .request("/vpn/sessions/" + entry.leaseId)
+              .catch((error) => {
+                if (errorCode(error) === "VPN_SESSION_NOT_FOUND") return null;
+                throw error;
+              })
+          : null;
+        if (current) cleanup.state.lease = validateLease(current);
+        await cleanup.disconnect();
+        if (cleanup.state.lease || cleanup.state.pending || cleanup.state.error)
+          continue;
+        await cleanup.request("/auth/logout", { method: "POST" });
+      } catch {
+        if (epoch !== this.cancelEpoch) return;
+        if (cleanup.state.session) continue;
+      }
+      this.state.cleanupSessions = this.state.cleanupSessions?.filter(
+        (item) => item !== entry,
+      );
+      await this.persist();
+    }
+  }
+  async setAutomaticMethod(value: unknown) {
+    if (typeof value !== "boolean") throw Error("INVALID_REQUEST");
+    this.state.automaticMethod = value;
+    if (!value) {
+      const selected = this.state.selectedMethods ?? allMethods;
+      this.state.selectedMethods = [
+        selected.includes(this.state.method!)
+          ? this.state.method!
+          : selected[0],
+      ];
+    }
+    await this.persist();
   }
   async devices() {
     await this.activateDevice();
@@ -938,7 +1051,12 @@ export class Controller {
     await this.refreshAccount();
   }
   async selectMethods(value: unknown) {
-    const selected = parseMethods(value);
+    let selected = parseMethods(value);
+    if (this.state.automaticMethod === false)
+      selected = [
+        selected.find((id) => !this.state.selectedMethods?.includes(id)) ??
+          selected[0],
+      ];
     // Saving preferences doesn't interrupt an established tunnel. They apply
     // to the next Connect; in-flight selection changes remain serialized.
     this.state.selectedMethods = selected;

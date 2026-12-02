@@ -79,17 +79,25 @@ const ready = (async () => {
   await chrome.alarms.create("connection", { periodInMinutes: 0.5 });
 })();
 let queue: Promise<unknown> = ready;
+let cancellationGeneration = 0;
 function enqueue<T>(operation: () => Promise<T>): Promise<T> {
-  const task = queue.then(operation);
+  const generation = cancellationGeneration;
+  const task = queue.then(() => {
+    if (generation !== cancellationGeneration)
+      throw Error("OPERATION_CANCELLED");
+    return operation();
+  });
   queue = task.catch(() => undefined);
   return task;
 }
 function background(operation: () => Promise<unknown>) {
-  void enqueue(async () => {
+  return enqueue(async () => {
     try {
       await operation();
     } catch (error) {
-      if (errorCode(error) !== "PROBE_INTERRUPTED")
+      if (
+        !["PROBE_INTERRUPTED", "OPERATION_CANCELLED"].includes(errorCode(error))
+      )
         await controller.fail(error);
     }
   }).catch(() => undefined);
@@ -150,13 +158,13 @@ let tickPending = false;
 function scheduleTick() {
   if (tickPending) return;
   tickPending = true;
-  background(async () => {
-    try {
-      await controller.tick();
+  void background(async () => {
+    const generation = cancellationGeneration;
+    await controller.tick();
+    if (generation === cancellationGeneration)
       await controller.refreshAccount().catch(() => undefined);
-    } finally {
-      tickPending = false;
-    }
+  }).finally(() => {
+    tickPending = false;
   });
 }
 chrome.alarms.onAlarm.addListener((alarm) => {
@@ -212,6 +220,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
     country?: string;
     method?: string;
     methods?: unknown;
+    enabled?: unknown;
     language?: string;
     action?: string;
     id?: string;
@@ -221,20 +230,40 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
     submission?: SupportInput;
   };
   if (!data || typeof data.type !== "string") return;
-  const foreground = !["snapshot", "connect", "disconnect"].includes(data.type);
+  if (data.type === "disconnect" || data.type === "logout") {
+    ++cancellationGeneration;
+    ++connectionCommand;
+    controller.cancel();
+    void ready
+      .then(() => controller.disconnectLocally())
+      .then(() =>
+        enqueue(async () => {
+          if (data.type === "logout") await controller.logout();
+          return controller.snapshot();
+        }),
+      )
+      .then((value) => {
+        respond({ ok: true, value });
+        scheduleTick();
+      })
+      .catch((error) => respond({ ok: false, code: errorCode(error) }));
+    return true;
+  }
+  const foreground = !["snapshot", "connect"].includes(data.type);
   if (foreground) foregroundPending++;
-  if (foreground || data.type === "disconnect") controller.interruptProbe();
+  if (foreground) controller.interruptProbe();
   const text = (value: unknown, max: number) =>
     typeof value === "string" && value.length <= max ? value : "";
-  const command = ["connect", "disconnect", "logout"].includes(data.type)
-    ? ++connectionCommand
-    : connectionCommand;
-  if (data.type === "disconnect" || data.type === "logout") controller.cancel();
+  const command =
+    data.type === "connect" ? ++connectionCommand : connectionCommand;
   const task =
     data.type === "snapshot"
       ? ready.then(() => controller.snapshot())
       : enqueue(async () => {
           switch (data.type) {
+            case "setAutomaticMethod":
+              await controller.setAutomaticMethod(data.enabled);
+              break;
             case "selectMethods":
               await controller.selectMethods(data.methods);
               break;
@@ -266,18 +295,10 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
               background(async () => {
                 if (command === connectionCommand) {
                   await controller.connect(text(data.country, 4));
-                  await controller.refreshAccount().catch(() => undefined);
+                  if (controller.state.wanted)
+                    await controller.refreshAccount().catch(() => undefined);
                 }
               });
-              break;
-            case "disconnect":
-              background(async () => {
-                await controller.disconnect();
-                await controller.refreshAccount().catch(() => undefined);
-              });
-              break;
-            case "logout":
-              await controller.logout();
               break;
             case "forgetLocalSession":
               await controller.forgetLocalSession();
@@ -333,6 +354,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
   return true;
 });
 background(async () => {
+  const generation = cancellationGeneration;
   await controller.tick();
-  await controller.refreshAccount();
+  if (generation === cancellationGeneration) await controller.refreshAccount();
 });

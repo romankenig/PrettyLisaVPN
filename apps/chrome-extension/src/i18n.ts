@@ -16,6 +16,22 @@ export const labels = {
     "todos los métodos",
     "所有连接方式",
   ],
+  methodTrying: [
+    "пробую {method}…",
+    "trying {method}…",
+    "versuche {method}…",
+    "essai de {method}…",
+    "probando {method}…",
+    "正在尝试 {method}…",
+  ],
+  methodRetry: [
+    "{previous} не подключился, пробую {method}…",
+    "{previous} did not connect, trying {method}…",
+    "{previous} nicht verbunden, versuche {method}…",
+    "échec de {previous}, essai de {method}…",
+    "{previous} no conectó, probando {method}…",
+    "{previous} 未连接，正在尝试 {method}…",
+  ],
   automaticMethod: [
     "автоподбор способа",
     "automatic method",

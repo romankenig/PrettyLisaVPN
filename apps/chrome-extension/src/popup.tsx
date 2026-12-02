@@ -107,7 +107,8 @@ function App() {
       await task();
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "REQUEST_FAILED");
+      if (!(e instanceof Error && e.message === "OPERATION_CANCELLED"))
+        setError(e instanceof Error ? e.message : "REQUEST_FAILED");
     } finally {
       setBusy(false);
     }
@@ -381,21 +382,6 @@ function App() {
                   <strong className="email">
                     {demo ? t("guest") : (state.account?.email ?? "…")}
                   </strong>
-                  <button
-                    className="text product-name"
-                    disabled={busy}
-                    onClick={() => navigate("advanced")}
-                  >
-                    {!active && selectedMethods.length > 1
-                      ? t("automaticMethod")
-                      : methods.find(
-                          (method) =>
-                            method.id ===
-                            (active
-                              ? (state.method ?? "https_proxy")
-                              : selectedMethods[0]),
-                        )?.name}
-                  </button>
                   {demo && (
                     <button className="text" disabled={busy} onClick={register}>
                       {t("register")}
@@ -469,7 +455,7 @@ function App() {
                     disabled={
                       limited ||
                       (!active && demo && seconds === 0) ||
-                      busy ||
+                      (!active && busy) ||
                       state.phase === "DISCONNECTING" ||
                       state.cleanupPending
                     }
@@ -498,13 +484,39 @@ function App() {
                   >
                     {t(active ? "disconnect" : "connect")}
                   </button>
-                  <h2 className="status" role="status" aria-live="polite">
+                  <h2
+                    className="status product-name"
+                    role="status"
+                    aria-live="polite"
+                  >
                     {["CONNECTING", "VERIFYING", "DISCONNECTING"].includes(
                       state.phase,
                     ) && (
                       <span className="loading-spinner" aria-hidden="true" />
                     )}
-                    {t(state.phase)}
+                    {["CONNECTING", "VERIFYING"].includes(state.phase) &&
+                    state.attemptedMethods?.length
+                      ? state.attemptedMethods.length > 1
+                        ? t("methodRetry")
+                            .replace(
+                              "{previous}",
+                              methods.find(
+                                (m) => m.id === state.attemptedMethods!.at(-2),
+                              )!.name,
+                            )
+                            .replace(
+                              "{method}",
+                              methods.find(
+                                (m) => m.id === state.attemptedMethods!.at(-1),
+                              )!.name,
+                            )
+                        : t("methodTrying").replace(
+                            "{method}",
+                            methods.find(
+                              (m) => m.id === state.attemptedMethods![0],
+                            )!.name,
+                          )
+                      : t(state.phase)}
                   </h2>
                   {connected && (
                     <div className="connection">
@@ -548,10 +560,8 @@ function App() {
                 ))}
                 <button
                   className="setting danger"
-                  disabled={busy}
                   onClick={() => {
-                    if (confirm(t("logoutConfirm")))
-                      void action(() => send("logout"));
+                    void action(() => send("logout"));
                   }}
                 >
                   <NavigationIcon name="logout" />
@@ -568,12 +578,30 @@ function App() {
 
                 <section className="card">
                   <h2>{t("connectionMethods")}</h2>
+                  <label className="method-toggle">
+                    <span>{t("automaticMethod")}</span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={state.automaticMethod !== false}
+                      disabled={working}
+                      onChange={(event) =>
+                        void action(() =>
+                          send("setAutomaticMethod", {
+                            enabled: event.target.checked,
+                          }),
+                        )
+                      }
+                    />
+                  </label>
                   <label className="connection-method">
                     <input
                       type="checkbox"
                       checked={selectedMethods.length === allMethods.length}
                       disabled={
-                        working || selectedMethods.length === allMethods.length
+                        working ||
+                        state.automaticMethod === false ||
+                        selectedMethods.length === allMethods.length
                       }
                       onChange={() => saveMethods([...allMethods])}
                     />
@@ -613,7 +641,9 @@ function App() {
                         </label>
                       ))}
                   </div>
-                  <p className="muted">{t("methodSelectionHint")}</p>
+                  {state.automaticMethod !== false && (
+                    <p className="muted">{t("methodSelectionHint")}</p>
+                  )}
                   {selectedMethods.some((id) => id !== "https_proxy") &&
                     !state.nativeAvailable && (
                       <div className="method-help">

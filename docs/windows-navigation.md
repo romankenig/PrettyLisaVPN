@@ -1417,6 +1417,15 @@ Chrome diagnostics require backend 1.3.0. No new Windows transitions. See
 
 ## Chrome 0.10.1 navigation follow-up
 
+Superseded by Chrome 0.10.2 on the test channel: the automatic-method Home link
+is removed. Advanced settings owns the automatic-selection switch and persistent
+checkboxes; switching automatic selection off pins one checked method. Home's
+live status names the method being tried and the prior unsuccessful method.
+Logout goes directly to authorization without a confirmation dialog. Disconnect
+removes local proxy protection immediately and server cleanup runs in the background;
+new connections still require confirmed cleanup. These are implemented transitions
+using existing backend APIs; see [0.10.2 handoff](chrome-responsive-0102.md).
+
 Тестовый контур: Advanced settings now uses persistent method checkboxes and an
 all-methods checkbox. At least one method remains selected; editing is disabled
 during connection transitions. Home shows automatic selection while disconnected

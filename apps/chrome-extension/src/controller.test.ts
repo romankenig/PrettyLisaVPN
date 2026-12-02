@@ -65,6 +65,84 @@ function fixture() {
   return { controller, io, calls, saved: () => saved };
 }
 describe("browser lease lifecycle", () => {
+  it("does not continue account refresh after its version request is cancelled", async () => {
+    const { controller, io } = fixture();
+    io.fetch = vi.fn(
+      (_input, options) =>
+        new Promise<Response>((_resolve, reject) => {
+          options!.signal!.addEventListener("abort", () =>
+            reject(Error("aborted")),
+          );
+        }),
+    );
+    const refreshing = controller.refreshAccount();
+    const rejected = expect(refreshing).rejects.toThrow("OPERATION_CANCELLED");
+    await vi.waitFor(() => expect(io.fetch).toHaveBeenCalledOnce());
+    await controller.disconnectLocally();
+    await rejected;
+    expect(io.fetch).toHaveBeenCalledOnce();
+  });
+  it("disconnects locally and signs out without waiting for offline cleanup, then retries it", async () => {
+    const { controller, io, saved } = fixture();
+    controller.state.lease = ready();
+    controller.state.wanted = true;
+    controller.state.phase = "CONNECTED";
+    const original = io.fetch;
+    io.fetch = vi.fn(async () => {
+      throw TypeError("offline");
+    });
+    await controller.logout();
+    expect(io.fetch).not.toHaveBeenCalled();
+    expect(io.clear).toHaveBeenCalled();
+    expect(controller.snapshot()).toMatchObject({
+      signedIn: false,
+      phase: "DISCONNECTED",
+      error: null,
+    });
+    expect(saved()?.session).toBeUndefined();
+    expect(saved()?.cleanupSessions).toHaveLength(1);
+    await controller.drainCleanup();
+    expect(controller.state.cleanupSessions).toHaveLength(1);
+    expect(controller.snapshot().error).toBeNull();
+    io.fetch = original;
+    await controller.drainCleanup();
+    expect(controller.state.cleanupSessions).toEqual([]);
+    expect(controller.state.session).toBeUndefined();
+  });
+  it("aborts a slow API call when disconnecting locally", async () => {
+    const { controller, io } = fixture();
+    io.fetch = vi.fn(
+      (_input, options) =>
+        new Promise<Response>((_resolve, reject) => {
+          options!.signal!.addEventListener("abort", () =>
+            reject(Error("aborted")),
+          );
+        }),
+    );
+    const connecting = controller.connect("AUTO");
+    const rejected = expect(connecting).rejects.toThrow("OPERATION_CANCELLED");
+    await vi.waitFor(() => expect(io.fetch).toHaveBeenCalled());
+    await controller.disconnectLocally();
+    await rejected;
+    expect(controller.snapshot()).toMatchObject({
+      phase: "DISCONNECTED",
+      error: null,
+    });
+    expect(io.apply).not.toHaveBeenCalled();
+  });
+  it("pins one checkbox when automatic selection is disabled", async () => {
+    const { controller, io } = fixture();
+    controller.state.selectedMethods = ["https_proxy", "wireguard"];
+    controller.state.method = "https_proxy";
+    await controller.setAutomaticMethod(false);
+    expect(controller.state.selectedMethods).toEqual(["https_proxy"]);
+    io.fetch = vi.fn(async () => Response.json({ countries: [] }));
+    delete controller.state.session;
+    await controller.selectMethods(["https_proxy", "wireguard"]);
+    expect(controller.state.selectedMethods).toEqual(["wireguard"]);
+    await controller.setAutomaticMethod(true);
+    expect(controller.snapshot().automaticMethod).toBe(true);
+  });
   it.each([2, 3, 4])(
     "retries AUTO at most three times without a DIRECT gap (success %s)",
     async (successAt) => {
@@ -195,7 +273,7 @@ describe("browser lease lifecycle", () => {
     await vi.waitFor(() => expect(io.fetch).toHaveBeenCalledOnce());
     controller.cancel();
     resolve(Response.json(null));
-    await connecting;
+    await expect(connecting).rejects.toThrow("OPERATION_CANCELLED");
     await controller.disconnect();
     expect(controller.state.wanted).toBe(false);
     expect(controller.snapshot().phase).toBe("DISCONNECTED");

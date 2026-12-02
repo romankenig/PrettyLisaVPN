@@ -665,3 +665,44 @@ code,
   user-select: all;
   overflow-wrap: anywhere;
 }
+
+.method-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 16px 0;
+}
+.method-toggle input {
+  appearance: none;
+  width: 44px;
+  height: 26px;
+  border: 0;
+  border-radius: 16px;
+  background: #979797;
+  padding: 3px;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.method-toggle input::before {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: white;
+  transition: transform 0.15s;
+}
+.method-toggle input:checked {
+  background: #51d6ca;
+}
+.method-toggle input:checked::before {
+  transform: translateX(18px);
+}
+.method-toggle input:focus-visible {
+  outline: 2px solid #ac73ff;
+  outline-offset: 3px;
+}
+.method-toggle input:disabled {
+  opacity: 0.5;
+}
