@@ -169,7 +169,10 @@ def archive_version(payload: bytes, platform: str, *, simulator: bool = False) -
                         or entry.size > 64 * 1024 * 1024
                     ):
                         raise ValueError("Invalid Chrome bridge payload")
-                    bridge = packed.extractfile(entry).read()
+                    stream = packed.extractfile(entry)
+                    if stream is None:
+                        raise ValueError("Missing Chrome bridge payload")
+                    bridge = stream.read()
                     if packed.next() is not None:
                         raise ValueError("Unexpected Chrome bridge payload member")
             elif bridge_name + ".gz" in names:
