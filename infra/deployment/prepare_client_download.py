@@ -14,7 +14,13 @@ import tarfile
 import zipfile
 from pathlib import Path
 
-from publish_client import FILES, PACKAGE_KINDS, SIMULATOR_FILE, SOURCES, archive_version
+from publish_client import (
+    FILES,
+    PACKAGE_KINDS,
+    SIMULATOR_FILE,
+    SOURCES,
+    archive_version,
+)
 
 
 def prepare(
@@ -44,7 +50,7 @@ def prepare(
                     zip_member = zipfile.ZipInfo(path.relative_to(directory).as_posix())
                     zip_member.compress_type = zipfile.ZIP_DEFLATED
                     zip_member.external_attr = 0o100644 << 16
-                    archive.writestr(zip_member, path.read_bytes())
+                    archive.writestr(zip_member, path.read_bytes(), compresslevel=9)
         if (directory / SOURCES).is_file():
             shutil.copyfile(directory / SOURCES, output / SOURCES)
     else:

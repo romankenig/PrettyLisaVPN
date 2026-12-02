@@ -25,6 +25,8 @@ const controller = vi.hoisted(() => ({
   currentProxy: () => controller.state.lease.configuration.proxy,
   connect: vi.fn<(country: string) => Promise<void>>(async () => {}),
   disconnect: vi.fn(async () => {}),
+  disconnectLocally: vi.fn(async () => {}),
+  logout: vi.fn(async () => {}),
   snapshot: vi.fn(() => ({ phase: "DISCONNECTED" })),
   fail: vi.fn<(error: unknown) => Promise<void>>(async () => {}),
 }));
@@ -114,7 +116,7 @@ describe("Chrome proxy-error events", () => {
     expect(controller.cancel).toHaveBeenCalledOnce();
     release();
     await vi.waitFor(() =>
-      expect(controller.disconnect).toHaveBeenCalledOnce(),
+      expect(controller.disconnectLocally).toHaveBeenCalledOnce(),
     );
     expect(controller.connect).not.toHaveBeenCalled();
     expect(connected).toHaveBeenCalled();

@@ -1,4 +1,8 @@
-# PrettyLisaVPN Chrome Bridge 0.10.1
+# PrettyLisaVPN Chrome Bridge 0.10.2
+
+The bridge is stored as a compressed `.exe.gz` to keep the unpacked extension
+small. The installer verifies and expands the same full-protocol binary into
+LocalAppData; no protocol is removed. Installed bridge disk usage is unchanged.
 
 Windows x64: extract the complete Chrome ZIP, then run `native/install.cmd`.
 Select a native method in **Settings → Connection methods**, expand its setup

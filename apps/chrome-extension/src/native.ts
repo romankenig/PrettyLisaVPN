@@ -2,6 +2,7 @@ import { UUID, type ProxyConfig, type Lease } from "./model";
 import { engines } from "./methods";
 
 export interface NativePort {
+  close?(): void;
   available(): Promise<boolean>;
   identity(seed: string): Promise<string>;
   keys(): Promise<{ publicKey: string; privateKey: string }>;
@@ -59,6 +60,9 @@ export function nativeProfile(
 // The connected Native Messaging port keeps MV3 alive. Host death rejects all
 // outstanding commands; its watchdog/EOF closes the loopback listener.
 export class NativeBridge implements NativePort {
+  close() {
+    this.reset();
+  }
   private port?: chrome.runtime.Port;
   private sequence = 0;
   private pending = new Map<
@@ -128,7 +132,7 @@ export class NativeBridge implements NativePort {
       const result = await this.request("hello");
       return (
         result.status === "OK" &&
-        ["0.10.0", "0.10.1"].includes(String(result.version))
+        ["0.10.0", "0.10.1", "0.10.2"].includes(String(result.version))
       );
     } catch {
       return false;

@@ -34,6 +34,18 @@ function fixture() {
   return { local, session, io, controller: new Controller(io) };
 }
 describe("auth persistence and OTP popup recovery", () => {
+  it("keeps cleanup credentials separate from signed-in auth across browser exit", async () => {
+    const { local, io, controller } = fixture();
+    controller.state.session = auth;
+    controller.state.automaticMethod = false;
+    await controller.logout();
+    expect(local.data.auth).toBeNull();
+    const restored = new Controller({ ...io, ...stateStorage(local, area()) });
+    await restored.init();
+    expect(restored.snapshot().signedIn).toBe(false);
+    expect(restored.snapshot().automaticMethod).toBe(false);
+    expect(restored.state.cleanupSessions?.[0].session).toEqual(auth);
+  });
   it("retains checked methods and last verified method across browser exit", async () => {
     const { local, io, controller } = fixture();
     controller.state.selectedMethods = ["wireguard", "vless_reality"];
@@ -54,7 +66,11 @@ describe("auth persistence and OTP popup recovery", () => {
       country: "NL",
     };
     await io.save(controller.state);
-    expect(local.data).toEqual({ auth });
+    expect(local.data).toEqual({
+      auth,
+      automaticMethod: true,
+      cleanupSessions: [],
+    });
     delete session.data.private; // Chrome clears storage.session on browser exit.
     const restarted = new Controller(io);
     await restarted.init();
@@ -88,6 +104,8 @@ describe("auth persistence and OTP popup recovery", () => {
     expect(reopened.snapshot().otpEmail).toBe("preview@example.com");
     expect(local.data).toEqual({
       auth: null,
+      automaticMethod: true,
+      cleanupSessions: [],
       method: "https_proxy",
       selectedMethods: allMethods,
     });
