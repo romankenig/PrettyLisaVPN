@@ -65,6 +65,23 @@ function fixture() {
   return { controller, io, calls, saved: () => saved };
 }
 describe("browser lease lifecycle", () => {
+  it("does not continue account refresh after its version request is cancelled", async () => {
+    const { controller, io } = fixture();
+    io.fetch = vi.fn(
+      (_input, options) =>
+        new Promise<Response>((_resolve, reject) => {
+          options!.signal!.addEventListener("abort", () =>
+            reject(Error("aborted")),
+          );
+        }),
+    );
+    const refreshing = controller.refreshAccount();
+    const rejected = expect(refreshing).rejects.toThrow("OPERATION_CANCELLED");
+    await vi.waitFor(() => expect(io.fetch).toHaveBeenCalledOnce());
+    await controller.disconnectLocally();
+    await rejected;
+    expect(io.fetch).toHaveBeenCalledOnce();
+  });
   it("disconnects locally and signs out without waiting for offline cleanup, then retries it", async () => {
     const { controller, io, saved } = fixture();
     controller.state.lease = ready();

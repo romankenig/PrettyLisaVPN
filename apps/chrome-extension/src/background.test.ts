@@ -76,6 +76,30 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Chrome proxy-error events", () => {
+  it("does not refresh the server after a cancelled background tick", async () => {
+    let release!: () => void;
+    controller.tick.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          release = resolve;
+        }),
+    );
+    const alarm = vi.mocked(chrome.alarms.onAlarm.addListener).mock.calls[0][0];
+    alarm({ name: "connection", scheduledTime: Date.now() });
+    await vi.waitFor(() => expect(release).toBeDefined());
+    const listener = vi.mocked(chrome.runtime.onMessage.addListener).mock
+      .calls[0][0];
+    const response = vi.fn();
+    listener(
+      { type: "disconnect" },
+      { id: chrome.runtime.id, url: chrome.runtime.getURL("popup.html") },
+      response,
+    );
+    release();
+    await vi.waitFor(() => expect(response).toHaveBeenCalled());
+    // Only the startup refresh and the new cleanup tick may refresh, not the cancelled tick.
+    expect(controller.refreshAccount.mock.calls.length).toBeLessThanOrEqual(2);
+  });
   it("resumes verification after popup refresh interrupted its probe", async () => {
     controller.state.phase = "VERIFYING";
     const listener = vi.mocked(chrome.runtime.onMessage.addListener).mock

@@ -431,7 +431,10 @@ export class Controller {
   }
   async refreshAccount() {
     const version = (await this.request("/version", {}, false).catch(
-      () => null,
+      (error) => {
+        if (errorCode(error) === "OPERATION_CANCELLED") throw error;
+        return null;
+      },
     )) as { application_version?: string } | null;
     this.state.backend =
       typeof version?.application_version === "string"

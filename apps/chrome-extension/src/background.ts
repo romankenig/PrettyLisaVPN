@@ -79,13 +79,19 @@ const ready = (async () => {
   await chrome.alarms.create("connection", { periodInMinutes: 0.5 });
 })();
 let queue: Promise<unknown> = ready;
+let cancellationGeneration = 0;
 function enqueue<T>(operation: () => Promise<T>): Promise<T> {
-  const task = queue.then(operation);
+  const generation = cancellationGeneration;
+  const task = queue.then(() => {
+    if (generation !== cancellationGeneration)
+      throw Error("OPERATION_CANCELLED");
+    return operation();
+  });
   queue = task.catch(() => undefined);
   return task;
 }
 function background(operation: () => Promise<unknown>) {
-  void enqueue(async () => {
+  return enqueue(async () => {
     try {
       await operation();
     } catch (error) {
@@ -152,13 +158,13 @@ let tickPending = false;
 function scheduleTick() {
   if (tickPending) return;
   tickPending = true;
-  background(async () => {
-    try {
-      await controller.tick();
+  void background(async () => {
+    const generation = cancellationGeneration;
+    await controller.tick();
+    if (generation === cancellationGeneration)
       await controller.refreshAccount().catch(() => undefined);
-    } finally {
-      tickPending = false;
-    }
+  }).finally(() => {
+    tickPending = false;
   });
 }
 chrome.alarms.onAlarm.addListener((alarm) => {
@@ -225,6 +231,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
   };
   if (!data || typeof data.type !== "string") return;
   if (data.type === "disconnect" || data.type === "logout") {
+    ++cancellationGeneration;
     ++connectionCommand;
     controller.cancel();
     void ready
@@ -347,6 +354,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
   return true;
 });
 background(async () => {
+  const generation = cancellationGeneration;
   await controller.tick();
-  await controller.refreshAccount();
+  if (generation === cancellationGeneration) await controller.refreshAccount();
 });

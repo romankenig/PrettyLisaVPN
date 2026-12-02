@@ -53,3 +53,11 @@ TypeScript resolved pnpm store hardlinks as extensionless content-addressed path
 use pnpm's explicit copy import mode; dependency versions and type checks remain
 unchanged. Failed initial runs remain in Actions history; final HEAD is checked
 again across all events.
+
+Live acceptance follow-up found that cancelling `/version` was swallowed and a
+background tick could start a fresh account request after cancellation. Refresh
+now propagates cancellation, obsolete queued operations are discarded, and a
+cancelled tick does not launch another refresh. Local test-API acceptance measured
+about 0.5 seconds for disconnect and 19 ms for logout, followed by confirmed remote
+cleanup. These local measurements are not a substitute for final published-build
+acceptance; the native component in that local check came from PR CI unchanged.
