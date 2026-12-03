@@ -73,6 +73,7 @@ describe("auth persistence and OTP popup recovery", () => {
       auth,
       automaticMethod: true,
       automaticMethods: null,
+      lastSuccessfulMethod: null,
       cleanupSessions: [],
     });
     delete session.data.private; // Chrome clears storage.session on browser exit.
@@ -110,6 +111,7 @@ describe("auth persistence and OTP popup recovery", () => {
       auth: null,
       automaticMethod: true,
       automaticMethods: null,
+      lastSuccessfulMethod: null,
       cleanupSessions: [],
       method: "https_proxy",
       selectedMethods: allMethods,
@@ -167,4 +169,14 @@ it("restores a lone proven method and prioritizes it after a worker/browser rest
       3,
     ),
   ).toEqual(["wireguard_relay", "wireguard", "amneziawg"]);
+});
+
+it("a reset tombstone cannot restore an old successful method from session storage", async () => {
+  const local = area(),
+    session = area();
+  await local.set({ lastSuccessfulMethod: null });
+  await session.set({ private: { lastSuccessfulMethod: "vless_reality" } });
+  expect(
+    (await stateStorage(local, session).load())?.lastSuccessfulMethod,
+  ).toBeUndefined();
 });

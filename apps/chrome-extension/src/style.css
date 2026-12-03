@@ -757,3 +757,121 @@ code,
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+
+.traffic-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+}
+.traffic-heading h2 {
+  margin: 0;
+}
+.traffic-heading .traffic-mode {
+  width: auto;
+  max-width: 100%;
+  border: 0;
+  background: transparent;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 8px 20px 8px 0;
+}
+.selection-caption {
+  margin: 16px 0 8px;
+  color: #5b5b5b;
+}
+.selected-service-icons {
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  height: 24px;
+  overflow: hidden;
+}
+.selected-service-icons > span {
+  flex: 0 0 20px;
+}
+.selected-service-icons svg {
+  width: 20px;
+  height: 20px;
+}
+.traffic-settings .service-trigger {
+  width: auto;
+  border: 0;
+  padding: 8px 0;
+  background: transparent;
+  text-decoration: underline;
+}
+.service-actions,
+.dialog-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+  flex-wrap: wrap;
+}
+.service-actions button,
+.dialog-actions button {
+  flex: 1;
+}
+.service-menu .add-service {
+  display: block;
+  margin-top: 14px;
+  border: 0;
+  background: transparent;
+  text-decoration: underline;
+}
+.app-dialog {
+  border: 0;
+  border-radius: 18px;
+  background: #e4e4e4;
+  color: #010101;
+  padding: 24px;
+  width: min(380px, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  box-sizing: border-box;
+}
+.app-dialog::backdrop {
+  background: #2c016d99;
+}
+.app-dialog h2 {
+  margin-top: 0;
+}
+.app-dialog p {
+  line-height: 1.5;
+}
+.app-dialog code {
+  text-transform: none;
+  overflow-wrap: anywhere;
+}
+.active-method {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: -8px;
+}
+.method-reset {
+  border: 0;
+  background: transparent;
+  padding: 6px 10px;
+  font-size: 24px;
+  color: #2c016d;
+}
+
+.app-dialog .mask-example code {
+  display: inline;
+  font-size: 13px;
+  margin: 0;
+}
+.traffic-settings .app-dialog label {
+  display: block;
+}
+.app-dialog textarea {
+  margin-top: 8px;
+  width: 100%;
+}
+.app-dialog .primary,
+.service-actions .primary {
+  background: #51d6ca;
+  color: #010101;
+  border: 0;
+}

@@ -596,9 +596,20 @@ try {
   await page.getByRole("searchbox").fill("");
   await page.locator(".service-menu").scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(output, "service-multiselect.png") });
+  assert.equal(await page.getByLabel("Маска сайта").count(), 0);
+  await page.getByRole("button", { name: /добавить свой сервис/ }).click();
+  const ownService = page.getByRole("dialog", { name: "добавить свой сервис" });
+  await ownService.waitFor();
+  await page.screenshot({ path: path.join(output, "add-own-service.png") });
+  await page.getByLabel("Маска сайта").fill("https://bad.example/path");
+  await ownService
+    .getByRole("button", { name: "добавить", exact: true })
+    .click();
+  await ownService.getByRole("alert").waitFor();
   await page.getByLabel("Маска сайта").fill("*.example.org");
   await page.getByRole("button", { name: "добавить", exact: true }).click();
   await page.getByRole("button", { name: "сохранить", exact: true }).click();
+  assert.equal(await page.locator(".selected-service-icons svg").count(), 2);
   await page.reload();
   assert.equal(await page.getByLabel("Что защищаем").inputValue(), "include");
   await page.getByRole("button", { name: /^выбрать сервисы/ }).click();
@@ -743,20 +754,37 @@ try {
     assert.equal(
       await page
         .locator(".plan-name")
-        .evaluate(
-          (el) => globalThis.globalThis.getComputedStyle(el).textTransform,
-        ),
+        .evaluate((el) => globalThis.getComputedStyle(el).textTransform),
       "none",
     );
   }
   await page.evaluate(() => {
     globalThis.presentationOverride = {
       phase: "CONNECTED",
+      method: "wireguard_relay",
       country: "NL",
       ip: "81.31.245.143",
     };
   });
   await page.locator(".connection").waitFor();
+  await page
+    .locator(".active-method")
+    .getByText("WireGuard+", { exact: true })
+    .waitFor();
+  await page
+    .getByRole("button", { name: "сменить способ подключения", exact: true })
+    .click();
+  await page
+    .getByRole("dialog", { name: "сменить способ подключения" })
+    .waitFor();
+  await page.screenshot({
+    path: path.join(output, "reset-method-confirmation.png"),
+  });
+  await page
+    .getByRole("dialog", { name: "сменить способ подключения" })
+    .getByRole("button", { name: "закрыть", exact: true })
+    .click();
+
   await page.locator(".connection").scrollIntoViewIfNeeded();
   for (const [lang, name, pickerLabel] of [
     ["en", "english", "язык"],

@@ -7,6 +7,7 @@ import { NavigationIcon } from "./NavigationIcon";
 import { CountryLabel, CountryPicker } from "./CountryPicker";
 import { PlanName } from "./PlanName";
 import { SupportForm } from "./SupportForm";
+import { Modal } from "./Modal";
 import { TrafficSettings } from "./TrafficSettings";
 import type { Device, Snapshot } from "./model";
 import type { Billing, Money } from "./billing";
@@ -45,6 +46,7 @@ function App() {
   const [state, setState] = useState<Snapshot | null>(null),
     [error, setError] = useState<string | null>(null),
     [busy, setBusy] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
   const [supportBusy, setSupportBusy] = useState(false);
   const [draftEmail, setEmail] = useState(""),
     [code, setCode] = useState(""),
@@ -145,6 +147,9 @@ function App() {
       setCountry("AUTO");
     });
   const connected = state?.phase === "CONNECTED";
+  useEffect(() => {
+    if (!connected || page !== "home") setConfirmReset(false);
+  }, [connected, page]);
   const active =
     state &&
     ["CONNECTED", "CONNECTING", "VERIFYING", "FAILED"].includes(state.phase);
@@ -522,6 +527,51 @@ function App() {
                           )
                       : t(state.phase)}
                   </h2>
+                  {connected && (
+                    <div className="active-method">
+                      <span className="product-name">
+                        {
+                          methods.find((method) => method.id === state.method)
+                            ?.name
+                        }
+                      </span>
+                      <button
+                        className="method-reset"
+                        aria-label={t("resetMethods")}
+                        title={t("resetMethods")}
+                        disabled={busy}
+                        onClick={() => setConfirmReset(true)}
+                      >
+                        ↻
+                      </button>
+                    </div>
+                  )}
+                  {confirmReset && (
+                    <Modal
+                      title={t("resetMethods")}
+                      close={() => setConfirmReset(false)}
+                    >
+                      <p>{t("resetMethodsHelp")}</p>
+                      <div className="dialog-actions">
+                        <button
+                          className="primary"
+                          onClick={() => {
+                            setConfirmReset(false);
+                            void action(() =>
+                              send("resetMethods", {
+                                country: demo ? "AUTO" : country,
+                              }),
+                            );
+                          }}
+                        >
+                          {t("resetAndConnect")}
+                        </button>
+                        <button onClick={() => setConfirmReset(false)}>
+                          {t("trafficClose")}
+                        </button>
+                      </div>
+                    </Modal>
+                  )}
                   {connected && (
                     <div className="connection">
                       <CountryLabel code={state.country} language={language} />
