@@ -880,12 +880,12 @@ export const labels = {
     "操作失败，请重试。",
   ],
   NETWORK_ERROR: [
-    "Сеть недоступна. Подключение через прокси не подтверждено.",
-    "Network unavailable. Proxy protection is not verified.",
-    "Netzwerk nicht verfügbar. Proxy-Verbindung nicht bestätigt.",
-    "Réseau indisponible. La connexion au proxy n’est pas vérifiée.",
-    "Red no disponible. La conexión al proxy no está verificada.",
-    "网络不可用。代理连接未经验证。",
+    "Не удалось получить ответ сервера. Проверьте соединение и повторите попытку.",
+    "Could not receive a server response. Check your connection and try again.",
+    "Keine Serverantwort. Prüfen Sie die Verbindung und versuchen Sie es erneut.",
+    "Réponse du serveur indisponible. Vérifiez la connexion et réessayez.",
+    "No se recibió respuesta del servidor. Comprueba la conexión e inténtalo de nuevo.",
+    "未收到服务器响应。请检查连接后重试。",
   ],
   SERVICE_UNAVAILABLE: [
     "Сервис временно недоступен. Повторите попытку позже.",

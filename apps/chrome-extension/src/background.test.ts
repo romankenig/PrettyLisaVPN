@@ -22,6 +22,8 @@ const controller = vi.hoisted(() => ({
   checkProxy: vi.fn(async () => {}),
   cancel: vi.fn(),
   interruptProbe: vi.fn(),
+  interruptAccountRefresh: vi.fn(),
+  billing: vi.fn(async () => ({ available: true })),
   currentProxy: () => controller.state.lease.configuration.proxy,
   connect: vi.fn<(country: string) => Promise<void>>(async () => {}),
   disconnect: vi.fn(async () => {}),
@@ -76,6 +78,36 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("Chrome proxy-error events", () => {
+  it("serves an account action without waiting for a stalled refresh or disconnecting VPN", async () => {
+    let rejectRefresh!: (error: Error) => void;
+    controller.refreshAccount.mockImplementationOnce(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          rejectRefresh = reject;
+        }),
+    );
+    const listener = vi.mocked(chrome.runtime.onMessage.addListener).mock
+      .calls[0][0];
+    const sender = {
+      id: chrome.runtime.id,
+      url: chrome.runtime.getURL("popup.html"),
+    };
+    listener({ type: "refresh" }, sender, vi.fn());
+    await vi.waitFor(() => expect(rejectRefresh).toBeDefined());
+    controller.interruptAccountRefresh.mockImplementationOnce(() =>
+      rejectRefresh(Error("REFRESH_INTERRUPTED")),
+    );
+    const response = vi.fn();
+    listener({ type: "billing" }, sender, response);
+    await vi.waitFor(() =>
+      expect(response).toHaveBeenCalledWith({
+        ok: true,
+        value: { available: true },
+      }),
+    );
+    expect(controller.cancel).not.toHaveBeenCalled();
+    expect(controller.fail).not.toHaveBeenCalled();
+  });
   it("starts a fresh connection without waiting for a stalled popup refresh", async () => {
     const original = { ...controller.state };
     Object.assign(controller.state, {
@@ -135,7 +167,7 @@ describe("Chrome proxy-error events", () => {
     // Only the startup refresh and the new cleanup tick may refresh, not the cancelled tick.
     expect(controller.refreshAccount.mock.calls.length).toBeLessThanOrEqual(2);
   });
-  it("resumes verification after popup refresh interrupted its probe", async () => {
+  it("does not interrupt verification when the popup requests an account refresh", async () => {
     controller.state.phase = "VERIFYING";
     const listener = vi.mocked(chrome.runtime.onMessage.addListener).mock
       .calls[0][0];
@@ -147,8 +179,8 @@ describe("Chrome proxy-error events", () => {
       response,
     );
     await vi.waitFor(() => expect(response).toHaveBeenCalled());
-    await vi.waitFor(() => expect(controller.tick).toHaveBeenCalledOnce());
-    expect(controller.interruptProbe).toHaveBeenCalledOnce();
+    expect(controller.tick).not.toHaveBeenCalled();
+    expect(controller.interruptProbe).not.toHaveBeenCalled();
   });
   it("cancels a connect still queued behind an earlier worker action", async () => {
     let release!: () => void;

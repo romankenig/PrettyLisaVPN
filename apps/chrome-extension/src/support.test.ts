@@ -35,6 +35,22 @@ function setup() {
   return { store, request, client, diagnostics };
 }
 describe("durable support submission", () => {
+  it("automatically confirms a delivered report after losing its POST response", async () => {
+    const { store, request, client, diagnostics } = setup();
+    request
+      .mockRejectedValueOnce(Error("SUPPORT_NOT_FOUND"))
+      .mockRejectedValueOnce(Error("NETWORK_ERROR"))
+      .mockResolvedValueOnce({ request_id: owner, status: "SENT" });
+    await expect(client.submit(owner, input(), diagnostics)).resolves.toEqual({
+      request_id: owner,
+      status: "SENT",
+    });
+    expect(
+      request.mock.calls.filter(([, options]) => options?.method === "POST"),
+    ).toHaveLength(1);
+    expect(request.mock.calls[2][0]).toBe("/support/requests/" + owner);
+    expect(await store.load()).toBeUndefined();
+  });
   it("freezes report and bytes across worker restart and resolves a lost POST without sending twice", async () => {
     const { store, request, client, diagnostics } = setup();
     request

@@ -95,6 +95,10 @@ export class Controller {
   private cancelled = false;
   private cancelEpoch = 0;
   private probeAbort?: AbortController;
+  private accountAbort?: AbortController;
+  interruptAccountRefresh() {
+    this.accountAbort?.abort();
+  }
   private requests = new Set<AbortController>();
   interruptProbe() {
     this.probeAbort?.abort();
@@ -223,6 +227,7 @@ export class Controller {
     retry = true,
     origin: typeof API | typeof PROBE = API,
     probeSignal?: AbortSignal,
+    interruption = "PROBE_INTERRUPTED",
   ): Promise<unknown> {
     const headers = new Headers(options.headers);
     if (authenticated) {
@@ -246,16 +251,7 @@ export class Controller {
         redirect: "error",
         cache: "no-store",
         signal: AbortSignal.any([
-          // The native listener starts before its encrypted transport/DNS.
-          // Include that first handshake; a six-second deadline can reject
-          // a working tunnel before the control-plane proof returns.
-          AbortSignal.timeout(
-            origin === PROBE
-              ? this.state.lease?.method === "https_proxy"
-                ? 6000
-                : 12000
-              : 15000,
-          ),
+          AbortSignal.timeout(origin === PROBE ? 4000 : 15000),
           cancelled.signal,
           ...(probeSignal ? [probeSignal] : []),
         ]),
@@ -263,7 +259,7 @@ export class Controller {
       raw = await response.text();
     } catch {
       if (cancelled.signal.aborted) throw new Error("OPERATION_CANCELLED");
-      if (probeSignal?.aborted) throw new Error("PROBE_INTERRUPTED");
+      if (probeSignal?.aborted) throw new Error(interruption);
       throw new Error("NETWORK_ERROR");
     } finally {
       this.requests.delete(cancelled);
@@ -273,7 +269,22 @@ export class Controller {
       this.refresh ??= this.refreshSession().finally(() => {
         this.refresh = undefined;
       });
-      await this.refresh;
+      if (probeSignal) {
+        let onAbort!: () => void;
+        try {
+          await Promise.race([
+            this.refresh,
+            new Promise<never>((_resolve, reject) => {
+              onAbort = () => reject(Error(interruption));
+              if (probeSignal.aborted) onAbort();
+              else
+                probeSignal.addEventListener("abort", onAbort, { once: true });
+            }),
+          ]);
+        } finally {
+          probeSignal.removeEventListener("abort", onAbort);
+        }
+      } else await this.refresh;
       return this.request(
         path,
         options,
@@ -281,6 +292,7 @@ export class Controller {
         false,
         origin,
         probeSignal,
+        interruption,
       );
     }
     let value: unknown;
@@ -444,18 +456,42 @@ export class Controller {
     await this.refreshAccount();
   }
   async refreshAccount() {
-    const version = (await this.request("/version", {}, false).catch(
-      (error) => {
-        if (errorCode(error) === "OPERATION_CANCELLED") throw error;
-        return null;
-      },
-    )) as { application_version?: string } | null;
+    const abort = new AbortController();
+    this.accountAbort = abort;
+    try {
+      await this.refreshAccountData(abort.signal);
+    } finally {
+      if (this.accountAbort === abort) this.accountAbort = undefined;
+    }
+  }
+  private async refreshAccountData(signal: AbortSignal) {
+    const request = (path: string, authenticated = true) => {
+      if (signal.aborted) throw Error("REFRESH_INTERRUPTED");
+      return this.request(
+        path,
+        {},
+        authenticated,
+        true,
+        API,
+        signal,
+        "REFRESH_INTERRUPTED",
+      );
+    };
+    const version = (await request("/version", false).catch((error) => {
+      if (
+        ["OPERATION_CANCELLED", "REFRESH_INTERRUPTED"].includes(
+          errorCode(error),
+        )
+      )
+        throw error;
+      return null;
+    })) as { application_version?: string } | null;
     this.state.backend =
       typeof version?.application_version === "string"
         ? version.application_version
         : null;
     if (this.state.session) {
-      const account = (await this.request("/me")) as Account;
+      const account = (await request("/me")) as Account;
       if (
         !account ||
         !UUID.test(account.id) ||
@@ -477,7 +513,7 @@ export class Controller {
         await this.persist();
         return;
       }
-      const countries = (await this.request(
+      const countries = (await request(
         !this.state.nativeAvailable ||
           (
             this.state.selectedMethods ?? [this.state.method ?? "https_proxy"]
@@ -680,23 +716,38 @@ export class Controller {
     // The current lease was already checked (and, if present, closed) above.
     // Preserve the recovery GET for persisted/ambiguous pending requests only.
     await this.recover(true);
-    for (let i = 0; i < 55 && !this.cancelled; i++) {
-      const lease = this.state.lease!;
-      if (lease.status !== "READY")
-        this.state.lease = validateLease(
-          await this.request("/vpn/sessions/" + lease.id),
-        );
-      await this.persist();
-      if (this.state.lease!.status === "READY") {
-        await this.activate();
-        return;
+    const provisioning = new AbortController();
+    const deadline = setTimeout(() => provisioning.abort(), 15000);
+    try {
+      for (let i = 0; i < 15 && !this.cancelled; i++) {
+        const lease = this.state.lease!;
+        if (lease.status !== "READY")
+          this.state.lease = validateLease(
+            await this.request(
+              "/vpn/sessions/" + lease.id,
+              {},
+              true,
+              true,
+              API,
+              provisioning.signal,
+              "CONNECTION_TIMEOUT",
+            ),
+          );
+        await this.persist();
+        if (this.state.lease!.status === "READY") {
+          clearTimeout(deadline);
+          await this.activate();
+          return;
+        }
+        if (this.state.lease!.status !== "PROVISIONING")
+          throw new Error(this.state.lease!.code ?? "VPN_ACCESS_ENDED");
+        await this.io.sleep(1000);
       }
-      if (this.state.lease!.status !== "PROVISIONING")
-        throw new Error(this.state.lease!.code ?? "VPN_ACCESS_ENDED");
-      await this.io.sleep(1000);
+      if (this.cancelled) return;
+      throw new Error("CONNECTION_TIMEOUT");
+    } finally {
+      clearTimeout(deadline);
     }
-    if (this.cancelled) return;
-    throw new Error("CONNECTION_TIMEOUT");
   }
   private async activate() {
     const lease = this.state.lease!;
@@ -732,6 +783,9 @@ export class Controller {
     if (this.io.foregroundPending?.()) throw Error("PROBE_INTERRUPTED");
     const abort = new AbortController();
     this.probeAbort = abort;
+    // Android uses one eight-second budget, including the retry. A retry must
+    // not restart the clock or keep a user waiting 24 seconds per method.
+    const deadline = setTimeout(() => abort.abort("PROBE_TIMEOUT"), 8000);
     const probe = () =>
       this.request(
         "/vpn/sessions/" + lease.id + "/probe?nonce=" + crypto.randomUUID(),
@@ -740,6 +794,7 @@ export class Controller {
         true,
         PROBE,
         abort.signal,
+        "NETWORK_ERROR",
       );
     const proof = (await probe()
       .catch((error) => {
@@ -754,7 +809,13 @@ export class Controller {
         return probe();
       })
       .finally(() => {
+        clearTimeout(deadline);
         if (this.probeAbort === abort) this.probeAbort = undefined;
+      })
+      .catch((error) => {
+        if (abort.signal.aborted && abort.signal.reason !== "PROBE_TIMEOUT")
+          throw Error("PROBE_INTERRUPTED");
+        throw error;
       })) as { verified: boolean; ip: string };
     if (
       !proof ||
@@ -834,6 +895,14 @@ export class Controller {
       if (this.state.lease || this.state.pending) await this.disconnect();
       return;
     }
+    // An admission failure created no lease. A periodic heartbeat must not
+    // replace its useful error with SESSION_NOT_FOUND or restart selection.
+    if (
+      this.state.phase === "FAILED" &&
+      !this.state.lease &&
+      !this.state.pending
+    )
+      return;
     await this.recover();
     if (!this.state.lease) throw new Error("VPN_SESSION_NOT_FOUND");
     const lease = validateLease(
@@ -965,10 +1034,12 @@ export class Controller {
     if (!value) {
       const selected = this.state.selectedMethods ?? allMethods;
       this.state.automaticMethods ??= [...selected];
+      const usable = selected.filter(
+        (id) => this.state.nativeAvailable || id === "https_proxy",
+      );
+      const choices = usable.length ? usable : selected;
       this.state.selectedMethods = [
-        selected.includes(this.state.method!)
-          ? this.state.method!
-          : selected[0],
+        choices.includes(this.state.method!) ? this.state.method! : choices[0],
       ];
     } else {
       this.state.selectedMethods = this.state.automaticMethods ?? allMethods;
@@ -1103,10 +1174,7 @@ export class Controller {
     // Saving preferences doesn't interrupt an established tunnel. They apply
     // to the next Connect; in-flight selection changes remain serialized.
     this.state.selectedMethods = selected;
-    this.state.nativeAvailable = (await this.io.native?.available()) ?? false;
-    if (this.state.nativeAvailable) await this.io.installation();
     await this.persist();
-    await this.refreshAccount();
   }
   async billingPortal(language = "en", initialCountry: string | null = null) {
     this.requireActiveDevice();

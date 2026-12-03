@@ -147,6 +147,25 @@ export class SupportClient {
       await this.store.save(undefined);
       return result;
     } catch (error) {
+      // The POST may have committed before its response was lost. Reconcile
+      // the same durable request ID once; never create/re-send another report.
+      if (
+        error instanceof Error &&
+        ["NETWORK_ERROR", "INVALID_RESPONSE"].includes(error.message)
+      ) {
+        try {
+          const known = receipt(
+            await this.request(
+              "/support/requests/" + pending.report.request_id,
+            ),
+            pending.report.request_id,
+          );
+          await this.store.save(undefined);
+          return known;
+        } catch {
+          // Keep the original report and attachments for a later safe retry.
+        }
+      }
       if (
         !retrying &&
         error instanceof Error &&

@@ -96,7 +96,11 @@ function background(operation: () => Promise<unknown>) {
       await operation();
     } catch (error) {
       if (
-        !["PROBE_INTERRUPTED", "OPERATION_CANCELLED"].includes(errorCode(error))
+        ![
+          "PROBE_INTERRUPTED",
+          "OPERATION_CANCELLED",
+          "REFRESH_INTERRUPTED",
+        ].includes(errorCode(error))
       )
         await controller.fail(error);
     }
@@ -161,7 +165,7 @@ function scheduleTick() {
   void background(async () => {
     const generation = cancellationGeneration;
     await controller.tick();
-    if (generation === cancellationGeneration)
+    if (generation === cancellationGeneration && foregroundPending === 0)
       await controller.refreshAccount().catch(() => undefined);
   }).finally(() => {
     tickPending = false;
@@ -230,6 +234,18 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
     submission?: SupportInput;
   };
   if (!data || typeof data.type !== "string") return;
+  // Opening the popup must not restart a connection proof. The connection
+  // operation refreshes account data after verification itself.
+  if (
+    data.type === "refresh" &&
+    controller.state.wanted &&
+    ["CONNECTING", "VERIFYING"].includes(controller.state.phase)
+  ) {
+    void ready.then(() => respond({ ok: true, value: controller.snapshot() }));
+    return true;
+  }
+  if (!["snapshot", "refresh"].includes(data.type))
+    controller.interruptAccountRefresh();
   if (
     data.type === "connect" &&
     !controller.state.wanted &&
@@ -279,6 +295,9 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
               break;
             case "selectMethods":
               await controller.selectMethods(data.methods);
+              background(() =>
+                controller.refreshAccount().catch(() => undefined),
+              );
               break;
             case "selectMethod":
               await controller.selectMethod(data.method);
@@ -302,13 +321,13 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
               await controller.login(text(data.email, 254), text(data.code, 6));
               break;
             case "refresh":
-              await controller.refreshAccount();
+              if (foregroundPending === 1) await controller.refreshAccount();
               break;
             case "connect":
               background(async () => {
                 if (command === connectionCommand) {
                   await controller.connect(text(data.country, 4));
-                  if (controller.state.wanted)
+                  if (controller.state.wanted && foregroundPending === 0)
                     await controller.refreshAccount().catch(() => undefined);
                 }
               });
@@ -369,5 +388,6 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
 background(async () => {
   const generation = cancellationGeneration;
   await controller.tick();
-  if (generation === cancellationGeneration) await controller.refreshAccount();
+  if (generation === cancellationGeneration && foregroundPending === 0)
+    await controller.refreshAccount().catch(() => undefined);
 });
