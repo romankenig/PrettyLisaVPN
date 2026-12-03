@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { Controller, type Ports, type PrivateState } from "./controller";
+import { initialTraffic } from "./trafficDefaults";
 import { stateStorage } from "./storage";
-import { allMethods } from "./methods";
+import { allMethods, candidateMethods } from "./methods";
 
 const auth = {
   access_token: "test-access",
@@ -112,6 +113,7 @@ describe("auth persistence and OTP popup recovery", () => {
       cleanupSessions: [],
       method: "https_proxy",
       selectedMethods: allMethods,
+      traffic: initialTraffic(),
     });
     io.fetch = async () =>
       Response.json({ error: { code: "invalid_otp" } }, { status: 401 });
@@ -152,4 +154,17 @@ describe("auth persistence and OTP popup recovery", () => {
     expect(local.data.auth).toBeNull();
     expect(((await io.load()) as PrivateState).session).toBeUndefined();
   });
+});
+
+it("restores a lone proven method and prioritizes it after a worker/browser restart", async () => {
+  const local = area();
+  await local.set({ lastSuccessfulMethod: "wireguard_relay" });
+  const restored = await stateStorage(local, area()).load();
+  expect(restored?.lastSuccessfulMethod).toBe("wireguard_relay");
+  expect(
+    candidateMethods(allMethods, true, restored?.lastSuccessfulMethod).slice(
+      0,
+      3,
+    ),
+  ).toEqual(["wireguard_relay", "wireguard", "amneziawg"]);
 });

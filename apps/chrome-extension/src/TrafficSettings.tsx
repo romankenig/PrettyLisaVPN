@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
-  emptyTraffic,
   normalizeMask,
   refreshServices,
   routingPolicy,
@@ -8,6 +7,9 @@ import {
   type TrafficSelection,
   type TrafficService,
 } from "../../../packages/client-routing/traffic";
+import { serviceGroups } from "./serviceGroups";
+import { ServiceIcon } from "./ServiceIcon";
+import { initialTraffic, seedDefaults } from "./trafficDefaults";
 import { translate, type Language } from "./i18n";
 
 export function TrafficSettings({
@@ -25,10 +27,18 @@ export function TrafficSettings({
   catalog(): Promise<TrafficService[]>;
   save(value: TrafficSelection): Promise<void>;
 }) {
-  const selection = value ?? emptyTraffic();
+  const selection = value ?? initialTraffic();
   const t = (key: Parameters<typeof translate>[0]) => translate(key, language);
   const [draft, setDraft] = useState<TrafficSelection | null>(null);
   const [services, setServices] = useState<TrafficService[]>([]);
+  const editEpoch = useRef(0);
+  function close() {
+    editEpoch.current++;
+    setDraft(null);
+    trigger.current?.focus();
+  }
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [query, setQuery] = useState("");
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -36,6 +46,11 @@ export function TrafficSettings({
     setBusy(true);
     setFailed(false);
     try {
+      if (next.preset_defaults && next.mode !== "all") {
+        const available = await catalog();
+        setServices(available);
+        next = seedDefaults(next, available);
+      }
       routingPolicy(next);
       await save(next);
       setDraft(null);
@@ -46,13 +61,16 @@ export function TrafficSettings({
     }
   }
   async function edit() {
+    const epoch = ++editEpoch.current;
+    setQuery("");
     setDraft(structuredClone(selection));
     setBusy(true);
     setFailed(false);
     try {
       const available = await catalog();
+      if (epoch !== editEpoch.current) return;
       setServices(available);
-      setDraft(refreshServices(selection, available));
+      setDraft(refreshServices(seedDefaults(selection, available), available));
     } catch {
       setServices([]);
       setFailed(true);
@@ -84,39 +102,103 @@ export function TrafficSettings({
         <option value="exclude">{t("trafficExclude")}</option>
       </select>
       {!demo && selection.mode !== "all" && (
-        <button disabled={disabled || busy} onClick={() => void edit()}>
-          {t("trafficServices")}
+        <button
+          className="service-trigger"
+          aria-haspopup="dialog"
+          ref={trigger}
+          aria-expanded={Boolean(draft)}
+          aria-controls="traffic-service-menu"
+          disabled={disabled || busy}
+          onClick={() => (draft ? close() : void edit())}
+        >
+          {t("trafficServices")} (
+          {
+            selection[selection.mode === "exclude" ? "exclude" : "include"]
+              .services.length
+          }
+          ) ▾
         </button>
       )}
       {draft && list && (
-        <div>
-          {services
-            .concat(
-              list.services.filter(
-                (saved) => !services.some((s) => s.id === saved.id),
+        <div
+          id="traffic-service-menu"
+          className="service-menu"
+          role="dialog"
+          aria-label={t("trafficServices")}
+          onKeyDown={(event) => {
+            if (event.key === "Escape") {
+              close();
+            }
+          }}
+        >
+          <input
+            autoFocus
+            type="search"
+            aria-label={t("serviceSearch")}
+            placeholder={t("serviceSearch")}
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+          <div className="service-options">
+            {serviceGroups(
+              services.concat(
+                list.services.filter(
+                  (saved) => !services.some((s) => s.id === saved.id),
+                ),
               ),
-            )
-            .map((service) => (
-              <label key={service.id}>
-                <input
-                  type="checkbox"
-                  checked={list.services.some((s) => s.id === service.id)}
-                  disabled={busy}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      [mode]: {
-                        ...list,
-                        services: event.target.checked
-                          ? [...list.services, service]
-                          : list.services.filter((s) => s.id !== service.id),
-                      },
-                    })
-                  }
-                />
-                {service.name}
-              </label>
-            ))}
+              mode,
+              language,
+              list.services.map((s) => s.id),
+            ).map((group) => {
+              const matches = group.services.filter((service) =>
+                service.name
+                  .toLocaleLowerCase(language)
+                  .includes(query.toLocaleLowerCase(language)),
+              );
+              return (
+                matches.length > 0 && (
+                  <fieldset key={group.key}>
+                    <legend>
+                      {t(
+                        group.key === "selected"
+                          ? "servicesSelected"
+                          : group.key === "top"
+                            ? "servicesPopular"
+                            : "servicesOther",
+                      )}
+                    </legend>
+                    {matches.map((service) => (
+                      <label className="service-option" key={service.id}>
+                        <input
+                          type="checkbox"
+                          checked={list.services.some(
+                            (s) => s.id === service.id,
+                          )}
+                          disabled={busy}
+                          onChange={(event) =>
+                            setDraft({
+                              ...draft,
+                              preset_defaults: false,
+                              [mode]: {
+                                ...list,
+                                services: event.target.checked
+                                  ? [...list.services, service]
+                                  : list.services.filter(
+                                      (s) => s.id !== service.id,
+                                    ),
+                              },
+                            })
+                          }
+                        />
+                        <ServiceIcon name={service.icon} />
+                        <span className="service-name">{service.name}</span>
+                      </label>
+                    ))}
+                  </fieldset>
+                )
+              );
+            })}
+          </div>
           {list.masks.map((mask) => (
             <div key={mask}>
               {mask}{" "}
@@ -164,10 +246,18 @@ export function TrafficSettings({
           >
             {t("trafficAdd")}
           </button>
-          <button disabled={busy} onClick={() => void commit(draft)}>
+          <button
+            disabled={busy}
+            onClick={() => void commit({ ...draft, preset_defaults: false })}
+          >
             {t("trafficSave")}
           </button>
-          <button disabled={busy} onClick={() => setDraft(null)}>
+          <button
+            disabled={busy}
+            onClick={() => {
+              close();
+            }}
+          >
             {t("trafficClose")}
           </button>
         </div>
@@ -189,7 +279,7 @@ export function AutomaticRouteSetting({
   disabled: boolean;
   save(value: TrafficSelection): Promise<void>;
 }) {
-  const selection = value ?? emptyTraffic();
+  const selection = value ?? initialTraffic();
   const t = (key: Parameters<typeof translate>[0]) => translate(key, language);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);

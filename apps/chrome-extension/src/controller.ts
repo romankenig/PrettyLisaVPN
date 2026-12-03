@@ -111,6 +111,7 @@ export class Controller {
     } catch {
       this.state.selectedMethods = [...allMethods];
     }
+    this.state.traffic ??= { ...emptyTraffic(), preset_defaults: true };
     try {
       for (const mode of ["all", "include", "exclude"] as const)
         routingPolicy({ ...(this.state.traffic ?? emptyTraffic()), mode });
@@ -130,7 +131,7 @@ export class Controller {
     }
     if (!isMethod(this.state.method))
       this.state.method = this.state.nativeAvailable
-        ? "vless_reality"
+        ? "wireguard"
         : "https_proxy";
     // A new host never inherits another process's loopback credentials.
     delete this.state.nativeProxy;

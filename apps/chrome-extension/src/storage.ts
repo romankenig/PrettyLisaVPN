@@ -33,6 +33,7 @@ export function stateStorage(local: Area, session: Area) {
         traffic ||
         method ||
         selection.selectedMethods ||
+        successful.lastSuccessfulMethod ||
         cleanup.cleanupSessions
         ? {
             ...volatile,

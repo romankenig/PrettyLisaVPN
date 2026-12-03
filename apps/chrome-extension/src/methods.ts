@@ -54,17 +54,12 @@ export function candidateMethods(
   native: boolean,
   last?: Method,
 ): Method[] {
-  const preferred: Method[] = [
-    "vless_reality",
-    "wireguard",
-    "amneziawg",
-    "https_proxy",
-  ];
+  // Keep each direct transport beside its relay variant. Only proven success
+  // overrides this order; a selected/attempted method is not proof.
   const order = [
     ...(last ? [last] : []),
-    ...preferred,
-    ...allMethods.filter((id) => !id.endsWith("_relay")),
-    ...allMethods,
+    ...allMethods.filter((id) => id !== "https_proxy"),
+    "https_proxy" as Method,
   ];
   return [...new Set(order)].filter(
     (id) => selected.includes(id) && (native || id === "https_proxy"),

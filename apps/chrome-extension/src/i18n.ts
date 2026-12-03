@@ -8,6 +8,38 @@ export const languages = [
 ] as const;
 export type Language = (typeof languages)[number]["code"];
 export const labels = {
+  serviceSearch: [
+    "найти сервис",
+    "search services",
+    "Dienste suchen",
+    "rechercher un service",
+    "buscar servicios",
+    "搜索服务",
+  ],
+  servicesSelected: [
+    "выбранные сервисы",
+    "selected services",
+    "ausgewählte Dienste",
+    "services sélectionnés",
+    "servicios seleccionados",
+    "已选服务",
+  ],
+  servicesPopular: [
+    "популярные",
+    "popular",
+    "beliebt",
+    "populaires",
+    "populares",
+    "热门服务",
+  ],
+  servicesOther: [
+    "остальные сервисы",
+    "other services",
+    "weitere Dienste",
+    "autres services",
+    "otros servicios",
+    "其他服务",
+  ],
   allMethods: [
     "все способы",
     "all methods",
