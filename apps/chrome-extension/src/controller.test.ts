@@ -65,6 +65,123 @@ function fixture() {
   return { controller, io, calls, saved: () => saved };
 }
 describe("browser lease lifecycle", () => {
+  it("preserves an admission error on a later timer tick instead of looking for a nonexistent lease", async () => {
+    const { controller, io } = fixture();
+    controller.state.wanted = true;
+    controller.state.phase = "FAILED";
+    controller.state.error = "VPN_NO_AVAILABLE_NODE";
+    await controller.tick();
+    expect(controller.snapshot().error).toBe("VPN_NO_AVAILABLE_NODE");
+    expect(io.fetch).not.toHaveBeenCalled();
+  });
+  it("does not extend the proof deadline while waiting for token refresh", async () => {
+    vi.useFakeTimers();
+    try {
+      const { controller, io } = fixture();
+      const original = io.fetch;
+      io.fetch = async (input, options) => {
+        const path = new URL(String(input)).pathname;
+        if (path.endsWith("/probe")) return Response.json({}, { status: 401 });
+        if (path === "/auth/refresh")
+          return new Promise<Response>((_resolve, reject) => {
+            options!.signal!.addEventListener("abort", () =>
+              reject(Error("aborted")),
+            );
+          });
+        return original(input, options);
+      };
+      controller.state.lease = ready();
+      controller.state.wanted = true;
+      await vi.advanceTimersByTimeAsync(0);
+      const check = controller.checkProxy();
+      await vi.advanceTimersByTimeAsync(8000);
+      await check;
+      expect(controller.snapshot().phase).toBe("FAILED");
+      expect(controller.snapshot().error).toBe("NETWORK_ERROR");
+      controller.cancel();
+      await vi.advanceTimersByTimeAsync(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("saves method checkboxes locally without waiting for account or native discovery", async () => {
+    const { controller, io } = fixture();
+    io.fetch = vi.fn(async () => {
+      throw Error("offline");
+    });
+    await controller.selectMethods(["wireguard", "https_proxy"]);
+    expect(controller.snapshot().selectedMethods).toEqual([
+      "wireguard",
+      "https_proxy",
+    ]);
+    expect(io.fetch).not.toHaveBeenCalled();
+  });
+  it("pins a usable checked method when disabling automatic selection without a native host", async () => {
+    const { controller } = fixture();
+    controller.state.selectedMethods = ["wireguard", "https_proxy"];
+    controller.state.method = "wireguard";
+    controller.state.nativeAvailable = false;
+    await controller.setAutomaticMethod(false);
+    expect(controller.snapshot().selectedMethods).toEqual(["https_proxy"]);
+    await controller.setAutomaticMethod(true);
+    expect(controller.snapshot().selectedMethods).toEqual([
+      "wireguard",
+      "https_proxy",
+    ]);
+  });
+  it("bounds a stalled provisioning response to Android's fifteen seconds without losing its lease", async () => {
+    vi.useFakeTimers();
+    try {
+      const { controller, io } = fixture();
+      const original = io.fetch;
+      io.fetch = async (input, options) => {
+        const path = new URL(String(input)).pathname;
+        if (options?.method === "POST" && path === "/vpn/sessions")
+          return Response.json({
+            ...ready(),
+            status: "PROVISIONING",
+            configuration: null,
+          });
+        if (path === "/vpn/sessions/" + id)
+          return new Promise<Response>((_resolve, reject) => {
+            options!.signal!.addEventListener("abort", () =>
+              reject(Error("aborted")),
+            );
+          });
+        return original(input, options);
+      };
+      const connecting = controller.connect("AUTO");
+      const rejected = expect(connecting).rejects.toThrow("CONNECTION_TIMEOUT");
+      await vi.advanceTimersByTimeAsync(15000);
+      await rejected;
+      expect(controller.state.lease?.id).toBe(id);
+      expect(controller.snapshot().phase).not.toBe("CONNECTED");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("interrupts only account refresh while keeping the current connection", async () => {
+    const { controller, io } = fixture();
+    controller.state.wanted = true;
+    controller.state.phase = "CONNECTED";
+    io.fetch = vi.fn(
+      (_input, options) =>
+        new Promise<Response>((_resolve, reject) => {
+          options!.signal!.addEventListener("abort", () =>
+            reject(Error("aborted")),
+          );
+        }),
+    );
+    const refreshing = controller.refreshAccount();
+    const rejected = expect(refreshing).rejects.toThrow("REFRESH_INTERRUPTED");
+    await vi.waitFor(() => expect(io.fetch).toHaveBeenCalledOnce());
+    controller.interruptAccountRefresh();
+    await rejected;
+    expect(controller.state.wanted).toBe(true);
+    expect(controller.state.phase).toBe("CONNECTED");
+    expect(io.clear).not.toHaveBeenCalled();
+    expect(io.fetch).toHaveBeenCalledOnce();
+  });
   it("retries a cold proxy proof without allocating another session", async () => {
     const { controller, io, calls } = fixture();
     const fetch = io.fetch;
@@ -1133,42 +1250,55 @@ describe("browser native transports and foreground interruption", () => {
       expect(io.clear).not.toHaveBeenCalled();
     },
   );
-  it("allows native handshake and DNS before a delayed but valid egress proof", async () => {
-    vi.useFakeTimers();
-    const timeout = vi
-      .spyOn(AbortSignal, "timeout")
-      .mockImplementation((ms) => {
-        const abort = new AbortController();
-        setTimeout(() => abort.abort(), ms);
-        return abort.signal;
-      });
-    try {
-      const { controller, io } = nativeFixture();
-      const original = io.fetch;
-      io.fetch = async (input, options) => {
-        if (String(input).includes("/probe"))
-          await new Promise<void>((resolve, reject) => {
-            const timer = setTimeout(resolve, 7500);
-            options?.signal?.addEventListener(
-              "abort",
-              () => {
-                clearTimeout(timer);
-                reject(Error("aborted"));
-              },
-              { once: true },
-            );
-          });
-        return original(input, options);
-      };
-      const connected = controller.connect("AUTO");
-      await vi.advanceTimersByTimeAsync(7500);
-      await connected;
-      expect(controller.snapshot().phase).toBe("CONNECTED");
-    } finally {
-      timeout.mockRestore();
-      vi.useRealTimers();
-    }
-  });
+  it.each([true, false])(
+    "bounds both native proofs to eight seconds (retry succeeds: %s)",
+    async (succeeds) => {
+      vi.useFakeTimers();
+      const timeout = vi
+        .spyOn(AbortSignal, "timeout")
+        .mockImplementation((ms) => {
+          const abort = new AbortController();
+          setTimeout(() => abort.abort(), ms);
+          return abort.signal;
+        });
+      try {
+        const { controller, io } = nativeFixture();
+        const original = io.fetch;
+        let attempts = 0;
+        io.fetch = async (input, options) => {
+          if (String(input).includes("/probe")) {
+            attempts++;
+            await new Promise<void>((resolve, reject) => {
+              const timer = setTimeout(
+                resolve,
+                succeeds && attempts === 2 ? 500 : 20000,
+              );
+              options?.signal?.addEventListener(
+                "abort",
+                () => {
+                  clearTimeout(timer);
+                  reject(Error("aborted"));
+                },
+                { once: true },
+              );
+            });
+          }
+          return original(input, options);
+        };
+        const connected = controller.connect("AUTO");
+        const outcome = succeeds
+          ? expect(connected).resolves.toBeUndefined()
+          : expect(connected).rejects.toThrow("NETWORK_ERROR");
+        await vi.advanceTimersByTimeAsync(8000);
+        await outcome;
+        expect(attempts).toBe(2);
+        expect(controller.snapshot().phase === "CONNECTED").toBe(succeeds);
+      } finally {
+        timeout.mockRestore();
+        vi.useRealTimers();
+      }
+    },
+  );
   it("provisions the selected method with the matching key and verifies real egress", async () => {
     const { controller, io, calls, saved } = nativeFixture();
     await controller.connect("AUTO");

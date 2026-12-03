@@ -1015,25 +1015,19 @@ try {
   await page.screenshot({ path: path.join(output, "support-loading.png") });
   releaseSupport();
 
-  await page
-    .getByText("результат отправки уточняется.", { exact: false })
-    .waitFor();
-  assert.equal(
-    await page.getByLabel("email для ответа", { exact: true }).isDisabled(),
-    true,
-  );
-  await page.close();
-  page = await context.newPage();
-  await page.goto(`chrome-extension://${extensionId}/popup.html`);
-  await page.getByRole("button", { name: "о приложении", exact: true }).click();
-  await page
-    .getByRole("button", { name: "написать в поддержку", exact: true })
-    .click();
-  await page
-    .getByRole("button", { name: "проверить и повторить", exact: true })
-    .click();
+  // Lost POST response is reconciled automatically without a second click.
   await page.getByText("обращение принято.", { exact: false }).waitFor();
   assert.equal(supportPosts, 1);
+  await page.evaluate(() => {
+    chrome.runtime.sendMessage = globalThis.supportPresentationSend;
+  });
+  // This scenario tests HTTPS admission; native-host installation is tested separately.
+  await page.evaluate(() =>
+    chrome.runtime.sendMessage({
+      type: "selectMethods",
+      methods: ["https_proxy"],
+    }),
+  );
   await page.getByRole("button", { name: "главная", exact: true }).click();
   await page.getByRole("button", { name: "подключить", exact: true }).click();
   await page
