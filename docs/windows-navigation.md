@@ -1462,3 +1462,15 @@ implemented transitions, without pending backend endpoints. See
 [Chrome 0.10.1 handoff](chrome-account-0101.md) for stable-ID upgrade limitations.
 The same-version owner-requested selection follow-up is documented in
 [method selection](chrome-method-selection.md); it uses existing backend APIs.
+
+
+## Chrome 0.12.0: service multi-select
+
+Тестовый контур; Windows unchanged. Chrome Home → «что защищаем» →
+«выбрать сервисы» opens a bounded, searchable grouped multi-select with local
+service icons; save commits both service choices and custom masks, close/Escape
+cancels the draft. Escape restores trigger focus. Fresh preferences seed the same
+include/exclude lists as Android when the catalog is complete. The catalog and
+routing backend integrations already exist; no pending/new endpoint is implied.
+Transport checkboxes remain only in advanced settings; no transport picker is
+added to Home. See [Chrome 0.12.0](chrome-0120.md).

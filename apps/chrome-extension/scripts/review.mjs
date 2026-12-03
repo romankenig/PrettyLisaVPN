@@ -243,14 +243,32 @@ async function mockAPI() {
     } else if (p === "/vpn/traffic/services")
       value = {
         services: [
-          {
-            id,
-            slug: "youtube",
-            name: "YouTube",
-            icon: "youtube",
-            domains: ["youtube.com", "*.youtube.com"],
-          },
-        ],
+          "youtube",
+          "telegram",
+          "vk",
+          "gosuslugi",
+          "dzen",
+          "ok",
+          "mail",
+          "yandex",
+          "max",
+          "ozon",
+          "rutube",
+          "wildberries",
+        ].map((slug, index) => ({
+          id: `11111111-1111-4111-8111-${String(index + 1).padStart(12, "0")}`,
+          slug,
+          name:
+            slug === "youtube"
+              ? "YouTube"
+              : slug === "telegram"
+                ? "Telegram"
+                : slug,
+          icon: slug,
+          domains: [slug + ".com", "*." + slug + ".com"],
+          category: index < 2 ? "popular" : "whitelist",
+          popularity_rank: index + 1,
+        })),
       };
     else if (p === "/vpn/sessions/current") {
       if (currentGate) await currentGate;
@@ -552,18 +570,38 @@ try {
 
   assert.equal(await page.getByLabel("Что защищаем").count(), 1);
   await page.getByLabel("Что защищаем").selectOption("include");
-  await page
-    .getByRole("button", { name: "выбрать сервисы", exact: true })
-    .click();
-  await page.getByRole("checkbox", { name: /^youtube$/i }).check();
+  await page.getByRole("button", { name: /^выбрать сервисы/ }).click();
+  assert.equal(
+    await page
+      .getByRole("checkbox", { name: "YouTube", exact: true })
+      .isChecked(),
+    true,
+  );
+  assert.equal(
+    await page
+      .getByRole("checkbox", { name: "Telegram", exact: true })
+      .isChecked(),
+    true,
+  );
+  assert.equal(await page.locator(".service-option svg").count(), 12);
+  assert.equal(
+    await page
+      .locator(".service-name")
+      .filter({ hasText: "YouTube" })
+      .evaluate((el) => globalThis.getComputedStyle(el).textTransform),
+    "none",
+  );
+  await page.getByRole("searchbox").fill("YouTube");
+  assert.equal(await page.locator(".service-option").count(), 1);
+  await page.getByRole("searchbox").fill("");
+  await page.locator(".service-menu").scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(output, "service-multiselect.png") });
   await page.getByLabel("Маска сайта").fill("*.example.org");
   await page.getByRole("button", { name: "добавить", exact: true }).click();
   await page.getByRole("button", { name: "сохранить", exact: true }).click();
   await page.reload();
   assert.equal(await page.getByLabel("Что защищаем").inputValue(), "include");
-  await page
-    .getByRole("button", { name: "выбрать сервисы", exact: true })
-    .click();
+  await page.getByRole("button", { name: /^выбрать сервисы/ }).click();
   assert.equal(
     await page.getByRole("checkbox", { name: /^youtube$/i }).isChecked(),
     true,
@@ -571,14 +609,24 @@ try {
   await page.getByLabel("удалить *.example.org", { exact: true }).waitFor();
   await page.getByRole("button", { name: "закрыть", exact: true }).click();
   await page.getByLabel("Что защищаем").selectOption("exclude");
-  await page
-    .getByRole("button", { name: "выбрать сервисы", exact: true })
-    .click();
+  await page.getByRole("button", { name: /^выбрать сервисы/ }).click();
   assert.equal(
     await page.getByRole("checkbox", { name: /^youtube$/i }).isChecked(),
     false,
   );
   await page.getByRole("button", { name: "закрыть", exact: true }).click();
+  await page.getByRole("button", { name: /^выбрать сервисы/ }).click();
+  assert.equal(
+    await page.getByRole("checkbox", { name: "vk", exact: true }).isChecked(),
+    true,
+  );
+  assert.equal(await page.locator(".service-option input:checked").count(), 10);
+  await page.screenshot({ path: path.join(output, "service-exclusions.png") });
+  await page.getByRole("searchbox").press("Escape");
+  assert.equal(
+    await page.getByRole("dialog", { name: "выбрать сервисы" }).count(),
+    0,
+  );
   await page.getByLabel("Что защищаем").selectOption("all");
   await page.getByRole("button", { name: "настройки", exact: true }).click();
   await page
@@ -695,7 +743,9 @@ try {
     assert.equal(
       await page
         .locator(".plan-name")
-        .evaluate((el) => globalThis.getComputedStyle(el).textTransform),
+        .evaluate(
+          (el) => globalThis.globalThis.getComputedStyle(el).textTransform,
+        ),
       "none",
     );
   }

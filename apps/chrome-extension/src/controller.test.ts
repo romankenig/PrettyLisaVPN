@@ -1246,6 +1246,7 @@ describe("browser native transports and foreground interruption", () => {
           "VPN_CLEANUP_PENDING",
         );
       else await controller.connect("AUTO");
+      expect(controller.state.lastSuccessfulMethod).toBe("wireguard_relay");
       expect(posts).toBe(1);
       expect(io.clear).not.toHaveBeenCalled();
     },
