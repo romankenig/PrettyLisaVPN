@@ -92,6 +92,40 @@ export class Controller {
     ip: null,
   };
   private refresh?: Promise<void>;
+  private connectionBudget?: AbortSignal;
+  private async withinConnectionBudget<T>(
+    ms: number,
+    task: () => Promise<T>,
+  ): Promise<T> {
+    const abort = new AbortController();
+    const timer = setTimeout(() => abort.abort(), ms);
+    this.connectionBudget = abort.signal;
+    try {
+      const value = await task();
+      if (abort.signal.aborted) throw Error("CONNECTION_TIMEOUT");
+      return value;
+    } catch (error) {
+      if (abort.signal.aborted && !this.cancelled)
+        throw Error("CONNECTION_TIMEOUT");
+      throw error;
+    } finally {
+      clearTimeout(timer);
+      this.connectionBudget = undefined;
+    }
+  }
+  async resetMethods(country: string) {
+    this.requireActiveDevice();
+    if (!this.state.session) throw Error("SIGN_IN_REQUIRED");
+    if (!/^(AUTO|[A-Z]{2})$/.test(country)) throw Error("INVALID_COUNTRY");
+    delete this.state.lastSuccessfulMethod;
+    await this.persist();
+    const epoch = this.cancelEpoch;
+    await this.withinConnectionBudget(8000, () => this.disconnect(true));
+    if (this.cancelEpoch !== epoch + 1) return;
+    if (this.state.lease || this.state.pending || this.state.error)
+      throw Error("VPN_CLEANUP_PENDING");
+    await this.connect(country);
+  }
   private cancelled = false;
   private cancelEpoch = 0;
   private probeAbort?: AbortController;
@@ -230,6 +264,8 @@ export class Controller {
     probeSignal?: AbortSignal,
     interruption = "PROBE_INTERRUPTED",
   ): Promise<unknown> {
+    probeSignal ??= this.connectionBudget;
+    if (this.connectionBudget?.aborted) throw Error("CONNECTION_TIMEOUT");
     const headers = new Headers(options.headers);
     if (authenticated) {
       if (!this.state.session) throw new Error("SIGN_IN_REQUIRED");
@@ -254,12 +290,14 @@ export class Controller {
         signal: AbortSignal.any([
           AbortSignal.timeout(origin === PROBE ? 4000 : 15000),
           cancelled.signal,
+          ...(this.connectionBudget ? [this.connectionBudget] : []),
           ...(probeSignal ? [probeSignal] : []),
         ]),
       });
       raw = await response.text();
     } catch {
       if (cancelled.signal.aborted) throw new Error("OPERATION_CANCELLED");
+      if (this.connectionBudget?.aborted) throw Error("CONNECTION_TIMEOUT");
       if (probeSignal?.aborted) throw new Error(interruption);
       throw new Error("NETWORK_ERROR");
     } finally {
@@ -599,9 +637,7 @@ export class Controller {
       await this.persist();
       if (this.cancelEpoch !== attemptEpoch) return;
       try {
-        if (candidates.length === 1 && this.state.automaticMethod !== false)
-          await this.connectSameMethod(country);
-        else await this.connectOnce(country);
+        await this.connectOnce(country);
         return;
       } catch (error) {
         const code = errorCode(error);
@@ -634,7 +670,12 @@ export class Controller {
         )
           throw error;
         const cleanupEpoch = this.cancelEpoch;
-        await this.disconnect(true);
+        try {
+          await this.withinConnectionBudget(8000, () => this.disconnect(true));
+        } catch {
+          // Preserve the lease/journal: a deadline is not proof of peer removal.
+          throw Error("VPN_CLEANUP_PENDING");
+        }
         if (this.cancelEpoch !== cleanupEpoch + 1) return;
         if (this.state.lease || this.state.pending || this.state.error)
           throw Error("VPN_CLEANUP_PENDING");
@@ -666,7 +707,13 @@ export class Controller {
       }
     }
   }
-  private async connectOnce(country: string) {
+  private connectOnce(country: string) {
+    // Admission, provisioning, native startup and proof share one clock.
+    return this.withinConnectionBudget(20000, () =>
+      this.connectAttempt(country),
+    );
+  }
+  private async connectAttempt(country: string) {
     this.requireActiveDevice();
     if (!/^(AUTO|[A-Z]{2})$/.test(country)) throw new Error("INVALID_COUNTRY");
     if (!this.state.session) throw new Error("SIGN_IN_REQUIRED");
@@ -699,10 +746,13 @@ export class Controller {
     );
     const method = this.state.method ?? "https_proxy";
     if (method !== "https_proxy") {
-      if (!this.io.native || !(await this.io.native.available()))
+      if (
+        !this.io.native ||
+        !(await this.io.native.available(this.connectionBudget))
+      )
         throw Error("NATIVE_UNAVAILABLE");
       if (this.cancelled) return;
-      const keys = await this.io.native.keys();
+      const keys = await this.io.native.keys(this.connectionBudget);
       if (this.cancelled) return;
       this.state.nativeKey = keys.privateKey;
       this.state.pending = {
@@ -760,6 +810,7 @@ export class Controller {
       this.state.nativeProxy = await this.io.native.start(
         nativeProfile(lease, this.state.nativeKey),
         this.nativeDeadline(),
+        this.connectionBudget,
       );
       if (this.cancelled || !this.state.wanted) {
         await this.io.native.stop();
@@ -975,7 +1026,7 @@ export class Controller {
     this.cancel();
     await this.io.clear();
     if (this.io.native?.close) this.io.native.close();
-    else await this.io.native?.stop();
+    else await this.io.native?.stop(this.connectionBudget);
     delete this.state.nativeProxy;
     delete this.state.nativeKey;
     this.state.uiDetached = true;
@@ -1125,7 +1176,7 @@ export class Controller {
   }
   private async stopNative() {
     try {
-      await this.io.native?.stop();
+      await this.io.native?.stop(this.connectionBudget);
     } finally {
       delete this.state.nativeProxy;
       delete this.state.nativeKey;

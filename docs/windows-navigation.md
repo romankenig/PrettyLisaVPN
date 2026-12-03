@@ -1474,3 +1474,20 @@ include/exclude lists as Android when the catalog is complete. The catalog and
 routing backend integrations already exist; no pending/new endpoint is implied.
 Transport checkboxes remain only in advanced settings; no transport picker is
 added to Home. See [Chrome 0.12.0](chrome-0120.md).
+
+
+## Chrome 0.13.0: traffic controls and method reset
+
+Тестовый контур; Windows unchanged. Home separates the compact traffic mode
+selector from the text action opening the service editor. Include/exclude show
+saved local logos before opening the editor, including while connected. The
+editor's “add your own service” opens a modal with domain examples and validation;
+adding changes the draft, Save commits it, Close/Escape cancels it. Unknown logos,
+custom domains and overflow use an ellipsis in the compact Home strip.
+
+Connected Home displays the actual method and a reset action. Its confirmation
+forgets the remembered success, preserves checked methods and reconnects in their
+default order after confirmed cleanup. Cancel leaves the connection untouched;
+user disconnect cancels the pending reconnect. No direct method picker is added
+to Home. Existing native/API integration is used; no pending backend endpoint.
+See [Chrome 0.13.0 handoff](chrome-0130.md).

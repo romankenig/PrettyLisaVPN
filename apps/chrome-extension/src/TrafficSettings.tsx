@@ -7,6 +7,8 @@ import {
   type TrafficSelection,
   type TrafficService,
 } from "../../../packages/client-routing/traffic";
+import { Modal } from "./Modal";
+import { SelectedServices } from "./SelectedServices";
 import { serviceGroups } from "./serviceGroups";
 import { ServiceIcon } from "./ServiceIcon";
 import { initialTraffic, seedDefaults } from "./trafficDefaults";
@@ -35,10 +37,14 @@ export function TrafficSettings({
   function close() {
     editEpoch.current++;
     setDraft(null);
+    setAdding(false);
     trigger.current?.focus();
   }
   const trigger = useRef<HTMLButtonElement>(null);
   const [query, setQuery] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [invalidMask, setInvalidMask] = useState(false);
+  const addTrigger = useRef<HTMLButtonElement>(null);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -82,42 +88,57 @@ export function TrafficSettings({
   const list = draft?.[mode];
   return (
     <section className="card traffic-settings">
-      <h2>{t("trafficTitle")}</h2>
-      {busy && (
-        <p role="status">
-          <span className="loading-spinner" aria-hidden="true" />
-          {t("working")}
-        </p>
-      )}
-      <select
-        aria-label={t("trafficTitle")}
-        value={demo ? "all" : selection.mode}
-        disabled={disabled || busy || demo}
-        onChange={(event) =>
-          void commit({ ...selection, mode: event.target.value as TrafficMode })
-        }
-      >
-        <option value="all">{t("trafficAll")}</option>
-        <option value="include">{t("trafficInclude")}</option>
-        <option value="exclude">{t("trafficExclude")}</option>
-      </select>
-      {!demo && selection.mode !== "all" && (
-        <button
-          className="service-trigger"
-          aria-haspopup="dialog"
-          ref={trigger}
-          aria-expanded={Boolean(draft)}
-          aria-controls="traffic-service-menu"
-          disabled={disabled || busy}
-          onClick={() => (draft ? close() : void edit())}
-        >
-          {t("trafficServices")} (
-          {
-            selection[selection.mode === "exclude" ? "exclude" : "include"]
-              .services.length
+      <div className="traffic-heading">
+        <h2>{t("trafficTitle")}</h2>
+        {busy && (
+          <p role="status">
+            <span className="loading-spinner" aria-hidden="true" />
+            {t("working")}
+          </p>
+        )}
+        <select
+          className="traffic-mode"
+          aria-label={t("trafficTitle")}
+          value={demo ? "all" : selection.mode}
+          disabled={disabled || busy || demo}
+          onChange={(event) =>
+            void commit({
+              ...selection,
+              mode: event.target.value as TrafficMode,
+            })
           }
-          ) ▾
-        </button>
+        >
+          <option value="all">{t("trafficAll")}</option>
+          <option value="include">{t("trafficInclude")}</option>
+          <option value="exclude">{t("trafficExclude")}</option>
+        </select>
+      </div>
+      {!demo && selection.mode !== "all" && (
+        <div className="service-selection">
+          <p className="selection-caption">{t("servicesSelected")}</p>
+          <SelectedServices
+            list={
+              selection[selection.mode === "exclude" ? "exclude" : "include"]
+            }
+            label={t("servicesSelected")}
+          />
+          <button
+            className="service-trigger"
+            aria-haspopup="dialog"
+            ref={trigger}
+            aria-expanded={Boolean(draft)}
+            aria-controls="traffic-service-menu"
+            disabled={disabled || busy}
+            onClick={() => (draft ? close() : void edit())}
+          >
+            {t("trafficServices")} (
+            {
+              selection[selection.mode === "exclude" ? "exclude" : "include"]
+                .services.length
+            }
+            ) ▾
+          </button>
+        </div>
       )}
       {draft && list && (
         <div
@@ -219,47 +240,101 @@ export function TrafficSettings({
               </button>
             </div>
           ))}
-          <input
-            aria-label={t("trafficMask")}
-            placeholder="example.com / *.example.com"
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-          />
           <button
+            className="text-action add-service"
+            ref={addTrigger}
             disabled={busy}
             onClick={() => {
-              try {
-                const mask = normalizeMask(input);
-                setDraft({
-                  ...draft,
-                  [mode]: {
-                    ...list,
-                    masks: [...new Set([...list.masks, mask])],
-                  },
-                });
-                setInput("");
-                setFailed(false);
-              } catch {
-                setFailed(true);
-              }
+              setInput("");
+              setInvalidMask(false);
+              setAdding(true);
             }}
           >
-            {t("trafficAdd")}
+            ＋ {t("addOwnService")}
           </button>
-          <button
-            disabled={busy}
-            onClick={() => void commit({ ...draft, preset_defaults: false })}
-          >
-            {t("trafficSave")}
-          </button>
-          <button
-            disabled={busy}
-            onClick={() => {
-              close();
-            }}
-          >
-            {t("trafficClose")}
-          </button>
+          {adding && (
+            <Modal
+              title={t("addOwnService")}
+              close={() => {
+                setAdding(false);
+                addTrigger.current?.focus();
+              }}
+            >
+              <p>{t("ownServiceHelp")}</p>
+              <p className="mask-example">
+                <code>example.com</code> — {t("exactDomainHelp")}
+                <br />
+                <code>*.example.com</code> — {t("subdomainsHelp")}
+              </p>
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  try {
+                    const masks = input.split(/[,\n]/).map(normalizeMask);
+                    const combined = [...new Set([...list.masks, ...masks])];
+                    if (combined.length > 256) throw Error("TOO_MANY_MASKS");
+                    setDraft({
+                      ...draft,
+                      preset_defaults: false,
+                      [mode]: { ...list, masks: combined },
+                    });
+                    setAdding(false);
+                    setInvalidMask(false);
+                    addTrigger.current?.focus();
+                  } catch {
+                    setInvalidMask(true);
+                  }
+                }}
+              >
+                <label>
+                  {t("trafficMask")}
+                  <textarea
+                    autoFocus
+                    aria-label={t("trafficMask")}
+                    placeholder="example.com, *.example.com"
+                    value={input}
+                    onChange={(event) => setInput(event.target.value)}
+                  />
+                </label>
+                {invalidMask && <p role="alert">{t("ownServiceInvalid")}</p>}
+                <div className="dialog-actions">
+                  <button
+                    className="primary"
+                    disabled={!input.trim()}
+                    type="submit"
+                  >
+                    {t("trafficAdd")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAdding(false);
+                      addTrigger.current?.focus();
+                    }}
+                  >
+                    {t("trafficClose")}
+                  </button>
+                </div>
+              </form>
+            </Modal>
+          )}
+          <div className="service-actions">
+            <button
+              disabled={busy}
+              className="primary"
+              onClick={() => void commit({ ...draft, preset_defaults: false })}
+            >
+              {t("trafficSave")}
+            </button>
+            <button
+              disabled={busy}
+              onClick={() => {
+                close();
+              }}
+            >
+              {t("trafficClose")}
+            </button>
+          </div>
         </div>
       )}
       {failed && <p role="alert">{t("trafficError")}</p>}

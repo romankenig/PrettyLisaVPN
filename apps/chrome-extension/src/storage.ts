@@ -44,8 +44,9 @@ export function stateStorage(local: Area, session: Area) {
               volatile?.selectedMethods) as PrivateState["selectedMethods"],
             automaticMethods:
               automatic.automaticMethods as PrivateState["automaticMethods"],
-            lastSuccessfulMethod: (successful.lastSuccessfulMethod ??
-              volatile?.lastSuccessfulMethod) as PrivateState["lastSuccessfulMethod"],
+            lastSuccessfulMethod: ("lastSuccessfulMethod" in successful
+              ? (successful.lastSuccessfulMethod ?? undefined)
+              : volatile?.lastSuccessfulMethod) as PrivateState["lastSuccessfulMethod"],
             method: method ?? volatile?.method,
             traffic: traffic ?? volatile?.traffic,
             session: auth ?? undefined,
@@ -64,8 +65,9 @@ export function stateStorage(local: Area, session: Area) {
       if (value.method) await local.set({ method: value.method });
       if (value.selectedMethods)
         await local.set({ selectedMethods: value.selectedMethods });
-      if (value.lastSuccessfulMethod)
-        await local.set({ lastSuccessfulMethod: value.lastSuccessfulMethod });
+      await local.set({
+        lastSuccessfulMethod: value.lastSuccessfulMethod ?? null,
+      });
       if (value.traffic) await local.set({ traffic: value.traffic });
       await session.set({ private: value });
     },

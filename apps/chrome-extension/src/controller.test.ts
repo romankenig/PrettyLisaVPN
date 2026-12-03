@@ -1211,6 +1211,114 @@ describe("browser native transports and foreground interruption", () => {
     await expect(controller.connect("AUTO")).rejects.toThrow(code);
     expect(posts).toBe(1);
   });
+  it("bounds admission plus stalled provisioning to one 20-second clock", async () => {
+    vi.useFakeTimers();
+    try {
+      const { controller, io } = nativeFixture();
+      const original = io.fetch;
+      io.fetch = async (input, options) => {
+        const path = new URL(String(input)).pathname;
+        if (path.endsWith("/current")) {
+          await new Promise((resolve) => setTimeout(resolve, 6000));
+          return Response.json(null);
+        }
+        if (options?.method === "POST") {
+          await new Promise((resolve) => setTimeout(resolve, 5000));
+          const response = await original(input, options);
+          return Response.json({
+            ...(await response.json()),
+            status: "PROVISIONING",
+          });
+        }
+        return new Promise((_resolve, reject) => {
+          options?.signal?.addEventListener(
+            "abort",
+            () => reject(Error("abort")),
+            { once: true },
+          );
+        });
+      };
+      const outcome = expect(controller.connect("NL")).rejects.toThrow(
+        "CONNECTION_TIMEOUT",
+      );
+      await vi.advanceTimersByTimeAsync(20000);
+      await outcome;
+      expect(controller.state.lease).toBeDefined();
+      expect(controller.state.lastSuccessfulMethod).toBeUndefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("reset preserves checked methods and clears proven preference before reconnecting", async () => {
+    const { controller } = nativeFixture();
+    controller.state.selectedMethods = ["wireguard", "wireguard_relay"];
+    controller.state.lastSuccessfulMethod = "wireguard_relay";
+    const connect = vi.spyOn(controller, "connect").mockResolvedValue();
+    await controller.resetMethods("DE");
+    expect(controller.state.selectedMethods).toEqual([
+      "wireguard",
+      "wireguard_relay",
+    ]);
+    expect(controller.state.lastSuccessfulMethod).toBeUndefined();
+    expect(connect).toHaveBeenCalledWith("DE");
+  });
+  it("does not hide three consecutive AUTO attempts behind one checked method", async () => {
+    const { controller, io, calls } = fixture();
+    controller.state.selectedMethods = ["https_proxy"];
+    const original = io.fetch;
+    io.fetch = async (input, options) => {
+      if (String(input).includes("/probe")) throw TypeError("offline");
+      return original(input, options);
+    };
+    await expect(controller.connect("AUTO")).rejects.toThrow("NETWORK_ERROR");
+    expect(
+      calls.filter(
+        (c) => c.path === "/vpn/sessions" && c.options.method === "POST",
+      ),
+    ).toHaveLength(1);
+  });
+  it("stops fallback after eight seconds of uncertain cleanup, preserving its lease", async () => {
+    vi.useFakeTimers();
+    try {
+      const { controller, io } = nativeFixture();
+      controller.state.selectedMethods = ["wireguard_relay", "https_proxy"];
+      controller.state.lastSuccessfulMethod = "wireguard_relay";
+      const original = io.fetch;
+      let posts = 0;
+      io.fetch = async (input, options) => {
+        if (String(input).includes("/probe")) throw TypeError("offline");
+        if (options?.method === "POST") posts++;
+        if (options?.method === "DELETE")
+          return new Promise((_resolve, reject) => {
+            options.signal?.addEventListener(
+              "abort",
+              () => reject(Error("aborted")),
+              { once: true },
+            );
+          });
+        return original(input, options);
+      };
+      const outcome = expect(controller.connect("NL")).rejects.toThrow(
+        "VPN_CLEANUP_PENDING",
+      );
+      await vi.advanceTimersByTimeAsync(8000);
+      await outcome;
+      expect(posts).toBe(1);
+      expect(controller.state.lease).toBeDefined();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("does not reconnect after the user cancels a reset during cleanup", async () => {
+    const { controller } = fixture();
+    const connect = vi.spyOn(controller, "connect").mockResolvedValue();
+    vi.spyOn(controller, "disconnect").mockImplementation(async () => {
+      controller.cancel();
+      controller.cancel();
+    });
+    await controller.resetMethods("AUTO");
+    expect(connect).not.toHaveBeenCalled();
+  });
   it("never silently uses HTTPS when only native methods are checked and host is absent", async () => {
     const { controller, io } = fixture();
     controller.state.selectedMethods = ["wireguard"];
@@ -1316,6 +1424,7 @@ describe("browser native transports and foreground interruption", () => {
         port: 25000,
       }),
       expect.any(Number),
+      expect.any(AbortSignal),
     );
     expect(io.apply).toHaveBeenCalledWith(
       expect.objectContaining({ scheme: "http", host: "127.0.0.1" }),

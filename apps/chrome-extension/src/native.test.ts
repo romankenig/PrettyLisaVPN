@@ -129,3 +129,14 @@ describe("native messaging boundary", () => {
     expect(() => nativeProfile(lease)).toThrow("UNSUPPORTED_CONFIGURATION");
   });
 });
+
+it("aborts native startup with the shared connection deadline and closes the host", async () => {
+  const { bridge, port } = fixture();
+  const abort = new AbortController();
+  const outcome = expect(bridge.start({}, 123, abort.signal)).rejects.toThrow(
+    "NATIVE_UNAVAILABLE",
+  );
+  abort.abort();
+  await outcome;
+  expect(port.disconnect).toHaveBeenCalledOnce();
+});

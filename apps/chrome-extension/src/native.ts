@@ -3,15 +3,18 @@ import { engines } from "./methods";
 
 export interface NativePort {
   close?(): void;
-  available(): Promise<boolean>;
+  available(signal?: AbortSignal): Promise<boolean>;
   identity(seed: string): Promise<string>;
-  keys(): Promise<{ publicKey: string; privateKey: string }>;
+  keys(
+    signal?: AbortSignal,
+  ): Promise<{ publicKey: string; privateKey: string }>;
   start(
     profile: Record<string, unknown>,
     deadline: number,
+    signal?: AbortSignal,
   ): Promise<ProxyConfig>;
   renew(deadline: number): Promise<void>;
-  stop(): Promise<void>;
+  stop(signal?: AbortSignal): Promise<void>;
 }
 const keyPattern = /^[A-Za-z0-9+/]{43}=$/;
 export function nativeProfile(
@@ -86,7 +89,9 @@ export class NativeBridge implements NativePort {
   private request(
     action: string,
     data: Record<string, unknown> = {},
+    signal?: AbortSignal,
   ): Promise<Record<string, unknown>> {
+    if (signal?.aborted) return Promise.reject(Error("CONNECTION_TIMEOUT"));
     if (!this.port) {
       this.port = chrome.runtime.connectNative("com.prettylisavpn.chrome");
       const port = this.port;
@@ -114,27 +119,38 @@ export class NativeBridge implements NativePort {
       });
     }
     const id = ++this.sequence;
-    return new Promise((resolve, reject) => {
+    const abort = () => this.reset();
+    signal?.addEventListener("abort", abort, { once: true });
+    return new Promise<Record<string, unknown>>((resolve, reject) => {
       this.pending.set(id, {
         resolve,
         reject,
-        timer: setTimeout(() => this.reset(), 10000),
+        timer: setTimeout(
+          () => this.reset(),
+          action === "hello" ? 3000 : 10000,
+        ),
       });
       try {
         this.port!.postMessage({ id, action, ...data });
       } catch {
         this.reset();
       }
-    });
+    }).finally(() => signal?.removeEventListener("abort", abort));
   }
-  async available() {
+  async available(signal?: AbortSignal) {
     try {
-      const result = await this.request("hello");
+      const result = await this.request("hello", {}, signal);
       return (
         result.status === "OK" &&
-        ["0.10.0", "0.10.1", "0.10.2", "0.11.0", "0.11.1", "0.12.0"].includes(
-          String(result.version),
-        )
+        [
+          "0.10.0",
+          "0.10.1",
+          "0.10.2",
+          "0.11.0",
+          "0.11.1",
+          "0.12.0",
+          "0.13.0",
+        ].includes(String(result.version))
       );
     } catch {
       return false;
@@ -150,8 +166,8 @@ export class NativeBridge implements NativePort {
       throw Error("NATIVE_IDENTITY_UNAVAILABLE");
     return result.installation;
   }
-  async keys() {
-    const result = await this.request("keys");
+  async keys(signal?: AbortSignal) {
+    const result = await this.request("keys", {}, signal);
     if (
       result.status !== "OK" ||
       typeof result.public_key !== "string" ||
@@ -162,8 +178,12 @@ export class NativeBridge implements NativePort {
       throw Error("NATIVE_KEY_FAILED");
     return { publicKey: result.public_key, privateKey: result.private_key };
   }
-  async start(profile: Record<string, unknown>, deadline: number) {
-    const result = await this.request("start", { profile, deadline });
+  async start(
+    profile: Record<string, unknown>,
+    deadline: number,
+    signal?: AbortSignal,
+  ) {
+    const result = await this.request("start", { profile, deadline }, signal);
     const proxy = result.proxy as ProxyConfig | undefined;
     if (
       result.status !== "RUNNING" ||
@@ -183,10 +203,10 @@ export class NativeBridge implements NativePort {
     if ((await this.request("renew", { deadline })).status !== "RUNNING")
       throw Error("NATIVE_UNAVAILABLE");
   }
-  async stop() {
+  async stop(signal?: AbortSignal) {
     if (!this.port) return;
     try {
-      if ((await this.request("stop")).status !== "DOWN")
+      if ((await this.request("stop", {}, signal)).status !== "DOWN")
         throw Error("NATIVE_STOP_FAILED");
     } finally {
       this.reset();

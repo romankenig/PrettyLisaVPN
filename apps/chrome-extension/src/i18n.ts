@@ -8,6 +8,71 @@ export const languages = [
 ] as const;
 export type Language = (typeof languages)[number]["code"];
 export const labels = {
+  addOwnService: [
+    "добавить свой сервис",
+    "add your own service",
+    "eigenen Dienst hinzufügen",
+    "ajouter un service",
+    "añadir un servicio",
+    "添加自定义服务",
+  ],
+  ownServiceHelp: [
+    "Введите домен сайта. Несколько доменов разделяйте запятыми или переносами строк. Изменения применятся после сохранения списка.",
+    "Enter a website domain. Separate domains with commas or new lines. Save the service list to apply changes.",
+    "Domains mit Kommas oder Zeilenumbrüchen trennen. Danach die Liste speichern.",
+    "Séparez les domaines par des virgules ou des sauts de ligne, puis enregistrez la liste.",
+    "Separe los dominios con comas o saltos de línea y guarde la lista.",
+    "输入网站域名，用逗号或换行分隔，然后保存列表。",
+  ],
+  exactDomainHelp: [
+    "только этот домен",
+    "only this domain",
+    "nur diese Domain",
+    "ce domaine uniquement",
+    "solo este dominio",
+    "仅此域名",
+  ],
+  subdomainsHelp: [
+    "поддомены (сам домен добавьте отдельно)",
+    "subdomains (add the domain separately)",
+    "Subdomains (Hauptdomain separat hinzufügen)",
+    "sous-domaines (ajoutez le domaine séparément)",
+    "subdominios (añada el dominio por separado)",
+    "子域名（请单独添加主域名）",
+  ],
+  ownServiceInvalid: [
+    "Проверьте домены: без https://, путей и портов. Не более 256 правил.",
+    "Use domains without https://, paths or ports. Up to 256 rules.",
+    "Domains ohne https://, Pfade oder Ports. Maximal 256 Regeln.",
+    "Domaines sans https://, chemin ni port. Maximum 256 règles.",
+    "Dominios sin https://, rutas ni puertos. Máximo 256 reglas.",
+    "域名不能包含 https://、路径或端口。最多256条规则。",
+  ],
+  resetMethods: [
+    "сменить способ подключения",
+    "change connection method",
+    "Verbindungsmethode wechseln",
+    "changer de méthode",
+    "cambiar método de conexión",
+    "更改连接方式",
+  ],
+  resetMethodsHelp: [
+    "Сбросим запомненный успешный способ и повторим подбор с начала списка отмеченных способов. Ваш выбор в настройках сохранится.",
+    "Forget the successful method and reconnect from the start of the checked methods. Your selection stays unchanged.",
+    "Gespeicherte Methode zurücksetzen und die ausgewählten Methoden von Anfang an versuchen. Die Auswahl bleibt erhalten.",
+    "Oublier la méthode mémorisée et reprendre au début des méthodes cochées. La sélection reste inchangée.",
+    "Olvidar el método guardado y empezar por el primer método marcado. Se conserva la selección.",
+    "清除已保存的成功方式，从已选方式列表的开头重新连接。保留已选方式。",
+  ],
+  resetAndConnect: [
+    "сбросить и подключиться",
+    "reset and reconnect",
+    "zurücksetzen und verbinden",
+    "réinitialiser et connecter",
+    "restablecer y conectar",
+    "重置并连接",
+  ],
+
   serviceSearch: [
     "найти сервис",
     "search services",

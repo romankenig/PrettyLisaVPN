@@ -278,13 +278,16 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
       .catch((error) => respond({ ok: false, code: errorCode(error) }));
     return true;
   }
-  const foreground = !["snapshot", "connect"].includes(data.type);
+  const foreground = !["snapshot", "connect", "resetMethods"].includes(
+    data.type,
+  );
   if (foreground) foregroundPending++;
   if (foreground) controller.interruptProbe();
   const text = (value: unknown, max: number) =>
     typeof value === "string" && value.length <= max ? value : "";
-  const command =
-    data.type === "connect" ? ++connectionCommand : connectionCommand;
+  const command = ["connect", "resetMethods"].includes(data.type)
+    ? ++connectionCommand
+    : connectionCommand;
   const task =
     data.type === "snapshot"
       ? ready.then(() => controller.snapshot())
@@ -323,10 +326,13 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
             case "refresh":
               if (foregroundPending === 1) await controller.refreshAccount();
               break;
+            case "resetMethods":
             case "connect":
               background(async () => {
                 if (command === connectionCommand) {
-                  await controller.connect(text(data.country, 4));
+                  if (data.type === "resetMethods")
+                    await controller.resetMethods(text(data.country, 4));
+                  else await controller.connect(text(data.country, 4));
                   if (controller.state.wanted && foregroundPending === 0)
                     await controller.refreshAccount().catch(() => undefined);
                 }
