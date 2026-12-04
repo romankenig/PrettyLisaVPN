@@ -1000,8 +1000,21 @@ export class Controller {
         }
       }
       this.state.error = this.state.lease ? "VPN_CLEANUP_PENDING" : null;
-    } catch {
-      this.state.error = "VPN_CLEANUP_PENDING";
+    } catch (error) {
+      if (
+        !this.state.lease &&
+        [
+          "VPN_METHOD_UNAVAILABLE",
+          "VPN_NO_AVAILABLE_NODE",
+          "VPN_NO_AVAILABLE_RELAY",
+        ].includes(errorCode(error))
+      ) {
+        // Recovery replay confirmed admission was rejected for this same
+        // idempotency key. There is no peer to remove or journal to retry.
+        delete this.state.pending;
+        this.serverLeaseAbsent = true;
+        this.state.error = null;
+      } else this.state.error = "VPN_CLEANUP_PENDING";
     }
     this.state.phase = preserveProtection ? "CONNECTING" : "DISCONNECTED";
     await this.persist();
@@ -1065,7 +1078,7 @@ export class Controller {
     }
     // Recheck actual Chrome ownership and end-to-end egress after wake/network change.
     if (this.state.phase === "CONNECTED") await this.verifyTraffic();
-    else await this.activate();
+    else await this.withinConnectionBudget(10000, () => this.activate());
   }
   async logout() {
     await this.disconnectLocally();

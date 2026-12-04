@@ -91,5 +91,15 @@ proof; the candidate now separates bounded preparation and verification.
 The owner completed the folder picker; the installed extension was restored and
 updated in place to test 0.13.1 with its stable ID and Premium login intact. The
 native helper was updated with its original executable retained for rollback.
-No production or Kaspersky settings were changed. Final candidate live acceptance
-remains required before merge; see the PR for source/build provenance.
+No production or Kaspersky settings were changed. The d9166d0e candidate connected
+the existing Premium account through HTTPS proxy without an initial error and
+confirmed the expected German exit; an external HTTPS page also loaded during
+live browser testing. WireGuard+ did not verify on this network and must not be
+reported as accepted. Automatic selection is restored after individual checks.
+
+Follow-up keeps resumed native startup/proof within the same ten-second budget.
+Cancellation review now gates allocation (idle recovery can already be complete)
+and verifies that cleanup reuses its idempotency key. A confirmed admission
+rejection during cleanup clears the journal; ambiguous network failures preserve
+it. The browser-only fixture isolates native discovery from a locally installed
+host. Final candidate and complete CI/publication provenance belong in the PR.

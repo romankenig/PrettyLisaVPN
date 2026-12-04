@@ -53,8 +53,10 @@ let limited = false;
 const restrictedRequests = [];
 const otherDevice = "33333333-3333-4333-8333-333333333333";
 const demoKeys = [];
-let currentGate;
+let allocationGate;
+let allocationStarted;
 let allocationCalls = 0;
+const allocationKeys = [];
 let supportReport;
 let supportPosts = 0;
 let supportGate;
@@ -271,10 +273,12 @@ async function mockAPI() {
         })),
       };
     else if (p === "/vpn/sessions/current") {
-      if (currentGate) await currentGate;
       value = null;
     } else if (p === "/vpn/sessions") {
       allocationCalls++;
+      allocationKeys.push(route.request().headers()["idempotency-key"]);
+      allocationStarted?.();
+      if (allocationGate) await allocationGate;
       status = 503;
       value = { error: { code: "VPN_NO_AVAILABLE_NODE" } };
     } else {
@@ -660,23 +664,43 @@ try {
   );
   await page.screenshot({ path: path.join(output, "all-browser-traffic.png") });
   await page.getByRole("button", { name: "главная", exact: true }).click();
-  let releaseCurrent;
-  currentGate = new Promise((resolve) => {
-    releaseCurrent = resolve;
+  // The context was restarted above. Isolate native discovery in this worker
+  // from a developer machine's real host; native installation has separate tests.
+  await context.serviceWorkers()[0].evaluate(() => {
+    chrome.runtime.connectNative = () => {
+      throw new Error("Native host unavailable in browser-only fixture");
+    };
+  });
+  await page.evaluate(() => chrome.runtime.sendMessage({ type: "disconnect" }));
+  await page.evaluate(() => chrome.storage.local.set({ nativeIdentity: false }));
+  // Idle recovery may already have confirmed no lease. Gate allocation itself
+  // so cancellation is exercised regardless of whether preflight has finished.
+  let releaseAllocation;
+  allocationGate = new Promise((resolve) => {
+    releaseAllocation = resolve;
+  });
+  const allocationEntered = new Promise((resolve) => {
+    allocationStarted = resolve;
   });
   const allocationsBefore = allocationCalls;
   await page.getByRole("button", { name: "подключить", exact: true }).click();
   await page.getByRole("button", { name: "отключить", exact: true }).waitFor();
   await page.locator(".status .loading-spinner").waitFor();
+  await allocationEntered;
   await page.screenshot({ path: path.join(output, "connecting-spinner.png") });
   await page.getByRole("button", { name: "отключить", exact: true }).click();
   await page
     .getByText("не подключено", { exact: true })
     .waitFor({ timeout: 2000 });
-  releaseCurrent();
-  currentGate = undefined;
+  releaseAllocation();
+  allocationGate = undefined;
+  allocationStarted = undefined;
   await page.getByText("не подключено", { exact: true }).waitFor();
-  assert.equal(allocationCalls, allocationsBefore);
+  // Cleanup may recover an ambiguous allocation using the original journal.
+  // Cancellation must never start another method or a new allocation identity.
+  assert.ok(allocationCalls > allocationsBefore);
+  assert.ok(allocationKeys[allocationsBefore]);
+  assert.equal(new Set(allocationKeys.slice(allocationsBefore)).size, 1);
 
   // Presentation-only snapshots exercise the connected row and every plan.
   // They never claim a real proxy route or change the worker's lease state.
