@@ -13,8 +13,12 @@ system tunnel, system DNS modification or Kaspersky changes.
   place until Save. Reopening uses the newly saved selection.
 - The global background-cleanup notice is removed. Durable lease recovery and
   the prohibition on allocating another lease before confirmed removal remain.
-- Admission, provisioning, native startup and proof share a ten-second network
-  budget. Poll pauses also respect its abort. Cleanup has a separate eight-second
+- Server admission/provisioning has a ten-second network budget and is explicitly
+  labelled as preparation. Native startup and access checking then have a fresh
+  ten-second budget (proof itself remains eight seconds, including its retry).
+  Preparation must not consume the time available to verify a working tunnel.
+  Total time including preparation can exceed ten seconds; this is not a claim
+  of a ten-second end-to-end connection. Poll pauses respect abort. Cleanup has a separate eight-second
   budget and is labelled as switching methods, rather than continuing the old
   method attempt. Chrome settings/storage operations are not hard-real-time APIs.
 - A cold proof can use the existing eight-second proof budget instead of being
@@ -69,15 +73,20 @@ inspection confirmed no active diagnostic leases. Do not merge or declare connec
 until the final candidate is verified. Record final source/build SHA, run/attempt,
 all workflow results and test publication hashes in the task PR after validation.
 
-The test backend was deployed from source
-`84c0af1e7498884880554a92602eeb24ed30d0bc`, successful Backend push run
-47285462461, attempt 1. All seven push/PR workflows at that source succeeded.
-This does not validate subsequent parallel-DNS/activity changes. A later live
+The latest test backend was deployed from source
+`ab23c7458909add2a08a95f410f4c7e6905a26d0`, successful Backend push run
+47310547691, attempt 1. All six applicable push/PR workflows at that source
+succeeded, including all jobs/checks/suites (publication/deploy skips are expected
+outside develop/main). No website push run was expected for its Chrome/backend-only
+diff; website PR checks ran against the full PR. A live
 parallel-DNS diagnostic had a first TLS reset, then verified the expected exit in
 7.013 seconds; a literal-IP retry timed out. Its lease was confirmed CLOSED.
-The aggregate connection flow is therefore not accepted yet. In particular,
-slow admission/provisioning can consume most of the ten-second attempt budget.
-The installed browser extension remains disabled with its original 0.13.0 files
-restored; the native folder picker awaits the owner's selection because the
-computer-use tool cannot target that owned dialog. No production or Kaspersky
-settings were changed.
+The aggregate connection flow is therefore not accepted yet. Live UI diagnostics
+confirmed preparation consumed 10.006 seconds before WireGuard+ verification and
+6.285 seconds before VLESS verification. The earlier aggregate timeout cut off
+proof; the candidate now separates bounded preparation and verification.
+The owner completed the folder picker; the installed extension was restored and
+updated in place to test 0.13.1 with its stable ID and Premium login intact. The
+native helper was updated with its original executable retained for rollback.
+No production or Kaspersky settings were changed. Final candidate live acceptance
+remains required before merge; see the PR for source/build provenance.

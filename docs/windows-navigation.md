@@ -1481,7 +1481,9 @@ added to Home. See [Chrome 0.12.0](chrome-0120.md).
 Тестовый контур. Service-editor draft toggles do not reorder or remove rows;
 Save commits selection, and the next opening applies selected-first grouping.
 Background server cleanup retains its journal without a global Home notice.
-During automatic retry Home distinguishes method switching from probing.
+During automatic retry Home distinguishes server preparation, method switching
+and transport probing. Server preparation and native startup/proof each have a
+separate ten-second ceiling; total preparation plus checking can exceed ten seconds.
 
 Chrome buy/renew → authenticated website handoff with `action=pay&client=chrome`
 → existing authoritative payment workflow → provider URL. Website 1.0.10 handles

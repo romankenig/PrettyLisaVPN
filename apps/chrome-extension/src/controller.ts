@@ -94,6 +94,7 @@ export class Controller {
   };
   private refresh?: Promise<void>;
   private connectionBudget?: AbortSignal;
+  private preparingMethod = false;
   // Process-local only: a confirmed close makes another /current round trip
   // redundant during fallback. Admission still rejects a concurrent server lease.
   private serverLeaseAbsent = false;
@@ -214,6 +215,7 @@ export class Controller {
       automaticMethod: this.state.automaticMethod !== false,
       attemptedMethods: this.state.attemptedMethods ?? [],
       ...(this.state.switchingMethod ? { switchingMethod: true } : {}),
+      ...(this.preparingMethod ? { preparingMethod: true } : {}),
       method: this.state.method ?? "https_proxy",
       selectedMethods: this.state.selectedMethods ?? [
         this.state.method ?? "https_proxy",
@@ -732,11 +734,19 @@ export class Controller {
       }
     }
   }
-  private connectOnce(country: string) {
-    // Admission, provisioning, native startup and proof share one clock.
-    return this.withinConnectionBudget(10000, () =>
-      this.connectAttempt(country),
-    );
+  private async connectOnce(country: string) {
+    // Server preparation must not consume the transport's proof budget. Both
+    // stages are bounded, and the UI distinguishes preparation from probing.
+    this.preparingMethod = true;
+    try {
+      await this.withinConnectionBudget(10000, () =>
+        this.connectAttempt(country),
+      );
+    } finally {
+      this.preparingMethod = false;
+    }
+    if (this.cancelled || !this.state.wanted) return;
+    await this.withinConnectionBudget(10000, () => this.activate());
   }
   private async connectAttempt(country: string) {
     this.requireActiveDevice();
@@ -813,7 +823,6 @@ export class Controller {
         await this.persist();
         if (this.state.lease!.status === "READY") {
           clearTimeout(deadline);
-          await this.activate();
           return;
         }
         if (this.state.lease!.status !== "PROVISIONING")

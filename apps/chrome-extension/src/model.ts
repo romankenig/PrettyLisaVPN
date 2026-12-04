@@ -76,6 +76,7 @@ export type Phase =
   | "FAILED";
 export interface Snapshot {
   switchingMethod?: boolean;
+  preparingMethod?: boolean;
   automaticMethod?: boolean;
   attemptedMethods?: Method[];
   selectedMethods?: Method[];

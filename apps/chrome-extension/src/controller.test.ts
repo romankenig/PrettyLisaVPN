@@ -129,7 +129,7 @@ describe("browser lease lifecycle", () => {
       "https_proxy",
     ]);
   });
-  it("bounds a stalled provisioning response to Android's fifteen seconds without losing its lease", async () => {
+  it("bounds stalled server preparation to ten seconds without losing its lease", async () => {
     vi.useFakeTimers();
     try {
       const { controller, io } = fixture();
@@ -152,10 +152,37 @@ describe("browser lease lifecycle", () => {
       };
       const connecting = controller.connect("AUTO");
       const rejected = expect(connecting).rejects.toThrow("CONNECTION_TIMEOUT");
-      await vi.advanceTimersByTimeAsync(15000);
+      await vi.advanceTimersByTimeAsync(10000);
       await rejected;
       expect(controller.state.lease?.id).toBe(id);
       expect(controller.snapshot().phase).not.toBe("CONNECTED");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("gives the proof its own budget after slow server preparation", async () => {
+    vi.useFakeTimers();
+    try {
+      const { controller, io } = fixture();
+      const original = io.fetch;
+      io.fetch = async (input, options) => {
+        const path = new URL(String(input)).pathname;
+        if (options?.method === "POST" && path === "/vpn/sessions")
+          await new Promise((resolve) => setTimeout(resolve, 9000));
+        if (path.endsWith("/probe"))
+          await new Promise((resolve) => setTimeout(resolve, 6000));
+        return original(input, options);
+      };
+      const connecting = controller.connect("AUTO");
+      const outcome = expect(connecting).resolves.toBeUndefined();
+      await vi.advanceTimersByTimeAsync(8000);
+      expect(controller.snapshot().preparingMethod).toBe(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(controller.snapshot().preparingMethod).toBeUndefined();
+      expect(controller.snapshot().phase).toBe("VERIFYING");
+      await vi.advanceTimersByTimeAsync(6000);
+      await outcome;
+      expect(controller.snapshot().phase).toBe("CONNECTED");
     } finally {
       vi.useRealTimers();
     }

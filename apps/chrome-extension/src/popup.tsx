@@ -500,31 +500,33 @@ function App() {
                     )}
                     {state.switchingMethod
                       ? t("switchingMethod")
-                      : ["CONNECTING", "VERIFYING"].includes(state.phase) &&
-                          state.attemptedMethods?.length
-                        ? state.attemptedMethods.length > 1
-                          ? t("methodRetry")
-                              .replace(
-                                "{previous}",
-                                methods.find(
-                                  (m) =>
-                                    m.id === state.attemptedMethods!.at(-2),
-                                )!.name,
-                              )
-                              .replace(
+                      : state.preparingMethod
+                        ? t("preparingMethod")
+                        : ["CONNECTING", "VERIFYING"].includes(state.phase) &&
+                            state.attemptedMethods?.length
+                          ? state.attemptedMethods.length > 1
+                            ? t("methodRetry")
+                                .replace(
+                                  "{previous}",
+                                  methods.find(
+                                    (m) =>
+                                      m.id === state.attemptedMethods!.at(-2),
+                                  )!.name,
+                                )
+                                .replace(
+                                  "{method}",
+                                  methods.find(
+                                    (m) =>
+                                      m.id === state.attemptedMethods!.at(-1),
+                                  )!.name,
+                                )
+                            : t("methodTrying").replace(
                                 "{method}",
                                 methods.find(
-                                  (m) =>
-                                    m.id === state.attemptedMethods!.at(-1),
+                                  (m) => m.id === state.attemptedMethods![0],
                                 )!.name,
                               )
-                          : t("methodTrying").replace(
-                              "{method}",
-                              methods.find(
-                                (m) => m.id === state.attemptedMethods![0],
-                              )!.name,
-                            )
-                        : t(state.phase)}
+                          : t(state.phase)}
                   </h2>
                   {connected && (
                     <div className="active-method">
