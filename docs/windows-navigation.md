@@ -1481,9 +1481,15 @@ added to Home. See [Chrome 0.12.0](chrome-0120.md).
 Тестовый контур. Service-editor draft toggles do not reorder or remove rows;
 Save commits selection, and the next opening applies selected-first grouping.
 Background server cleanup retains its journal without a global Home notice.
-During automatic retry Home distinguishes server preparation, method switching
-and transport probing. Server preparation and native startup/proof each have a
+Chrome 0.13.2 replaces the preparation/switching captions with the method name
+and its attempt/result; cleanup of a failed attempt displays its failure until
+the next method starts. Server preparation and native startup/proof each have a
 separate ten-second ceiling; total preparation plus checking can exceed ten seconds.
+Exhausting the requested candidates leaves a terminal method failure without a
+spinner. Alarms/proxy-error callbacks and worker restart do not silently repeat
+that failed initial attempt. Explicit disconnect/retry remains available;
+automatic recovery of a previously verified connection is preserved. Failed
+initial leases are not renewed; fail-closed policy and native/server expiry remain.
 
 Chrome buy/renew → authenticated website handoff with `action=pay&client=chrome`
 → existing authoritative payment workflow → provider URL. Website 1.0.10 handles
@@ -1491,6 +1497,8 @@ the Chrome intent without a second Buy click, retains reload idempotency and any
 required recurring consent, and does not create an Android return link. Backend
 contract unchanged; live provider checkout has not been exercised by this task.
 See [Chrome 0.13.1 handoff](chrome-0131.md) for pending live connection acceptance.
+The current [Chrome 0.13.2 investigation](chrome-0132.md) keeps native WireGuard+
+acceptance separate from UI fixture checks. Windows navigation is unchanged.
 
 ## Chrome 0.13.0: traffic controls and method reset
 

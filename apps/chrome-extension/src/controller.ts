@@ -37,6 +37,7 @@ import {
 } from "./model";
 
 export interface PrivateState {
+  connectionAttemptFailed?: boolean;
   automaticMethod?: boolean;
   switchingMethod?: boolean;
   attemptedMethods?: Method[];
@@ -194,7 +195,11 @@ export class Controller {
     // Keep auth but remove stale overrides; reconnect requires a fresh lease.
     if (!this.state.wanted) await this.io.clear();
     // A stored badge is not evidence after worker suspension or network changes.
-    this.state.phase = this.state.wanted ? "VERIFYING" : "DISCONNECTED";
+    this.state.phase = this.state.wanted
+      ? this.state.connectionAttemptFailed
+        ? "FAILED"
+        : "VERIFYING"
+      : "DISCONNECTED";
     await this.persist();
   }
   private persist() {
@@ -650,6 +655,28 @@ export class Controller {
     }
   }
   async connect(country: string) {
+    delete this.state.connectionAttemptFailed;
+    try {
+      await this.connectRequested(country);
+    } catch (error) {
+      if (
+        this.state.wanted &&
+        !this.cancelled &&
+        ![
+          "PROBE_INTERRUPTED",
+          "OPERATION_CANCELLED",
+          "REFRESH_INTERRUPTED",
+        ].includes(errorCode(error))
+      ) {
+        // Exhausting the requested candidates is terminal. Alarms and queued
+        // proxy errors must not start the same failed attempt again forever.
+        this.state.connectionAttemptFailed = true;
+        await this.fail(error);
+      }
+      throw error;
+    }
+  }
+  private async connectRequested(country: string) {
     this.state.uiDetached = false;
     this.state.attemptedMethods = [];
     if (this.state.cleanupSessions?.length) {
@@ -947,6 +974,7 @@ export class Controller {
     await this.persist();
   }
   async checkProxy() {
+    if (this.state.connectionAttemptFailed) return;
     const lease = this.state.lease;
     if (!this.state.wanted || lease?.status !== "READY" || !lease.configuration)
       return;
@@ -1027,6 +1055,9 @@ export class Controller {
       if (this.state.lease || this.state.pending) await this.disconnect();
       return;
     }
+    // Preserve the failed result and fail-closed proxy until explicit retry or
+    // disconnect. Do not renew an unproved lease; server/native TTLs still apply.
+    if (this.state.connectionAttemptFailed) return;
     // An admission failure created no lease. A periodic heartbeat must not
     // replace its useful error with SESSION_NOT_FOUND or restart selection.
     if (

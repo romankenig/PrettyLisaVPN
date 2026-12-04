@@ -65,6 +65,46 @@ function fixture() {
   return { controller, io, calls, saved: () => saved };
 }
 describe("browser lease lifecycle", () => {
+  it("does not restart an exhausted connection through alarms, proxy errors or worker restart", async () => {
+    const { controller, io } = fixture();
+    const fetch = io.fetch;
+    io.fetch = vi.fn(async (input, options) => {
+      if (String(input).includes("/probe")) throw Error("offline");
+      return fetch(input, options);
+    });
+    await controller.connect("NL").catch((error) => controller.fail(error));
+    expect(controller.snapshot().phase).toBe("FAILED");
+    vi.mocked(io.fetch).mockClear();
+    await controller.tick();
+    await controller.checkProxy();
+    const restored = new Controller(io);
+    await restored.init();
+    await restored.tick();
+    await restored.checkProxy();
+    expect(restored.snapshot()).toMatchObject({
+      phase: "FAILED",
+      error: "NETWORK_ERROR",
+    });
+    expect(io.fetch).not.toHaveBeenCalled();
+    expect(io.clear).not.toHaveBeenCalled();
+  });
+  it("allows an explicit new connection after a terminal failed attempt", async () => {
+    const { controller, io } = fixture();
+    const fetch = io.fetch;
+    io.fetch = async (input, options) => {
+      if (String(input).includes("/probe")) throw Error("offline");
+      return fetch(input, options);
+    };
+    await controller.connect("NL").catch((error) => controller.fail(error));
+    await controller.disconnect();
+    io.fetch = async (input) =>
+      String(input).includes("/probe")
+        ? Response.json({ verified: true, ip: "81.31.245.143" })
+        : Response.json(ready());
+    await controller.connect("NL");
+    expect(controller.snapshot().phase).toBe("CONNECTED");
+    expect(controller.state.connectionAttemptFailed).toBeUndefined();
+  });
   it.each([
     "VPN_NO_AVAILABLE_NODE",
     "VPN_METHOD_UNAVAILABLE",
@@ -1600,7 +1640,10 @@ describe("browser native transports and foreground interruption", () => {
         ? Response.json({ verified: false, ip: "8.8.4.4" })
         : original(...args);
     await expect(controller.connect("AUTO")).rejects.toThrow("EGRESS_MISMATCH");
-    expect(controller.snapshot().phase).toBe("VERIFYING");
+    expect(controller.snapshot()).toMatchObject({
+      phase: "FAILED",
+      error: "EGRESS_MISMATCH",
+    });
     expect(controller.snapshot().ip).toBeNull();
   });
   it("stops a cancelled native startup before applying Chrome proxy", async () => {

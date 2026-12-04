@@ -728,9 +728,27 @@ try {
     globalThis.presentationOverride = {
       phase: "CONNECTING",
       attemptedMethods: ["wireguard"],
+      preparingMethod: true,
     };
   });
   await page.getByText("пробую WireGuard…", { exact: true }).waitFor();
+  await page.evaluate(() => {
+    globalThis.presentationOverride = {
+      phase: "CONNECTING",
+      attemptedMethods: ["wireguard"],
+      switchingMethod: true,
+    };
+  });
+  await page.getByText("WireGuard не подключился", { exact: true }).waitFor();
+  await page.evaluate(() => {
+    globalThis.presentationOverride = {
+      phase: "FAILED",
+      attemptedMethods: ["wireguard_relay"],
+    };
+  });
+  await page.getByText("WireGuard+ не подключился", { exact: true }).waitFor();
+  if (await page.locator('[role="status"] .loading-spinner').count())
+    throw Error("A failed method must not retain the connection spinner");
   await page.evaluate(() => {
     globalThis.presentationOverride = {
       phase: "VERIFYING",
