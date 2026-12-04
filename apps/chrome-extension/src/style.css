@@ -875,3 +875,16 @@ code,
   color: #010101;
   border: 0;
 }
+
+.first-connection-hint {
+  opacity: 0.6;
+  font-size: 12px;
+  margin: 10px 0;
+}
+.network-location {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.network-location > span:last-child {
+  margin-left: auto;
+}

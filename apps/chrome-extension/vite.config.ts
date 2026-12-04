@@ -37,7 +37,7 @@ export default defineConfig({
               ? "test"
               : "production"
           ];
-        manifest.content_security_policy.extension_pages = `script-src 'self'; object-src 'none'; connect-src ${backend} ${website} https://ipwho.is; base-uri 'none'`;
+        manifest.content_security_policy.extension_pages = `script-src 'self'; object-src 'none'; connect-src ${backend} ${website} https://ipwho.is https://ipinfo.io; base-uri 'none'`;
         writeFileSync("dist/manifest.json", JSON.stringify(manifest, null, 2));
         writeFileSync(
           "dist/build-identity.json",

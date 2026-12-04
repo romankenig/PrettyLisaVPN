@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import {
   normalizeMask,
   refreshServices,
@@ -20,9 +20,11 @@ export function TrafficSettings({
   disabled,
   demo,
   catalog,
+  location,
   save,
 }: {
   value?: TrafficSelection;
+  location?: ReactNode;
   language: Language;
   disabled: boolean;
   demo: boolean;
@@ -129,6 +131,7 @@ export function TrafficSettings({
       </div>
       {!demo && selection.mode !== "all" && (
         <div className="service-selection">
+          {location}
           <p className="selection-caption">{t("servicesSelected")}</p>
           <SelectedServices
             list={

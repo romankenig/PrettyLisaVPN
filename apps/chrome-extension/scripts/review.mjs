@@ -66,8 +66,19 @@ async function mockAPI() {
   context.on("page", (page) =>
     page.on("pageerror", (e) => errors.push(e.message)),
   );
-  await context.route("https://ipwho.is/", (route) =>
-    route.fulfill({ json: { success: true, country_code: "DE" } }),
+  await context.route("https://ipwho.is/**", (route) => {
+    const vpn = new URL(route.request().url()).pathname !== "/";
+    return route.fulfill({
+      json: {
+        success: true,
+        ip: vpn ? "81.31.245.143" : "192.0.2.1",
+        country_code: vpn ? "NL" : "RU",
+        city: vpn ? null : "Moscow",
+      },
+    });
+  });
+  await context.route("https://ipinfo.io/**", (route) =>
+    route.fulfill({ json: { ip: "192.0.2.1", country: "RU", city: "Moscow" } }),
   );
   await context.route(`${website}/account/**`, (route) =>
     route.fulfill({
@@ -305,7 +316,7 @@ try {
         (await (await globalThis.fetch("https://ipwho.is/")).json())
           .country_code,
     ),
-    "DE",
+    "RU",
   );
   let page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
@@ -747,6 +758,16 @@ try {
     };
   });
   await page.getByText("WireGuard+ не подключился", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "подключить", exact: true }).waitFor();
+  assert.equal(
+    await page.getByRole("button", { name: "отключить", exact: true }).count(),
+    0,
+  );
+  await page
+    .getByText("первое подключение может занять несколько минут", {
+      exact: true,
+    })
+    .waitFor();
   if (await page.locator('[role="status"] .loading-spinner').count())
     throw Error("A failed method must not retain the connection spinner");
   await page.evaluate(() => {
@@ -840,6 +861,49 @@ try {
     .getByRole("button", { name: "закрыть", exact: true })
     .click();
 
+  const originalPresentation = await page.evaluate(
+    () => globalThis.presentationOverride,
+  );
+  for (const mode of ["include", "exclude"]) {
+    await page.evaluate(
+      ({ mode, account }) => {
+        globalThis.presentationOverride = {
+          phase: "CONNECTED",
+          ip: "81.31.245.143",
+          country: "NL",
+          account: { ...account, plan: "PREMIUM" },
+          traffic: {
+            mode,
+            include: { services: [], masks: [] },
+            exclude: { services: [], masks: [] },
+          },
+        };
+      },
+      { mode, account },
+    );
+    const mainLocation = page
+      .locator(".card")
+      .filter({ has: page.getByRole("heading", { name: "куда подключаемся" }) })
+      .locator(".connection");
+    const selectedLocation = page.locator(".traffic-settings .connection");
+    await mainLocation
+      .getByText(mode === "include" ? "Moscow, Россия" : "Нидерланды", {
+        exact: true,
+      })
+      .waitFor();
+    await selectedLocation
+      .getByText(mode === "include" ? "Нидерланды" : "Moscow, Россия", {
+        exact: true,
+      })
+      .waitFor();
+    await page.screenshot({ path: path.join(output, `locations-${mode}.png`) });
+  }
+  await page.evaluate((original) => {
+    globalThis.presentationOverride = original;
+  }, originalPresentation);
+  await page.waitForFunction(
+    () => globalThis.document.querySelectorAll(".connection").length === 1,
+  );
   await page.locator(".connection").scrollIntoViewIfNeeded();
   for (const [lang, name, pickerLabel] of [
     ["en", "english", "язык"],
@@ -858,11 +922,8 @@ try {
       .locator(".connection")
       .getByText(countryName, { exact: true })
       .waitFor();
-    assert.equal(
-      await page
-        .locator('.connection use[href="flags/countries.svg#nl"]')
-        .count(),
-      1,
+    assert.ok(
+      (await page.locator(".connection").innerText()).includes("81.31.245.143"),
     );
     assert.equal(await picker.isDisabled(), true);
     assert.equal(await page.getByText(/https proxy ·/i).count(), 0);
