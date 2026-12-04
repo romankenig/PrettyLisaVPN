@@ -1476,6 +1476,22 @@ Transport checkboxes remain only in advanced settings; no transport picker is
 added to Home. See [Chrome 0.12.0](chrome-0120.md).
 
 
+## Chrome 0.13.1: stable editor and direct checkout
+
+Тестовый контур. Service-editor draft toggles do not reorder or remove rows;
+Save commits selection, and the next opening applies selected-first grouping.
+Background server cleanup retains its journal without a global Home notice.
+During automatic retry Home distinguishes server preparation, method switching
+and transport probing. Server preparation and native startup/proof each have a
+separate ten-second ceiling; total preparation plus checking can exceed ten seconds.
+
+Chrome buy/renew → authenticated website handoff with `action=pay&client=chrome`
+→ existing authoritative payment workflow → provider URL. Website 1.0.10 handles
+the Chrome intent without a second Buy click, retains reload idempotency and any
+required recurring consent, and does not create an Android return link. Backend
+contract unchanged; live provider checkout has not been exercised by this task.
+See [Chrome 0.13.1 handoff](chrome-0131.md) for pending live connection acceptance.
+
 ## Chrome 0.13.0: traffic controls and method reset
 
 Тестовый контур; Windows unchanged. Home separates the compact traffic mode

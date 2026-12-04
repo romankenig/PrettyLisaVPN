@@ -25,7 +25,7 @@ import (
 	_ "github.com/xtls/xray-core/proxy/http"
 )
 
-var version = "0.13.0"
+var version = "0.13.1"
 
 const frameLimit = 128 * 1024
 
@@ -76,14 +76,16 @@ func browserConfig(p managed.Profile, port int, user, password string) ([]byte, 
 		return nil, managed.ErrProfile
 	}
 	type obj = map[string]any
-	// Chrome CONNECT carries hostnames, unlike Android's resolved TUN packets.
-	// Resolve A records through the encrypted resolver before forwarding them:
-	// a dual-stack hostname must not hit an exit's IPv6-deny routing rule.
+	// Resolve browser CONNECT hostnames through the VPN, keeping the exit's
+	// IPv6-deny rule from rejecting dual-stack names. UDP/53 is unavailable on
+	// some exits: race TCP and remote DoH, never use local DNS. A blocked
+	// resolver must not delay a working resolver by its entire timeout.
 	for _, outbound := range c["outbounds"].([]any) {
 		if out := outbound.(map[string]any); out["tag"] == "vpn" {
 			out["targetStrategy"] = "ForceIPv4"
 		}
 	}
+	c["dns"] = obj{"tag": "resolver", "queryStrategy": "UseIPv4", "enableParallelQuery": true, "servers": []any{"tcp://8.8.8.8", "https://1.1.1.1/dns-query"}}
 	c["inbounds"] = []any{obj{"tag": "browser", "listen": "127.0.0.1", "port": port, "protocol": "http", "settings": obj{"accounts": []any{obj{"user": user, "pass": password}}, "allowTransparent": false}, "sniffing": obj{"enabled": false}}}
 	c["routing"] = obj{"domainStrategy": "AsIs", "rules": []any{
 		obj{"type": "field", "inboundTag": []string{"resolver"}, "outboundTag": "vpn"},

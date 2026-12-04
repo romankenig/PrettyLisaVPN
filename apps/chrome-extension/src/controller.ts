@@ -38,6 +38,7 @@ import {
 
 export interface PrivateState {
   automaticMethod?: boolean;
+  switchingMethod?: boolean;
   attemptedMethods?: Method[];
   uiDetached?: boolean;
   cleanupSessions?: {
@@ -93,6 +94,26 @@ export class Controller {
   };
   private refresh?: Promise<void>;
   private connectionBudget?: AbortSignal;
+  private preparingMethod = false;
+  // Process-local only: a confirmed close makes another /current round trip
+  // redundant during fallback. Admission still rejects a concurrent server lease.
+  private serverLeaseAbsent = false;
+  private leasePreflight?: Promise<void>;
+  private async pauseConnection(ms: number) {
+    const signal = this.connectionBudget;
+    if (!signal) return this.io.sleep(ms);
+    if (signal.aborted) throw Error("CONNECTION_TIMEOUT");
+    let onAbort: () => void = () => {};
+    const aborted = new Promise<never>((_resolve, reject) => {
+      onAbort = () => reject(Error("CONNECTION_TIMEOUT"));
+      signal.addEventListener("abort", onAbort, { once: true });
+    });
+    try {
+      await Promise.race([this.io.sleep(ms), aborted]);
+    } finally {
+      signal.removeEventListener("abort", onAbort);
+    }
+  }
   private async withinConnectionBudget<T>(
     ms: number,
     task: () => Promise<T>,
@@ -194,6 +215,8 @@ export class Controller {
     return {
       automaticMethod: this.state.automaticMethod !== false,
       attemptedMethods: this.state.attemptedMethods ?? [],
+      ...(this.state.switchingMethod ? { switchingMethod: true } : {}),
+      ...(this.preparingMethod ? { preparingMethod: true } : {}),
       method: this.state.method ?? "https_proxy",
       selectedMethods: this.state.selectedMethods ?? [
         this.state.method ?? "https_proxy",
@@ -288,7 +311,7 @@ export class Controller {
         redirect: "error",
         cache: "no-store",
         signal: AbortSignal.any([
-          AbortSignal.timeout(origin === PROBE ? 4000 : 15000),
+          AbortSignal.timeout(origin === PROBE ? 8000 : 15000),
           cancelled.signal,
           ...(this.connectionBudget ? [this.connectionBudget] : []),
           ...(probeSignal ? [probeSignal] : []),
@@ -405,6 +428,7 @@ export class Controller {
       !session.refresh_token
     )
       throw new Error("INVALID_RESPONSE");
+    this.serverLeaseAbsent = false;
     this.state.session = { ...this.state.session, ...session };
   }
   private async refreshSession() {
@@ -552,6 +576,34 @@ export class Controller {
         await this.persist();
         return;
       }
+      // Warm the read-only recovery check alongside country loading while idle.
+      // Do not delay the UI or let a stale response override a newer operation.
+      if (
+        !this.state.wanted &&
+        !this.state.lease &&
+        !this.state.pending &&
+        !this.serverLeaseAbsent &&
+        !this.leasePreflight
+      ) {
+        const epoch = this.cancelEpoch;
+        const sessionId = this.state.session.session_id;
+        this.leasePreflight = request("/vpn/sessions/current")
+          .then((current) => {
+            if (
+              current === null &&
+              epoch === this.cancelEpoch &&
+              sessionId === this.state.session?.session_id &&
+              !this.state.wanted &&
+              !this.state.lease &&
+              !this.state.pending
+            )
+              this.serverLeaseAbsent = true;
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            this.leasePreflight = undefined;
+          });
+      }
       const countries = (await request(
         !this.state.nativeAvailable ||
           (
@@ -582,6 +634,7 @@ export class Controller {
       if (current) this.state.lease = validateLease(current);
       else {
         const { key, id, country, method = "https_proxy" } = this.state.pending;
+        this.serverLeaseAbsent = false;
         this.state.lease = validateLease(
           await this.request("/vpn/sessions", {
             ...this.json({ country, method, public_key: key }),
@@ -670,11 +723,14 @@ export class Controller {
         )
           throw error;
         const cleanupEpoch = this.cancelEpoch;
+        this.state.switchingMethod = true;
         try {
           await this.withinConnectionBudget(8000, () => this.disconnect(true));
         } catch {
           // Preserve the lease/journal: a deadline is not proof of peer removal.
           throw Error("VPN_CLEANUP_PENDING");
+        } finally {
+          this.state.switchingMethod = false;
         }
         if (this.cancelEpoch !== cleanupEpoch + 1) return;
         if (this.state.lease || this.state.pending || this.state.error)
@@ -707,11 +763,19 @@ export class Controller {
       }
     }
   }
-  private connectOnce(country: string) {
-    // Admission, provisioning, native startup and proof share one clock.
-    return this.withinConnectionBudget(20000, () =>
-      this.connectAttempt(country),
-    );
+  private async connectOnce(country: string) {
+    // Server preparation must not consume the transport's proof budget. Both
+    // stages are bounded, and the UI distinguishes preparation from probing.
+    this.preparingMethod = true;
+    try {
+      await this.withinConnectionBudget(10000, () =>
+        this.connectAttempt(country),
+      );
+    } finally {
+      this.preparingMethod = false;
+    }
+    if (this.cancelled || !this.state.wanted) return;
+    await this.withinConnectionBudget(10000, () => this.activate());
   }
   private async connectAttempt(country: string) {
     this.requireActiveDevice();
@@ -725,9 +789,10 @@ export class Controller {
     this.state.phase = "CONNECTING";
     this.state.error = null;
     await this.persist();
-    if (!this.state.lease && !this.state.pending) {
+    if (!this.state.lease && !this.state.pending && !this.serverLeaseAbsent) {
       const current = await this.request("/vpn/sessions/current");
       if (current) this.state.lease = validateLease(current);
+      else this.serverLeaseAbsent = true;
     }
     if (this.cancelEpoch !== epoch) return;
     if (this.state.lease || this.state.pending) {
@@ -787,12 +852,11 @@ export class Controller {
         await this.persist();
         if (this.state.lease!.status === "READY") {
           clearTimeout(deadline);
-          await this.activate();
           return;
         }
         if (this.state.lease!.status !== "PROVISIONING")
           throw new Error(this.state.lease!.code ?? "VPN_ACCESS_ENDED");
-        await this.io.sleep(1000);
+        await this.pauseConnection(1000);
       }
       if (this.cancelled) return;
       throw new Error("CONNECTION_TIMEOUT");
@@ -925,16 +989,32 @@ export class Controller {
           (!preserveProtection || !this.cancelled);
           i++
         ) {
-          await this.io.sleep(500);
+          await this.pauseConnection(500);
           this.state.lease = validateLease(
             await this.request("/vpn/sessions/" + id),
           );
         }
-        if (this.state.lease.status === "CLOSED") delete this.state.lease;
+        if (this.state.lease.status === "CLOSED") {
+          delete this.state.lease;
+          this.serverLeaseAbsent = true;
+        }
       }
       this.state.error = this.state.lease ? "VPN_CLEANUP_PENDING" : null;
-    } catch {
-      this.state.error = "VPN_CLEANUP_PENDING";
+    } catch (error) {
+      if (
+        !this.state.lease &&
+        [
+          "VPN_METHOD_UNAVAILABLE",
+          "VPN_NO_AVAILABLE_NODE",
+          "VPN_NO_AVAILABLE_RELAY",
+        ].includes(errorCode(error))
+      ) {
+        // Recovery replay confirmed admission was rejected for this same
+        // idempotency key. There is no peer to remove or journal to retry.
+        delete this.state.pending;
+        this.serverLeaseAbsent = true;
+        this.state.error = null;
+      } else this.state.error = "VPN_CLEANUP_PENDING";
     }
     this.state.phase = preserveProtection ? "CONNECTING" : "DISCONNECTED";
     await this.persist();
@@ -998,7 +1078,7 @@ export class Controller {
     }
     // Recheck actual Chrome ownership and end-to-end egress after wake/network change.
     if (this.state.phase === "CONNECTED") await this.verifyTraffic();
-    else await this.activate();
+    else await this.withinConnectionBudget(10000, () => this.activate());
   }
   async logout() {
     await this.disconnectLocally();

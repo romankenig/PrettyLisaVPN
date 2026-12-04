@@ -1,4 +1,6 @@
+import asyncio
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -7,6 +9,7 @@ from fastapi.testclient import TestClient
 
 from prettylisavpn.auth.service import BlockedUserError
 from prettylisavpn.auth.session_service import (
+    AccessIdentity,
     AuthenticatedSessionService,
     AuthServiceUnavailableError,
     InvalidRefreshTokenError,
@@ -18,6 +21,7 @@ from prettylisavpn.auth.session_service import (
 from prettylisavpn.auth.tokens import InvalidAccessTokenError, IssuedAccessToken
 from prettylisavpn.auth_sessions.domain import AuthSession, IssuedAuthSession
 from prettylisavpn.config import Settings
+from prettylisavpn.devices.domain import DeviceStatus
 from prettylisavpn.main import create_app
 from prettylisavpn.subscriptions.domain import SubscriptionPlan
 
@@ -206,3 +210,35 @@ async def test_invalid_access_token_is_rejected_before_database_access():
         await service.me("not-a-jwt")
 
     postgres.session.assert_not_called()
+
+
+async def test_authenticated_activity_sinks_do_not_wait_for_each_other(monkeypatch):
+    identity = AccessIdentity(uuid4(), uuid4(), uuid4())
+    first, second = asyncio.Event(), asyncio.Event()
+
+    async def activity(*_args):
+        first.set()
+        await second.wait()
+
+    async def app_activity(*_args):
+        second.set()
+        await first.wait()
+
+    service = AuthenticatedSessionService(AsyncMock(), AsyncMock(), settings())
+    monkeypatch.setattr(service, "_decode_identity", lambda _token: identity)
+    monkeypatch.setattr(
+        service,
+        "_read_access_principals",
+        AsyncMock(
+            return_value=(
+                SimpleNamespace(email="test@example.com"),
+                SimpleNamespace(status=DeviceStatus.ACTIVE),
+            )
+        ),
+    )
+    # Postgres.session itself is synchronous and returns an async context manager.
+    service._postgres.session = lambda: AsyncMock()
+    monkeypatch.setattr("prettylisavpn.auth.session_service.record_activity", activity)
+    monkeypatch.setattr("prettylisavpn.auth.session_service.record_app_activity", app_activity)
+    async with asyncio.timeout(1):
+        assert await service.authenticate("opaque") == identity

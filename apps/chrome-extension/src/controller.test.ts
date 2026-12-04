@@ -65,6 +65,32 @@ function fixture() {
   return { controller, io, calls, saved: () => saved };
 }
 describe("browser lease lifecycle", () => {
+  it.each([
+    "VPN_NO_AVAILABLE_NODE",
+    "VPN_METHOD_UNAVAILABLE",
+    "VPN_NO_AVAILABLE_RELAY",
+    "NETWORK_ERROR",
+  ])(
+    "settles a cancelled allocation only when recovery confirms rejection: %s",
+    async (code) => {
+      const { controller, io } = fixture();
+      controller.state.pending = {
+        id,
+        key: "test-public-key",
+        country: "AUTO",
+        method: "https_proxy",
+      };
+      io.fetch = async (input) =>
+        String(input).endsWith("/current")
+          ? Response.json(null)
+          : Response.json({ error: { code } }, { status: 503 });
+      await controller.disconnect();
+      expect(Boolean(controller.state.pending)).toBe(code === "NETWORK_ERROR");
+      expect(controller.state.error).toBe(
+        code === "NETWORK_ERROR" ? "VPN_CLEANUP_PENDING" : null,
+      );
+    },
+  );
   it("preserves an admission error on a later timer tick instead of looking for a nonexistent lease", async () => {
     const { controller, io } = fixture();
     controller.state.wanted = true;
@@ -129,7 +155,7 @@ describe("browser lease lifecycle", () => {
       "https_proxy",
     ]);
   });
-  it("bounds a stalled provisioning response to Android's fifteen seconds without losing its lease", async () => {
+  it("bounds stalled server preparation to ten seconds without losing its lease", async () => {
     vi.useFakeTimers();
     try {
       const { controller, io } = fixture();
@@ -152,10 +178,37 @@ describe("browser lease lifecycle", () => {
       };
       const connecting = controller.connect("AUTO");
       const rejected = expect(connecting).rejects.toThrow("CONNECTION_TIMEOUT");
-      await vi.advanceTimersByTimeAsync(15000);
+      await vi.advanceTimersByTimeAsync(10000);
       await rejected;
       expect(controller.state.lease?.id).toBe(id);
       expect(controller.snapshot().phase).not.toBe("CONNECTED");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it("gives the proof its own budget after slow server preparation", async () => {
+    vi.useFakeTimers();
+    try {
+      const { controller, io } = fixture();
+      const original = io.fetch;
+      io.fetch = async (input, options) => {
+        const path = new URL(String(input)).pathname;
+        if (options?.method === "POST" && path === "/vpn/sessions")
+          await new Promise((resolve) => setTimeout(resolve, 9000));
+        if (path.endsWith("/probe"))
+          await new Promise((resolve) => setTimeout(resolve, 6000));
+        return original(input, options);
+      };
+      const connecting = controller.connect("AUTO");
+      const outcome = expect(connecting).resolves.toBeUndefined();
+      await vi.advanceTimersByTimeAsync(8000);
+      expect(controller.snapshot().preparingMethod).toBe(true);
+      await vi.advanceTimersByTimeAsync(1000);
+      expect(controller.snapshot().preparingMethod).toBeUndefined();
+      expect(controller.snapshot().phase).toBe("VERIFYING");
+      await vi.advanceTimersByTimeAsync(6000);
+      await outcome;
+      expect(controller.snapshot().phase).toBe("CONNECTED");
     } finally {
       vi.useRealTimers();
     }
@@ -463,6 +516,42 @@ describe("browser lease lifecycle", () => {
     );
     expect(controller.snapshot().phase).toBe("CONNECTED");
   });
+  it.each([false, true])(
+    "warms idle lease recovery without trusting a stale response (stale: %s)",
+    async (stale) => {
+      const { controller, io, calls } = fixture();
+      const original = io.fetch;
+      let resolveCurrent!: (value: Response) => void;
+      let currentReads = 0;
+      io.fetch = async (input, options) => {
+        const path = new URL(String(input)).pathname;
+        if (path === "/version")
+          return Response.json({ application_version: "1.4.1" });
+        if (path === "/me")
+          return Response.json({
+            id,
+            email: "test@example.com",
+            plan: "PREMIUM",
+          });
+        if (path === "/vpn/countries") return Response.json({ countries: [] });
+        if (path.endsWith("/current") && ++currentReads === 1)
+          return new Promise<Response>((resolve) => {
+            resolveCurrent = resolve;
+          });
+        return original(input, options);
+      };
+      await controller.refreshAccount();
+      expect(resolveCurrent).toBeTypeOf("function");
+      if (stale) controller.cancel();
+      resolveCurrent(Response.json(null));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await controller.connect("AUTO");
+      expect(currentReads).toBe(stale ? 2 : 1);
+      expect(
+        calls.filter((call) => call.path === "/vpn/sessions"),
+      ).toHaveLength(1);
+    },
+  );
   it.each([
     [502, "<html>Bad gateway</html>", "SERVICE_UNAVAILABLE"],
     [503, "", "SERVICE_UNAVAILABLE"],
@@ -1185,6 +1274,12 @@ describe("browser native transports and foreground interruption", () => {
       expect(countries).toEqual(attempted.map(() => "DE"));
       if (failure === "allocation") expect(keys[0]).toBe(keys[1]);
       expect(new Set(keys).size).toBe(2);
+      if (failure === "network" || failure === "setup")
+        expect(
+          vi
+            .mocked(io.fetch)
+            .mock.calls.filter(([input]) => String(input).endsWith("/current")),
+        ).toHaveLength(1);
       expect(controller.snapshot()).toMatchObject({
         phase: "CONNECTED",
         method: "https_proxy",
@@ -1211,44 +1306,55 @@ describe("browser native transports and foreground interruption", () => {
     await expect(controller.connect("AUTO")).rejects.toThrow(code);
     expect(posts).toBe(1);
   });
-  it("bounds admission plus stalled provisioning to one 20-second clock", async () => {
-    vi.useFakeTimers();
-    try {
-      const { controller, io } = nativeFixture();
-      const original = io.fetch;
-      io.fetch = async (input, options) => {
-        const path = new URL(String(input)).pathname;
-        if (path.endsWith("/current")) {
-          await new Promise((resolve) => setTimeout(resolve, 6000));
-          return Response.json(null);
-        }
-        if (options?.method === "POST") {
-          await new Promise((resolve) => setTimeout(resolve, 5000));
-          const response = await original(input, options);
-          return Response.json({
-            ...(await response.json()),
-            status: "PROVISIONING",
+  it.each(["request", "poll pause"])(
+    "bounds admission plus stalled provisioning (%s) to one 10-second clock",
+    async (stall) => {
+      vi.useFakeTimers();
+      try {
+        const { controller, io } = nativeFixture();
+        const original = io.fetch;
+        if (stall === "poll pause") io.sleep = () => new Promise(() => {});
+        io.fetch = async (input, options) => {
+          const path = new URL(String(input)).pathname;
+          if (path.endsWith("/current")) {
+            await new Promise((resolve) => setTimeout(resolve, 4000));
+            return Response.json(null);
+          }
+          if (options?.method === "POST") {
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+            const response = await original(input, options);
+            return Response.json({
+              ...(await response.json()),
+              status: "PROVISIONING",
+            });
+          }
+          if (stall === "poll pause") {
+            const response = await original(input, options);
+            return Response.json({
+              ...(await response.json()),
+              status: "PROVISIONING",
+            });
+          }
+          return new Promise((_resolve, reject) => {
+            options?.signal?.addEventListener(
+              "abort",
+              () => reject(Error("abort")),
+              { once: true },
+            );
           });
-        }
-        return new Promise((_resolve, reject) => {
-          options?.signal?.addEventListener(
-            "abort",
-            () => reject(Error("abort")),
-            { once: true },
-          );
-        });
-      };
-      const outcome = expect(controller.connect("NL")).rejects.toThrow(
-        "CONNECTION_TIMEOUT",
-      );
-      await vi.advanceTimersByTimeAsync(20000);
-      await outcome;
-      expect(controller.state.lease).toBeDefined();
-      expect(controller.state.lastSuccessfulMethod).toBeUndefined();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+        };
+        const outcome = expect(controller.connect("NL")).rejects.toThrow(
+          "CONNECTION_TIMEOUT",
+        );
+        await vi.advanceTimersByTimeAsync(10000);
+        await outcome;
+        expect(controller.state.lease).toBeDefined();
+        expect(controller.state.lastSuccessfulMethod).toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
   it("reset preserves checked methods and clears proven preference before reconnecting", async () => {
     const { controller } = nativeFixture();
     controller.state.selectedMethods = ["wireguard", "wireguard_relay"];
@@ -1360,7 +1466,7 @@ describe("browser native transports and foreground interruption", () => {
     },
   );
   it.each([true, false])(
-    "bounds both native proofs to eight seconds (retry succeeds: %s)",
+    "allows a cold proof longer than four seconds within one eight-second budget (succeeds: %s)",
     async (succeeds) => {
       vi.useFakeTimers();
       const timeout = vi
@@ -1378,10 +1484,7 @@ describe("browser native transports and foreground interruption", () => {
           if (String(input).includes("/probe")) {
             attempts++;
             await new Promise<void>((resolve, reject) => {
-              const timer = setTimeout(
-                resolve,
-                succeeds && attempts === 2 ? 500 : 20000,
-              );
+              const timer = setTimeout(resolve, succeeds ? 6000 : 20000);
               options?.signal?.addEventListener(
                 "abort",
                 () => {
@@ -1400,7 +1503,7 @@ describe("browser native transports and foreground interruption", () => {
           : expect(connected).rejects.toThrow("NETWORK_ERROR");
         await vi.advanceTimersByTimeAsync(8000);
         await outcome;
-        expect(attempts).toBe(2);
+        expect(attempts).toBe(1);
         expect(controller.snapshot().phase === "CONNECTED").toBe(succeeds);
       } finally {
         timeout.mockRestore();
@@ -1408,6 +1511,46 @@ describe("browser native transports and foreground interruption", () => {
       }
     },
   );
+  it("bounds resumed native startup and proof to the same ten seconds as a foreground attempt", async () => {
+    vi.useFakeTimers();
+    try {
+      const { controller, io } = nativeFixture();
+      await controller.connect("NL");
+      delete controller.state.nativeProxy;
+      controller.state.phase = "VERIFYING";
+      io.native!.start = vi.fn(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 7000));
+        return {
+          scheme: "http" as const,
+          host: "127.0.0.1",
+          port: 45678,
+          username: "a".repeat(32),
+          password: "b".repeat(64),
+        };
+      });
+      const original = io.fetch;
+      io.fetch = async (input, options) => {
+        if (String(input).includes("/probe"))
+          return new Promise((_resolve, reject) => {
+            options?.signal?.addEventListener(
+              "abort",
+              () => reject(Error("aborted")),
+              { once: true },
+            );
+          });
+        return original(input, options);
+      };
+      const outcome = expect(controller.tick()).rejects.toThrow(
+        "CONNECTION_TIMEOUT",
+      );
+      await vi.advanceTimersByTimeAsync(10000);
+      await outcome;
+      expect(controller.snapshot().phase).not.toBe("CONNECTED");
+      expect(io.clear).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
   it("provisions the selected method with the matching key and verifies real egress", async () => {
     const { controller, io, calls, saved } = nativeFixture();
     await controller.connect("AUTO");

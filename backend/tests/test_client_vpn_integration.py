@@ -8,7 +8,7 @@ from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import pytest
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, event, select, update
 from test_auth_sessions_integration import create_device, create_user
 from test_client_vpn import KEY
 from test_fleet import settings
@@ -21,15 +21,16 @@ from prettylisavpn.auth_sessions.service import AuthSessionService
 from prettylisavpn.client_vpn.domain import ConnectRequest
 from prettylisavpn.client_vpn.model import ClientLeaseRecord
 from prettylisavpn.client_vpn.quota import ClientQuotaRepository
-from prettylisavpn.client_vpn.service import ClientVpnService
+from prettylisavpn.client_vpn.service import ClientVpnService, principals_valid
 from prettylisavpn.client_vpn.worker import ClientVpnWorker
-from prettylisavpn.devices.domain import DevicePlatform
+from prettylisavpn.devices.domain import DevicePlatform, DeviceStatus
 from prettylisavpn.devices.model import DeviceRecord
 from prettylisavpn.fleet.domain import FleetError
 from prettylisavpn.fleet.model import FleetMethodRecord, FleetNodeRecord, FleetOperationRecord
 from prettylisavpn.fleet.worker import FleetWorker
 from prettylisavpn.subscriptions.domain import SubscriptionPlan
 from prettylisavpn.subscriptions.model import SubscriptionRecord
+from prettylisavpn.users.domain import UserStatus
 from prettylisavpn.users.model import UserRecord
 
 pytestmark = [
@@ -79,6 +80,51 @@ async def vpn_state(fleet_state):  # noqa: F811
 
 async def connect(service, **kwargs):
     return await service.connect("token", ConnectRequest(public_key=KEY, **kwargs), uuid4())
+
+
+@pytest.mark.parametrize(
+    "invalid", [None, "blocked", "revoked", "pending", "expired", "session", "owner"]
+)
+async def test_joined_vpn_principals_preserve_access_checks(vpn_state, invalid):
+    postgres, _, _, _, identity = vpn_state
+    now = datetime.now(UTC)
+    async with postgres.session() as session, session.begin():
+        if invalid == "blocked":
+            await session.execute(
+                update(UserRecord)
+                .where(UserRecord.id == identity.user_id)
+                .values(status=UserStatus.BLOCKED)
+            )
+        elif invalid in ("revoked", "pending"):
+            await session.execute(
+                update(DeviceRecord)
+                .where(DeviceRecord.id == identity.device_id)
+                .values(
+                    status=DeviceStatus.REVOKED if invalid == "revoked" else DeviceStatus.PENDING,
+                    revoked_at=now if invalid == "revoked" else None,
+                )
+            )
+        elif invalid in ("expired", "session"):
+            values = {"expires_at": now} if invalid == "expired" else {"revoked_at": now}
+            await session.execute(
+                update(AuthSessionRecord)
+                .where(AuthSessionRecord.id == identity.session_id)
+                .values(**values)
+            )
+    if invalid == "owner":
+        identity = AccessIdentity(uuid4(), identity.device_id, identity.session_id)
+    statements = []
+
+    def record(_conn, _cursor, statement, _parameters, _context, _many):
+        statements.append(statement)
+
+    event.listen(postgres.engine.sync_engine, "before_cursor_execute", record)
+    try:
+        async with postgres.session() as session:
+            assert await principals_valid(session, identity, now) is (invalid is None)
+        assert len(statements) == 1
+    finally:
+        event.remove(postgres.engine.sync_engine, "before_cursor_execute", record)
 
 
 async def test_shared_node_grant_uses_disjoint_address_and_stale_snapshot_revokes(vpn_state):

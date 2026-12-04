@@ -6,6 +6,7 @@ from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import aliased
 
 from prettylisavpn.auth.session_service import AccessIdentity, AuthenticatedSessionHandler
 from prettylisavpn.auth_sessions.model import AuthSessionRecord
@@ -46,9 +47,21 @@ from prettylisavpn.users.model import UserRecord
 async def principals_valid(
     session: AsyncSession, identity: AccessIdentity, now: datetime, method: str = "wireguard"
 ) -> bool:
-    user = await session.get(UserRecord, identity.user_id)
-    device = await session.get(DeviceRecord, identity.device_id)
-    auth = await session.get(AuthSessionRecord, identity.session_id)
+    principals = (
+        await session.execute(
+            select(UserRecord, DeviceRecord, AuthSessionRecord)
+            .join(DeviceRecord, DeviceRecord.user_id == UserRecord.id)
+            .join(AuthSessionRecord, AuthSessionRecord.device_id == DeviceRecord.id)
+            .where(
+                UserRecord.id == identity.user_id,
+                DeviceRecord.id == identity.device_id,
+                AuthSessionRecord.id == identity.session_id,
+            )
+        )
+    ).one_or_none()
+    if principals is None:
+        return False
+    user, device, auth = principals
     return bool(
         user
         and user.status == UserStatus.ACTIVE
@@ -80,13 +93,19 @@ async def principals_valid(
 async def view(
     session: AsyncSession, row: ClientLeaseRecord, settings: Settings | None = None
 ) -> dict[str, Any]:
-    node = await session.get(FleetNodeRecord, row.node_id)
     managed = base_method(row.method) != "wireguard"
-    method = await session.get(
-        FleetMethodRecord, (row.node_id, "managed" if managed else "wireguard")
-    )
-    assert node and method
-    relay = await session.get(FleetNodeRecord, row.relay_node_id) if row.relay_node_id else None
+    relay_record = aliased(FleetNodeRecord)
+    node, method, relay = (
+        await session.execute(
+            select(FleetNodeRecord, FleetMethodRecord, relay_record)
+            .join(FleetMethodRecord, FleetMethodRecord.node_id == FleetNodeRecord.id)
+            .outerjoin(relay_record, relay_record.id == row.relay_node_id)
+            .where(
+                FleetNodeRecord.id == row.node_id,
+                FleetMethodRecord.method == ("managed" if managed else "wireguard"),
+            )
+        )
+    ).one()
     result: dict[str, Any] = {
         "id": str(row.id),
         "status": row.status,
@@ -452,7 +471,20 @@ class ClientVpnService:
                 if identifier
                 else query.where(ClientLeaseRecord.removed_at.is_(None))
             )
-            row = await session.scalar(query.with_for_update())
+            node = None
+            if action == "probe":
+                # Lock only the lease; reading the exit alongside it avoids another
+                # database round trip in the client's bounded reachability check.
+                found = (
+                    await session.execute(
+                        query.add_columns(FleetNodeRecord)
+                        .outerjoin(FleetNodeRecord, FleetNodeRecord.id == ClientLeaseRecord.node_id)
+                        .with_for_update(of=ClientLeaseRecord)
+                    )
+                ).one_or_none()
+                row, node = found if found is not None else (None, None)
+            else:
+                row = await session.scalar(query.with_for_update())
             if row is None:
                 if identifier:
                     raise FleetError("VPN_SESSION_NOT_FOUND", 404)
@@ -463,7 +495,6 @@ class ClientVpnService:
                 row.disconnected_at = row.disconnected_at or now
                 row.status, row.next_attempt_at = "REVOKING", now
             if action == "probe":
-                node = await session.get(FleetNodeRecord, row.node_id)
                 verified = bool(
                     row.status == "READY"
                     and row.expires_at > now

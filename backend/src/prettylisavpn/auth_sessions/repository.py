@@ -8,6 +8,12 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from prettylisavpn.auth_sessions.domain import AuthSession
 from prettylisavpn.auth_sessions.model import AuthSessionRecord
+from prettylisavpn.devices.domain import Device
+from prettylisavpn.devices.model import DeviceRecord
+from prettylisavpn.devices.repository import DeviceRepository
+from prettylisavpn.users.domain import User
+from prettylisavpn.users.model import UserRecord
+from prettylisavpn.users.repository import UserRepository
 
 
 class AuthSessionRepository:
@@ -42,6 +48,27 @@ class AuthSessionRepository:
     async def get(self, session_id: UUID) -> AuthSession | None:
         record = await self._session.get(AuthSessionRecord, session_id)
         return self._to_domain(record) if record is not None else None
+
+    async def get_with_principals(
+        self, session_id: UUID
+    ) -> tuple[AuthSession, User | None, Device | None] | None:
+        """Read access checks in one snapshot; refresh/revoke keep their lock order."""
+        row = (
+            await self._session.execute(
+                select(AuthSessionRecord, UserRecord, DeviceRecord)
+                .outerjoin(UserRecord, UserRecord.id == AuthSessionRecord.user_id)
+                .outerjoin(DeviceRecord, DeviceRecord.id == AuthSessionRecord.device_id)
+                .where(AuthSessionRecord.id == session_id)
+            )
+        ).one_or_none()
+        if row is None:
+            return None
+        auth, user, device = row
+        return (
+            self._to_domain(auth),
+            UserRepository._to_domain(user) if user else None,
+            DeviceRepository._to_domain(device) if device else None,
+        )
 
     async def rotate(
         self,

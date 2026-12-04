@@ -34,6 +34,7 @@ export function TrafficSettings({
   const [draft, setDraft] = useState<TrafficSelection | null>(null);
   const [services, setServices] = useState<TrafficService[]>([]);
   const editEpoch = useRef(0);
+  const [orderSelection, setOrderSelection] = useState<string[]>([]);
   function close() {
     editEpoch.current++;
     setDraft(null);
@@ -70,15 +71,28 @@ export function TrafficSettings({
     const epoch = ++editEpoch.current;
     setQuery("");
     setDraft(structuredClone(selection));
+    const editingMode = selection.mode === "exclude" ? "exclude" : "include";
+    setOrderSelection(selection[editingMode].services.map((s) => s.id));
     setBusy(true);
     setFailed(false);
     try {
       const available = await catalog();
       if (epoch !== editEpoch.current) return;
-      setServices(available);
-      setDraft(refreshServices(seedDefaults(selection, available), available));
+      const initial = refreshServices(
+        seedDefaults(selection, available),
+        available,
+      );
+      setServices(
+        available.concat(
+          initial[editingMode].services.filter(
+            (saved) => !available.some((s) => s.id === saved.id),
+          ),
+        ),
+      );
+      setDraft(initial);
+      setOrderSelection(initial[editingMode].services.map((s) => s.id));
     } catch {
-      setServices([]);
+      setServices(selection[editingMode].services);
       setFailed(true);
     } finally {
       setBusy(false);
@@ -169,7 +183,7 @@ export function TrafficSettings({
               ),
               mode,
               language,
-              list.services.map((s) => s.id),
+              orderSelection,
             ).map((group) => {
               const matches = group.services.filter((service) =>
                 service.name
