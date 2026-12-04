@@ -672,7 +672,9 @@ try {
     };
   });
   await page.evaluate(() => chrome.runtime.sendMessage({ type: "disconnect" }));
-  await page.evaluate(() => chrome.storage.local.set({ nativeIdentity: false }));
+  await page.evaluate(() =>
+    chrome.storage.local.set({ nativeIdentity: false }),
+  );
   // Idle recovery may already have confirmed no lease. Gate allocation itself
   // so cancellation is exercised regardless of whether preflight has finished.
   let releaseAllocation;
