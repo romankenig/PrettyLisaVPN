@@ -94,6 +94,9 @@ export class Controller {
   };
   private refresh?: Promise<void>;
   private connectionBudget?: AbortSignal;
+  // Process-local only: a confirmed close makes another /current round trip
+  // redundant during fallback. Admission still rejects a concurrent server lease.
+  private serverLeaseAbsent = false;
   private async pauseConnection(ms: number) {
     const signal = this.connectionBudget;
     if (!signal) return this.io.sleep(ms);
@@ -422,6 +425,7 @@ export class Controller {
       !session.refresh_token
     )
       throw new Error("INVALID_RESPONSE");
+    this.serverLeaseAbsent = false;
     this.state.session = { ...this.state.session, ...session };
   }
   private async refreshSession() {
@@ -599,6 +603,7 @@ export class Controller {
       if (current) this.state.lease = validateLease(current);
       else {
         const { key, id, country, method = "https_proxy" } = this.state.pending;
+        this.serverLeaseAbsent = false;
         this.state.lease = validateLease(
           await this.request("/vpn/sessions", {
             ...this.json({ country, method, public_key: key }),
@@ -745,9 +750,10 @@ export class Controller {
     this.state.phase = "CONNECTING";
     this.state.error = null;
     await this.persist();
-    if (!this.state.lease && !this.state.pending) {
+    if (!this.state.lease && !this.state.pending && !this.serverLeaseAbsent) {
       const current = await this.request("/vpn/sessions/current");
       if (current) this.state.lease = validateLease(current);
+      else this.serverLeaseAbsent = true;
     }
     if (this.cancelEpoch !== epoch) return;
     if (this.state.lease || this.state.pending) {
@@ -950,7 +956,10 @@ export class Controller {
             await this.request("/vpn/sessions/" + id),
           );
         }
-        if (this.state.lease.status === "CLOSED") delete this.state.lease;
+        if (this.state.lease.status === "CLOSED") {
+          delete this.state.lease;
+          this.serverLeaseAbsent = true;
+        }
       }
       this.state.error = this.state.lease ? "VPN_CLEANUP_PENDING" : null;
     } catch {

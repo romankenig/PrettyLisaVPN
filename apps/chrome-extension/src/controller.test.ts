@@ -1185,6 +1185,12 @@ describe("browser native transports and foreground interruption", () => {
       expect(countries).toEqual(attempted.map(() => "DE"));
       if (failure === "allocation") expect(keys[0]).toBe(keys[1]);
       expect(new Set(keys).size).toBe(2);
+      if (failure === "network" || failure === "setup")
+        expect(
+          vi
+            .mocked(io.fetch)
+            .mock.calls.filter(([input]) => String(input).endsWith("/current")),
+        ).toHaveLength(1);
       expect(controller.snapshot()).toMatchObject({
         phase: "CONNECTED",
         method: "https_proxy",

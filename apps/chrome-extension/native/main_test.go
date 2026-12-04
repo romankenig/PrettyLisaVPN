@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net"
 	"os"
@@ -245,11 +246,37 @@ func TestBrowserDNSUsesTCPThroughVPNOutbound(t *testing.T) {
 		t.Fatal(err)
 	}
 	config["inbounds"] = []any{}
+	// One resolver blackholes queries while the other answers. Keep both behind
+	// the test VPN outbound, preserving destination ports at the local redirect.
+	slow, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer slow.Close()
+	done := make(chan struct{})
+	defer close(done)
+	go func() {
+		for {
+			conn, err := slow.Accept()
+			if err != nil {
+				return
+			}
+			go func() { defer conn.Close(); <-done }()
+		}
+	}()
+	dnsConfig := config["dns"].(map[string]any)
+	if dnsConfig["enableParallelQuery"] != true {
+		t.Fatal("parallel DNS required")
+	}
+	dnsConfig["servers"] = []any{
+		"tcp://8.8.8.8:" + strconv.Itoa(slow.Addr().(*net.TCPAddr).Port),
+		"tcp://8.8.8.8:" + strconv.Itoa(listener.Addr().(*net.TCPAddr).Port),
+	}
 	for _, item := range config["outbounds"].([]any) {
 		out := item.(map[string]any)
 		if out["tag"] == "vpn" {
 			out["protocol"] = "freedom"
-			out["settings"] = map[string]any{"redirect": listener.Addr().String()}
+			out["settings"] = map[string]any{"redirect": "127.0.0.1:0"}
 			delete(out, "targetStrategy")
 		}
 	}
@@ -266,8 +293,20 @@ func TestBrowserDNSUsesTCPThroughVPNOutbound(t *testing.T) {
 	if err := instance.Start(); err != nil {
 		t.Fatal(err)
 	}
-	ips, err := internet.LookupForIP("fixture.invalid", internet.DomainStrategy_FORCE_IP4, nil)
-	if err != nil || len(ips) != 1 || ips[0].String() != "198.51.100.5" {
-		t.Fatalf("VPN DNS failed: %v", err)
+	result := make(chan error, 1)
+	go func() {
+		ips, err := internet.LookupForIP("fixture.invalid", internet.DomainStrategy_FORCE_IP4, nil)
+		if err == nil && (len(ips) != 1 || ips[0].String() != "198.51.100.5") {
+			err = fmt.Errorf("unexpected DNS answer")
+		}
+		result <- err
+	}()
+	select {
+	case err := <-result:
+		if err != nil {
+			t.Fatalf("VPN DNS failed: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("working resolver waited for blackholed resolver")
 	}
 }

@@ -78,13 +78,14 @@ func browserConfig(p managed.Profile, port int, user, password string) ([]byte, 
 	type obj = map[string]any
 	// Resolve browser CONNECT hostnames through the VPN, keeping the exit's
 	// IPv6-deny rule from rejecting dual-stack names. UDP/53 is unavailable on
-	// some exits: use TCP first and remote DoH as fallback, never local DNS.
+	// some exits: race TCP and remote DoH, never use local DNS. A blocked
+	// resolver must not delay a working resolver by its entire timeout.
 	for _, outbound := range c["outbounds"].([]any) {
 		if out := outbound.(map[string]any); out["tag"] == "vpn" {
 			out["targetStrategy"] = "ForceIPv4"
 		}
 	}
-	c["dns"] = obj{"tag": "resolver", "queryStrategy": "UseIPv4", "servers": []any{"tcp://8.8.8.8", "https://1.1.1.1/dns-query"}}
+	c["dns"] = obj{"tag": "resolver", "queryStrategy": "UseIPv4", "enableParallelQuery": true, "servers": []any{"tcp://8.8.8.8", "https://1.1.1.1/dns-query"}}
 	c["inbounds"] = []any{obj{"tag": "browser", "listen": "127.0.0.1", "port": port, "protocol": "http", "settings": obj{"accounts": []any{obj{"user": user, "pass": password}}, "allowTransparent": false}, "sniffing": obj{"enabled": false}}}
 	c["routing"] = obj{"domainStrategy": "AsIs", "rules": []any{
 		obj{"type": "field", "inboundTag": []string{"resolver"}, "outboundTag": "vpn"},

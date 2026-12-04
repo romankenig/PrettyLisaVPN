@@ -1,5 +1,6 @@
 """Authenticated-session application services."""
 
+import asyncio
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Protocol
@@ -128,8 +129,10 @@ class AuthenticatedSessionService:
             raise
         except SQLAlchemyError:
             raise AuthServiceUnavailableError("Authentication storage is unavailable") from None
-        await record_activity(self._activity, identity.user_id)
-        await record_app_activity(self._app_activity, identity.user_id, identity.device_id)
+        await asyncio.gather(
+            record_activity(self._activity, identity.user_id),
+            record_app_activity(self._app_activity, identity.user_id, identity.device_id),
+        )
         return AccessIdentity(
             identity.user_id, identity.device_id, identity.session_id, is_demo_email(user.email)
         )
@@ -241,8 +244,10 @@ class AuthenticatedSessionService:
         except SQLAlchemyError:
             raise AuthServiceUnavailableError("Authentication storage is unavailable") from None
 
-        await record_activity(self._activity, user.id)
-        await record_app_activity(self._app_activity, user.id, identity.device_id)
+        await asyncio.gather(
+            record_activity(self._activity, user.id),
+            record_app_activity(self._app_activity, user.id, identity.device_id),
+        )
         return MeSummary(
             user_id=user.id,
             email=user.email,

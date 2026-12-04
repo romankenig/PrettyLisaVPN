@@ -20,9 +20,12 @@ system tunnel, system DNS modification or Kaspersky changes.
 - A cold proof can use the existing eight-second proof budget instead of being
   cut off at four seconds. Neither retries nor token refresh restart the clock.
   Expected-egress verification remains mandatory.
-- Browser-native DNS uses TCP 8.8.8.8 with remote DoH 1.1.1.1 fallback, routed
+- Browser-native DNS races TCP 8.8.8.8 and remote DoH 1.1.1.1, routed
   through the selected VPN outbound. IPv4 resolution remains forced. No system
   resolver, direct DNS fallback, destination logging or certificate bypass.
+- Confirmed lease removal avoids a redundant current-session read before the
+  next attempt in the same worker. This hint is never persisted, is cleared on
+  authentication/allocation, and does not replace backend admission checks.
 - Chrome buy/renew handoff carries `action=pay&client=chrome`. The website uses
   its existing payment-operation/idempotency workflow, preserving the intent over
   language redirects. Android return handling remains Android-specific. Required
@@ -36,6 +39,8 @@ checks. Refresh/logout retain their existing lock order. VPN admission reads its
 principals together; lease views join exit/method/optional relay; proof reads the
 exit alongside the locked lease, locking only the lease. No cross-request auth
 cache, entitlement change, schema migration or weakened expected-IP proof.
+The two independent best-effort activity sinks run concurrently after identity
+validation, preserving their individual timeouts and avoiding serial latency.
 Integration tests count database queries and exercise revoked/expired/wrong-owner
 principals. Full Linux/deployment/database coverage is required in CI: the local
 Windows Docker daemon is unavailable and POSIX deployment tests cannot run there.
@@ -43,7 +48,8 @@ Windows Docker daemon is unavailable and POSIX deployment tests cannot run there
 Local Chrome unit tests, installed Chromium fixture review and website unit/browser
 review cover stable selection and direct buy/renew intent, including reload and
 unknown payment outcomes without duplicate operations. Native DNS has a functional
-test with a local TCP DNS fixture reached through the VPN outbound. These checks
+test with a blackholed first resolver and a responding second resolver reached
+through the VPN outbound; resolution must finish within two seconds. These checks
 do not prove live VPN acceptance or payment-provider delivery.
 
 Live diagnosis on 2026-12-03, with Kaspersky enabled, found API transactions taking
@@ -62,3 +68,16 @@ hit the normal per-device rate limit; it was not reset or bypassed. Read-only se
 inspection confirmed no active diagnostic leases. Do not merge or declare connectivity fixed
 until the final candidate is verified. Record final source/build SHA, run/attempt,
 all workflow results and test publication hashes in the task PR after validation.
+
+The test backend was deployed from source
+`84c0af1e7498884880554a92602eeb24ed30d0bc`, successful Backend push run
+47285462461, attempt 1. All seven push/PR workflows at that source succeeded.
+This does not validate subsequent parallel-DNS/activity changes. A later live
+parallel-DNS diagnostic had a first TLS reset, then verified the expected exit in
+7.013 seconds; a literal-IP retry timed out. Its lease was confirmed CLOSED.
+The aggregate connection flow is therefore not accepted yet. In particular,
+slow admission/provisioning can consume most of the ten-second attempt budget.
+The installed browser extension remains disabled with its original 0.13.0 files
+restored; the native folder picker awaits the owner's selection because the
+computer-use tool cannot target that owned dialog. No production or Kaspersky
+settings were changed.
