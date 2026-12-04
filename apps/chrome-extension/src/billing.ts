@@ -16,6 +16,9 @@ export function portalURL(value: unknown): string {
     throw new Error("PAYMENT_URL_NOT_ALLOWED");
   return raw;
 }
+export function portalEntryURL(url: string, action: "pay" | "cancel") {
+  return portalURL({ url }) + "&action=" + action + "&client=chrome";
+}
 export interface Billing {
   canCancel: boolean;
   plan: string;

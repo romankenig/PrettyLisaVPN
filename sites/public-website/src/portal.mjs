@@ -26,16 +26,20 @@ export async function mountPortal(root) {
   const api = "/api/web/billing";
   const entryParams = new URLSearchParams(location.hash.slice(1));
   const androidEntry = entryParams.get("client") === "android";
-  const directEntry = entryParams.get("action") === "pay" && androidEntry;
+  const chromeEntry = entryParams.get("client") === "chrome";
+  const directEntry = entryParams.get("action") === "pay" && (androidEntry || chromeEntry);
+  let autoPayClient = null;
   const entryKey = "prettylisa.android-entry";
   const returnKey = "prettylisa.android-return";
   let autoPay = false, androidReturn = androidEntry || /Android/i.test(navigator.userAgent), returnTimer, waitingSince = Date.now();
   try {
-    if (androidEntry && !directEntry) sessionStorage.removeItem(entryKey);
-    if (directEntry) sessionStorage.setItem(entryKey, JSON.stringify({ at: Date.now() }));
+    if ((androidEntry || chromeEntry) && !directEntry) sessionStorage.removeItem(entryKey);
+    if (chromeEntry) sessionStorage.removeItem(returnKey);
+    if (directEntry) sessionStorage.setItem(entryKey, JSON.stringify({ at: Date.now(), client: chromeEntry ? "chrome" : "android" }));
     const entry = JSON.parse(sessionStorage.getItem(entryKey) ?? "null");
     autoPay = !!entry && Date.now() >= entry.at && Date.now() - entry.at < 600000;
-    androidReturn ||= autoPay;
+    autoPayClient = autoPay ? (entry.client ?? "android") : null;
+    androidReturn ||= autoPay && autoPayClient === "android";
     if (!autoPay) sessionStorage.removeItem(entryKey);
   } catch { /* Without recovery storage, do not automatically create a payment. */ }
   let checkoutContext = {
@@ -385,7 +389,7 @@ export async function mountPortal(root) {
     accountEmail = value.email;
     overview = value.billing;
     try {
-      if (androidEntry || autoPay) sessionStorage.setItem(returnKey, account);
+      if (androidEntry || (autoPay && autoPayClient === "android")) sessionStorage.setItem(returnKey, account);
       androidReturn = sessionStorage.getItem(returnKey) === account || /Android/i.test(navigator.userAgent);
     } catch { /* Return navigation never controls billing authorization. */ }
     const shouldStartPayment = autoPay;

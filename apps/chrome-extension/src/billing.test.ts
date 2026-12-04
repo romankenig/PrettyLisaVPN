@@ -77,3 +77,16 @@ describe("billing presentation", () => {
       );
   });
 });
+
+it("carries explicit Chrome payment/cancellation intent only to an approved handoff URL", async () => {
+  const { portalEntryURL } = await import("./billing");
+  const { target } = await import("./deployment");
+  const url = target.website + "/account/#handoff=" + "a".repeat(43);
+  expect(portalEntryURL(url, "pay")).toBe(url + "&action=pay&client=chrome");
+  expect(portalEntryURL(url, "cancel")).toBe(
+    url + "&action=cancel&client=chrome",
+  );
+  expect(() => portalEntryURL("https://evil.example/account/", "pay")).toThrow(
+    "PAYMENT_URL_NOT_ALLOWED",
+  );
+});

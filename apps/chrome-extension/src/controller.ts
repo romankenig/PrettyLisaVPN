@@ -38,6 +38,7 @@ import {
 
 export interface PrivateState {
   automaticMethod?: boolean;
+  switchingMethod?: boolean;
   attemptedMethods?: Method[];
   uiDetached?: boolean;
   cleanupSessions?: {
@@ -93,6 +94,21 @@ export class Controller {
   };
   private refresh?: Promise<void>;
   private connectionBudget?: AbortSignal;
+  private async pauseConnection(ms: number) {
+    const signal = this.connectionBudget;
+    if (!signal) return this.io.sleep(ms);
+    if (signal.aborted) throw Error("CONNECTION_TIMEOUT");
+    let onAbort: () => void = () => {};
+    const aborted = new Promise<never>((_resolve, reject) => {
+      onAbort = () => reject(Error("CONNECTION_TIMEOUT"));
+      signal.addEventListener("abort", onAbort, { once: true });
+    });
+    try {
+      await Promise.race([this.io.sleep(ms), aborted]);
+    } finally {
+      signal.removeEventListener("abort", onAbort);
+    }
+  }
   private async withinConnectionBudget<T>(
     ms: number,
     task: () => Promise<T>,
@@ -194,6 +210,7 @@ export class Controller {
     return {
       automaticMethod: this.state.automaticMethod !== false,
       attemptedMethods: this.state.attemptedMethods ?? [],
+      ...(this.state.switchingMethod ? { switchingMethod: true } : {}),
       method: this.state.method ?? "https_proxy",
       selectedMethods: this.state.selectedMethods ?? [
         this.state.method ?? "https_proxy",
@@ -288,7 +305,7 @@ export class Controller {
         redirect: "error",
         cache: "no-store",
         signal: AbortSignal.any([
-          AbortSignal.timeout(origin === PROBE ? 4000 : 15000),
+          AbortSignal.timeout(origin === PROBE ? 8000 : 15000),
           cancelled.signal,
           ...(this.connectionBudget ? [this.connectionBudget] : []),
           ...(probeSignal ? [probeSignal] : []),
@@ -670,11 +687,14 @@ export class Controller {
         )
           throw error;
         const cleanupEpoch = this.cancelEpoch;
+        this.state.switchingMethod = true;
         try {
           await this.withinConnectionBudget(8000, () => this.disconnect(true));
         } catch {
           // Preserve the lease/journal: a deadline is not proof of peer removal.
           throw Error("VPN_CLEANUP_PENDING");
+        } finally {
+          this.state.switchingMethod = false;
         }
         if (this.cancelEpoch !== cleanupEpoch + 1) return;
         if (this.state.lease || this.state.pending || this.state.error)
@@ -709,7 +729,7 @@ export class Controller {
   }
   private connectOnce(country: string) {
     // Admission, provisioning, native startup and proof share one clock.
-    return this.withinConnectionBudget(20000, () =>
+    return this.withinConnectionBudget(10000, () =>
       this.connectAttempt(country),
     );
   }
@@ -792,7 +812,7 @@ export class Controller {
         }
         if (this.state.lease!.status !== "PROVISIONING")
           throw new Error(this.state.lease!.code ?? "VPN_ACCESS_ENDED");
-        await this.io.sleep(1000);
+        await this.pauseConnection(1000);
       }
       if (this.cancelled) return;
       throw new Error("CONNECTION_TIMEOUT");
@@ -925,7 +945,7 @@ export class Controller {
           (!preserveProtection || !this.cancelled);
           i++
         ) {
-          await this.io.sleep(500);
+          await this.pauseConnection(500);
           this.state.lease = validateLease(
             await this.request("/vpn/sessions/" + id),
           );

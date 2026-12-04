@@ -817,6 +817,22 @@ try {
     assert.equal(commands.length, before + 1);
     await page.screenshot({ path: `${output}/android-payment-success-${plan}.png`, fullPage: true });
   }
+  // Chrome buy/renew reaches the provider without a second website click or Android intent.
+  for (const plan of ["FREE", "ACTIVE"]) {
+    state = plan; status = "PENDING"; operation = null;
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    const before = commands.length;
+    await page.goto(`${origin}/account/#handoff=${"a".repeat(43)}&action=pay&client=chrome`);
+    await page.waitForURL(oneTimeURL);
+    assert.equal(commands.length, before + 1);
+    assert.equal(commands.at(-1).action, plan === "FREE" ? "SUBSCRIBE" : "RENEW");
+    await page.goto(`${origin}/account/success/?operation=${operationID}`);
+    await page.getByRole("heading", { name: portalCopy.ru.pending, exact: true }).waitFor();
+    assert.equal(await page.locator("[data-return-app]").count(), 0);
+    await page.reload();
+    await page.getByRole("heading", { name: portalCopy.ru.pending, exact: true }).waitFor();
+    assert.equal(commands.length, before + 1);
+  }
   // Explicit Android retry replaces a known pending transaction, while check/reload does not.
   state = "ACTIVE"; status = "PENDING"; replacementAction = "RENEW";
   operation = { id: operationID, status, redirect_url: oneTimeURL };

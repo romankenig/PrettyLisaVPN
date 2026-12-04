@@ -584,6 +584,17 @@ try {
     true,
   );
   assert.equal(await page.locator(".service-option svg").count(), 12);
+  const serviceOrder = () =>
+    page.locator(".service-option .service-name").allTextContents();
+  const stableOrder = await serviceOrder();
+  await page.getByRole("checkbox", { name: "YouTube", exact: true }).uncheck();
+  assert.deepEqual(await serviceOrder(), stableOrder);
+  await page.getByRole("checkbox", { name: "vk", exact: true }).check();
+  assert.deepEqual(await serviceOrder(), stableOrder);
+  await page.getByRole("checkbox", { name: "vk", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "YouTube", exact: true }).check();
+  assert.deepEqual(await serviceOrder(), stableOrder);
+
   assert.equal(
     await page
       .locator(".service-name")
@@ -926,7 +937,12 @@ try {
   const destination = await billingWorker.evaluate(
     () => globalThis.billingReviewDestination,
   );
-  assert.equal(destination, `${website}/account/#handoff=` + "a".repeat(43));
+  assert.equal(
+    destination,
+    `${website}/account/#handoff=` +
+      "a".repeat(43) +
+      "&action=pay&client=chrome",
+  );
   await portal.goto(destination);
   assert.equal(portal.url(), destination);
   assert.equal(await portal.title(), "Fixture billing portal");
@@ -963,7 +979,9 @@ try {
   ]);
   assert.equal(
     await billingWorker.evaluate(() => globalThis.billingReviewDestination),
-    destination + "&action=cancel",
+    `${website}/account/#handoff=` +
+      "a".repeat(43) +
+      "&action=cancel&client=chrome",
   );
   await cancelPortal.close();
   billingState = "CANCELED";

@@ -9,8 +9,9 @@ from uuid import uuid4
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import delete, update
+from sqlalchemy import delete, event, update
 
+from prettylisavpn.auth.session_service import AuthenticatedSessionService
 from prettylisavpn.auth.tokens import AccessTokenService
 from prettylisavpn.auth_sessions.domain import IssuedAuthSession
 from prettylisavpn.auth_sessions.model import AuthSessionRecord
@@ -103,6 +104,31 @@ async def cleanup_user(postgres: Postgres, email: str) -> None:
 
 def auth_headers(token: str) -> dict[str, str]:
     return {"Authorization": f"Bearer {token}"}
+
+
+async def test_access_authentication_reads_principals_in_one_database_query():
+    config = settings()
+    postgres = Postgres(config)
+    email = f"joined-access-{uuid4()}@example.com"
+    state = await create_auth_state(postgres, config, email)
+    statements = []
+
+    def record(_conn, _cursor, statement, _parameters, _context, _many):
+        statements.append(statement)
+
+    service = AuthenticatedSessionService(postgres, AsyncMock(), config)
+    event.listen(postgres.engine.sync_engine, "before_cursor_execute", record)
+    try:
+        identity = await service.authenticate(state.access_token)
+        assert identity.user_id == state.user.id
+        assert identity.device_id == state.devices[0].id
+        assert len(statements) == 1
+        assert "JOIN devices" in statements[0]
+        assert "JOIN users" in statements[0]
+    finally:
+        event.remove(postgres.engine.sync_engine, "before_cursor_execute", record)
+        await cleanup_user(postgres, email)
+        await postgres.close()
 
 
 async def test_refresh_retry_survives_lost_response_concurrency_and_service_restart():

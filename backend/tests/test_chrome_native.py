@@ -35,7 +35,17 @@ async def test_chrome_protocols_still_require_active_owned_device_and_live_auth(
             expires_at=now + timedelta(hours=1),
         ),
     }
-    session = SimpleNamespace(get=AsyncMock(side_effect=lambda model, _: records[model]))
+    session = SimpleNamespace(
+        execute=AsyncMock(
+            return_value=SimpleNamespace(
+                one_or_none=lambda: (
+                    records[UserRecord],
+                    records[DeviceRecord],
+                    records[AuthSessionRecord],
+                )
+            )
+        )
+    )
     assert await principals_valid(session, identity, now, method) is active
     if active:
         records[AuthSessionRecord].revoked_at = now

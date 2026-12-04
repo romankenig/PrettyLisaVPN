@@ -1211,44 +1211,55 @@ describe("browser native transports and foreground interruption", () => {
     await expect(controller.connect("AUTO")).rejects.toThrow(code);
     expect(posts).toBe(1);
   });
-  it("bounds admission plus stalled provisioning to one 20-second clock", async () => {
-    vi.useFakeTimers();
-    try {
-      const { controller, io } = nativeFixture();
-      const original = io.fetch;
-      io.fetch = async (input, options) => {
-        const path = new URL(String(input)).pathname;
-        if (path.endsWith("/current")) {
-          await new Promise((resolve) => setTimeout(resolve, 6000));
-          return Response.json(null);
-        }
-        if (options?.method === "POST") {
-          await new Promise((resolve) => setTimeout(resolve, 5000));
-          const response = await original(input, options);
-          return Response.json({
-            ...(await response.json()),
-            status: "PROVISIONING",
+  it.each(["request", "poll pause"])(
+    "bounds admission plus stalled provisioning (%s) to one 10-second clock",
+    async (stall) => {
+      vi.useFakeTimers();
+      try {
+        const { controller, io } = nativeFixture();
+        const original = io.fetch;
+        if (stall === "poll pause") io.sleep = () => new Promise(() => {});
+        io.fetch = async (input, options) => {
+          const path = new URL(String(input)).pathname;
+          if (path.endsWith("/current")) {
+            await new Promise((resolve) => setTimeout(resolve, 4000));
+            return Response.json(null);
+          }
+          if (options?.method === "POST") {
+            await new Promise((resolve) => setTimeout(resolve, 3000));
+            const response = await original(input, options);
+            return Response.json({
+              ...(await response.json()),
+              status: "PROVISIONING",
+            });
+          }
+          if (stall === "poll pause") {
+            const response = await original(input, options);
+            return Response.json({
+              ...(await response.json()),
+              status: "PROVISIONING",
+            });
+          }
+          return new Promise((_resolve, reject) => {
+            options?.signal?.addEventListener(
+              "abort",
+              () => reject(Error("abort")),
+              { once: true },
+            );
           });
-        }
-        return new Promise((_resolve, reject) => {
-          options?.signal?.addEventListener(
-            "abort",
-            () => reject(Error("abort")),
-            { once: true },
-          );
-        });
-      };
-      const outcome = expect(controller.connect("NL")).rejects.toThrow(
-        "CONNECTION_TIMEOUT",
-      );
-      await vi.advanceTimersByTimeAsync(20000);
-      await outcome;
-      expect(controller.state.lease).toBeDefined();
-      expect(controller.state.lastSuccessfulMethod).toBeUndefined();
-    } finally {
-      vi.useRealTimers();
-    }
-  });
+        };
+        const outcome = expect(controller.connect("NL")).rejects.toThrow(
+          "CONNECTION_TIMEOUT",
+        );
+        await vi.advanceTimersByTimeAsync(10000);
+        await outcome;
+        expect(controller.state.lease).toBeDefined();
+        expect(controller.state.lastSuccessfulMethod).toBeUndefined();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
   it("reset preserves checked methods and clears proven preference before reconnecting", async () => {
     const { controller } = nativeFixture();
     controller.state.selectedMethods = ["wireguard", "wireguard_relay"];
@@ -1360,7 +1371,7 @@ describe("browser native transports and foreground interruption", () => {
     },
   );
   it.each([true, false])(
-    "bounds both native proofs to eight seconds (retry succeeds: %s)",
+    "allows a cold proof longer than four seconds within one eight-second budget (succeeds: %s)",
     async (succeeds) => {
       vi.useFakeTimers();
       const timeout = vi
@@ -1378,10 +1389,7 @@ describe("browser native transports and foreground interruption", () => {
           if (String(input).includes("/probe")) {
             attempts++;
             await new Promise<void>((resolve, reject) => {
-              const timer = setTimeout(
-                resolve,
-                succeeds && attempts === 2 ? 500 : 20000,
-              );
+              const timer = setTimeout(resolve, succeeds ? 6000 : 20000);
               options?.signal?.addEventListener(
                 "abort",
                 () => {
@@ -1400,7 +1408,7 @@ describe("browser native transports and foreground interruption", () => {
           : expect(connected).rejects.toThrow("NETWORK_ERROR");
         await vi.advanceTimersByTimeAsync(8000);
         await outcome;
-        expect(attempts).toBe(2);
+        expect(attempts).toBe(1);
         expect(controller.snapshot().phase === "CONNECTED").toBe(succeeds);
       } finally {
         timeout.mockRestore();

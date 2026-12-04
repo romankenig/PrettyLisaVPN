@@ -8,6 +8,14 @@ export const languages = [
 ] as const;
 export type Language = (typeof languages)[number]["code"];
 export const labels = {
+  switchingMethod: [
+    "переключаем способ…",
+    "switching method…",
+    "Methode wechseln…",
+    "changement de méthode…",
+    "cambiando método…",
+    "正在切换连接方式…",
+  ],
   addOwnService: [
     "добавить свой сервис",
     "add your own service",

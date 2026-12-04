@@ -121,9 +121,7 @@ class AuthenticatedSessionService:
         identity = self._decode_identity(access_token)
         try:
             async with self._postgres.session() as session:
-                auth_session = await AuthSessionRepository(session).get(identity.session_id)
-                auth_session = self._require_session(auth_session, identity)
-                user, device = await self._load_principals(session, auth_session)
+                user, device = await self._read_access_principals(session, identity)
                 if device.status is DeviceStatus.PENDING and not allow_device_management:
                     raise DeviceAccessLimitedError
         except (InvalidSessionError, BlockedUserError, RevokedDeviceError):
@@ -218,10 +216,7 @@ class AuthenticatedSessionService:
         identity = self._decode_identity(access_token)
         try:
             async with self._postgres.session() as session:
-                repository = AuthSessionRepository(session)
-                auth_session = await repository.get(identity.session_id)
-                auth_session = self._require_session(auth_session, identity)
-                user, device = await self._load_principals(session, auth_session)
+                user, device = await self._read_access_principals(session, identity)
                 subscription = await SubscriptionRepository(session).get_by_user_id(user.id)
                 if subscription is None:
                     raise AuthServiceUnavailableError("Subscription state is unavailable")
@@ -284,6 +279,25 @@ class AuthenticatedSessionService:
         ):
             raise InvalidSessionError
         return auth_session
+
+    @staticmethod
+    async def _read_access_principals(
+        session: AsyncSession, identity: AccessIdentity
+    ) -> tuple[User, Device]:
+        principals = await AuthSessionRepository(session).get_with_principals(identity.session_id)
+        if principals is None:
+            raise InvalidSessionError
+        auth, user, device = principals
+        AuthenticatedSessionService._require_session(auth, identity)
+        if user is None:
+            raise InvalidSessionError
+        if user.status is UserStatus.BLOCKED:
+            raise BlockedUserError
+        if device is None or device.user_id != user.id:
+            raise InvalidSessionError
+        if device.status is DeviceStatus.REVOKED:
+            raise RevokedDeviceError
+        return user, device
 
     @staticmethod
     async def _load_principals(

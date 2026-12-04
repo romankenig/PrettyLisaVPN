@@ -1,3 +1,4 @@
+import { portalEntryURL } from "./billing";
 import { NativeBridge } from "./native";
 import { rememberInitialCountry } from "./checkout";
 import { languageCode } from "./i18n";
@@ -350,13 +351,15 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
                 await chrome.storage.local.get("billingInitialCountry")
               ).billingInitialCountry;
               await chrome.tabs.create({
-                url:
-                  (await controller.billingPortal(
+                url: portalEntryURL(
+                  await controller.billingPortal(
                     languageCode(data.language),
                     typeof initial === "string" && /^[A-Z]{2}$/.test(initial)
                       ? initial
                       : null,
-                  )) + (data.action === "cancel" ? "&action=cancel" : ""),
+                  ),
+                  data.action === "cancel" ? "cancel" : "pay",
+                ),
               });
               return { opened: true };
             }

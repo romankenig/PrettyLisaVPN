@@ -75,6 +75,7 @@ export type Phase =
   | "DISCONNECTING"
   | "FAILED";
 export interface Snapshot {
+  switchingMethod?: boolean;
   automaticMethod?: boolean;
   attemptedMethods?: Method[];
   selectedMethods?: Method[];

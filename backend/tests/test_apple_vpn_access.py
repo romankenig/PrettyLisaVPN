@@ -38,7 +38,9 @@ async def test_platform_access_preserves_every_existing_fence(platform, invalid)
         auth.expires_at = now
     elif invalid == "scope":
         auth.device_id = uuid4()
-    session = SimpleNamespace(get=AsyncMock(side_effect=[user, device, auth]))
+    session = SimpleNamespace(
+        execute=AsyncMock(return_value=SimpleNamespace(one_or_none=lambda: (user, device, auth)))
+    )
     allowed = platform in (
         DevicePlatform.ANDROID,
         DevicePlatform.WINDOWS,
