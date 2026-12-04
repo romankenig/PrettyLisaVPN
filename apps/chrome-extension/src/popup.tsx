@@ -498,9 +498,10 @@ function App() {
                     ) && (
                       <span className="loading-spinner" aria-hidden="true" />
                     )}
-                    {["CONNECTING", "VERIFYING"].includes(state.phase) &&
-                    state.attemptedMethods?.length
-                      ? state.switchingMethod
+                    {["CONNECTING", "VERIFYING", "FAILED"].includes(
+                      state.phase,
+                    ) && state.attemptedMethods?.length
+                      ? state.switchingMethod || state.phase === "FAILED"
                         ? t("methodFailed").replace(
                             "{method}",
                             methods.find(

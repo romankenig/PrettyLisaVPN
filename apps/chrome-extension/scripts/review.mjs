@@ -742,6 +742,15 @@ try {
   await page.getByText("WireGuard не подключился", { exact: true }).waitFor();
   await page.evaluate(() => {
     globalThis.presentationOverride = {
+      phase: "FAILED",
+      attemptedMethods: ["wireguard_relay"],
+    };
+  });
+  await page.getByText("WireGuard+ не подключился", { exact: true }).waitFor();
+  if (await page.locator('[role="status"] .loading-spinner').count())
+    throw Error("A failed method must not retain the connection spinner");
+  await page.evaluate(() => {
+    globalThis.presentationOverride = {
       phase: "VERIFYING",
       attemptedMethods: ["wireguard", "vless_reality"],
     };

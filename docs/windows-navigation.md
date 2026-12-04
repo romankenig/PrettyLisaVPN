@@ -1485,6 +1485,11 @@ Chrome 0.13.2 replaces the preparation/switching captions with the method name
 and its attempt/result; cleanup of a failed attempt displays its failure until
 the next method starts. Server preparation and native startup/proof each have a
 separate ten-second ceiling; total preparation plus checking can exceed ten seconds.
+Exhausting the requested candidates leaves a terminal method failure without a
+spinner. Alarms/proxy-error callbacks and worker restart do not silently repeat
+that failed initial attempt. Explicit disconnect/retry remains available;
+automatic recovery of a previously verified connection is preserved. Failed
+initial leases are not renewed; fail-closed policy and native/server expiry remain.
 
 Chrome buy/renew → authenticated website handoff with `action=pay&client=chrome`
 → existing authoritative payment workflow → provider URL. Website 1.0.10 handles
