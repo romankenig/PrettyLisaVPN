@@ -73,12 +73,16 @@ describe("browser routing", () => {
         "HTTPS proxy-nl.prettylisavpn.com:40001",
       );
       expect(evaluate(new URL(API).hostname)).toBe("DIRECT");
+      expect(evaluate("ipwho.is")).toBe("DIRECT");
+      expect(evaluate("ipinfo.io")).toBe("DIRECT");
+      expect(evaluate("IPWHO.IS.")).toBe("DIRECT");
       expect(value.pacScript?.mandatory).toBe(true);
     }
   });
   it("honors opt-out and detects altered PAC content or a competing extension", () => {
     const { evaluate, value, selection } = pac("exclude", false);
     expect(evaluate("exact.example")).toBe("DIRECT");
+    expect(evaluate("EXACT.EXAMPLE.")).toBe("DIRECT");
     expect(evaluate("other.example")).toBe(
       "HTTPS proxy-nl.prettylisavpn.com:40001",
     );

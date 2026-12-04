@@ -96,6 +96,7 @@ export class Controller {
   private refresh?: Promise<void>;
   private connectionBudget?: AbortSignal;
   private preparingMethod = false;
+  private fallbackActive = false;
   // Process-local only: a confirmed close makes another /current round trip
   // redundant during fallback. Admission still rejects a concurrent server lease.
   private serverLeaseAbsent = false;
@@ -261,11 +262,12 @@ export class Controller {
   }
   routing(): RoutingPolicy {
     // Selection applies in Chrome's PAC, including native loopback proxies.
-    // Selected traffic must never silently fall back to an unencrypted route.
+    // Honor the explicit automatic-route preference. Verification is always
+    // pinned to the encrypted route independently of per-site fallback.
     return routingPolicy({
       ...(this.state.traffic ?? emptyTraffic()),
       ...(this.state.account?.plan === "DEMO" ? { mode: "all" as const } : {}),
-      automatic_route: false,
+      ...(!this.fallbackActive ? { automatic_route: false } : {}),
     });
   }
   async saveTraffic(selection: TrafficSelection) {
@@ -914,6 +916,7 @@ export class Controller {
     this.state.phase = "VERIFYING";
     this.state.error = null;
     await this.persist();
+    this.fallbackActive = false;
     await this.io.apply(proxy, this.routing());
     await this.io.verify(proxy, this.routing());
     await this.verifyTraffic();
@@ -967,7 +970,20 @@ export class Controller {
     )
       throw new Error("EGRESS_MISMATCH");
     if (this.cancelled || !this.state.wanted) return;
+    const newlyConnected = !this.fallbackActive;
+    this.fallbackActive = true;
     this.state.phase = "CONNECTED";
+    // Enable user-authorized per-site fallback only after strict egress proof.
+    // Reapplying PAC on every heartbeat would disrupt existing browser sockets.
+    if (newlyConnected && this.routing().automatic_route) {
+      await this.io.apply(proxy, this.routing());
+      if (this.cancelled || !this.state.wanted) {
+        await this.io.clear();
+        return;
+      }
+      await this.io.verify(proxy, this.routing());
+    }
+    if (this.cancelled || !this.state.wanted) return;
     this.state.lastSuccessfulMethod = lease.method;
     this.state.ip = proof.ip;
     this.state.error = null;

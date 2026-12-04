@@ -86,10 +86,10 @@ try {
     throw new Error("worker not ready");
   });
   const page = await context.newPage();
-  async function set(mode, automatic_route, port) {
+  async function set(mode, automatic_route, port, domains = []) {
     const value = proxySettings(
       { scheme: "https", host: "127.0.0.1", port },
-      { mode, domains: [], automatic_route },
+      { mode, domains, automatic_route },
     );
     // The fixture proxy is plaintext loopback only. Production still emits HTTPS.
     value.pacScript.data = value.pacScript.data.replaceAll(
@@ -101,6 +101,17 @@ try {
       value,
     );
   }
+  // Regression: excluded sites remain direct, every other browser request
+  // uses the proxy, including after replacing a saved include policy.
+  await set("include", false, proxyPort, ["route.example"]);
+  await page.goto(`http://route.example:${directPort}/include`);
+  assert.equal(await page.textContent("body"), "proxy");
+  await set("exclude", false, proxyPort, ["route.example"]);
+  await page.goto(`http://route.example:${directPort}/excluded`);
+  assert.equal(await page.textContent("body"), "direct");
+  await set("exclude", false, proxyPort, ["other.example"]);
+  await page.goto(`http://route.example:${directPort}/protected`);
+  assert.equal(await page.textContent("body"), "proxy");
   await set("all", true, unavailablePort);
   await page.goto(`http://route.example:${directPort}/`, { timeout: 10000 });
   assert.equal(await page.textContent("body"), "direct");

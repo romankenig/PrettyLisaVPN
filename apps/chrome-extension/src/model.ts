@@ -181,7 +181,8 @@ export function proxySettings(
     // The browser owns retry eligibility and timeouts. Never reload a tab,
     // replay a POST or record requests through webRequest/content scripts.
     const data = `function FindProxyForURL(url, host) {
-      host = host.toLowerCase();
+      host = host.toLowerCase().replace(/\\.$/, "");
+      if (host === "ipwho.is" || host === "ipinfo.io") return "DIRECT";
       if (host === ${JSON.stringify(new URL(API).hostname)}) return "DIRECT";
       if (host === ${JSON.stringify(new URL(PROBE).hostname)} || host === "ifconfig.me" || dnsDomainIs(host, ".ifconfig.me")) return ${JSON.stringify(encrypted)};
       var domains = ${JSON.stringify(routing.domains)};

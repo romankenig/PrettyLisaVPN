@@ -530,21 +530,32 @@ describe("browser lease lifecycle", () => {
     expect(io.fetch).toHaveBeenCalledOnce();
     expect(io.apply).not.toHaveBeenCalled();
   });
-  it("applies site selection without an unencrypted fallback", async () => {
-    const { controller, io } = fixture();
-    controller.state.traffic = {
-      ...emptyTraffic(),
-      mode: "include",
-      automatic_route: true,
-    };
-    controller.state.traffic.include.masks = ["example.com"];
-    await controller.connect("AUTO");
-    expect(io.apply).toHaveBeenCalledWith(expect.anything(), {
-      mode: "include",
-      domains: ["example.com"],
-      automatic_route: false,
-    });
-  });
+  it.each([true, false])(
+    "honors automatic routing (%s) only after strict proof in exclude mode",
+    async (automatic_route) => {
+      const { controller, io } = fixture();
+      controller.state.traffic = {
+        ...emptyTraffic(),
+        mode: "exclude",
+        automatic_route,
+      };
+      controller.state.traffic.exclude.masks = ["example.com"];
+      await controller.connect("AUTO");
+      expect(io.apply).toHaveBeenCalledWith(expect.anything(), {
+        mode: "exclude",
+        domains: ["example.com"],
+        automatic_route: false,
+      });
+      expect(io.apply).toHaveBeenLastCalledWith(expect.anything(), {
+        mode: "exclude",
+        domains: ["example.com"],
+        automatic_route,
+      });
+      const previous = vi.mocked(io.apply).mock.calls.length;
+      await controller.checkProxy();
+      expect(io.apply).toHaveBeenCalledTimes(previous);
+    },
+  );
   it("does not repeat current/ready requests on a fresh successful connect", async () => {
     const { controller, calls } = fixture();
     await controller.connect("AUTO");
@@ -811,7 +822,7 @@ describe("browser lease lifecycle", () => {
     expect(calls.slice(previous).map((call) => call.path)).toEqual([
       "/vpn/sessions/" + id + "/probe",
     ]);
-    expect(io.apply).toHaveBeenCalledOnce();
+    expect(io.apply).toHaveBeenCalledTimes(2);
     expect(io.clear).not.toHaveBeenCalled();
   });
   it.each([
@@ -957,7 +968,7 @@ describe("browser lease lifecycle", () => {
       domains: [],
       automatic_route: false,
     });
-    expect(io.verify).toHaveBeenCalledTimes(2);
+    expect(io.verify).toHaveBeenCalledTimes(3);
     expect(calls.some((c) => c.path.endsWith("/probe"))).toBe(true);
     expect(
       calls.every(
@@ -1073,7 +1084,7 @@ describe("browser lease lifecycle", () => {
     await controller.connect("NL");
     await controller.fail(new Error("NETWORK_ERROR"));
     await controller.tick();
-    expect(io.apply).toHaveBeenCalledTimes(2);
+    expect(io.apply).toHaveBeenCalledTimes(4);
     expect(controller.snapshot().phase).toBe("CONNECTED");
   });
   it("does not turn an invalid OTP into an expired-session error", async () => {

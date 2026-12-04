@@ -1515,3 +1515,13 @@ default order after confirmed cleanup. Cancel leaves the connection untouched;
 user disconnect cancels the pending reconnect. No direct method picker is added
 to Home. Existing native/API integration is used; no pending backend endpoint.
 See [Chrome 0.13.0 handoff](chrome-0130.md).
+
+## Chrome 0.14.0: route locations and failed retry
+
+Test contour; Windows unchanged. Home uses Connect for terminal FAILED, while
+ongoing attempts retain Disconnect as cancellation. A muted first-connection hint
+appears below the action. Include shows direct location in the main block and
+VPN location beside selected services; Exclude reverses them. Unknown metadata
+does not affect VPN state. Geolocation fallback and cancellation are implemented
+in Chrome; no pending backend endpoint. Existing authentication/external payment
+navigation is unchanged. See [Chrome 0.14.0 handoff](chrome-0140.md).

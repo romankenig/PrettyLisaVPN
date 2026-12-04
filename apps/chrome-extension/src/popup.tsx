@@ -1,10 +1,11 @@
+import { NetworkLocation, useNetworkLocations } from "./NetworkLocation";
 import { methods, allMethods } from "./methods";
 import { remainingSeconds } from "./quota";
 import catalog from "./faq.json";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { NavigationIcon } from "./NavigationIcon";
-import { CountryLabel, CountryPicker } from "./CountryPicker";
+import { CountryPicker } from "./CountryPicker";
 import { PlanName } from "./PlanName";
 import { SupportForm } from "./SupportForm";
 import { Modal } from "./Modal";
@@ -150,9 +151,9 @@ function App() {
   useEffect(() => {
     if (!connected || page !== "home") setConfirmReset(false);
   }, [connected, page]);
+  const locations = useNetworkLocations(state?.phase, state?.ip);
   const active =
-    state &&
-    ["CONNECTED", "CONNECTING", "VERIFYING", "FAILED"].includes(state.phase);
+    state && ["CONNECTED", "CONNECTING", "VERIFYING"].includes(state.phase);
   const seconds = remainingSeconds(state, now);
   const selectedMethods = state?.selectedMethods ?? allMethods;
   const availableMethods = methods.filter(
@@ -488,6 +489,11 @@ function App() {
                   >
                     {t(active ? "disconnect" : "connect")}
                   </button>
+                  {!connected && (
+                    <p className="first-connection-hint">
+                      {t("firstConnectionHint")}
+                    </p>
+                  )}
                   <h2
                     className="status product-name"
                     role="status"
@@ -577,15 +583,31 @@ function App() {
                       </div>
                     </Modal>
                   )}
-                  {connected && (
-                    <div className="connection">
-                      <CountryLabel code={state.country} language={language} />
-                      <span>IP: {state.ip}</span>
-                    </div>
-                  )}
+                  <NetworkLocation
+                    value={
+                      connected && state.traffic?.mode !== "include"
+                        ? locations.vpn
+                        : locations.direct
+                    }
+                    loading={locations.loading}
+                    language={language}
+                  />
                 </section>
                 <TrafficSettings
                   value={state.traffic}
+                  location={
+                    connected && state.traffic?.mode !== "all" ? (
+                      <NetworkLocation
+                        value={
+                          state.traffic?.mode === "exclude"
+                            ? locations.direct
+                            : locations.vpn
+                        }
+                        loading={locations.loading}
+                        language={language}
+                      />
+                    ) : null
+                  }
                   language={language}
                   disabled={busy || Boolean(active)}
                   demo={demo}

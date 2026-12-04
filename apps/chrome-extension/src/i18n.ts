@@ -8,6 +8,14 @@ export const languages = [
 ] as const;
 export type Language = (typeof languages)[number]["code"];
 export const labels = {
+  firstConnectionHint: [
+    "первое подключение может занять несколько минут",
+    "the first connection may take a few minutes",
+    "die erste Verbindung kann einige Minuten dauern",
+    "la première connexion peut prendre quelques minutes",
+    "la primera conexión puede tardar unos minutos",
+    "首次连接可能需要几分钟",
+  ],
   methodFailed: [
     "{method} не подключился",
     "{method} did not connect",
