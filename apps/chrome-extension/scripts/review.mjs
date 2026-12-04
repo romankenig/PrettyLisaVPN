@@ -728,9 +728,18 @@ try {
     globalThis.presentationOverride = {
       phase: "CONNECTING",
       attemptedMethods: ["wireguard"],
+      preparingMethod: true,
     };
   });
   await page.getByText("пробую WireGuard…", { exact: true }).waitFor();
+  await page.evaluate(() => {
+    globalThis.presentationOverride = {
+      phase: "CONNECTING",
+      attemptedMethods: ["wireguard"],
+      switchingMethod: true,
+    };
+  });
+  await page.getByText("WireGuard не подключился", { exact: true }).waitFor();
   await page.evaluate(() => {
     globalThis.presentationOverride = {
       phase: "VERIFYING",
