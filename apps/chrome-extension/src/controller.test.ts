@@ -490,6 +490,42 @@ describe("browser lease lifecycle", () => {
     );
     expect(controller.snapshot().phase).toBe("CONNECTED");
   });
+  it.each([false, true])(
+    "warms idle lease recovery without trusting a stale response (stale: %s)",
+    async (stale) => {
+      const { controller, io, calls } = fixture();
+      const original = io.fetch;
+      let resolveCurrent!: (value: Response) => void;
+      let currentReads = 0;
+      io.fetch = async (input, options) => {
+        const path = new URL(String(input)).pathname;
+        if (path === "/version")
+          return Response.json({ application_version: "1.4.1" });
+        if (path === "/me")
+          return Response.json({
+            id,
+            email: "test@example.com",
+            plan: "PREMIUM",
+          });
+        if (path === "/vpn/countries") return Response.json({ countries: [] });
+        if (path.endsWith("/current") && ++currentReads === 1)
+          return new Promise<Response>((resolve) => {
+            resolveCurrent = resolve;
+          });
+        return original(input, options);
+      };
+      await controller.refreshAccount();
+      expect(resolveCurrent).toBeTypeOf("function");
+      if (stale) controller.cancel();
+      resolveCurrent(Response.json(null));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await controller.connect("AUTO");
+      expect(currentReads).toBe(stale ? 2 : 1);
+      expect(
+        calls.filter((call) => call.path === "/vpn/sessions"),
+      ).toHaveLength(1);
+    },
+  );
   it.each([
     [502, "<html>Bad gateway</html>", "SERVICE_UNAVAILABLE"],
     [503, "", "SERVICE_UNAVAILABLE"],

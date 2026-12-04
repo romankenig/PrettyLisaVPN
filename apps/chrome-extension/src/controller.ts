@@ -98,6 +98,7 @@ export class Controller {
   // Process-local only: a confirmed close makes another /current round trip
   // redundant during fallback. Admission still rejects a concurrent server lease.
   private serverLeaseAbsent = false;
+  private leasePreflight?: Promise<void>;
   private async pauseConnection(ms: number) {
     const signal = this.connectionBudget;
     if (!signal) return this.io.sleep(ms);
@@ -574,6 +575,34 @@ export class Controller {
         this.state.countries = [];
         await this.persist();
         return;
+      }
+      // Warm the read-only recovery check alongside country loading while idle.
+      // Do not delay the UI or let a stale response override a newer operation.
+      if (
+        !this.state.wanted &&
+        !this.state.lease &&
+        !this.state.pending &&
+        !this.serverLeaseAbsent &&
+        !this.leasePreflight
+      ) {
+        const epoch = this.cancelEpoch;
+        const sessionId = this.state.session.session_id;
+        this.leasePreflight = request("/vpn/sessions/current")
+          .then((current) => {
+            if (
+              current === null &&
+              epoch === this.cancelEpoch &&
+              sessionId === this.state.session?.session_id &&
+              !this.state.wanted &&
+              !this.state.lease &&
+              !this.state.pending
+            )
+              this.serverLeaseAbsent = true;
+          })
+          .catch(() => undefined)
+          .finally(() => {
+            this.leasePreflight = undefined;
+          });
       }
       const countries = (await request(
         !this.state.nativeAvailable ||

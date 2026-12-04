@@ -30,6 +30,9 @@ system tunnel, system DNS modification or Kaspersky changes.
 - Confirmed lease removal avoids a redundant current-session read before the
   next attempt in the same worker. This hint is never persisted, is cleared on
   authentication/allocation, and does not replace backend admission checks.
+  While idle, account refresh warms this read alongside country loading without
+  delaying the UI. Cancellation/session changes invalidate its result; failures
+  and existing leases retain normal recovery on Connect.
 - Chrome buy/renew handoff carries `action=pay&client=chrome`. The website uses
   its existing payment-operation/idempotency workflow, preserving the intent over
   language redirects. Android return handling remains Android-specific. Required
