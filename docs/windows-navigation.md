@@ -1538,3 +1538,11 @@ navigation is unchanged. See [Chrome 0.14.0 handoff](chrome-0140.md).
 Telegram invitation immediately before FAQ. Its ordinary HTTPS link opens
 `https://t.me/prettylisavpn` in the same tab. Implemented in all six languages;
 no authentication guard, native route or pending backend integration.
+
+## Chrome 1.0.1: About and connection methods
+
+Тестовый контур и Продакшен; Windows unchanged. About → Telegram opens
+https://t.me/prettylisavpn in a new tab below Help and support, without auth or
+backend integration. Advanced settings retain unavailable methods as disabled
+checkboxes with a Windows installer hint. Existing routing/auth guards unchanged.
+See [Chrome 1.0.1](chrome-101.md).

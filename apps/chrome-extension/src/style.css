@@ -356,6 +356,7 @@ a {
   overflow-wrap: anywhere;
 }
 .credit {
+  text-transform: none;
   color: #e4e4e4;
   opacity: 0.8;
   font-size: 10px;
@@ -887,4 +888,12 @@ code,
 }
 .network-location > span:last-child {
   margin-left: auto;
+}
+
+.telegram-cta {
+  display: flex;
+  justify-content: center;
+  box-sizing: border-box;
+  margin-top: 16px;
+  text-decoration: none;
 }

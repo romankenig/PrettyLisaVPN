@@ -6,6 +6,15 @@
 
 ## Unreleased
 
+### Chrome 1.0.1 — test and production
+
+- Format backend versions as three numbers; preserve Lisa casing and add the
+  Telegram invitation below support.
+- Register both official Chrome identities with the Windows bridge; show
+  unavailable methods with a setup hint rather than silently hiding them.
+- Backend remains 1.4.1; see [handoff](docs/chrome-101.md).
+
+
 ### Telegram channel invitation — website 1.0.11
 
 - Add a compact purple/mint Telegram card before FAQ, with a direct channel link,
