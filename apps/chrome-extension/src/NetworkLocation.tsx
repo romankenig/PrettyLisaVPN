@@ -14,20 +14,14 @@ export function useNetworkLocations(
   }>({ direct: null, vpn: null, loading: false });
   useEffect(() => {
     const abort = new AbortController();
-    setLocations({ direct: null, vpn: null, loading: true });
-    if (
-      phase !== "CONNECTED" &&
-      phase !== "DISCONNECTED" &&
-      phase !== "FAILED"
-    ) {
+    if (phase !== "CONNECTED" || !ip) {
       setLocations({ direct: null, vpn: null, loading: false });
       return () => abort.abort();
     }
+    setLocations({ direct: null, vpn: null, loading: true });
     void Promise.all([
       locate(fetch, abort.signal),
-      phase === "CONNECTED" && ip
-        ? locate(fetch, abort.signal, ip)
-        : Promise.resolve(null),
+      locate(fetch, abort.signal, ip),
     ]).then(([direct, vpn]) => {
       if (!abort.signal.aborted) setLocations({ direct, vpn, loading: false });
     });
