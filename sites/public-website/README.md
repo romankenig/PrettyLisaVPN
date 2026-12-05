@@ -1,4 +1,7 @@
-# PrettyLisaVPN website · 1.0.9
+# PrettyLisaVPN website · 1.0.11
+
+A compact Telegram invitation appears before FAQ in all six languages.
+See the [handoff](../../docs/website-telegram.md).
 
 Yandex.Metrika `114764646` is installed on production public pages alongside GTM,
 with the supplied Webvisor/clickmap/link/ecommerce options. Account/payment screens

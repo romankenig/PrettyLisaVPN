@@ -107,6 +107,11 @@
       "在扩展程序菜单中固定 PrettyLisaVPN。使用邮件验证码登录，然后连接。"
     ]
   },
+  "telegram": {
+    "title": "保持联系",
+    "text": "订阅我们的 Telegram 频道，及时了解 PrettyLisaVPN 的最新消息与更新。",
+    "button": "订阅频道"
+  },
   "help": {
     "title": "FAQ",
     "contactTitle": "需要帮助？",

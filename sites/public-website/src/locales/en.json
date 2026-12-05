@@ -107,6 +107,11 @@
       "pin PrettyLisaVPN in the extensions menu. sign in by email code, then connect."
     ]
   },
+  "telegram": {
+    "title": "let’s stay in touch",
+    "text": "PrettyLisaVPN news and updates, straight to Telegram. subscribe to stay in the loop.",
+    "button": "subscribe"
+  },
   "help": {
     "title": "FAQ",
     "contactTitle": "need help?",

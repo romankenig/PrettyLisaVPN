@@ -6,6 +6,12 @@
 
 ## Unreleased
 
+### Telegram channel invitation — website 1.0.11
+
+- Add a compact purple/mint Telegram card before FAQ, with a direct channel link,
+  responsive layout and copy in all six site languages.
+- See [scope and validation](docs/website-telegram.md).
+
 ### Backend 1.4.1 — production HA deployment (2026-12-05)
 
 - По разрешению владельца production runtime обновлён с 1.4.0 до 1.4.1 на

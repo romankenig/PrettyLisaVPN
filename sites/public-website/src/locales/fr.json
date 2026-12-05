@@ -107,6 +107,11 @@
       "épinglez PrettyLisaVPN dans le menu des extensions. connectez-vous avec le code reçu par e-mail, puis lancez la connexion."
     ]
   },
+  "telegram": {
+    "title": "gardons le contact",
+    "text": "les actualités de PrettyLisaVPN sur notre canal Telegram. abonnez-vous pour ne rien manquer.",
+    "button": "s’abonner"
+  },
   "help": {
     "title": "FAQ",
     "contactTitle": "besoin d’aide ?",
