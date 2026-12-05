@@ -20,3 +20,20 @@ catalog hashes and actual publication evidence belong to the release PR.
 
 Kaspersky is unchanged. The owner confirmed real site access after connection
 on the previous test client; no new live VPN acceptance is claimed by fixture CI.
+
+## Scoped production promotion
+
+Chrome package, manifest and native version move from 0.14.1 to 1.0.0; the
+previous native versions remain accepted. Backend source version is unchanged
+at 1.4.1; the live production 1.4.0 transport contract is sufficient. No backend
+image, migration, environment or service is deployed in this release.
+
+Promote the accepted develop commit to main as required by test-environment.md.
+Before the fast-forward, pin PRODUCTION_SKIP_CLIENTS_SHA and
+PRODUCTION_SKIP_WEBSITE_SHA to that exact commit. The latter skips only the
+website deploy job on main, including reruns; all build/test jobs and testing
+publication remain enabled. Keep PRODUCTION_DEPLOY_ENABLED=false: the legacy
+backend target is retired. Record the source promotion separately from runtime
+deployment. Publish only the verified main Chrome artifact through the shared
+publisher on the HA edge, retaining the previous catalog pointer for rollback.
+The existing other-client catalog entries must be byte-for-byte unchanged.

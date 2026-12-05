@@ -238,3 +238,12 @@ synchronized. The documentation from Japan enrollment #111 is retained as well.
 PR #115 was merged concurrently during coordination. Preserve its recurring
 checkout and explicit-rejection recovery; backend 0.54.3 now follows its 0.54.2.
 The environment-specific PUBLIC_WEBSITE_ORIGIN remains configured.
+
+### Chrome-only HA production publication
+
+For the approved Chrome 1.0.0 release, PRODUCTION_SKIP_WEBSITE_SHA mirrors the
+exact-SHA installer selector above, skipping only production website deployment
+for that commit (including reruns). Unset/different SHA and testing publication
+retain existing behavior. This does not skip quality checks. See
+[Chrome production handoff](chrome-100.md) for the explicit verified HA publisher
+step and unchanged live backend/other clients.

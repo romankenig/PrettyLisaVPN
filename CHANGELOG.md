@@ -6,6 +6,14 @@
 
 ## Unreleased
 
+### Chrome Extension 1.0.0 — production release
+
+- Approved stable release of Chrome 0.14.1, including connection-only location
+  display. Production binaries are rebuilt with production API targets.
+- Backend, website and other client deployments are unchanged. Exact-SHA website
+  publication exclusion complements the existing installer exclusion for scoped
+  HA artifact publication; all quality gates still run. See docs/chrome-100.md.
+
 ### Chrome Extension 0.14.1 — геолокация после подключения
 
 - Тестовый контур: 0.14.0 → 0.14.1. Запросы локации домашнего экрана запускаются

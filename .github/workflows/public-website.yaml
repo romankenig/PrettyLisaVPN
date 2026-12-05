@@ -74,7 +74,8 @@ jobs:
           if-no-files-found: error
   deploy:
     needs: [check, browser]
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
+    # An exact release SHA scopes a client-only production promotion; checks still run.
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/develop' || (github.ref == 'refs/heads/main' && vars.PRODUCTION_SKIP_WEBSITE_SHA != github.sha))
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'testing' }}
