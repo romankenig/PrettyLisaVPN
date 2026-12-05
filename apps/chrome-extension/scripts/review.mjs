@@ -1180,9 +1180,7 @@ try {
   assert.equal(
     await faqTitle.evaluate(
       (node) =>
-        node.ownerDocument.defaultView.node.ownerDocument.defaultView.getComputedStyle(
-          node,
-        ).textTransform,
+        node.ownerDocument.defaultView.getComputedStyle(node).textTransform,
     ),
     "none",
   );
@@ -1196,9 +1194,7 @@ try {
       .locator("summary")
       .evaluate(
         (node) =>
-          node.ownerDocument.defaultView.node.ownerDocument.defaultView.getComputedStyle(
-            node,
-          ).textTransform,
+          node.ownerDocument.defaultView.getComputedStyle(node).textTransform,
       ),
     "none",
   );
