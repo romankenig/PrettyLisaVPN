@@ -42,6 +42,7 @@ let context = await launch();
 const id = "11111111-1111-4111-8111-111111111111";
 const device = "22222222-2222-4222-8222-222222222222";
 const errors = [];
+let metadataReads = 0;
 let billingAvailable = true;
 let otpAvailable = false;
 let billingState = "FREE";
@@ -67,6 +68,7 @@ async function mockAPI() {
     page.on("pageerror", (e) => errors.push(e.message)),
   );
   await context.route("https://ipwho.is/**", (route) => {
+    metadataReads++;
     const vpn = new URL(route.request().url()).pathname !== "/";
     return route.fulfill({
       json: {
@@ -758,6 +760,14 @@ try {
     };
   });
   await page.getByText("WireGuard+ не подключился", { exact: true }).waitFor();
+  assert.equal(await page.locator(".network-location").count(), 0);
+  const failedMetadataReads = metadataReads;
+  await page.waitForTimeout(1800);
+  assert.equal(
+    metadataReads,
+    failedMetadataReads,
+    "failed state started a location request",
+  );
   await page.getByRole("button", { name: "подключить", exact: true }).waitFor();
   assert.equal(
     await page.getByRole("button", { name: "отключить", exact: true }).count(),
@@ -897,6 +907,21 @@ try {
       })
       .waitFor();
     await page.screenshot({ path: path.join(output, `locations-${mode}.png`) });
+  }
+  for (const phase of ["DISCONNECTED", "FAILED", "CONNECTING", "VERIFYING"]) {
+    await page.evaluate((phase) => {
+      globalThis.presentationOverride = {
+        ...globalThis.presentationOverride,
+        phase,
+      };
+    }, phase);
+    await page.waitForFunction(
+      () =>
+        globalThis.document.querySelectorAll(".network-location").length === 0,
+    );
+    const reads = metadataReads;
+    await page.waitForTimeout(1800);
+    assert.equal(metadataReads, reads, `${phase} started a location request`);
   }
   await page.evaluate((original) => {
     globalThis.presentationOverride = original;

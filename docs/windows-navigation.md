@@ -1518,6 +1518,12 @@ See [Chrome 0.13.0 handoff](chrome-0130.md).
 
 ## Chrome 0.14.0: route locations and failed retry
 
+Chrome 0.14.1 correction (test; approved production version 1.0.0): both Home
+location blocks and their metadata requests now require CONNECTED with a proven
+IP. Failed, disconnected and connecting states hide locations and cancel pending
+lookups. The one-time disconnected billing-country lookup remains independent.
+No backend endpoint or navigation destination changes.
+
 Test contour; Windows unchanged. Home uses Connect for terminal FAILED, while
 ongoing attempts retain Disconnect as cancellation. A muted first-connection hint
 appears below the action. Include shows direct location in the main block and

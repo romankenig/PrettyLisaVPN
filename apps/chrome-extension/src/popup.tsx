@@ -583,15 +583,17 @@ function App() {
                       </div>
                     </Modal>
                   )}
-                  <NetworkLocation
-                    value={
-                      connected && state.traffic?.mode !== "include"
-                        ? locations.vpn
-                        : locations.direct
-                    }
-                    loading={locations.loading}
-                    language={language}
-                  />
+                  {connected && (
+                    <NetworkLocation
+                      value={
+                        state.traffic?.mode !== "include"
+                          ? locations.vpn
+                          : locations.direct
+                      }
+                      loading={locations.loading}
+                      language={language}
+                    />
+                  )}
                 </section>
                 <TrafficSettings
                   value={state.traffic}
