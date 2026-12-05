@@ -1,6 +1,6 @@
 # Telegram invitation — website 1.0.11
 
-Тестовый контур. Owner-approved website PATCH **1.0.10 → 1.0.11** for a small
+Тестовый контур и Продакшен. Owner-approved website PATCH **1.0.10 → 1.0.11** for a small
 presentation change. Backend and client versions are unchanged. Base source:
 `8addb8d0599eeeb2e22a16d12e921b019afb52d3`.
 
@@ -23,5 +23,10 @@ Caddy routing is covered by the existing isolated CI integration suite.
 
 The task PR records the verified product HEAD, final push and PR workflow
 SHA/run/attempt, job conclusions and artifacts after the final push. Only builds
-of those sources verify this card. Production publication and merge remain
-separate owner actions; no existing live deployment is claimed as validation.
+of those sources verify this card. The owner authorized production publication of 1.0.11 on 2026-12-05.
+After accepted develop/main builds, install the exact verified static artifact
+on both live HA origins, preserving source SHA/run/attempt. Retain prior site
+directories for rollback and verify the public HTTPS card and build contents.
+Backend/data services and client downloads are outside this publication.
+The task PR records actual deployment receipts and final CI evidence; source
+authorization alone is not deployment proof.

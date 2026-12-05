@@ -444,3 +444,11 @@ JWT/HTTP, гонки, crash/timeout/DB rollback, price revisions и подтве
 rollback данных. Если остаются PENDING, сохранять совместимый reconciler и adapter:
 старый backend 0.6.0 не умеет продолжать новые операции, поэтому предпочтителен
 совместимый forward fix. Ни реальный платёж, ни live-provider webhook не включены.
+
+## Backend 1.4.1 production HA deployment — 2026-12-05
+
+The owner-approved 1.4.0 → 1.4.1 runtime promotion is complete on Timeweb and
+Netcup. Chrome remains 1.0.0; no schema or test-environment change. Actual image
+SHA/run/attempt, role-aware rollout, live checks and retained rollback are in
+[the production handoff](backend-141-production.md). Older deployment entries
+above are historical, not instructions to deploy to the retired host.
