@@ -107,6 +107,11 @@
       "hefte PrettyLisaVPN im erweiterungsmenü an. melde dich mit dem e-mail-code an und verbinde dich."
     ]
   },
+  "telegram": {
+    "title": "bleiben wir in kontakt",
+    "text": "neuigkeiten und updates zu PrettyLisaVPN in unserem Telegram-kanal. abonniere uns und bleib auf dem laufenden.",
+    "button": "abonnieren"
+  },
   "help": {
     "title": "FAQ",
     "contactTitle": "brauchen sie hilfe?",

@@ -1531,3 +1531,10 @@ VPN location beside selected services; Exclude reverses them. Unknown metadata
 does not affect VPN state. Geolocation fallback and cancellation are implemented
 in Chrome; no pending backend endpoint. Existing authentication/external payment
 navigation is unchanged. See [Chrome 0.14.0 handoff](chrome-0140.md).
+
+## Website 1.0.11: Telegram channel
+
+Тестовый контур; Windows unchanged. The public homepage now offers a localized
+Telegram invitation immediately before FAQ. Its ordinary HTTPS link opens
+`https://t.me/prettylisavpn` in the same tab. Implemented in all six languages;
+no authentication guard, native route or pending backend integration.

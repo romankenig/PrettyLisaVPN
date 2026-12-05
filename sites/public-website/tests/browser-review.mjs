@@ -9,6 +9,7 @@ import { build } from "../scripts/build.mjs";
 import { createPreviewServer } from "../scripts/preview.mjs";
 import { portalCopy } from "../src/portal-copy.mjs";
 import { reviewFreshCheckout } from "./fresh-checkout-review.mjs";
+import { reviewTelegram } from "./telegram-review.mjs";
 import { reviewGoogleTag } from "./google-tag-review.mjs";
 
 // Real rendered website, simulated account/provider API. No merchant credentials or charges.
@@ -146,6 +147,8 @@ try {
     for (const width of [320, 390, 768, 1024, 1280]) {
       await page.setViewportSize({ width, height: 1000 });
       await page.goto(origin + (language ? `/${language}/` : "/"));
+      await reviewTelegram(page, output, language, width);
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: "instant" }));
       const signIn = page.locator(".header-login");
       assert.equal(await signIn.isVisible(), true);
       assert.equal(await signIn.getAttribute("href"), (language ? `/${language}` : "") + "/account/");

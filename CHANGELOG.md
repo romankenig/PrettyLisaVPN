@@ -6,6 +6,12 @@
 
 ## Unreleased
 
+### Telegram channel invitation — website 1.0.11
+
+- Add a compact purple/mint Telegram card before FAQ, with a direct channel link,
+  responsive layout and copy in all six site languages.
+- See [scope and validation](docs/website-telegram.md).
+
 ### Chrome Extension 1.0.0 — production release
 
 - Approved stable release of Chrome 0.14.1, including connection-only location
