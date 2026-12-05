@@ -36,6 +36,16 @@ afterEach(() => {
 });
 
 describe("native messaging boundary", () => {
+  it.each(["0.13.2", "1.0.0", "1.0.1"])(
+    "accepts compatible host %s",
+    async (version) => {
+      const { bridge, port, reply } = fixture();
+      port.postMessage.mockImplementation((message) =>
+        reply({ id: message.id, status: "OK", version }),
+      );
+      expect(await bridge.available()).toBe(true);
+    },
+  );
   it("closes timed out hosts and rejects every outstanding command", async () => {
     vi.useFakeTimers();
     const { bridge, port } = fixture();

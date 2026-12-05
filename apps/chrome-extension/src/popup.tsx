@@ -1,5 +1,6 @@
 import { NetworkLocation, useNetworkLocations } from "./NetworkLocation";
 import { methods, allMethods } from "./methods";
+import { displayVersion } from "./version";
 import { remainingSeconds } from "./quota";
 import catalog from "./faq.json";
 import React, { useCallback, useEffect, useRef, useState } from "react";
@@ -209,7 +210,7 @@ function App() {
             backend
             <br />
             <b title={state?.backend ?? ""}>
-              {state?.backend?.split("-")[0] ?? t("unavailable")}
+              {displayVersion(state?.backend) ?? t("unavailable")}
             </b>
           </span>
         </div>
@@ -707,7 +708,7 @@ function App() {
                     role="group"
                     aria-label={t("connectionMethods")}
                   >
-                    {[...availableMethods]
+                    {[...methods]
                       .sort((a, b) => a.name.localeCompare(b.name))
                       .map((method) => (
                         <label
@@ -719,6 +720,8 @@ function App() {
                             checked={selectedMethods.includes(method.id)}
                             disabled={
                               working ||
+                              (!state.nativeAvailable &&
+                                method.id !== "https_proxy") ||
                               (selectedMethods.length === 1 &&
                                 selectedMethods.includes(method.id))
                             }
@@ -736,6 +739,11 @@ function App() {
                         </label>
                       ))}
                   </div>
+                  {!state.nativeAvailable && (
+                    <p className="notice product-name">
+                      {t("bridgeInstallHint")}
+                    </p>
+                  )}
                   {state.automaticMethod !== false && (
                     <p className="muted">{t("methodSelectionHint")}</p>
                   )}
@@ -979,6 +987,18 @@ function App() {
                   >
                     {t("writeSupport")}
                   </button>
+                </section>
+                <section className="card">
+                  <h2 className="product-name">Telegram</h2>
+                  <p className="product-name">{t("telegramInvite")}</p>
+                  <a
+                    className="secondary telegram-cta"
+                    href="https://t.me/prettylisavpn"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    {t("telegramSubscribe")}
+                  </a>
                 </section>
                 <section className="card">
                   <h2>{t("documents")}</h2>

@@ -110,8 +110,7 @@ async function mockAPI() {
       });
     let value;
     let status = 200;
-    if (p === "/version")
-      value = { application_version: "0.41.0-test-fixture" };
+    if (p === "/version") value = { application_version: "1.4.1+gfixture" };
     else if (p === "/auth/request-otp") value = { status: "accepted" };
     else if (p === "/auth/demo" || p === "/auth/verify-otp") {
       guest = p === "/auth/demo";
@@ -970,9 +969,11 @@ try {
   await page
     .getByRole("heading", { name: "расширенные настройки", exact: true })
     .waitFor();
-  // An installation without a native host exposes only usable methods.
+  // Missing host keeps native methods visible but unavailable, with recovery instructions.
   assert.equal(
-    await page.locator(".method-grid input[type=checkbox]").count(),
+    await page
+      .locator(".method-grid input[type=checkbox]:not(:disabled)")
+      .count(),
     1,
   );
   assert.equal(
@@ -984,8 +985,8 @@ try {
   assert.equal(
     await page
       .getByRole("checkbox", { name: "WireGuard", exact: true })
-      .count(),
-    0,
+      .isDisabled(),
+    true,
   );
   assert.equal(await page.locator(".method-help").count(), 0);
   const automatic = page.getByRole("switch", { name: "автоподбор способа" });
@@ -1155,6 +1156,25 @@ try {
 
   await page.getByRole("button", { name: "о приложении", exact: true }).click();
   assert.equal(await page.locator(".faq-entry").count(), 9);
+  assert.equal(
+    await page
+      .locator(".credit")
+      .evaluate(
+        (node) =>
+          node.ownerDocument.defaultView.getComputedStyle(node).textTransform,
+      ),
+    "none",
+  );
+  assert.match(await page.locator(".credit").textContent(), /Lisa$/);
+  const telegram = page.locator('a[href="https://t.me/prettylisavpn"]');
+  assert.equal(await telegram.count(), 1);
+  assert.equal(await telegram.getAttribute("target"), "_blank");
+  assert.equal(
+    await page.locator('b[title="1.4.1+gfixture"]').textContent(),
+    "1.4.1",
+  );
+  await telegram.scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(output, "about-telegram.png") });
   const faqTitle = page.getByRole("heading", { name: "FAQ", exact: true });
   assert.equal(await faqTitle.count(), 1);
   assert.equal(

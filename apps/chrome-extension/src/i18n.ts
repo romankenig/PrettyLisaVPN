@@ -8,6 +8,30 @@ export const languages = [
 ] as const;
 export type Language = (typeof languages)[number]["code"];
 export const labels = {
+  telegramInvite: [
+    "Подпишитесь на наш Telegram-канал: новости и обновления PrettyLisaVPN.",
+    "Follow our Telegram channel for PrettyLisaVPN news and updates.",
+    "Folgen Sie unserem Telegram-Kanal für Neuigkeiten zu PrettyLisaVPN.",
+    "Suivez notre chaîne Telegram pour les actualités de PrettyLisaVPN.",
+    "Sigue nuestro canal de Telegram para novedades de PrettyLisaVPN.",
+    "订阅我们的 Telegram 频道，获取 PrettyLisaVPN 新闻和更新。",
+  ],
+  telegramSubscribe: [
+    "Подписаться",
+    "Subscribe",
+    "Abonnieren",
+    "S’abonner",
+    "Suscribirse",
+    "订阅",
+  ],
+  bridgeInstallHint: [
+    "Для остальных способов запустите install.cmd из полного архива этой версии PrettyLisaVPN, затем перезагрузите расширение в Chrome. Компонент поддерживает тестовую и основную версии.",
+    "For other methods, run install.cmd from this version’s complete PrettyLisaVPN archive, then reload the extension in Chrome. The component supports test and production versions.",
+    "Für weitere Methoden install.cmd aus dem vollständigen PrettyLisaVPN-Archiv ausführen und die Erweiterung in Chrome neu laden. Die Komponente unterstützt Test und Produktion.",
+    "Pour les autres méthodes, lancez install.cmd depuis l’archive complète de PrettyLisaVPN, puis rechargez l’extension dans Chrome. Le composant prend en charge les versions de test et de production.",
+    "Para otros métodos, ejecuta install.cmd del archivo completo de PrettyLisaVPN y recarga la extensión en Chrome. El componente admite las versiones de prueba y producción.",
+    "如需其他连接方式，请运行完整 PrettyLisaVPN 压缩包中的 install.cmd，然后在 Chrome 中重新加载扩展。组件支持测试版和正式版。",
+  ],
   firstConnectionHint: [
     "первое подключение может занять несколько минут",
     "the first connection may take a few minutes",

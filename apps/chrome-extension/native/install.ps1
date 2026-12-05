@@ -8,12 +8,21 @@ if (-not $ExtensionId) {
     $ExtensionId = -join ($keyHash[0..15] | ForEach-Object { [char](97 + ($_ -shr 4)); [char](97 + ($_ -band 15)) })
 }
 if ($ExtensionId -cnotmatch '^[a-p]{32}$') { throw 'Invalid Chrome extension ID' }
+# Register both fixed official identities: test and production share this host.
+$officialKeys = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'extension-keys.json') -Raw | ConvertFrom-Json
+$officialOrigins = foreach ($channel in @('test', 'production')) {
+    $digest = [Security.Cryptography.SHA256]::Create()
+    try { $hash = $digest.ComputeHash([Convert]::FromBase64String($officialKeys.$channel)) }
+    finally { $digest.Dispose() }
+    $id = -join ($hash[0..15] | ForEach-Object { [char](97 + ($_ -shr 4)); [char](97 + ($_ -band 15)) })
+    "chrome-extension://$id/"
+}
 $target = Join-Path $env:LOCALAPPDATA 'PrettyLisaVPN\ChromeBridge'
 $binary = Join-Path $PSScriptRoot 'bridge.tar.xz'
 if (-not (Test-Path -LiteralPath $binary -PathType Leaf)) { throw 'Bridge executable is missing' }
 New-Item -ItemType Directory -Path $target -Force | Out-Null
 $manifestPath = Join-Path $target 'native-host.json'
-$origins = @("chrome-extension://$ExtensionId/")
+$origins = @("chrome-extension://$ExtensionId/") + @($officialOrigins)
 if (Test-Path -LiteralPath $manifestPath) {
     $previous = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
     $origins += @($previous.allowed_origins | Where-Object { $_ -cmatch '^chrome-extension://[a-p]{32}/$' })
