@@ -1159,7 +1159,10 @@ try {
   assert.equal(
     await page
       .locator(".credit")
-      .evaluate((node) => getComputedStyle(node).textTransform),
+      .evaluate(
+        (node) =>
+          node.ownerDocument.defaultView.getComputedStyle(node).textTransform,
+      ),
     "none",
   );
   assert.match(await page.locator(".credit").textContent(), /Lisa$/);
@@ -1177,7 +1180,9 @@ try {
   assert.equal(
     await faqTitle.evaluate(
       (node) =>
-        node.ownerDocument.defaultView.getComputedStyle(node).textTransform,
+        node.ownerDocument.defaultView.node.ownerDocument.defaultView.getComputedStyle(
+          node,
+        ).textTransform,
     ),
     "none",
   );
@@ -1191,7 +1196,9 @@ try {
       .locator("summary")
       .evaluate(
         (node) =>
-          node.ownerDocument.defaultView.getComputedStyle(node).textTransform,
+          node.ownerDocument.defaultView.node.ownerDocument.defaultView.getComputedStyle(
+            node,
+          ).textTransform,
       ),
     "none",
   );
