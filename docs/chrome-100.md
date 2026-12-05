@@ -37,3 +37,11 @@ backend target is retired. Record the source promotion separately from runtime
 deployment. Publish only the verified main Chrome artifact through the shared
 publisher on the HA edge, retaining the previous catalog pointer for rollback.
 The existing other-client catalog entries must be byte-for-byte unchanged.
+
+## Subsequent backend performance deployment
+
+After the Chrome release, the owner separately approved production backend 1.4.1
+on both HA servers. See [the deployment handoff](backend-141-production.md).
+Chrome remains 1.0.0 with the same published artifact. Backend 1.4.0 was
+API-compatible; 1.4.1 supplies the previously tested reduction in authentication,
+admission and proof API overhead.
