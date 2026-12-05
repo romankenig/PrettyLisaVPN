@@ -1,12 +1,15 @@
 # PrettyLisaVPN production HA
 
-**Current production state, 2026-11-30:** Netcup 62.83.149.83 serves production;
-Timeweb 72.56.83.148 is its synchronous inactive replica. The public API/apex
+**Observed production state, 2026-12-05:** Timeweb 72.56.83.148 serves production;
+Netcup 62.83.149.83 is its synchronous inactive replica. The public API/apex
 entry is now 5.129.211.150, with two protected paths to the edge through the
 independent data providers. The retired 95.140.152.42 is outside the new serving
 path; cached DNS may temporarily retain it. Read [deployment and acceptance](public-front.md)
 and [historical production evidence](operations-evidence.md). No automatic preferred
-failback. Backend 1.2.0 and dashboard 0.19.0 remain unchanged.
+failback. Backend 1.4.1 is installed on both nodes; Chrome remains 1.0.0.
+See [deployment evidence and rollback](../../docs/backend-141-production.md).
+Always query live Patroni roles before operations; these roles are an observation,
+not a permanent primary assignment.
 
 Do not run rehearsal bootstrap/drill scripts against production-marked hosts.
 The old server's writers remain stopped; never reactivate stale managed data.

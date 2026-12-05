@@ -6,6 +6,17 @@
 
 ## Unreleased
 
+### Backend 1.4.1 — production HA deployment (2026-12-05)
+
+- По разрешению владельца production runtime обновлён с 1.4.0 до 1.4.1 на
+  Timeweb и Netcup из проверенного main-образа. Исходники приложения уже слиты;
+  новых изменений кода и миграций БД в этой задаче нет.
+- Сначала обновлена неактивная реплика Netcup, затем активный Timeweb через
+  штатный HA-guard. Роли и синхронная репликация сохранены; старый образ и
+  конфигурации оставлены для отката.
+- Chrome 1.0.0, его опубликованный архив, тестовый backend и Kaspersky не изменены.
+  Координаты образа и реальные проверки: [handoff](docs/backend-141-production.md).
+
 ### Chrome Extension 1.0.0 — production release
 
 - Approved stable release of Chrome 0.14.1, including connection-only location
