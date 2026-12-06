@@ -6,6 +6,12 @@
 
 ## Unreleased
 
+### Chrome 1.1.2 — test and production
+
+- Add Chrome-native manifest localization for the six existing UI languages,
+  enabling separate localized Chrome Web Store descriptions. Backend unchanged.
+- See [Store localization handoff](docs/chrome-112.md).
+
 ### Chrome 1.1.1 — test and production
 
 - Resolve the durable Windows component identity before registration; retry startup
