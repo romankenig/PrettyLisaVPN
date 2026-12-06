@@ -1,0 +1,8 @@
+{
+  "extensionName": {
+    "message": "PrettyLisaVPN"
+  },
+  "extensionDescription": {
+    "message": "通过 PrettyLisaVPN 在 Chrome 中安全连接网站。其他应用的流量不受影响。"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "extensionName": {
+    "message": "PrettyLisaVPN"
+  },
+  "extensionDescription": {
+    "message": "Conexiones seguras a sitios web en Chrome con PrettyLisaVPN. El tráfico de otras aplicaciones no cambia."
+  }
+}
