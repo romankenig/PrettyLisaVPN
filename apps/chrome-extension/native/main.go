@@ -25,7 +25,7 @@ import (
 	_ "github.com/xtls/xray-core/proxy/http"
 )
 
-var version = "1.1.1"
+var version = "1.1.2"
 
 const frameLimit = 128 * 1024
 

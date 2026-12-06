@@ -1,4 +1,4 @@
-# PrettyLisaVPN Chrome Bridge 1.1.1
+# PrettyLisaVPN Chrome Bridge 1.1.2
 
 The bridge uses lossless `bridge.tar.xz` compression. Windows 10/11's bundled
 `tar.exe` extracts it; the installer verifies SHA-256 and size before activation.
