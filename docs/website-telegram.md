@@ -30,3 +30,20 @@ directories for rollback and verify the public HTTPS card and build contents.
 Backend/data services and client downloads are outside this publication.
 The task PR records actual deployment receipts and final CI evidence; source
 authorization alone is not deployment proof.
+
+## Visible handle — website 1.0.12
+
+Тестовый контур и Продакшен. Owner-approved website PATCH **1.0.11 → 1.0.12**
+on 2026-12-06; production publication explicitly authorized. Show the literal
+`@prettylisavpn` in mint beside the existing subscription button, between the
+copy and CTA on desktop. On narrower screens the handle sits above the button.
+It remains ordinary selectable text, identical across six languages. The channel
+URL, same-tab navigation and existing button accessibility are unchanged.
+No backend, client, API, database, analytics or payment change.
+
+Existing Node/browser coverage now verifies the visible handle, its fit and order
+relative to the CTA across six languages and five viewport sizes. Preserve the
+verified main artifact SHA/run/attempt on both HA origins, retain prior static
+files for rollback, and verify public HTTPS and unchanged application/download
+identities. Final source/build/CI and actual deployment evidence belong to the
+publication PR after the last push; no older artifact verifies this revision.

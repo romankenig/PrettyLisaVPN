@@ -15,6 +15,10 @@ test("localized Telegram invitation sits directly before FAQ only on homepages",
     assert.match(card[0], /id="telegram-title"/);
     assert.match(card[0], /href="https:\/\/t\.me\/prettylisavpn"/);
     assert.match(card[0], /aria-hidden="true"/);
+    assert.match(
+      card[0],
+      /<span class="telegram-handle">@prettylisavpn<\/span><a class="button telegram-button"/,
+    );
     for (const copy of Object.values(locales[language].telegram)) {
       assert.ok(copy.trim());
       assert.ok(card[0].replaceAll(/<[^>]+>/g, "").includes(escape(copy)));

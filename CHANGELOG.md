@@ -6,6 +6,12 @@
 
 ## Unreleased
 
+### Visible Telegram handle — website 1.0.12
+
+- Show `@prettylisavpn` beside the homepage subscription button so visitors can
+  remember the channel. Stack the handle above the button on smaller screens.
+- See [scope and publication evidence](docs/website-telegram.md#visible-handle--website-1012).
+
 ### Chrome 1.0.1 — test and production
 
 - Format backend versions as three numbers; preserve Lisa casing and add the

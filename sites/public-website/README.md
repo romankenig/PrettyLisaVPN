@@ -1,6 +1,7 @@
-# PrettyLisaVPN website · 1.0.11
+# PrettyLisaVPN website · 1.0.12
 
-A compact Telegram invitation appears before FAQ in all six languages.
+A compact Telegram invitation with visible `@prettylisavpn` appears before FAQ
+in all six languages.
 See the [handoff](../../docs/website-telegram.md).
 
 Yandex.Metrika `114764646` is installed on production public pages alongside GTM,

@@ -1546,3 +1546,10 @@ https://t.me/prettylisavpn in a new tab below Help and support, without auth or
 backend integration. Advanced settings retain unavailable methods as disabled
 checkboxes with a Windows installer hint. Existing routing/auth guards unchanged.
 See [Chrome 1.0.1](chrome-101.md).
+
+## Website 1.0.12: visible Telegram handle
+
+Тестовый контур и Продакшен; Windows unchanged. The existing homepage Telegram
+card now shows `@prettylisavpn` beside its CTA (above on narrow screens).
+This is selectable text; the existing same-tab channel link, routes and auth
+guards are unchanged. No pending backend integration.
