@@ -1563,3 +1563,12 @@ are fixed, channel-scoped and gated by verified catalog metadata. No pending API
 card now shows `@prettylisavpn` beside its CTA (above on narrow screens).
 This is selectable text; the existing same-tab channel link, routes and auth
 guards are unchanged. No pending backend integration.
+
+## Chrome 1.1.1: durable identity before registration
+
+Тестовый контур и Продакшен; Windows app unchanged. On Windows, account login
+and DEMO require the component supplied by the unified EXE to read the durable
+installation ID. Failure keeps the existing sign-in screen and shows the identity
+recovery error; no registration API call is sent. Existing signed-in session
+refresh is unchanged. No new route or pending backend integration. See
+[Chrome 1.1.1](chrome-111.md).

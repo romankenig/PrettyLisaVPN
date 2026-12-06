@@ -65,6 +65,21 @@ function fixture() {
   return { controller, io, calls, saved: () => saved };
 }
 describe("browser lease lifecycle", () => {
+  it("does not register an account or DEMO device before durable identity is available", async () => {
+    const { controller, io } = fixture();
+    controller.state.session = undefined;
+    io.installation = async () => {
+      throw Error("NATIVE_IDENTITY_UNAVAILABLE");
+    };
+    await expect(
+      controller.login("fixture@example.com", "123456"),
+    ).rejects.toThrow("NATIVE_IDENTITY_UNAVAILABLE");
+    await expect(controller.demo()).rejects.toThrow(
+      "NATIVE_IDENTITY_UNAVAILABLE",
+    );
+    expect(io.fetch).not.toHaveBeenCalled();
+    expect(controller.state.session).toBeUndefined();
+  });
   it("does not restart an exhausted connection through alarms, proxy errors or worker restart", async () => {
     const { controller, io } = fixture();
     const fetch = io.fetch;

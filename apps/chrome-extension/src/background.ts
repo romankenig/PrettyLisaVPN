@@ -1,10 +1,11 @@
+import { installationIdentity } from "./installation";
 import { portalEntryURL } from "./billing";
 import { NativeBridge } from "./native";
 import { rememberInitialCountry } from "./checkout";
 import { languageCode } from "./i18n";
 import { Controller } from "./controller";
 import { applyProxy, clearProxy, verifyProxy } from "./browser";
-import { UUID, errorCode, proxyAuth } from "./model";
+import { errorCode, proxyAuth } from "./model";
 import { stateStorage } from "./storage";
 import { supportStore } from "./supportStorage";
 import type { SupportInput } from "./support";
@@ -34,27 +35,11 @@ const controller = new Controller({
       color: value.phase === "CONNECTED" ? "#51d6ca" : "#c82b28",
     });
   },
-  installation: async () => {
-    const stored = (await chrome.storage.local.get("installation"))
-      .installation;
-    const id =
-      typeof stored === "string" && UUID.test(stored)
-        ? stored
-        : crypto.randomUUID();
-    // Seed the durable helper with the current installation before any folder
-    // change. Never silently replace an existing account/device identity.
-    const nativeKnown =
-      (await chrome.storage.local.get("nativeIdentity")).nativeIdentity ===
-      true;
-    const available = await native.available();
-    if (!available && nativeKnown) throw Error("NATIVE_IDENTITY_UNAVAILABLE");
-    const installation = available ? await native.identity(id) : id;
-    await chrome.storage.local.set({
-      installation,
-      nativeIdentity: available || nativeKnown,
-    });
-    return installation;
-  },
+  installation: installationIdentity(
+    chrome.storage.local,
+    native,
+    /Windows/i.test(navigator.userAgent),
+  ),
   apply: applyProxy,
   clear: clearProxy,
   verify: verifyProxy,

@@ -8,9 +8,9 @@ if (-not $ExtensionId) {
     $ExtensionId = -join ($keyHash[0..15] | ForEach-Object { [char](97 + ($_ -shr 4)); [char](97 + ($_ -band 15)) })
 }
 if ($ExtensionId -cnotmatch '^[a-p]{32}$') { throw 'Invalid Chrome extension ID' }
-# Register both fixed official identities: test and production share this host.
+# Register official unpacked and Chrome Web Store identities with the same host.
 $officialKeys = Get-Content -LiteralPath (Join-Path $PSScriptRoot 'extension-keys.json') -Raw | ConvertFrom-Json
-$officialOrigins = foreach ($channel in @('test', 'production')) {
+$officialOrigins = foreach ($channel in @('test', 'production', 'store')) {
     $digest = [Security.Cryptography.SHA256]::Create()
     try { $hash = $digest.ComputeHash([Convert]::FromBase64String($officialKeys.$channel)) }
     finally { $digest.Dispose() }

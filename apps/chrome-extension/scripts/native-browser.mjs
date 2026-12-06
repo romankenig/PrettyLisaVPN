@@ -42,7 +42,7 @@ try {
     powershell(
       `Set-Item -LiteralPath '${registry}' -Value '${path.join(root, "not-installed.json").replaceAll("'", "''")}'`,
     );
-  for (const suffix of ["first", "another-folder", "production"]) {
+  for (const suffix of ["first", "another-folder", "production", "store"]) {
     const extension = path.join(root, suffix);
     await cp(path.resolve("dist"), extension, {
       recursive: true,
@@ -55,7 +55,12 @@ try {
     const manifestPath = path.join(extension, "manifest.json");
     const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
     const keys = JSON.parse(await readFile("extension-keys.json", "utf8"));
-    manifest.key = suffix === "production" ? keys.production : keys.test;
+    manifest.key =
+      suffix === "store"
+        ? keys.store
+        : suffix === "production"
+          ? keys.production
+          : keys.test;
     await writeFile(manifestPath, JSON.stringify(manifest));
     const context = await chromium.launchPersistentContext(
       path.join(root, `profile-${suffix}`),
@@ -131,6 +136,7 @@ try {
   }
   assert.equal(ids[0], ids[1]);
   assert.notEqual(ids[0], ids[2]);
+  assert.equal(ids[3], "amejodlldbgjokgmhabbecdmmmhnjchm");
   for (const page of pages) {
     const result = await page.evaluate(async () => {
       const response = await chrome.runtime.sendMessage({

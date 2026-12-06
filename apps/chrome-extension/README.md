@@ -1,12 +1,13 @@
 # PrettyLisaVPN Chrome Extension
 
-Manifest V3 browser-only client, version **1.1.0**. The Windows client is the UI
+Manifest V3 browser-only client, version **1.1.1**. The Windows client is the UI
 reference: canonical logo, Rubik, purple surfaces, mint actions, sidebar Home /
 Settings / About, account, country, devices, billing overview and support screens.
 
 For Windows users, download the unified EXE. It installs the extension files and
 connection component, then guides adding the prepared directory in Chrome. No
-separate install.cmd is required. See [installer handoff](../../docs/chrome-110.md).
+separate install.cmd is required. Windows sign-in and DEMO require this component
+to retain one device identity across reinstalls and the Store version. See [installer handoff](../../docs/chrome-110.md).
 
 ## Build and install
 
