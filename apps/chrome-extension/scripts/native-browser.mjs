@@ -50,13 +50,13 @@ try {
         !source.includes(`${path.sep}native`) &&
         !source.endsWith("managed-source.tar.gz"),
     });
-    if (suffix === "production") {
-      const manifestPath = path.join(extension, "manifest.json");
-      const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
-      const keys = JSON.parse(await readFile("extension-keys.json", "utf8"));
-      manifest.key = keys.production;
-      await writeFile(manifestPath, JSON.stringify(manifest));
-    }
+    // Exercise both allowed origins even when dist is a production build.
+    // The actual installed manifest is checked against unmodified dist below.
+    const manifestPath = path.join(extension, "manifest.json");
+    const manifest = JSON.parse(await readFile(manifestPath, "utf8"));
+    const keys = JSON.parse(await readFile("extension-keys.json", "utf8"));
+    manifest.key = suffix === "production" ? keys.production : keys.test;
+    await writeFile(manifestPath, JSON.stringify(manifest));
     const context = await chromium.launchPersistentContext(
       path.join(root, `profile-${suffix}`),
       {
