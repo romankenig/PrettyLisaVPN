@@ -7,6 +7,19 @@ export async function reviewTelegram(page, output, language, width) {
   assert.equal(await link.getAttribute("href"), "https://t.me/prettylisavpn");
   const bounds = await card.boundingBox();
   const button = await link.boundingBox();
+  const handle = card.locator(".telegram-handle");
+  assert.equal(await handle.innerText(), "@prettylisavpn");
+  assert.equal(await handle.isVisible(), true);
+  const nickname = await handle.boundingBox();
+  assert.ok(nickname.x >= bounds.x);
+  assert.ok(nickname.x + nickname.width <= bounds.x + bounds.width);
+  if (width > 1000) {
+    assert.ok(nickname.x + nickname.width <= button.x);
+    assert.ok(nickname.y < button.y + button.height);
+    assert.ok(nickname.y + nickname.height > button.y);
+  } else {
+    assert.ok(nickname.y + nickname.height <= button.y);
+  }
   const faq = await page.locator("#help").boundingBox();
   assert.ok(
     bounds.width > 0 && bounds.x >= 0 && bounds.x + bounds.width <= width,
