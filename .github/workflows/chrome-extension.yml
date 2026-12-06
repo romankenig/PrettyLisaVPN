@@ -69,6 +69,11 @@ jobs:
           go test -race -ldflags=-checklinkname=0 ./...
       - name: Build Windows browser bridge
         run: python3 scripts/build-native.py
+      - name: Build unified Windows installer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nsis
+          python3 scripts/build-installer.py
       - name: Enforce native dependency licenses and package corresponding sources
         working-directory: apps/chrome-extension/native
         run: |
@@ -106,6 +111,7 @@ jobs:
           if-no-files-found: error
   windows-native:
     name: Installed Chrome Native Messaging on Windows
+    needs: check
     runs-on: windows-latest
     timeout-minutes: 30
     defaults:
@@ -119,27 +125,21 @@ jobs:
       - uses: pnpm/action-setup@v4
         with:
           version: '12.3.4'
-      - uses: actions/setup-go@v6
-        with:
-          go-version: '1.27.3'
-          cache-dependency-path: apps/chrome-extension/native/go.sum
       - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-        env:
-          VITE_BACKEND_BASE_URL: https://api.test.prettylisavpn.com
-      - name: Prepare pinned core
-        working-directory: engines/managed
-        run: python prepare_core.py
-      - name: Native unit checks on Windows
-        working-directory: apps/chrome-extension/native
-        run: go test -ldflags=-checklinkname=0 ./...
-      - run: python scripts/build-native.py
+      - name: Download the exact installer built by the quality job
+        uses: actions/download-artifact@v4
+        with:
+          name: chrome-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/chrome-extension
+      - run: ./scripts/installer-review.ps1
       - run: node scripts/native-browser.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: chrome-native-windows-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: apps/chrome-extension/review/native-browser.json
+          path: |
+            apps/chrome-extension/review/native-browser.json
+            apps/chrome-extension/review/installer-welcome.png
           if-no-files-found: error
   publish-client:
     needs: [check, windows-native, publication-scope]

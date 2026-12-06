@@ -95,18 +95,12 @@ try {
         : "22222222-2222-4222-8222-222222222222",
     );
     await cdp.detach();
-    execFileSync(
-      "powershell.exe",
-      [
-        "-NoProfile",
-        "-ExecutionPolicy",
-        "Bypass",
-        "-File",
-        path.resolve("dist/setup.ps1"),
-        "-NoOpen",
-      ],
-      { env, windowsHide: true, stdio: "pipe" },
-    );
+    execFileSync(path.resolve("dist/PrettyLisaVPN-Chrome-Setup.exe"), ["/S"], {
+      env,
+      windowsHide: true,
+      stdio: "pipe",
+      timeout: 120000,
+    });
     const build = JSON.parse(
       await readFile("dist/build-identity.json", "utf8"),
     );
@@ -262,6 +256,7 @@ try {
         identityAcrossFolders: true,
         testAndProductionOrigins: true,
         nativeMessaging: true,
+        unifiedInstaller: true,
         loopback: true,
         stopped: true,
         liveEgress: false,

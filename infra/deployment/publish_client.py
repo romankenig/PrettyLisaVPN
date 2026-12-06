@@ -38,6 +38,8 @@ VERSION = re.compile(r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)")
 SOURCES = "managed-source.tar.gz"
 SIMULATOR_FILE = "PrettyLisaVPN-iOS-Simulator.zip"
 SIMULATOR_DOWNLOAD = "ios-simulator.zip"
+CHROME_INSTALLER_FILE = "PrettyLisaVPN-Chrome-Setup.exe"
+CHROME_INSTALLER_DOWNLOAD = "chrome-setup.exe"
 
 
 def sources(directory: Path, platform: str, version: str, sha: str) -> dict[str, bytes]:
@@ -339,6 +341,31 @@ def validate(
         entry["simulator_url"] = "/dashboard/downloads/" + SIMULATOR_DOWNLOAD
         entry["simulator_sha256"] = simulator_digest
         entry["simulator_bytes"] = len(simulator_payload)
+    if platform == "chrome" and (
+        "installer" in identity or tuple(map(int, version.split("."))) >= (1, 1, 0)
+    ):
+        metadata = identity.get("installer")
+        path = directory / CHROME_INSTALLER_FILE
+        if (
+            not isinstance(metadata, dict)
+            or path.is_symlink()
+            or not path.is_file()
+            or not 0 < path.stat().st_size <= 128 * 1024 * 1024
+        ):
+            raise ValueError("Chrome unified installer required")
+        installer = path.read_bytes()
+        installer_digest = hashlib.sha256(installer).hexdigest()
+        if (
+            not installer.startswith(b"MZ")
+            or metadata.get("sha256") != installer_digest
+            or metadata.get("bytes") != len(installer)
+            or metadata.get("package_kind") != "nsis"
+        ):
+            raise ValueError("Chrome installer identity mismatch")
+        companions[CHROME_INSTALLER_DOWNLOAD] = installer
+        entry["installer_url"] = "/dashboard/downloads/" + CHROME_INSTALLER_DOWNLOAD
+        entry["installer_sha256"] = installer_digest
+        entry["installer_bytes"] = len(installer)
     return entry, payload, companions
 
 
@@ -374,6 +401,7 @@ def publish(
                         "sources_sha256",
                         "licenses_sha256",
                         "simulator_sha256",
+                        "installer_sha256",
                     )
                 ):
                     raise ValueError("Conflicting immutable build")
@@ -413,6 +441,7 @@ def publish(
                 ("sources_sha256", f"{client}-sources.tar.gz"),
                 ("licenses_sha256", "windows-licenses.txt"),
                 ("simulator_sha256", SIMULATOR_DOWNLOAD),
+                ("installer_sha256", CHROME_INSTALLER_DOWNLOAD),
             ):
                 if key in item:
                     (snapshot / name).symlink_to(
