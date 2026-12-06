@@ -2942,6 +2942,7 @@ input,
   opacity: 0;
 }
 .switch-track {
+  pointer-events: none;
   flex: none;
   width: 44px;
   height: 26px;

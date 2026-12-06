@@ -134,7 +134,7 @@ describe("authenticated Home", () => {
     renderRestored(mockApi(), createTestCredentialStorage(), vpn);
     await screen.findByRole("heading", { name: "что защищаем" });
     expect(
-      screen.queryByRole("checkbox", { name: "Автоподбор маршрута" }),
+      screen.queryByRole("switch", { name: "Автоподбор маршрута" }),
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("link", { name: "настройки" }));
     fireEvent.click(
@@ -154,7 +154,7 @@ describe("authenticated Home", () => {
     expect(getDeviceTrafficSelection().current().automatic_route).toBe(false);
     fireEvent.click(screen.getByRole("link", { name: "главная" }));
     expect(
-      screen.queryByRole("checkbox", { name: "Автоподбор маршрута" }),
+      screen.queryByRole("switch", { name: "Автоподбор маршрута" }),
     ).not.toBeInTheDocument();
   });
   it("opens PREMIUM without starting a tunnel when the fresh FREE hour is exhausted", async () => {
