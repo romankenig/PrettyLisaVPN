@@ -1556,3 +1556,10 @@ mode / Load unpacked (or reloads an existing installation). No Chrome profile
 editing, enterprise policy or Web Store integration. Advanced settings point to
 the unified installer when the native component is unavailable. EXE/ZIP links
 are fixed, channel-scoped and gated by verified catalog metadata. No pending API.
+
+## Website 1.0.12: visible Telegram handle
+
+Тестовый контур и Продакшен; Windows unchanged. The existing homepage Telegram
+card now shows `@prettylisavpn` beside its CTA (above on narrow screens).
+This is selectable text; the existing same-tab channel link, routes and auth
+guards are unchanged. No pending backend integration.
