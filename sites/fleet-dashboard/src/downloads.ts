@@ -17,13 +17,16 @@ export const downloadUrls: Record<Platform, string> = {
   macos: "/dashboard/downloads/macos-unsigned.zip",
 };
 export const sourceUrls: Partial<Record<Platform, string>> = {
+  chrome: "/dashboard/downloads/chrome-sources.tar.gz",
   android: "/dashboard/downloads/android-sources.tar.gz",
   windows: "/dashboard/downloads/windows-sources.tar.gz",
   ios: "/dashboard/downloads/ios-sources.tar.gz",
   macos: "/dashboard/downloads/macos-sources.tar.gz",
 };
+export const chromeInstallerUrl = "/dashboard/downloads/chrome-setup.exe";
+export const chromeInstallerNote = "Запустите EXE: он установит расширение и все компоненты подключения. Затем добавьте подготовленную папку в chrome://extensions по инструкции установщика. Права администратора не нужны. ZIP — дополнительный вариант.";
 export const simulatorUrl = "/dashboard/downloads/ios-simulator.zip";
-export type Client = { version: string; published_at: string; bytes: number; has_sources?: true; has_simulator?: true; abi?: "arm64-v8a" };
+export type Client = { version: string; published_at: string; bytes: number; has_sources?: true; has_simulator?: true; installer_bytes?: number; abi?: "arm64-v8a" };
 export type Clients = Partial<Record<Platform, Client>>;
 
 export const CHANNELS = ["production", "testing"] as const;
@@ -65,6 +68,7 @@ export function readClients(value: unknown, channel?: Channel): Clients {
     if ((platform === "ios" || platform === "macos") && client.package_kind !== "unsigned-app") continue;
     if (platform === "chrome" && client.package_kind !== "unpacked-extension") continue;
     result[platform] = { version: client.version, published_at: client.published_at, bytes: client.bytes };
+    if (platform === "chrome" && client.installer_url === chromeInstallerUrl && typeof client.installer_sha256 === "string" && /^[a-f0-9]{64}$/.test(client.installer_sha256) && typeof client.installer_bytes === "number" && Number.isFinite(client.installer_bytes) && client.installer_bytes > 0) result[platform]!.installer_bytes = client.installer_bytes;
     if (platform === "android" && client.abi === "arm64-v8a") result[platform]!.abi = "arm64-v8a";
     if (platform === "ios" && client.simulator_url === simulatorUrl && typeof client.simulator_sha256 === "string" && /^[a-f0-9]{64}$/.test(client.simulator_sha256) && typeof client.simulator_bytes === "number" && client.simulator_bytes > 0) result[platform]!.has_simulator = true;
     if (sourceUrls[platform] && client.sources_url === sourceUrls[platform] && typeof client.sources_sha256 === "string" && /^[a-f0-9]{64}$/.test(client.sources_sha256)) result[platform]!.has_sources = true;

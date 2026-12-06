@@ -15,6 +15,7 @@ import zipfile
 from pathlib import Path
 
 from publish_client import (
+    CHROME_INSTALLER_FILE,
     FILES,
     PACKAGE_KINDS,
     SIMULATOR_FILE,
@@ -46,7 +47,11 @@ def prepare(
             for path in sorted(directory.rglob("*")):
                 if path.is_symlink():
                     raise ValueError("Unexpected symlink in extension")
-                if path.is_file() and path.name != SOURCES:
+                if path.is_file() and path.name not in (
+                    SOURCES,
+                    CHROME_INSTALLER_FILE,
+                    "installer-identity.json",
+                ):
                     zip_member = zipfile.ZipInfo(path.relative_to(directory).as_posix())
                     zip_member.compress_type = zipfile.ZIP_DEFLATED
                     zip_member.external_attr = 0o100644 << 16
@@ -91,6 +96,24 @@ def prepare(
         identity["simulator"] = {
             "sha256": hashlib.sha256(simulator).hexdigest(),
             "bytes": len(simulator),
+        }
+    if platform == "chrome" and (directory / "installer-identity.json").exists():
+        installer_identity = json.loads(
+            (directory / "installer-identity.json").read_text(encoding="utf-8")
+        )
+        for key in ("version", "backend", "source_sha", "run", "attempt"):
+            if installer_identity.get(key) != original.get(key):
+                raise ValueError("Original installer identity mismatch")
+        installer = (directory / CHROME_INSTALLER_FILE).read_bytes()
+        if (
+            installer_identity.get("sha256") != hashlib.sha256(installer).hexdigest()
+            or installer_identity.get("bytes") != len(installer)
+            or installer_identity.get("package_kind") != "nsis"
+        ):
+            raise ValueError("Original installer hash mismatch")
+        (output / CHROME_INSTALLER_FILE).write_bytes(installer)
+        identity["installer"] = {
+            key: installer_identity[key] for key in ("sha256", "bytes", "package_kind")
         }
     (output / "build-identity.json").write_text(
         json.dumps(identity, indent=2) + "\n", encoding="utf-8"

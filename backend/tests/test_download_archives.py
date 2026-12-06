@@ -160,6 +160,48 @@ class DownloadArchiveTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "identity mismatch"):
             PREPARE.prepare(directory, self.base / "changed-native", "chrome", SHA, 100, 1, "push")
 
+    def test_chrome_installer_companion_is_verified_and_kept_out_of_zip(self):
+        directory = self.original("chrome")
+        original_path = directory / "build-identity.json"
+        original = json.loads(original_path.read_text())
+        original["version"] = "0.1.0"
+        original_path.write_text(json.dumps(original))
+        payload = b"MZinstaller-fixture-never-distribute"
+        installer = directory / PUBLISHER.CHROME_INSTALLER_FILE
+        installer.write_bytes(payload)
+        metadata = {
+            **original,
+            "sha256": hashlib.sha256(payload).hexdigest(),
+            "bytes": len(payload),
+            "package_kind": "nsis",
+        }
+        (directory / "installer-identity.json").write_text(json.dumps(metadata))
+        output = self.base / "installer-download"
+        PREPARE.prepare(directory, output, "chrome", SHA, 100, 1, "push")
+        entry, zipped, companions = PUBLISHER.validate(output, "chrome", SHA, 100, 1)
+        self.assertEqual(entry["installer_url"], "/dashboard/downloads/chrome-setup.exe")
+        self.assertEqual(companions["chrome-setup.exe"], payload)
+        with zipfile.ZipFile(io.BytesIO(zipped)) as archive:
+            self.assertNotIn(PUBLISHER.CHROME_INSTALLER_FILE, archive.namelist())
+            self.assertNotIn("installer-identity.json", archive.namelist())
+        if os.name != "nt":
+            root = self.base / "served-installer"
+            PUBLISHER.publish(root, output, "chrome", SHA, 100, 1)
+            self.assertEqual((root / "current/chrome-setup.exe").read_bytes(), payload)
+            # Publishing another client must preserve the installer link.
+            legacy = legacy_downloads.ClientDownloadsTests()
+            legacy.base = self.base
+            PUBLISHER.publish(root, legacy.artifact("android"), "android", SHA, 100, 1)
+            self.assertEqual((root / "current/chrome-setup.exe").read_bytes(), payload)
+        (output / PUBLISHER.CHROME_INSTALLER_FILE).write_bytes(b"MZchanged")
+        with self.assertRaisesRegex(ValueError, "installer identity"):
+            PUBLISHER.validate(output, "chrome", SHA, 100, 1)
+        (directory / "installer-identity.json").write_text(
+            json.dumps({**metadata, "source_sha": "b" * 40})
+        )
+        with self.assertRaisesRegex(ValueError, "Original installer identity"):
+            PREPARE.prepare(directory, self.base / "wrong-installer", "chrome", SHA, 100, 1, "push")
+
     def test_all_archives_preserve_identity_version_kind_and_sources(self):
         for platform in PUBLISHER.PACKAGE_KINDS:
             directory = self.package(platform)

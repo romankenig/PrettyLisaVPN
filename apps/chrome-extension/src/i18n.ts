@@ -25,12 +25,12 @@ export const labels = {
     "订阅",
   ],
   bridgeInstallHint: [
-    "Для остальных способов запустите install.cmd из полного архива этой версии PrettyLisaVPN, затем перезагрузите расширение в Chrome. Компонент поддерживает тестовую и основную версии.",
-    "For other methods, run install.cmd from this version’s complete PrettyLisaVPN archive, then reload the extension in Chrome. The component supports test and production versions.",
-    "Für weitere Methoden install.cmd aus dem vollständigen PrettyLisaVPN-Archiv ausführen und die Erweiterung in Chrome neu laden. Die Komponente unterstützt Test und Produktion.",
-    "Pour les autres méthodes, lancez install.cmd depuis l’archive complète de PrettyLisaVPN, puis rechargez l’extension dans Chrome. Le composant prend en charge les versions de test et de production.",
-    "Para otros métodos, ejecuta install.cmd del archivo completo de PrettyLisaVPN y recarga la extensión en Chrome. El componente admite las versiones de prueba y producción.",
-    "如需其他连接方式，请运行完整 PrettyLisaVPN 压缩包中的 install.cmd，然后在 Chrome 中重新加载扩展。组件支持测试版和正式版。",
+    "Для остальных способов запустите единый установщик PrettyLisaVPN для Chrome, затем перезагрузите расширение. Компонент поддерживает тестовую и основную версии.",
+    "For other methods, run the unified PrettyLisaVPN installer for Chrome, then reload the extension. It supports test and production versions.",
+    "Für weitere Methoden das PrettyLisaVPN-Installationsprogramm für Chrome ausführen und die Erweiterung neu laden. Es unterstützt Test und Produktion.",
+    "Pour les autres méthodes, lancez l’installateur PrettyLisaVPN pour Chrome, puis rechargez l’extension. Il prend en charge les versions de test et de production.",
+    "Para otros métodos, ejecuta el instalador de PrettyLisaVPN para Chrome y recarga la extensión. Admite las versiones de prueba y producción.",
+    "如需其他连接方式，请运行 PrettyLisaVPN Chrome 统一安装程序，然后重新加载扩展。支持测试版和正式版。",
   ],
   firstConnectionHint: [
     "первое подключение может занять несколько минут",

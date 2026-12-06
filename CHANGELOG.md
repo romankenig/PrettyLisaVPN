@@ -6,6 +6,15 @@
 
 ## Unreleased
 
+### Chrome 1.1.0 / dashboard 0.19.1 — test and production
+
+- One Windows EXE installs the browser extension files and every connection
+  component; the final step guides adding the prepared folder in Chrome.
+- The dashboard offers the verified EXE alongside the existing ZIP; publisher
+  keeps installer/source/build identity together. Backend remains 1.4.1.
+- See [installer handoff](docs/chrome-110.md).
+
+
 ### Chrome 1.0.1 — test and production
 
 - Format backend versions as three numbers; preserve Lisa casing and add the

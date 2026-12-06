@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { clock, date, TIME_ZONE_LABEL } from "../src/time.ts";
-import { readClients, downloadUrls, sourceUrls, simulatorUrl, installNotes, channelBackends, channelUrl, loadCatalogs } from "../src/downloads.ts";
+import { chromeInstallerUrl, readClients, downloadUrls, sourceUrls, simulatorUrl, installNotes, channelBackends, channelUrl, loadCatalogs } from "../src/downloads.ts";
 
 test("production and test downloads keep independent versions and fixed channel paths", async () => {
   const calls: string[] = [];
@@ -96,4 +96,15 @@ test("Chrome and unsigned Apple packages use fixed links and explicit installati
   assert.match(installNotes.ios, /подпись и профиль Apple/);
   assert.match(installNotes.macos, /Network Extension/);
   assert.deepEqual(readClients({ schema: 1, clients: { ios: client, chrome: { ...client, package_kind: "store" }, macos: { ...client, package_kind: "simulator" } } }), {});
+});
+
+test("Chrome EXE is offered only for a verified fixed-path companion; legacy ZIP stays valid", () => {
+  const chrome = {version:"1.1.0",published_at:"2026-12-06T12:00:00Z",bytes:12,package_kind:"unpacked-extension",installer_url:chromeInstallerUrl,installer_sha256:"a".repeat(64),installer_bytes:42};
+  const parse = (value: unknown) => readClients({schema:1, clients:{chrome:value}}).chrome;
+  assert.equal(parse(chrome)?.installer_bytes,42);
+  assert.equal(parse({...chrome,installer_url:"https://untrusted.invalid"})?.installer_bytes,undefined);
+  assert.equal(parse({...chrome,installer_sha256:"bad"})?.installer_bytes,undefined);
+  assert.equal(parse({...chrome,installer_bytes:NaN})?.installer_bytes,undefined);
+  assert.equal(parse({...chrome,installer_url:undefined})?.version,"1.1.0");
+  assert.equal(channelUrl("testing",chromeInstallerUrl),"/dashboard/downloads/testing/chrome-setup.exe");
 });

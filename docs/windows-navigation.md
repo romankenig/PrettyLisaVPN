@@ -1546,3 +1546,13 @@ https://t.me/prettylisavpn in a new tab below Help and support, without auth or
 backend integration. Advanced settings retain unavailable methods as disabled
 checkboxes with a Windows installer hint. Existing routing/auth guards unchanged.
 See [Chrome 1.0.1](chrome-101.md).
+
+## Chrome 1.1.0 installer and dashboard 0.19.1
+
+Тестовый контур и Продакшен; Windows app/backend unchanged. Dashboard → Chrome
+EXE launches a per-user installation wizard. Finish opens chrome://extensions
+and copies the stable extension directory; the user adds it through Developer
+mode / Load unpacked (or reloads an existing installation). No Chrome profile
+editing, enterprise policy or Web Store integration. Advanced settings point to
+the unified installer when the native component is unavailable. EXE/ZIP links
+are fixed, channel-scoped and gated by verified catalog metadata. No pending API.

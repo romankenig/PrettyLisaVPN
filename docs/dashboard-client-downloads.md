@@ -291,3 +291,12 @@ artifact hashes, all CI jobs and deployment evidence in the task PR after checks
 No new endpoint, migration, credential or backend follow-up is required. Install
 the new publisher before the next publication; old publishers omit this companion
 when recreating snapshots. Follow the existing retained-snapshot rollback process.
+
+## Chrome 1.1.0 Windows setup
+
+The verified Chrome release now includes `/dashboard/downloads/chrome-setup.exe`
+with `installer_url`, `installer_sha256` and `installer_bytes` in the catalog.
+Dashboard 0.19.1 exposes the channel-specific EXE action when this metadata is
+valid. The existing ZIP and matching sources retain their stable URLs. Installer
+and ZIP are from the same successful CI source/run/attempt; Windows acceptance
+executes the exact EXE before publishing. See [handoff](chrome-110.md).

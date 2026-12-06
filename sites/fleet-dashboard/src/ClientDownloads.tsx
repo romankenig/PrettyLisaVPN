@@ -1,5 +1,5 @@
 import { Download, Globe, Monitor, Smartphone } from "lucide-react";
-import { downloadUrls, sourceUrls, simulatorUrl, platformNames, packageLabels, installNotes, PLATFORMS, CHANNELS, channelNames, channelUrl, type DownloadCatalogs } from "./downloads";
+import { chromeInstallerUrl, chromeInstallerNote, downloadUrls, sourceUrls, simulatorUrl, platformNames, packageLabels, installNotes, PLATFORMS, CHANNELS, channelNames, channelUrl, type DownloadCatalogs } from "./downloads";
 import { date, TIME_ZONE_LABEL } from "./time";
 
 export default function Downloads({ catalogs }: { catalogs: DownloadCatalogs }) {
@@ -14,8 +14,9 @@ export default function Downloads({ catalogs }: { catalogs: DownloadCatalogs }) 
       const client = clients[platform];
       return <article className="download-client" key={platform}>
         {platform === "chrome" ? <Globe size={23} /> : platform === "android" || platform === "ios" ? <Smartphone size={23} /> : <Monitor size={23} />}
-        <div><h4>{platformNames[platform]}{client?.abi && " · ARM64"}{client && <span>{client.version}</span>}</h4><p>{client ? `${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }).format(client.bytes / 1048576)} МБ · ${date(client.published_at)} ${TIME_ZONE_LABEL}` : "Сборка пока недоступна"}</p><p>{installNotes[platform]}</p></div>
+        <div><h4>{platformNames[platform]}{client?.abi && " · ARM64"}{client && <span>{client.version}</span>}</h4><p>{client ? `${new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 1 }).format((client.installer_bytes ?? client.bytes) / 1048576)} МБ · ${date(client.published_at)} ${TIME_ZONE_LABEL}` : "Сборка пока недоступна"}</p><p>{client?.installer_bytes ? chromeInstallerNote : installNotes[platform]}</p></div>
         {client && <div className="download-actions">
+          {platform === "chrome" && client.installer_bytes && <a href={channelUrl(channel, chromeInstallerUrl)} download aria-label={`Скачать Chrome Extension EXE — ${channelNames[channel]}`}><Download size={16} />EXE</a>}
           {platform === "ios" && client.has_simulator && <a href={channelUrl(channel, simulatorUrl)} download aria-label={`Скачать iOS Simulator ZIP — ${channelNames[channel]}`}><Download size={16} />Симулятор</a>}
           <a href={channelUrl(channel, downloadUrls[platform])} download aria-label={`Скачать ${platformNames[platform]} ${platform === "ios" ? "для iPhone ZIP" : packageLabels[platform]} — ${channelNames[channel]}`}><Download size={16} />{platform === "ios" ? "iPhone" : packageLabels[platform]}</a>
         </div>}

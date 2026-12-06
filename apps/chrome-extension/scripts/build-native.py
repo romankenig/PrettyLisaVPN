@@ -45,7 +45,7 @@ def main() -> None:
     for name in ("install.cmd", "install.ps1", "README.md"):
         shutil.copyfile(ROOT / "native" / name, target / name)
     shutil.copyfile(ROOT / "extension-keys.json", target / "extension-keys.json")
-    for name in ("install.cmd", "setup.ps1"):
+    for name in ("install.cmd", "setup.ps1", "finish.ps1"):
         shutil.copyfile(ROOT / "installer" / name, ROOT / "dist" / name)
     backend = identity.get("backend")
     if backend not in (
