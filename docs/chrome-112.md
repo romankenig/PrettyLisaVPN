@@ -7,7 +7,8 @@ permissions or UI navigation changes.
 The existing UI translations are also exposed through Chrome's standard
 `_locales` directories: en, ru, de, fr, es, zh_CN. English is the manifest fallback;
 the existing UI language preference is unchanged. Product name remains PrettyLisaVPN.
-Manifest name, description and action title use message references. Store descriptions
+Manifest description and action title use message references; the invariant brand
+name remains literal for the shared publisher's package identity validation. Store descriptions
 can be edited separately only after uploading this localized package.
 
 Tests check locale coverage, message references, brand and Chrome's description

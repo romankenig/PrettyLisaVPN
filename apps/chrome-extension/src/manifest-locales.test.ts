@@ -15,7 +15,6 @@ describe("Chrome manifest locales", () => {
         readFileSync(`public/_locales/${locale}/messages.json`, "utf8"),
       );
       for (const value of [
-        manifest.name,
         manifest.description,
         manifest.action.default_title,
       ]) {
@@ -24,6 +23,7 @@ describe("Chrome manifest locales", () => {
         expect(messages[key!].message.trim().length).toBeGreaterThan(0);
       }
       expect(messages.extensionName.message).toBe("PrettyLisaVPN");
+      expect(manifest.name).toBe("PrettyLisaVPN");
       expect(messages.extensionDescription.message.length).toBeLessThanOrEqual(
         132,
       );
