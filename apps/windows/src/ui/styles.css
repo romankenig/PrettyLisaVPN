@@ -1007,7 +1007,7 @@ h1 {
   width: min(100%, 640px);
 }
 .advanced-settings {
-  height: 100%;
+  height: auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -1082,9 +1082,6 @@ h1 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem 1rem;
   align-content: start;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
   padding: 4px;
 }
 .method-checkbox {
@@ -2925,4 +2922,112 @@ input,
 .faq-card .faq-answer,
 .faq-card .faq-answer button {
   text-transform: none;
+}
+
+/* Settings use the page scroll area, keeping every method reachable at small heights. */
+.advanced-settings .automatic-route {
+  flex-shrink: 0;
+  margin-bottom: 16px;
+}
+.automatic-route .route-switch {
+  position: relative;
+  cursor: pointer;
+  min-height: 32px;
+  gap: 12px;
+}
+.automatic-route .route-switch input {
+  position: absolute;
+  width: 44px;
+  height: 26px;
+  opacity: 0;
+}
+.switch-track {
+  flex: none;
+  width: 44px;
+  height: 26px;
+  border-radius: 16px;
+  background: #5b5b5b;
+  padding: 3px;
+  transition: background 120ms;
+}
+.switch-track::after {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 120ms;
+}
+.route-switch input:checked + .switch-track {
+  background: #5f22d9;
+}
+.route-switch input:checked + .switch-track::after {
+  transform: translateX(18px);
+}
+.route-switch input:focus-visible + .switch-track {
+  outline: 3px solid #ac73ff;
+  outline-offset: 3px;
+}
+.route-switch input:disabled + .switch-track {
+  opacity: 0.5;
+}
+.method-options .method-randomize {
+  width: auto;
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: 10px;
+  opacity: 1;
+  font-size: 0.8rem;
+}
+.method-grid .method-checkbox {
+  border: 1px solid #9c9c9c;
+  border-radius: 12px;
+  padding: 12px;
+  min-height: 52px;
+}
+.method-grid .method-checkbox--selected {
+  background: #eee6fc;
+  border-color: #5f22d9;
+}
+.method-checkbox--all {
+  padding: 14px;
+  border: 1px solid #5f22d9;
+  border-radius: 12px;
+  background: #eee6fc;
+}
+.telegram-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 18px 0;
+  padding: 20px 22px;
+  border: 1px solid #ac73ff;
+  border-radius: 16px;
+  background: #e4e4e4;
+  color: #010101;
+}
+.telegram-card h2 {
+  font-size: 1.1rem;
+  margin: 0 0 8px;
+}
+.telegram-card p {
+  color: #5b5b5b;
+  margin: 0 0 8px;
+}
+.telegram-card button {
+  background: transparent;
+  color: #2c016d;
+  border: 1px solid #5f22d9;
+}
+.telegram-handle {
+  color: #5f22d9;
+  font-size: 0.85rem;
+}
+@media (max-width: 650px) {
+  .method-grid {
+    grid-template-columns: 1fr;
+  }
 }

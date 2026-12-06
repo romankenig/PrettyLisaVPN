@@ -76,13 +76,15 @@ export function AutomaticRouteSetting() {
   }
   return (
     <section className="automatic-route">
-      <label>
+      <label className="route-switch">
         <input
           type="checkbox"
+          role="switch"
           checked={selected.automatic_route !== false}
           disabled={busy}
           onChange={(event) => void change(event.target.checked)}
-        />{" "}
+        />
+        <span className="switch-track" aria-hidden="true" />
         {t("Автоподбор маршрута")}
       </label>
       <p className="traffic-mode__hint">

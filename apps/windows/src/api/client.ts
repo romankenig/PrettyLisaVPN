@@ -513,7 +513,10 @@ function isDeviceResponse(value: unknown): value is DeviceResponse {
   return (
     isRecord(value) &&
     isUuid(value.id) &&
-    isUuid(value.installation_id) &&
+    typeof value.installation_id === "string" &&
+    /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(
+      value.installation_id,
+    ) &&
     isNonEmptyString(value.device_name) &&
     [
       "WINDOWS",

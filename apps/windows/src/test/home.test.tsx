@@ -140,7 +140,7 @@ describe("authenticated Home", () => {
     fireEvent.click(
       await screen.findByRole("link", { name: /расширенные настройки/i }),
     );
-    const toggle = await screen.findByRole("checkbox", {
+    const toggle = await screen.findByRole("switch", {
       name: "Автоподбор маршрута",
     });
     expect(toggle).toBeChecked();
@@ -776,7 +776,7 @@ describe("authenticated Home", () => {
 
     expect(await screen.findByText(profile.email!)).toBeInTheDocument();
     expect(screen.getByText("PREMIUM ⭐")).toBeInTheDocument();
-    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByText("3 из 5")).toBeInTheDocument();
     expect(screen.queryByText("активен")).not.toBeInTheDocument();
     expect(screen.getByText("home")).toBeInTheDocument();
     expect(screen.getByText("аккаунт")).toBeInTheDocument();
@@ -811,7 +811,7 @@ describe("authenticated Home", () => {
     });
     fireEvent.click(screen.getByRole("link", { name: "главная" }));
     expect(await screen.findByText("FREE 🕊️")).toBeVisible();
-    expect(screen.getByText("1")).toBeVisible();
+    expect(screen.getByText("1 из 5")).toBeVisible();
     expect(screen.queryByText("PREMIUM ⭐")).not.toBeInTheDocument();
     expect(api.me).toHaveBeenCalledTimes(2);
   });

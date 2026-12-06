@@ -299,12 +299,12 @@ describe("Devices screen", () => {
   it("shows load errors and retries", async () => {
     const api = mockApi();
     vi.mocked(api.listDevices)
-      .mockRejectedValueOnce(new ApiError("NETWORK_ERROR"))
+      .mockRejectedValueOnce(new ApiError("SERVER_ERROR"))
       .mockResolvedValueOnce([currentDevice]);
     renderDevices(api);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Не удалось подключиться",
+      "Не удалось загрузить устройства",
     );
     fireEvent.click(screen.getByRole("button", { name: "повторить" }));
 

@@ -94,6 +94,25 @@ const png = () =>
   });
 
 describe("about and support", () => {
+  it("opens only the fixed Telegram command and allows retry after browser failure", async () => {
+    const { container } = setup();
+    const sections = [
+      ...container.querySelectorAll(
+        ".about-sections, .telegram-card, .legal-documents",
+      ),
+    ];
+    expect(sections[1]).toHaveClass("telegram-card");
+    vi.mocked(invoke).mockRejectedValueOnce(new Error("browser unavailable"));
+    fireEvent.click(screen.getByRole("button", { name: /подписаться/ }));
+    expect(invoke).toHaveBeenCalledWith("open_telegram_channel");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Не удалось открыть Telegram",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /подписаться/ }));
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+    );
+  });
   it("shows component versions, FAQ answers and links without opening external pages", () => {
     const { container } = setup();
     expect(screen.getByText("frontend")).toBeInTheDocument();

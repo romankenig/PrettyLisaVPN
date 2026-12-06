@@ -5,6 +5,7 @@ import { useApplication } from "../state/application";
 import { ActionConfirmation } from "./ActionConfirmation";
 import { useNavigate } from "react-router-dom";
 import { deviceLimited } from "../auth/session";
+import { readWithNetworkGrace } from "../api/readWithNetworkGrace";
 
 type ListState =
   | { readonly phase: "loading" }
@@ -46,7 +47,14 @@ export function Devices() {
         if (!controller.signal.aborted)
           session.updateProfile(accessToken, profile);
       }
-      return api.listDevices(accessToken, controller.signal);
+      return readWithNetworkGrace(
+        () =>
+          api.listDevices(
+            session.current()?.accessToken ?? accessToken,
+            controller.signal,
+          ),
+        controller.signal,
+      );
     })()
       .then((devices) => {
         if (!controller.signal.aborted)

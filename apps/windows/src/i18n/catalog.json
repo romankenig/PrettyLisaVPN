@@ -387,7 +387,18 @@
     "удалить данные входа с этого устройства": "удалить данные входа с этого устройства",
     "ожидает свободного места": "ожидает свободного места",
     "Автоподбор маршрута": "Автоподбор маршрута",
-    "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN.": "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN."
+    "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN.": "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN.",
+    "{0} из {1}": "{0} из {1}",
+    "Перемешать": "Перемешать",
+    "Оставьте все способы — приложение само найдёт рабочий. Варианты с + подключаются через промежуточный сервер.": "Оставьте все способы — приложение само найдёт рабочий. Варианты с + подключаются через промежуточный сервер.",
+    "будем на связи": "будем на связи",
+    "новости и обновления в Telegram": "новости и обновления в Telegram",
+    "подписаться": "подписаться",
+    "Не удалось открыть Telegram. Попробуйте снова.": "Не удалось открыть Telegram. Попробуйте снова.",
+    "Завершить отключение": "Завершить отключение",
+    "Нужно завершить отключение": "Нужно завершить отключение",
+    "Не удалось подключиться": "Не удалось подключиться",
+    "Не удалось завершить предыдущую попытку. Нажмите «Завершить отключение», затем подключитесь снова.": "Не удалось завершить предыдущую попытку. Нажмите «Завершить отключение», затем подключитесь снова."
   },
   "en": {
     "Пробую {0}…": "Trying {0}…",
@@ -777,7 +788,18 @@
     "удалить данные входа с этого устройства": "remove sign-in data from this device",
     "ожидает свободного места": "waiting for a free slot",
     "Автоподбор маршрута": "Automatic routing",
-    "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN.": "If a connection fails, try VPN or direct internet. Direct connections reveal your normal IP to the site. Changing this disconnects VPN."
+    "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN.": "If a connection fails, try VPN or direct internet. Direct connections reveal your normal IP to the site. Changing this disconnects VPN.",
+    "{0} из {1}": "{0} of {1}",
+    "Перемешать": "Shuffle",
+    "Оставьте все способы — приложение само найдёт рабочий. Варианты с + подключаются через промежуточный сервер.": "Keep all methods enabled — the app will find one that works. Methods with + use an intermediate server.",
+    "будем на связи": "stay in touch",
+    "новости и обновления в Telegram": "news and updates on Telegram",
+    "подписаться": "subscribe",
+    "Не удалось открыть Telegram. Попробуйте снова.": "Could not open Telegram. Try again.",
+    "Завершить отключение": "Finish disconnecting",
+    "Нужно завершить отключение": "Disconnection needs attention",
+    "Не удалось подключиться": "Could not connect",
+    "Не удалось завершить предыдущую попытку. Нажмите «Завершить отключение», затем подключитесь снова.": "Could not finish the previous attempt. Select “Finish disconnecting”, then connect again."
   },
   "zh": {
     "Пробую {0}…": "正在尝试 {0}…",
@@ -1167,7 +1189,18 @@
     "удалить данные входа с этого устройства": "移除此设备上的登录数据",
     "ожидает свободного места": "等待可用名额",
     "Автоподбор маршрута": "自动选择路由",
-    "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN.": "连接失败时尝试 VPN 或直连。直连会向网站显示您的常用 IP。更改将断开 VPN。"
+    "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN.": "连接失败时尝试 VPN 或直连。直连会向网站显示您的常用 IP。更改将断开 VPN。",
+    "{0} из {1}": "{0} / {1}",
+    "Перемешать": "随机选择",
+    "Оставьте все способы — приложение само найдёт рабочий. Варианты с + подключаются через промежуточный сервер.": "保留所有连接方式，应用会自动寻找可用方式。带 + 的方式使用中转服务器。",
+    "будем на связи": "保持联系",
+    "новости и обновления в Telegram": "Telegram 上的新闻和更新",
+    "подписаться": "订阅",
+    "Не удалось открыть Telegram. Попробуйте снова.": "无法打开 Telegram，请重试。",
+    "Завершить отключение": "完成断开",
+    "Нужно завершить отключение": "需要完成断开",
+    "Не удалось подключиться": "无法连接",
+    "Не удалось завершить предыдущую попытку. Нажмите «Завершить отключение», затем подключитесь снова.": "无法结束上一次尝试。请选择“完成断开”，然后重新连接。"
   },
   "es": {
     "Пробую {0}…": "Probando {0}…",
@@ -1557,7 +1590,18 @@
     "удалить данные входа с этого устройства": "eliminar los datos de acceso de este dispositivo",
     "ожидает свободного места": "esperando un espacio libre",
     "Автоподбор маршрута": "Selección automática de ruta",
-    "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN.": "Si falla la conexión, probar VPN o internet directo. La conexión directa revela tu IP habitual al sitio. El cambio desconecta la VPN."
+    "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN.": "Si falla la conexión, probar VPN o internet directo. La conexión directa revela tu IP habitual al sitio. El cambio desconecta la VPN.",
+    "{0} из {1}": "{0} de {1}",
+    "Перемешать": "Mezclar",
+    "Оставьте все способы — приложение само найдёт рабочий. Варианты с + подключаются через промежуточный сервер.": "Deja todos los métodos activos: la aplicación encontrará uno que funcione. Los métodos con + usan un servidor intermedio.",
+    "будем на связи": "sigamos en contacto",
+    "новости и обновления в Telegram": "noticias y novedades en Telegram",
+    "подписаться": "suscribirse",
+    "Не удалось открыть Telegram. Попробуйте снова.": "No se pudo abrir Telegram. Inténtalo de nuevo.",
+    "Завершить отключение": "Finalizar desconexión",
+    "Нужно завершить отключение": "Hay que finalizar la desconexión",
+    "Не удалось подключиться": "No se pudo conectar",
+    "Не удалось завершить предыдущую попытку. Нажмите «Завершить отключение», затем подключитесь снова.": "No se pudo finalizar el intento anterior. Pulsa «Finalizar desconexión» y vuelve a conectarte."
   },
   "de": {
     "Пробую {0}…": "Versuche {0}…",
@@ -1947,7 +1991,18 @@
     "удалить данные входа с этого устройства": "anmeldedaten von diesem Gerät entfernen",
     "ожидает свободного места": "wartet auf einen freien Platz",
     "Автоподбор маршрута": "Automatische Routenwahl",
-    "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN.": "Bei Verbindungsfehlern VPN oder direktes Internet versuchen. Direkt sieht die Website Ihre normale IP. Eine Änderung trennt das VPN."
+    "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN.": "Bei Verbindungsfehlern VPN oder direktes Internet versuchen. Direkt sieht die Website Ihre normale IP. Eine Änderung trennt das VPN.",
+    "{0} из {1}": "{0} von {1}",
+    "Перемешать": "Mischen",
+    "Оставьте все способы — приложение само найдёт рабочий. Варианты с + подключаются через промежуточный сервер.": "Alle Methoden aktiviert lassen — die App findet eine funktionierende. Methoden mit + nutzen einen Zwischenserver.",
+    "будем на связи": "bleiben wir in kontakt",
+    "новости и обновления в Telegram": "Neuigkeiten und Updates auf Telegram",
+    "подписаться": "abonnieren",
+    "Не удалось открыть Telegram. Попробуйте снова.": "Telegram konnte nicht geöffnet werden. Bitte erneut versuchen.",
+    "Завершить отключение": "Trennung abschließen",
+    "Нужно завершить отключение": "Trennung muss abgeschlossen werden",
+    "Не удалось подключиться": "Verbindung fehlgeschlagen",
+    "Не удалось завершить предыдущую попытку. Нажмите «Завершить отключение», затем подключитесь снова.": "Der vorherige Versuch konnte nicht abgeschlossen werden. Wählen Sie „Trennung abschließen“ und verbinden Sie sich erneut."
   },
   "fr": {
     "Пробую {0}…": "Essai de {0}…",
@@ -2337,6 +2392,17 @@
     "удалить данные входа с этого устройства": "supprimer les données de connexion de cet appareil",
     "ожидает свободного места": "en attente d’une place libre",
     "Автоподбор маршрута": "Choix automatique de route",
-    "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN.": "Si la connexion échoue, essayer le VPN ou Internet direct. En direct, le site voit votre IP habituelle. Le changement déconnecte le VPN."
+    "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN.": "Si la connexion échoue, essayer le VPN ou Internet direct. En direct, le site voit votre IP habituelle. Le changement déconnecte le VPN.",
+    "{0} из {1}": "{0} sur {1}",
+    "Перемешать": "Mélanger",
+    "Оставьте все способы — приложение само найдёт рабочий. Варианты с + подключаются через промежуточный сервер.": "Laissez toutes les méthodes actives : l’application en trouvera une qui fonctionne. Les méthodes avec + utilisent un serveur intermédiaire.",
+    "будем на связи": "restons en contact",
+    "новости и обновления в Telegram": "actualités et mises à jour sur Telegram",
+    "подписаться": "s’abonner",
+    "Не удалось открыть Telegram. Попробуйте снова.": "Impossible d’ouvrir Telegram. Réessayez.",
+    "Завершить отключение": "Terminer la déconnexion",
+    "Нужно завершить отключение": "Déconnexion à terminer",
+    "Не удалось подключиться": "Connexion impossible",
+    "Не удалось завершить предыдущую попытку. Нажмите «Завершить отключение», затем подключитесь снова.": "Impossible de terminer la tentative précédente. Sélectionnez « Terminer la déconnexion », puis reconnectez-vous."
   }
 }
