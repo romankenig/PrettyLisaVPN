@@ -157,6 +157,7 @@ export class NativeBridge implements NativePort {
           "1.0.0",
           "1.0.1",
           "1.1.0",
+          "1.1.1",
         ].includes(String(result.version))
       );
     } catch {

@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 describe("native messaging boundary", () => {
-  it.each(["0.13.2", "1.0.0", "1.0.1", "1.1.0"])(
+  it.each(["0.13.2", "1.0.0", "1.0.1", "1.1.0", "1.1.1"])(
     "accepts compatible host %s",
     async (version) => {
       const { bridge, port, reply } = fixture();

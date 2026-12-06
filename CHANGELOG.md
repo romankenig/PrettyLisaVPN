@@ -6,6 +6,14 @@
 
 ## Unreleased
 
+### Chrome 1.1.1 — test and production
+
+- Resolve the durable Windows component identity before registration; retry startup
+  failures without creating temporary account or DEMO devices.
+- Register the verified Chrome Web Store origin with the unified installer; test
+  identity across unpacked and Store origins. Backend remains 1.4.1.
+- See [identity and Store handoff](docs/chrome-111.md).
+
 ### Chrome 1.1.0 / dashboard 0.19.1 — test and production
 
 - One Windows EXE installs the browser extension files and every connection
