@@ -43,9 +43,10 @@ sessions; чужие/неизвестные значения заменяютс�
 Новых endpoint/таблиц/миграций нет. Windows v1, Android v2, Chrome v3 совместимы.
 
 Порядок поставки: успешный backend 1.5.0 на тестовом сервере, затем Windows 0.37.0.
-Общий client publisher ожидает healthy backend того же develop SHA. При rollback
+Общий client publisher ожидает healthy backend нужной версии в тестовом контуре;
+реальный SHA сервера проверяется отдельно. При rollback
 backend ниже 1.5.0 Windows v4 обращения отклоняются; откатывать согласованную пару
-или оставить совместимый parser. Production Windows 0.36.1 продолжает отправлять v1.
+или оставить совместимый parser. Прежний Windows 0.36.1 продолжает отправлять v1.
 
 ## Проверка и handoff
 
@@ -59,7 +60,9 @@ Integration: настоящий disposable PostgreSQL, свои закрытые
 Локально: Windows lint/typecheck/build и 447 тестов; backend Ruff/mypy и 93
 профильных теста успешны. Полный backend unit run на Windows: 1197 passed,
 10 skipped, 19 failures в Linux deployment tests (POSIX mode 600/shell).
-Эти проверки обязательны в Linux CI; Docker локально не запущен.
+Эти проверки обязательны в Linux CI; Docker локально не запущен. Локальная native
+сборка остановилась на отсутствующих engine resources; подготовка ресурсов
+из pinned Wintun не завершилась. Native tests/Clippy обязательны на CI runner.
 Product HEAD, временный PR merge SHA, реальные build SHA/run/attempt, все workflows,
 native artifacts и фактический deploy/publication фиксируются в task PR после
 последнего push. Эта запись сама по себе не подтверждает публикацию.
