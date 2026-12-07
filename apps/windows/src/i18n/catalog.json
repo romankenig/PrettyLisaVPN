@@ -411,7 +411,9 @@
     "Состояние соединения недоступно": "Состояние соединения недоступно",
     "Подбираем рабочий способ подключения…": "Подбираем рабочий способ подключения…",
     "Главная": "Главная",
-    "Рекомендуемые сервисы": "Рекомендуемые сервисы"
+    "Рекомендуемые сервисы": "Рекомендуемые сервисы",
+    "Если соединение не удалось, попробуем VPN или прямой интернет.": "Если соединение не удалось, попробуем VPN или прямой интернет.",
+    "При прямом подключении сайт видит ваш обычный IP.": "При прямом подключении сайт видит ваш обычный IP."
   },
   "en": {
     "Пробую {0}…": "Trying {0}…",
@@ -825,7 +827,9 @@
     "Состояние соединения недоступно": "Connection status unavailable",
     "Подбираем рабочий способ подключения…": "Finding a working connection method…",
     "Главная": "Home",
-    "Рекомендуемые сервисы": "Recommended services"
+    "Рекомендуемые сервисы": "Recommended services",
+    "Если соединение не удалось, попробуем VPN или прямой интернет.": "If a connection fails, we will try VPN or direct internet.",
+    "При прямом подключении сайт видит ваш обычный IP.": "Direct connections reveal your normal IP to the site."
   },
   "zh": {
     "Пробую {0}…": "正在尝试 {0}…",
@@ -1239,7 +1243,9 @@
     "Состояние соединения недоступно": "连接状态不可用",
     "Подбираем рабочий способ подключения…": "正在选择可用的连接方式…",
     "Главная": "首页",
-    "Рекомендуемые сервисы": "推荐服务"
+    "Рекомендуемые сервисы": "推荐服务",
+    "Если соединение не удалось, попробуем VPN или прямой интернет.": "连接失败时，我们会尝试 VPN 或直连。",
+    "При прямом подключении сайт видит ваш обычный IP.": "直连会向网站显示您的常用 IP。"
   },
   "es": {
     "Пробую {0}…": "Probando {0}…",
@@ -1653,7 +1659,9 @@
     "Состояние соединения недоступно": "Estado de conexión no disponible",
     "Подбираем рабочий способ подключения…": "Buscando un método de conexión disponible…",
     "Главная": "Inicio",
-    "Рекомендуемые сервисы": "Servicios recomendados"
+    "Рекомендуемые сервисы": "Servicios recomendados",
+    "Если соединение не удалось, попробуем VPN или прямой интернет.": "Si falla la conexión, probaremos VPN o internet directo.",
+    "При прямом подключении сайт видит ваш обычный IP.": "La conexión directa revela tu IP habitual al sitio."
   },
   "de": {
     "Пробую {0}…": "Versuche {0}…",
@@ -2067,7 +2075,9 @@
     "Состояние соединения недоступно": "Verbindungsstatus nicht verfügbar",
     "Подбираем рабочий способ подключения…": "Eine funktionierende Verbindungsmethode wird gesucht…",
     "Главная": "Startseite",
-    "Рекомендуемые сервисы": "Empfohlene Dienste"
+    "Рекомендуемые сервисы": "Empfohlene Dienste",
+    "Если соединение не удалось, попробуем VPN или прямой интернет.": "Bei Verbindungsfehlern versuchen wir VPN oder direktes Internet.",
+    "При прямом подключении сайт видит ваш обычный IP.": "Bei einer direkten Verbindung sieht die Website Ihre normale IP."
   },
   "fr": {
     "Пробую {0}…": "Essai de {0}…",
@@ -2481,6 +2491,8 @@
     "Состояние соединения недоступно": "État de connexion indisponible",
     "Подбираем рабочий способ подключения…": "Recherche d’une méthode de connexion disponible…",
     "Главная": "Accueil",
-    "Рекомендуемые сервисы": "Services recommandés"
+    "Рекомендуемые сервисы": "Services recommandés",
+    "Если соединение не удалось, попробуем VPN или прямой интернет.": "Si la connexion échoue, nous essaierons le VPN ou Internet direct.",
+    "При прямом подключении сайт видит ваш обычный IP.": "En connexion directe, le site voit votre adresse IP habituelle."
   }
 }

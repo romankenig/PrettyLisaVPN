@@ -1,6 +1,48 @@
 import type { ActiveSession } from "../auth/session";
 import type { VpnConnectionState } from "../vpn/connection";
 
+// Windows v1 is a closed server contract, not the native runtime's error vocabulary.
+const supportFailureCodes = new Set([
+  "TRANSPORT_TIMEOUT",
+  "HANDSHAKE_FAILED",
+  "TUNNEL_ESTABLISHED_NO_TRAFFIC",
+  "DNS_FAILED",
+  "HTTPS_CHECK_FAILED",
+  "EGRESS_MISMATCH",
+  "ROUTE_LEAK_DETECTED",
+  "SERVER_UNREACHABLE",
+  "OBFUSCATION_FAILED",
+  "UNKNOWN",
+  "CONNECTION_FAILED",
+  "INTERNET_UNVERIFIED",
+  "UNSUPPORTED_CONFIGURATION",
+  "RUNTIME_UNAVAILABLE",
+]);
+export function supportFailureCode(
+  code: string | null | undefined,
+): string | null {
+  if (code == null) return null;
+  if (supportFailureCodes.has(code)) return code;
+  const aliases: Record<string, string> = {
+    VPN_CONNECTION_LOST: "CONNECTION_FAILED",
+    VPN_TUNNEL_DOWN: "RUNTIME_UNAVAILABLE",
+    VPN_DNS_FAILED: "DNS_FAILED",
+    VPN_HTTPS_FAILED: "HTTPS_CHECK_FAILED",
+    VPN_EGRESS_MISMATCH: "EGRESS_MISMATCH",
+    VPN_VERIFICATION_FAILED: "INTERNET_UNVERIFIED",
+    VPN_NETWORK_ERROR: "SERVER_UNREACHABLE",
+    VPN_SERVER_UNAVAILABLE: "SERVER_UNREACHABLE",
+    VPN_SETUP_TIMEOUT: "TRANSPORT_TIMEOUT",
+    ENGINE_TIMEOUT: "TRANSPORT_TIMEOUT",
+    ENGINE_UNAVAILABLE: "RUNTIME_UNAVAILABLE",
+    WIREGUARD_UNAVAILABLE: "RUNTIME_UNAVAILABLE",
+    VPN_SERVICE_UNAVAILABLE: "RUNTIME_UNAVAILABLE",
+    ENGINE_INVALID_CONFIGURATION: "UNSUPPORTED_CONFIGURATION",
+    VPN_INVALID_CONFIGURATION: "UNSUPPORTED_CONFIGURATION",
+  };
+  return Object.hasOwn(aliases, code) ? aliases[code] : "UNKNOWN";
+}
+
 export interface SupportDiagnostics {
   readonly schema_version: 1;
   readonly collected_at: string;
@@ -71,7 +113,9 @@ export function supportDiagnostics(
       backend: vpn.backend,
       tunnel: vpn.tunnel,
       session_id: "session" in vpn ? (vpn.session?.sessionId ?? null) : null,
-      failure_code: "failure_code" in vpn ? (vpn.failure_code ?? null) : null,
+      failure_code: supportFailureCode(
+        "failure_code" in vpn ? vpn.failure_code : null,
+      ),
     },
   };
 }

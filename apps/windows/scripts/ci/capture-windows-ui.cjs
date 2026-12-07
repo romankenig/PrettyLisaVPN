@@ -878,6 +878,17 @@ async function main() {
   await page
     .getByRole("heading", { name: /^расширенные настройки$/i })
     .waitFor();
+  if (
+    await page
+      .getByText(/Изменения применятся при следующем подключении/)
+      .count()
+  )
+    throw new Error("Obsolete advanced-settings copy remains");
+  await page
+    .getByText("При прямом подключении сайт видит ваш обычный IP.", {
+      exact: true,
+    })
+    .waitFor();
   if (!(await automaticRoute.isChecked()))
     throw new Error("Automatic routing must default on");
   await automaticRoute.uncheck();
@@ -1024,6 +1035,16 @@ async function main() {
     const action =
       scenario === "user-canceled" ? "купить" : "продлить подписку";
     await page.getByRole("button", { name: action, exact: true }).waitFor();
+    if (scenario === "active") {
+      const bounds = await page.locator(".subscription-page").boundingBox();
+      if (
+        !bounds ||
+        bounds.width > (await page.evaluate(() => globalThis.innerWidth)) * 0.6
+      )
+        throw new Error(
+          "Subscription card is still stretched across the window",
+        );
+    }
     await openWebsitePayment(action);
     if (
       await page

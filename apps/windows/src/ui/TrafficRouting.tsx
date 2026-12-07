@@ -89,9 +89,10 @@ export function AutomaticRouteSetting() {
         {t("Автоподбор маршрута")}
       </label>
       <p className="traffic-mode__hint">
-        {t(
-          "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN.",
-        )}
+        {t("Если соединение не удалось, попробуем VPN или прямой интернет.")}
+        <span className="routing-privacy-hint">
+          {t("При прямом подключении сайт видит ваш обычный IP.")}
+        </span>
       </p>
       {error && (
         <p role="alert">

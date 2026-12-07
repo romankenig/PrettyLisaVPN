@@ -353,6 +353,11 @@ try {
   await page.getByRole("button", { name: "войти", exact: true }).click();
   await page.locator("[data-payment-unavailable]").waitFor();
   assert.equal(await page.locator("button.header-login").textContent(), portalCopy.ru.logout);
+  const logoutButton = page.locator("button.header-login");
+  assert.equal(await logoutButton.evaluate((node) => getComputedStyle(node).cursor), "pointer");
+  await logoutButton.hover();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector("button.header-login")).boxShadow !== "none");
+  await page.screenshot({ path: `${output}/account-logout-hover.png` });
   assert.equal(new URL(page.url()).pathname, "/account/");
   assert.equal(new URL(page.url()).searchParams.get("currency"), "RUB");
   assert.equal(
@@ -696,6 +701,11 @@ try {
     path: `${output}/one-time-russian.png`,
     fullPage: true,
   });
+  const payButton = page.getByRole("button", { name: "оплатить", exact: true });
+  assert.equal(await payButton.evaluate((node) => getComputedStyle(node).cursor), "pointer");
+  await payButton.hover();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector("[data-purchase-offer] > .button")).boxShadow !== "none");
+  await page.screenshot({ path: `${output}/account-payment-hover.png`, fullPage: true });
   await page.getByRole("button", { name: "оплатить", exact: true }).click();
   await page
     .getByRole("heading", { name: portalCopy.ru.preparing, exact: true })
