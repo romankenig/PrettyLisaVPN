@@ -1039,7 +1039,7 @@ async function main() {
       const bounds = await page.locator(".subscription-page").boundingBox();
       if (
         !bounds ||
-        bounds.width > (await page.evaluate(() => innerWidth)) * 0.6
+        bounds.width > (await page.evaluate(() => globalThis.innerWidth)) * 0.6
       )
         throw new Error(
           "Subscription card is still stretched across the window",
