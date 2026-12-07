@@ -260,6 +260,7 @@ describe("Devices screen", () => {
       expect(api.revokeDevice).toHaveBeenCalledWith(
         "access-token",
         otherDevice.id,
+        expect.any(AbortSignal),
       ),
     );
     await waitFor(() => expect(api.listDevices).toHaveBeenCalledTimes(2));
@@ -373,6 +374,7 @@ it("stops the tunnel before revoking this device, clears credentials and opens l
   expect(api.revokeDevice).toHaveBeenCalledExactlyOnceWith(
     "access-token",
     currentDevice.id,
+    expect.any(AbortSignal),
   );
   expect(api.logout).not.toHaveBeenCalled();
   expect(storage.delete).toHaveBeenCalledOnce();
@@ -400,9 +402,9 @@ it.each(["cleanup", "cleanup-auth", "network"])(
       await screen.findByRole("button", { name: "выйти на этом устройстве" }),
     );
     fireEvent.click(screen.getByRole("button", { name: "да, выйти" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Не удалось завершить сессию",
-    );
+    expect(
+      await screen.findByRole("alert", {}, { timeout: 4500 }),
+    ).toHaveTextContent("Не удалось завершить сессию");
     expect(session.current()).not.toBeNull();
     expect(storage.delete).not.toHaveBeenCalled();
     if (failure.startsWith("cleanup"))
@@ -410,6 +412,39 @@ it.each(["cleanup", "cleanup-auth", "network"])(
     expect(screen.getByRole("button", { name: "да, выйти" })).toBeEnabled();
   },
 );
+
+it("recovers a temporary server failure while revoking the same other device", async () => {
+  const api = mockApi();
+  vi.mocked(api.revokeDevice).mockRejectedValueOnce(
+    new ApiError("SERVER_ERROR"),
+  );
+  vi.mocked(api.listDevices)
+    .mockResolvedValueOnce([currentDevice, otherDevice])
+    .mockResolvedValue([currentDevice]);
+  renderDevices(api);
+  await screen.findByText("Pixel");
+  fireEvent.click(screen.getByRole("button", { name: "отозвать доступ" }));
+  fireEvent.click(screen.getByRole("button", { name: "да, отозвать" }));
+  expect(
+    await screen.findByText(
+      /Доступ устройства «Pixel» отозван/,
+      {},
+      { timeout: 3000 },
+    ),
+  ).toBeInTheDocument();
+  expect(api.revokeDevice).toHaveBeenCalledTimes(2);
+  for (const call of vi.mocked(api.revokeDevice).mock.calls) {
+    expect(call).toEqual([
+      "access-token",
+      otherDevice.id,
+      expect.any(AbortSignal),
+    ]);
+  }
+  expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.queryByText("Pixel")).not.toBeInTheDocument(),
+  );
+});
 
 it("clears this device after the server reports it was already revoked", async () => {
   const api = mockApi();
