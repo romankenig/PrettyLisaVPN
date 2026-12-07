@@ -907,6 +907,7 @@ h1 {
   min-height: 0;
   gap: 14px;
   margin-top: 14px;
+  margin-bottom: 24px;
 }
 .home-actions {
   flex-shrink: 0;
@@ -1341,7 +1342,7 @@ input,
   min-height: 0;
   flex-direction: column;
   align-items: stretch;
-  margin: 20px 0 0;
+  margin: 16px 0 0;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -1504,6 +1505,14 @@ input,
   color: var(--color-black);
   padding: 10px 14px;
   width: 100%;
+}
+.traffic-recommendations {
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--color-purple-heart);
+  background: transparent;
+  color: var(--color-christalle);
+  font-size: 13px;
 }
 .traffic-mask-form {
   margin-top: 12px;
@@ -3005,26 +3014,52 @@ input,
   gap: 16px;
   margin: 18px 0;
   padding: 20px 22px;
-  border: 1px solid #ac73ff;
+  border: 1px solid rgb(172 115 255 / 40%);
   border-radius: 16px;
-  background: #e4e4e4;
-  color: #010101;
+  background:
+    radial-gradient(ellipse at top left, #5f22d966, transparent 70%),
+    var(--color-christalle);
+  color: var(--color-mercury);
+}
+.telegram-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 52px;
+  height: 52px;
+  border: 1px solid rgb(172 115 255 / 40%);
+  border-radius: 16px;
+  background: rgb(172 115 255 / 10%);
+  color: var(--color-viking);
+}
+.telegram-icon svg {
+  width: 28px;
+  height: 28px;
+}
+.telegram-copy {
+  flex: 1;
+  min-width: 220px;
 }
 .telegram-card h2 {
   font-size: 1.1rem;
   margin: 0 0 8px;
 }
 .telegram-card p {
-  color: #5b5b5b;
+  color: var(--color-mercury);
   margin: 0 0 8px;
 }
 .telegram-card button {
   background: transparent;
-  color: #2c016d;
-  border: 1px solid #5f22d9;
+  color: var(--color-mercury);
+  border: 1px solid var(--color-heliotrope);
+}
+.telegram-card button:hover {
+  background: rgb(172 115 255 / 20%);
+}
+.telegram-card [role="alert"] {
+  flex-basis: 100%;
 }
 .telegram-handle {
-  color: #5f22d9;
+  color: var(--color-viking);
   font-size: 0.85rem;
 }
 @media (max-width: 650px) {

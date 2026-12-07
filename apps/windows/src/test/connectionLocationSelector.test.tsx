@@ -327,9 +327,16 @@ describe("connection location dropdown", () => {
       await Promise.resolve();
     });
     expect(api.listVpnCountries).toHaveBeenCalledTimes(1);
+    vi.mocked(api.listVpnCountries).mockImplementation(
+      () => new Promise(() => {}),
+    );
     await act(async () => {
       await vi.advanceTimersByTimeAsync(60_000);
     });
     expect(api.listVpnCountries).toHaveBeenCalledTimes(2);
+    expect(
+      screen.queryByText("загружаем доступные локации…"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox")).toBeEnabled();
   });
 });
