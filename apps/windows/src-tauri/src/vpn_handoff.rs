@@ -41,8 +41,8 @@ pub async fn vpn_handoff() -> Result<(), &'static str> {
     tauri::async_runtime::spawn_blocking(|| {
         let mut command = Command::new(system("WindowsPowerShell\\v1.0\\powershell.exe"));
         command.args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT]);
-        bounded(command, Duration::from_secs(25))?;
-        super::wireguard::route_preflight()
+        // engine_start performs the full conflict check just before changing routes.
+        bounded(command, Duration::from_secs(10))
     })
     .await
     .map_err(|_| "VPN_CONFLICT")?

@@ -73,7 +73,7 @@ fn generate_keypair() -> Result<(Zeroizing<String>, String), &'static str> {
 #[tauri::command]
 pub async fn wg_prepare(app: AppHandle) -> Result<String, &'static str> {
     tauri::async_runtime::spawn_blocking(move || {
-        route_preflight()?;
+        // Key generation changes no routes. engine_start checks conflicts immediately before start.
         if super::vpn_service::process_id()?.is_none() {
             return Err(super::vpn_service::ERROR);
         }
@@ -249,12 +249,12 @@ impl VerificationReport {
                 "HTTPS",
                 start,
                 Some("VPN_PROBE_INVALID_RESPONSE"),
-                Some(2000),
+                Some(4000),
                 status_class,
             );
             return;
         };
-        self.record("HTTPS", start, None, Some(2000), status_class);
+        self.record("HTTPS", start, None, Some(4000), status_class);
         self.record(
             "EGRESS",
             Instant::now(),
@@ -316,8 +316,8 @@ pub(super) async fn verify_tunnel(
         .resolve(HOST, SocketAddr::new(IpAddr::V4(resolved), 443))
         .no_proxy()
         .redirect(Policy::none())
-        .connect_timeout(Duration::from_secs(2))
-        .timeout(Duration::from_secs(2))
+        .connect_timeout(Duration::from_secs(3))
+        .timeout(Duration::from_secs(4))
         .build()
         .map_err(|_| FAILED)?;
     let token = Zeroizing::new(access_token);
@@ -340,7 +340,7 @@ pub(super) async fn verify_tunnel(
             } else {
                 "VPN_HTTPS_FAILED"
             };
-            report.record("HTTPS", http_start, Some(code), Some(2000), None);
+            report.record("HTTPS", http_start, Some(code), Some(4000), None);
             return Ok(report);
         }
     };
@@ -350,7 +350,7 @@ pub(super) async fn verify_tunnel(
             "HTTPS",
             http_start,
             Some("VPN_HTTP_REJECTED"),
-            Some(2000),
+            Some(4000),
             status_class,
         );
         return Ok(report);
@@ -365,7 +365,7 @@ pub(super) async fn verify_tunnel(
                     Err(error) if error.is_timeout() => "VPN_HTTPS_TIMEOUT",
                     _ => "VPN_PROBE_INVALID_RESPONSE",
                 };
-                report.record("HTTPS", http_start, Some(code), Some(2000), status_class);
+                report.record("HTTPS", http_start, Some(code), Some(4000), status_class);
                 return Ok(report);
             }
         }

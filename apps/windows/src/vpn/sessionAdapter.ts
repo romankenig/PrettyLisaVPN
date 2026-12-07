@@ -38,6 +38,7 @@ export interface SessionEngine<C> {
   isUp(): Promise<boolean>;
 }
 export interface SessionAdapterOptions<C> {
+  recovery?: { confirmed: boolean };
   journal?: VpnDiagnosticJournal;
   baseUrl: string;
   transport: HttpTransport;
@@ -280,6 +281,7 @@ export function createSessionAdapter<C>(
     if (recover || allocated || lease)
       await measure("CLEANUP_REMOTE", closeRemote, 60_000);
     if (localError) throw localError;
+    if (options.recovery) options.recovery.confirmed = true;
   }
   function armDeadline(row: Lease<C>) {
     clearTimeout(expiry);
@@ -368,7 +370,9 @@ export function createSessionAdapter<C>(
         connected = false;
         failure = null;
         healthFailures = 0;
-        await cleanup(true); // Recover only our local tunnel and this device's remote grant.
+        // Reconcile on startup and cleanup after every attempt already establish this boundary.
+        if (!options.recovery?.confirmed) await cleanup(true);
+        if (options.recovery) options.recovery.confirmed = false;
         check(signal);
         const analytics = selectionAnalytics(
           getDeviceTrafficSelection().current(),
@@ -416,7 +420,7 @@ export function createSessionAdapter<C>(
             vpnDeadline(15_000, signal, "VPN_SETUP_TIMEOUT", async (budget) => {
               while (lease?.status === "PROVISIONING") {
                 check(budget);
-                await pause();
+                await new Promise<void>((resolve) => setTimeout(resolve, 250));
                 check(budget);
                 const next = await call(
                   `/${lease.id}`,
@@ -506,10 +510,22 @@ export function createSessionAdapter<C>(
           details: options.details(configuration),
         };
       } catch (error) {
-        record("CONNECTION", signal.aborted ? "CANCELLED" : "FAILURE", {
-          code: signal.aborted ? "CANCELLED" : diagnosticCode(error),
-          fatal: !signal.aborted,
-        });
+        const timedOut =
+          signal.aborted &&
+          signal.reason instanceof Error &&
+          signal.reason.message === "VPN_SETUP_TIMEOUT";
+        record(
+          "CONNECTION",
+          signal.aborted && !timedOut ? "CANCELLED" : "FAILURE",
+          {
+            code: timedOut
+              ? "VPN_SETUP_TIMEOUT"
+              : signal.aborted
+                ? "CANCELLED"
+                : diagnosticCode(error),
+            fatal: !signal.aborted || timedOut,
+          },
+        );
         throw error;
       }
     },

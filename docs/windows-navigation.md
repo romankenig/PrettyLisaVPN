@@ -1617,3 +1617,14 @@ installation ID. Failure keeps the existing sign-in screen and shows the identit
 recovery error; no registration API call is sent. Existing signed-in session
 refresh is unchanged. No new route or pending backend integration. See
 [Chrome 1.1.1](chrome-111.md).
+
+## Windows 0.38.0: connection deadline and diagnostics export
+
+Тестовый контур; backend 1.5.0 unchanged. Home → connect stops new attempts at
+10 seconds and shows failure; cleanup can continue with a disabled action until
+confirmed. Late callbacks cannot restore Connected. Support → technical preview →
+«Скачать всё» opens native Windows Save As and exports the complete shown v4 JSON,
+including a frozen uncertain-submission snapshot. Cancel returns to the same form;
+write failure permits retry. No support submission or new backend integration.
+Subscription retains its routes/guards/payment handoff in one compact paid card.
+See [Windows 0.38.0](windows-0380.md).

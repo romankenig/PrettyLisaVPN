@@ -1,0 +1,40 @@
+param([int]$AppProcessId, [string]$Destination)
+$ErrorActionPreference = 'Stop'
+# Isolated GitHub Windows runner only. Never automate the owner's desktop.
+if ($env:GITHUB_ACTIONS -ne 'true') { throw 'CI-only native export acceptance' }
+Add-Type -AssemblyName UIAutomationClient
+Add-Type -AssemblyName UIAutomationTypes
+$root = [System.Windows.Automation.AutomationElement]::RootElement
+$condition = [System.Windows.Automation.AndCondition]::new(
+    [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $AppProcessId),
+    [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')
+)
+$dialog = $null
+for ($attempt = 0; $attempt -lt 50; $attempt++) {
+    $dialog = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $condition)
+    if ($dialog) { break }
+    Start-Sleep -Milliseconds 100
+}
+if (!$dialog) { throw 'Native Save As dialog did not open' }
+$edits = $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+    [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit))
+$filename = $null
+foreach ($edit in $edits) {
+    if ($edit.Current.Name -eq 'File name:' -or $edit.Current.AutomationId -eq '1152') {
+        $filename = $edit
+        break
+    }
+}
+if (!$filename) { throw 'Native filename field not found' }
+$value = $filename.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+$value.SetValue($Destination)
+$save = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
+    [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::AutomationIdProperty, '1'))
+if (!$save) { throw 'Native Save button not found' }
+$invoke = $save.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
+$invoke.Invoke()
+for ($attempt = 0; $attempt -lt 50; $attempt++) {
+    if (Test-Path -LiteralPath $Destination) { return }
+    Start-Sleep -Milliseconds 100
+}
+throw 'Native export did not write the selected file'

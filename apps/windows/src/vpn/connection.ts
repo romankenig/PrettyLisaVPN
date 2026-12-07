@@ -45,6 +45,7 @@ export type VpnConnectionState =
       readonly tunnel: ProtocolStatus | "UNAVAILABLE";
       readonly session?: ConnectedVpnSession;
       readonly failure_code?: string;
+      readonly cleanupPending?: boolean;
       readonly attempt?: ConnectionAttempt;
     }
   | {
@@ -214,6 +215,35 @@ export function createVpnConnectionManager(
         done: Promise.resolve(),
       };
       run = current;
+      let expired = false;
+      let settled = false;
+      let cleanupFailed = false;
+      const deadlineTrace = diagnosticJournal?.begin("unknown");
+      let timedOut!: () => void;
+      const deadline = new Promise<void>((resolve) => {
+        timedOut = resolve;
+      });
+      const timeoutState = (pending: boolean) =>
+        emit({
+          phase: "FAILED",
+          backend: pending ? "UNAVAILABLE" : "NONE",
+          tunnel: pending ? "UNAVAILABLE" : "DOWN",
+          failure_code: "VPN_SETUP_TIMEOUT",
+          cleanupPending: pending,
+          attempt: "attempt" in state ? state.attempt : undefined,
+        });
+      const timer = setTimeout(() => {
+        if (settled || current.controller.signal.aborted) return;
+        expired = true;
+        deadlineTrace?.record("CONNECTION", "FAILURE", {
+          code: "VPN_SETUP_TIMEOUT",
+          timeout_ms: 10_000,
+          fatal: true,
+        });
+        current.controller.abort(new Error("VPN_SETUP_TIMEOUT"));
+        timeoutState(true);
+        timedOut();
+      }, 10_000);
       current.done = (async () => {
         if (beforeConnect) {
           emit({ phase: "CONNECTING", backend: "NONE", tunnel: "DOWN" });
@@ -311,19 +341,26 @@ export function createVpnConnectionManager(
           }
           previousMethod = adapter.name;
         }
-        fail(previousMethod ?? "", firstFailure ?? "METHODS_EXHAUSTED");
-      })();
-      try {
-        await current.done;
-      } catch {
         if (!current.controller.signal.aborted)
-          fail(
-            ("attempt" in state ? state.attempt?.method : "") ?? "",
-            "CLEANUP_FAILED",
-          );
-      } finally {
-        if (run === current) run = null;
-      }
+          fail(previousMethod ?? "", firstFailure ?? "METHODS_EXHAUSTED");
+      })()
+        .catch(() => {
+          cleanupFailed = true;
+          if (!current.controller.signal.aborted || expired)
+            fail(
+              ("attempt" in state ? state.attempt?.method : "") ?? "",
+              "CLEANUP_FAILED",
+            );
+        })
+        .finally(() => {
+          settled = true;
+          clearTimeout(timer);
+          if (run === current) run = null;
+          if (expired && !cleanupFailed && !stopping) timeoutState(false);
+        });
+      // Return the failure at the deadline, but retain run until real cleanup settles.
+      // Late native results cannot connect or start a fallback/new attempt.
+      await Promise.race([current.done, deadline]);
     },
     disconnect() {
       intentRevision++;

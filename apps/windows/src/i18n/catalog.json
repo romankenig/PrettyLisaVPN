@@ -414,7 +414,13 @@
     "Рекомендуемые сервисы": "Рекомендуемые сервисы",
     "Если соединение не удалось, попробуем VPN или прямой интернет.": "Если соединение не удалось, попробуем VPN или прямой интернет.",
     "При прямом подключении сайт видит ваш обычный IP.": "При прямом подключении сайт видит ваш обычный IP.",
-    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения."
+    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.",
+    "Скачать всё": "Скачать всё",
+    "Сохраняем…": "Сохраняем…",
+    "Диагностика сохранена": "Диагностика сохранена",
+    "Не удалось сохранить файл. Попробуйте ещё раз.": "Не удалось сохранить файл. Попробуйте ещё раз.",
+    "Завершаем отключение…": "Завершаем отключение…",
+    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения."
   },
   "en": {
     "Пробую {0}…": "Trying {0}…",
@@ -831,7 +837,13 @@
     "Рекомендуемые сервисы": "Recommended services",
     "Если соединение не удалось, попробуем VPN или прямой интернет.": "If a connection fails, we will try VPN or direct internet.",
     "При прямом подключении сайт видит ваш обычный IP.": "Direct connections reveal your normal IP to the site.",
-    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "The last 100 connection events and the latest failure. No browsing history, tokens or keys. The log stays in memory until you sign out or close the app."
+    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "The last 100 connection events and the latest failure. No browsing history, tokens or keys. The log stays in memory until you sign out or close the app.",
+    "Скачать всё": "Download all",
+    "Сохраняем…": "Saving…",
+    "Диагностика сохранена": "Diagnostics saved",
+    "Не удалось сохранить файл. Попробуйте ещё раз.": "Could not save the file. Please try again.",
+    "Завершаем отключение…": "Finishing disconnection…",
+    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "Could not connect within 10 seconds. Try another location or connection method."
   },
   "zh": {
     "Пробую {0}…": "正在尝试 {0}…",
@@ -1248,7 +1260,13 @@
     "Рекомендуемые сервисы": "推荐服务",
     "Если соединение не удалось, попробуем VPN или прямой интернет.": "连接失败时，我们会尝试 VPN 或直连。",
     "При прямом подключении сайт видит ваш обычный IP.": "直连会向网站显示您的常用 IP。",
-    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "最近 100 条连接事件和最后一次故障。不包含浏览历史、令牌或密钥。日志仅保存在内存中，退出账号或关闭应用后清除。"
+    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "最近 100 条连接事件和最后一次故障。不包含浏览历史、令牌或密钥。日志仅保存在内存中，退出账号或关闭应用后清除。",
+    "Скачать всё": "下载全部",
+    "Сохраняем…": "正在保存…",
+    "Диагностика сохранена": "诊断信息已保存",
+    "Не удалось сохранить файл. Попробуйте ещё раз.": "无法保存文件，请重试。",
+    "Завершаем отключение…": "正在完成断开连接…",
+    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "未能在10秒内连接。请尝试其他位置或连接方式。"
   },
   "es": {
     "Пробую {0}…": "Probando {0}…",
@@ -1665,7 +1683,13 @@
     "Рекомендуемые сервисы": "Servicios recomendados",
     "Если соединение не удалось, попробуем VPN или прямой интернет.": "Si falla la conexión, probaremos VPN o internet directo.",
     "При прямом подключении сайт видит ваш обычный IP.": "La conexión directa revela tu IP habitual al sitio.",
-    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "Los últimos 100 eventos de conexión y el último fallo. Sin historial de navegación, tokens ni claves. El registro permanece en memoria hasta cerrar sesión o la aplicación."
+    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "Los últimos 100 eventos de conexión y el último fallo. Sin historial de navegación, tokens ni claves. El registro permanece en memoria hasta cerrar sesión o la aplicación.",
+    "Скачать всё": "Descargar todo",
+    "Сохраняем…": "Guardando…",
+    "Диагностика сохранена": "Diagnóstico guardado",
+    "Не удалось сохранить файл. Попробуйте ещё раз.": "No se pudo guardar el archivo. Inténtalo de nuevo.",
+    "Завершаем отключение…": "Finalizando la desconexión…",
+    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "No se pudo conectar en 10 segundos. Prueba otra ubicación o método de conexión."
   },
   "de": {
     "Пробую {0}…": "Versuche {0}…",
@@ -2082,7 +2106,13 @@
     "Рекомендуемые сервисы": "Empfohlene Dienste",
     "Если соединение не удалось, попробуем VPN или прямой интернет.": "Bei Verbindungsfehlern versuchen wir VPN oder direktes Internet.",
     "При прямом подключении сайт видит ваш обычный IP.": "Bei einer direkten Verbindung sieht die Website Ihre normale IP.",
-    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "Die letzten 100 Verbindungsereignisse und der letzte Fehler. Ohne Browserverlauf, Tokens oder Schlüssel. Das Protokoll bleibt bis zum Abmelden oder Schließen der App im Arbeitsspeicher."
+    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "Die letzten 100 Verbindungsereignisse und der letzte Fehler. Ohne Browserverlauf, Tokens oder Schlüssel. Das Protokoll bleibt bis zum Abmelden oder Schließen der App im Arbeitsspeicher.",
+    "Скачать всё": "Alles herunterladen",
+    "Сохраняем…": "Speichern…",
+    "Диагностика сохранена": "Diagnosedaten gespeichert",
+    "Не удалось сохранить файл. Попробуйте ещё раз.": "Die Datei konnte nicht gespeichert werden. Bitte erneut versuchen.",
+    "Завершаем отключение…": "Trennung wird abgeschlossen…",
+    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "Keine Verbindung innerhalb von 10 Sekunden. Versuchen Sie einen anderen Standort oder eine andere Verbindungsmethode."
   },
   "fr": {
     "Пробую {0}…": "Essai de {0}…",
@@ -2499,6 +2529,12 @@
     "Рекомендуемые сервисы": "Services recommandés",
     "Если соединение не удалось, попробуем VPN или прямой интернет.": "Si la connexion échoue, nous essaierons le VPN ou Internet direct.",
     "При прямом подключении сайт видит ваш обычный IP.": "En connexion directe, le site voit votre adresse IP habituelle.",
-    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "Les 100 derniers événements de connexion et le dernier échec. Aucun historique de navigation, jeton ni clé. Le journal reste en mémoire jusqu’à la déconnexion du compte ou la fermeture de l’application."
+    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "Les 100 derniers événements de connexion et le dernier échec. Aucun historique de navigation, jeton ni clé. Le journal reste en mémoire jusqu’à la déconnexion du compte ou la fermeture de l’application.",
+    "Скачать всё": "Tout télécharger",
+    "Сохраняем…": "Enregistrement…",
+    "Диагностика сохранена": "Diagnostic enregistré",
+    "Не удалось сохранить файл. Попробуйте ещё раз.": "Impossible d’enregistrer le fichier. Réessayez.",
+    "Завершаем отключение…": "Finalisation de la déconnexion…",
+    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "Connexion impossible en 10 secondes. Essayez une autre localisation ou méthode de connexion."
   }
 }

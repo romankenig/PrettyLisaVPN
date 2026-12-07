@@ -249,22 +249,29 @@ export function Home() {
           <div className="connection-card">
             <button
               type="button"
-              disabled={connectionState.phase === "DISCONNECTING"}
+              disabled={
+                connectionState.phase === "DISCONNECTING" ||
+                (connectionState.phase === "FAILED" &&
+                  connectionState.cleanupPending)
+              }
               onClick={() =>
                 void (canDisconnect(connectionState) ? disconnect() : connect())
               }
             >
               {t(
-                connectionState.phase === "DISCONNECTING"
-                  ? "Отключение…"
-                  : connectionState.phase === "FAILED" &&
-                      connectionState.failure_code === "CLEANUP_FAILED"
-                    ? "Завершить отключение"
-                    : connectionState.phase === "CONNECTING"
-                      ? "Отменить"
-                      : canDisconnect(connectionState)
-                        ? "Отключить"
-                        : "Подключить",
+                connectionState.phase === "FAILED" &&
+                  connectionState.cleanupPending
+                  ? "Завершаем отключение…"
+                  : connectionState.phase === "DISCONNECTING"
+                    ? "Отключение…"
+                    : connectionState.phase === "FAILED" &&
+                        connectionState.failure_code === "CLEANUP_FAILED"
+                      ? "Завершить отключение"
+                      : connectionState.phase === "CONNECTING"
+                        ? "Отменить"
+                        : canDisconnect(connectionState)
+                          ? "Отключить"
+                          : "Подключить",
               )}
             </button>
             <h2 className="connection-status" aria-live="polite">
@@ -435,6 +442,8 @@ function unavailableMessage(
 }
 
 function connectionUnavailableMessage(state: VpnConnectionState) {
+  if (state.phase === "FAILED" && state.failure_code === "VPN_SETUP_TIMEOUT")
+    return "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.";
   if (state.phase === "FAILED" && state.failure_code === "CLEANUP_FAILED")
     return "Не удалось завершить предыдущую попытку. Нажмите «Завершить отключение», затем подключитесь снова.";
   if (

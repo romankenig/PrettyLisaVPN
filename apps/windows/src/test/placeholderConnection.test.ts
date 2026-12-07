@@ -8,55 +8,25 @@ afterEach(() => vi.useRealTimers());
 const selection = { mode: "COUNTRY", country_code: "DE" } as const;
 
 describe("shipped placeholder connection executor", () => {
-  it("calls every adapter once, in order, for three seconds each and never connects", async () => {
+  it("caps the entire sequential fallback at ten seconds", async () => {
     vi.useFakeTimers();
     const adapters = placeholderAdapters();
-    expect(adapters.map((a) => a.id)).toEqual([
-      "wireguard",
-      "amneziawg",
-      "openvpn",
-      "ipsec",
-      "sstp",
-      "softether",
-      "openconnect",
-      "shadowsocks",
-      "shadowsocks2022",
-      "vmess",
-      "vless",
-      "trojan",
-      "ssh",
-      "hysteria",
-    ]);
     adapters.forEach((a) => vi.spyOn(a, "connect"));
     const manager = createVpnConnectionManager(adapters);
     const phases: string[] = [];
     manager.subscribe(() => phases.push(manager.current().phase));
-    const done = manager.connect("not-sent-anywhere", selection);
-    for (const [index, adapter] of adapters.entries()) {
-      expect(manager.current()).toMatchObject({
-        phase: "CONNECTING",
-        attempt: {
-          method: adapter.name,
-          previousMethod: adapters[index - 1]?.name ?? null,
-        },
-      });
-      expect(adapter.connect).toHaveBeenCalledExactlyOnceWith(
-        selection,
-        expect.any(AbortSignal),
-      );
-      await vi.advanceTimersByTimeAsync(2_999);
-      expect(manager.current()).toMatchObject({
-        phase: "CONNECTING",
-        attempt: { method: adapter.name },
-      });
-      await vi.advanceTimersByTimeAsync(1);
-    }
+    const done = manager.connect("", selection);
+    await vi.advanceTimersByTimeAsync(9_999);
+    expect(manager.current().phase).toBe("CONNECTING");
+    expect(adapters[3].connect).toHaveBeenCalledOnce();
+    await vi.advanceTimersByTimeAsync(1);
     await done;
     expect(manager.current()).toMatchObject({
       phase: "FAILED",
-      failure_code: "METHODS_EXHAUSTED",
-      attempt: { method: "Hysteria / Hysteria 2" },
+      failure_code: "VPN_SETUP_TIMEOUT",
+      cleanupPending: false,
     });
+    expect(adapters[4].connect).not.toHaveBeenCalled();
     expect(phases).not.toContain("CONNECTED");
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -85,7 +55,7 @@ describe("shipped placeholder connection executor", () => {
     const manager = createVpnConnectionManager(placeholderAdapters());
     const first = manager.connect("", selection);
     await manager.connect("", selection);
-    expect(vi.getTimerCount()).toBe(1);
+    expect(vi.getTimerCount()).toBe(2);
     manager.setOwner?.("another-account");
     await first;
     await manager.disconnect("");
@@ -226,3 +196,100 @@ it("cancellation retries retained cleanup after the attempt promise rejects", as
   expect(stops).toBe(2);
   expect(manager.current().phase).toBe("DISCONNECTED");
 });
+
+it("includes handoff in the deadline and fences late completion", async () => {
+  vi.useFakeTimers();
+  let release!: () => void;
+  const adapter = placeholderAdapters()[0];
+  const start = vi.spyOn(adapter, "connect");
+  const manager = createVpnConnectionManager(
+    [adapter],
+    undefined,
+    undefined,
+    () =>
+      new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+  );
+  const done = manager.connect("", selection);
+  await vi.advanceTimersByTimeAsync(10_000);
+  await done;
+  expect(manager.current()).toMatchObject({
+    phase: "FAILED",
+    failure_code: "VPN_SETUP_TIMEOUT",
+    cleanupPending: true,
+  });
+  await manager.connect("", selection);
+  expect(start).not.toHaveBeenCalled();
+  release();
+  await vi.advanceTimersByTimeAsync(0);
+  expect(start).not.toHaveBeenCalled();
+  expect(manager.current()).toMatchObject({
+    phase: "FAILED",
+    cleanupPending: false,
+  });
+  expect(vi.getTimerCount()).toBe(0);
+});
+it.each([false, true])(
+  "fences late native success and preserves failed cleanup (%s)",
+  async (cleanupFails) => {
+    vi.useFakeTimers();
+    let release!: (
+      result: Awaited<ReturnType<ConnectionAdapter["connect"]>>,
+    ) => void;
+    let cleanup!: () => void;
+    const adapter: ConnectionAdapter = {
+      id: "wireguard",
+      name: "WireGuard",
+      connect: vi.fn(
+        () =>
+          new Promise<Awaited<ReturnType<ConnectionAdapter["connect"]>>>(
+            (resolve) => {
+              release = resolve;
+            },
+          ),
+      ),
+      disconnect: vi.fn(
+        () =>
+          new Promise<void>((resolve, reject) => {
+            cleanup = () => (cleanupFails ? reject(Error("stop")) : resolve());
+          }),
+      ),
+    };
+    const next = { ...adapter, id: "next", connect: vi.fn() };
+    const manager = createVpnConnectionManager([adapter, next]);
+    const states: string[] = [];
+    manager.subscribe(() => states.push(manager.current().phase));
+    const done = manager.connect("", selection);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await done;
+    expect(manager.current()).toMatchObject({
+      failure_code: "VPN_SETUP_TIMEOUT",
+      cleanupPending: true,
+    });
+    release({
+      connected: true,
+      internetVerified: true,
+      details: {
+        protocol: "WireGuard",
+        transport: "UDP",
+        server: "test",
+        encryption: "test",
+        obfuscation: "none",
+      },
+    });
+    await vi.advanceTimersByTimeAsync(0);
+    await manager.connect("", selection);
+    expect(adapter.connect).toHaveBeenCalledOnce();
+    expect(adapter.disconnect).toHaveBeenCalledOnce();
+    cleanup();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(manager.current()).toMatchObject({
+      phase: "FAILED",
+      failure_code: cleanupFails ? "CLEANUP_FAILED" : "VPN_SETUP_TIMEOUT",
+    });
+    expect(next.connect).not.toHaveBeenCalled();
+    expect(states).not.toContain("CONNECTED");
+    expect(vi.getTimerCount()).toBe(0);
+  },
+);

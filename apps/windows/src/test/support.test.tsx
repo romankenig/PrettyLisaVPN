@@ -122,9 +122,45 @@ describe("about and support", () => {
     const first = sender.send.mock.calls[0][0];
     act(() => trace.record("HEARTBEAT", "SUCCESS"));
     expect(first.diagnostics.logs.events).toHaveLength(1);
+    vi.mocked(invoke).mockResolvedValueOnce(true);
+    fireEvent.click(screen.getByRole("button", { name: "Скачать всё" }));
+    await screen.findByText("Диагностика сохранена");
+    expect(invoke).toHaveBeenCalledWith("save_support_diagnostics", {
+      diagnostics: first.diagnostics,
+    });
     fireEvent.click(screen.getByRole("button", { name: "отправить" }));
     await screen.findByRole("status");
     expect(sender.send.mock.calls[1][0]).toBe(first);
+  });
+  it("downloads the entire displayed snapshot without submitting the form and handles cancellation or write failure", async () => {
+    const sender = { send: vi.fn() };
+    setup(sender);
+    const form = openForm();
+    fireEvent.click(screen.getByText("что будет приложено"));
+    const expected = JSON.parse(form.querySelector("pre")!.textContent!);
+    vi.mocked(invoke).mockResolvedValueOnce(false);
+    fireEvent.click(screen.getByRole("button", { name: "Скачать всё" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Скачать всё" })).toBeEnabled(),
+    );
+    expect(invoke).toHaveBeenCalledWith("save_support_diagnostics", {
+      diagnostics: expected,
+    });
+    expect(screen.queryByText("Диагностика сохранена")).not.toBeInTheDocument();
+    vi.mocked(invoke).mockRejectedValueOnce(new Error("private path"));
+    fireEvent.click(screen.getByRole("button", { name: "Скачать всё" }));
+    await screen.findByText("Не удалось сохранить файл. Попробуйте ещё раз.");
+    expect(form).not.toHaveTextContent("private path");
+    vi.mocked(invoke).mockResolvedValueOnce(true);
+    fireEvent.click(screen.getByRole("button", { name: "Скачать всё" }));
+    await screen.findByText("Диагностика сохранена");
+    expect(sender.send).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "приложить технические данные" }),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Скачать всё" }),
+    ).not.toBeInTheDocument();
   });
   it("opens only the fixed Telegram command and allows retry after browser failure", async () => {
     const { container } = setup();

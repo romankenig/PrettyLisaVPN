@@ -297,30 +297,42 @@ function SubscriptionContent() {
             </p>
           )}
         {loading ? <p role="status">{t("загружаем подписку…")}</p> : null}
-        <div className="current-plan-summary">
-          <span>{t("ваш тариф")}</span>
-          <strong className="plan-name">
-            {planLabel(data?.plan ?? active.plan)}
-          </strong>
-          {data?.plan === "PLATINUM" && (
-            <span>{t("тариф назначен вручную")}</span>
-          )}
-        </div>
+        {!paid && (
+          <div className="current-plan-summary">
+            <span>{t("ваш тариф")}</span>
+            <strong className="plan-name">
+              {planLabel(data?.plan ?? active.plan)}
+            </strong>
+            {data?.plan === "PLATINUM" && (
+              <span>{t("тариф назначен вручную")}</span>
+            )}
+          </div>
+        )}
         {data && paid && (
           <section
             className="billing-card subscription-details"
             aria-label={t("тариф и стоимость")}
           >
-            <h2 className="plan-name">{planLabel(data.plan)}</h2>
-            <p>
-              {t("доступ до")}{" "}
-              <time dateTime={data.paid_until!}>
-                {dateLabel(data.paid_until!)}
-              </time>
-            </p>
-            <p>
-              {t(`осталось дней: ${remainingPaidDays(data.paid_until!, now)}`)}
-            </p>
+            <header className="subscription-plan-heading">
+              <span>{t("ваш тариф")}</span>
+              <h2 className="plan-name">{planLabel(data.plan)}</h2>
+              {data.plan === "PLATINUM" && (
+                <span>{t("тариф назначен вручную")}</span>
+              )}
+            </header>
+            <div className="subscription-access">
+              <p>
+                {t("доступ до")}{" "}
+                <time dateTime={data.paid_until!}>
+                  {dateLabel(data.paid_until!)}
+                </time>
+              </p>
+              <p>
+                {t(
+                  `осталось дней: ${remainingPaidDays(data.paid_until!, now)}`,
+                )}
+              </p>
+            </div>
             <dl className="subscription-facts">
               {(data.plan !== "PLATINUM" || displayPrice) && (
                 <div>

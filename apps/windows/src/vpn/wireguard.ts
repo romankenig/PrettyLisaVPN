@@ -55,6 +55,7 @@ export const wireGuardNative: WireGuardNative = {
   isUp: () => invoke<boolean>("engine_is_up"),
 };
 export function createWireGuardAdapter(options: {
+  recovery?: { confirmed: boolean };
   baseUrl: string;
   transport: HttpTransport;
   bearer: () => Promise<string>;
