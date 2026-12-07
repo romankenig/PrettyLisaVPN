@@ -4,6 +4,7 @@ import type { VpnLocationSelection } from "./selection";
 import type { ConnectionDetails } from "./connectionDetails";
 import type { ConnectionAttempt } from "./attempt";
 import { createMethodPreference } from "./methodPreference";
+import type { VpnDiagnosticJournal } from "./diagnostics";
 
 export interface ConnectedVpnSession {
   readonly sessionId: string;
@@ -56,6 +57,7 @@ export type VpnConnectionState =
     };
 
 export interface VpnConnectionManager {
+  readonly diagnosticJournal?: VpnDiagnosticJournal;
   /** Read-only probe for pre-login locale detection; never starts or stops a tunnel. */
   localTunnelStatus?(): Promise<ProtocolStatus>;
   connectionDetails?(): Promise<ConnectionDetails | null>;
@@ -96,6 +98,7 @@ export function createVpnConnectionManager(
   preference = createMethodPreference(),
   enabledMethods: () => readonly string[] | null = () => null,
   beforeConnect?: (signal: AbortSignal) => Promise<void>,
+  diagnosticJournal?: VpnDiagnosticJournal,
 ): VpnConnectionManager {
   const idle = (): VpnConnectionState => ({
     phase: "DISCONNECTED",
@@ -154,6 +157,7 @@ export function createVpnConnectionManager(
   };
 
   const manager: VpnConnectionManager = {
+    diagnosticJournal,
     current: () => state,
     subscribe(listener) {
       listeners.add(listener);
@@ -195,6 +199,7 @@ export function createVpnConnectionManager(
       await stopping;
     },
     setOwner(value) {
+      diagnosticJournal?.setOwner(value);
       if (owner !== value) {
         intentRevision++;
         owner = value;
@@ -344,6 +349,7 @@ export function createVpnConnectionManager(
       }
     },
     dispose() {
+      diagnosticJournal?.setOwner(null);
       intentRevision++;
       disposed = true;
       void disconnect().catch(() => fail("", "CLEANUP_FAILED"));

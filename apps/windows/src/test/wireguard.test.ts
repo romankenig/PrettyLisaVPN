@@ -3,6 +3,7 @@ import { createWireGuardAdapter, type WireGuardNative } from "../vpn/wireguard";
 import { createVpnConnectionManager } from "../vpn/connection";
 import { createAuthenticationSession } from "../auth/session";
 import { createTestCredentialStorage } from "./fakes";
+import { createVpnDiagnosticJournal } from "../vpn/diagnostics";
 
 afterEach(() => vi.useRealTimers());
 it("retries a transient cleanup transport failure before starting another method", async () => {
@@ -94,7 +95,10 @@ function setup(viaRelay = false) {
     isUp: vi.fn(async () => true),
   };
   const lost = vi.fn();
+  const journal = createVpnDiagnosticJournal();
+  journal.setOwner("test-account");
   const adapter = createWireGuardAdapter({
+    journal,
     baseUrl: "https://api.prettylisavpn.com",
     transport,
     native,
@@ -102,8 +106,54 @@ function setup(viaRelay = false) {
     lost,
     viaRelay,
   });
-  return { adapter, native, requests, row, lost, transport };
+  return { adapter, native, requests, row, lost, transport, journal };
 }
+it("retains the failed session and native stage after confirmed cleanup", async () => {
+  const { adapter, native, row, journal, lost } = setup(true);
+  const connecting = adapter.connect(selection, new AbortController().signal);
+  await vi.advanceTimersByTimeAsync(2500);
+  await connecting;
+  vi.mocked(native.verify).mockImplementation(
+    async (_a, _id, _token, observe) => {
+      observe?.({
+        stage: "DNS",
+        outcome: "FAILURE",
+        code: "VPN_DNS_TIMEOUT",
+        duration_ms: 2000,
+        timeout_ms: 2000,
+        http_status_class: null,
+      });
+      throw "VPN_DNS_TIMEOUT";
+    },
+  );
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(lost).toHaveBeenCalledExactlyOnceWith("VPN_DNS_TIMEOUT");
+  await adapter.disconnect();
+  expect(row.status).toBe("CLOSED");
+  expect(journal.current().last_failure).toMatchObject({
+    session_id: row.id,
+    method: "wireguard_relay",
+    code: "VPN_DNS_TIMEOUT",
+    consecutive_failures: 2,
+  });
+  expect(journal.current().events).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        stage: "DNS",
+        code: "VPN_DNS_TIMEOUT",
+        timeout_ms: 2000,
+      }),
+      expect.objectContaining({
+        stage: "CLEANUP_REMOTE",
+        outcome: "SUCCESS",
+        session_id: row.id,
+      }),
+    ]),
+  );
+  expect(JSON.stringify(journal.current())).not.toMatch(
+    /public-key|5\.181|private|Bearer/,
+  );
+});
 it("falls back through the actual relay adapter only after direct cleanup", async () => {
   const direct = setup(),
     relay = setup(true);
@@ -146,7 +196,12 @@ it("publishes real session only after native tunnel-bound proof and releases it"
       expiresAt: row.expires_at,
     },
   });
-  expect(native.verify).toHaveBeenCalledWith("10.88.1.2/32", row.id, "current");
+  expect(native.verify).toHaveBeenCalledWith(
+    "10.88.1.2/32",
+    row.id,
+    "current",
+    expect.any(Function),
+  );
   expect(requests.find((item) => item.method === "POST")?.body).not.toContain(
     "private",
   );

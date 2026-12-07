@@ -1395,6 +1395,14 @@ async function main() {
   await screenshot("08b-support-filled");
   await support.getByText("что будет приложено", { exact: true }).click();
   const technical = await support.locator("pre").innerText();
+  const diagnostics = JSON.parse(technical);
+  if (
+    diagnostics.schema_version !== 4 ||
+    diagnostics.platform !== "WINDOWS" ||
+    !Array.isArray(diagnostics.logs?.events) ||
+    diagnostics.logs.events.length > 100
+  )
+    throw new Error("Support must preview the bounded Windows v4 journal");
   if (
     !technical.includes('"frontend_version"') ||
     technical.includes('"accessToken"') ||

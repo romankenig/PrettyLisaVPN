@@ -1,5 +1,9 @@
 import type { ActiveSession } from "../auth/session";
 import type { VpnConnectionState } from "../vpn/connection";
+import {
+  emptyDiagnosticSnapshot,
+  type DiagnosticSnapshot,
+} from "../vpn/diagnostics";
 
 // Windows v1 is a closed server contract, not the native runtime's error vocabulary.
 const supportFailureCodes = new Set([
@@ -27,7 +31,11 @@ export function supportFailureCode(
     VPN_CONNECTION_LOST: "CONNECTION_FAILED",
     VPN_TUNNEL_DOWN: "RUNTIME_UNAVAILABLE",
     VPN_DNS_FAILED: "DNS_FAILED",
+    VPN_DNS_TIMEOUT: "DNS_FAILED",
     VPN_HTTPS_FAILED: "HTTPS_CHECK_FAILED",
+    VPN_HTTPS_TIMEOUT: "HTTPS_CHECK_FAILED",
+    VPN_HTTP_REJECTED: "HTTPS_CHECK_FAILED",
+    VPN_PROBE_INVALID_RESPONSE: "HTTPS_CHECK_FAILED",
     VPN_EGRESS_MISMATCH: "EGRESS_MISMATCH",
     VPN_VERIFICATION_FAILED: "INTERNET_UNVERIFIED",
     VPN_NETWORK_ERROR: "SERVER_UNREACHABLE",
@@ -44,7 +52,8 @@ export function supportFailureCode(
 }
 
 export interface SupportDiagnostics {
-  readonly schema_version: 1;
+  readonly schema_version: 4;
+  readonly logs: DiagnosticSnapshot;
   readonly collected_at: string;
   readonly frontend_version: string | null;
   readonly backend_version: string | null;
@@ -95,11 +104,13 @@ export function supportDiagnostics(
   backend: string,
   session: ActiveSession | null,
   vpn: VpnConnectionState,
+  logs: DiagnosticSnapshot = emptyDiagnosticSnapshot,
 ): SupportDiagnostics {
   const version = (value: string) =>
     value === "…" || value === "недоступна" ? null : value;
   return {
-    schema_version: 1,
+    schema_version: 4,
+    logs,
     collected_at: new Date().toISOString(),
     frontend_version: version(frontend),
     backend_version: version(backend),

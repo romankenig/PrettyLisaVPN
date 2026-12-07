@@ -1,8 +1,10 @@
 // Test-only adapters exercise the real executor without starting a VPN.
 import { createVpnConnectionManager } from "../vpn/connection";
 import { placeholderAdapters } from "./placeholders";
-export const createReviewVpnConnection = () =>
-  createVpnConnectionManager(
+import { createVpnDiagnosticJournal } from "../vpn/diagnostics";
+export const createReviewVpnConnection = () => {
+  const journal = createVpnDiagnosticJournal();
+  return createVpnConnectionManager(
     placeholderAdapters().map((adapter) => ({
       ...adapter,
       async connect(selection, signal) {
@@ -12,6 +14,16 @@ export const createReviewVpnConnection = () =>
         data.vpnReviewAttempts = [data.vpnReviewAttempts, adapter.id]
           .filter(Boolean)
           .join(",");
+        const trace = journal.begin(adapter.id);
+        trace.record("CONNECTION", "STARTED");
+        trace.record(
+          "CONNECTION",
+          adapter.id === "amneziawg" ? "SUCCESS" : "FAILURE",
+          {
+            code: adapter.id === "amneziawg" ? undefined : "VPN_SETUP_FAILED",
+            fatal: adapter.id !== "amneziawg",
+          },
+        );
         if (adapter.id !== "amneziawg") return { connected: false };
         return {
           connected: true,
@@ -26,4 +38,9 @@ export const createReviewVpnConnection = () =>
         };
       },
     })),
+    undefined,
+    undefined,
+    undefined,
+    journal,
   );
+};

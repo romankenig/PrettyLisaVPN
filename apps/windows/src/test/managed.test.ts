@@ -118,7 +118,12 @@ it.each(Object.keys(managedMethods).flatMap((id) => [id, id + "_relay"]))(
       id: row.id,
       country: row.country,
     });
-    expect(native.verify).toHaveBeenCalledWith(configuration, row.id, "access");
+    expect(native.verify).toHaveBeenCalledWith(
+      configuration,
+      row.id,
+      "access",
+      expect.any(Function),
+    );
     expect(
       JSON.parse(
         requests.find((request) => request.method === "POST")!.body as string,

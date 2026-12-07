@@ -413,7 +413,8 @@
     "Главная": "Главная",
     "Рекомендуемые сервисы": "Рекомендуемые сервисы",
     "Если соединение не удалось, попробуем VPN или прямой интернет.": "Если соединение не удалось, попробуем VPN или прямой интернет.",
-    "При прямом подключении сайт видит ваш обычный IP.": "При прямом подключении сайт видит ваш обычный IP."
+    "При прямом подключении сайт видит ваш обычный IP.": "При прямом подключении сайт видит ваш обычный IP.",
+    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения."
   },
   "en": {
     "Пробую {0}…": "Trying {0}…",
@@ -829,7 +830,8 @@
     "Главная": "Home",
     "Рекомендуемые сервисы": "Recommended services",
     "Если соединение не удалось, попробуем VPN или прямой интернет.": "If a connection fails, we will try VPN or direct internet.",
-    "При прямом подключении сайт видит ваш обычный IP.": "Direct connections reveal your normal IP to the site."
+    "При прямом подключении сайт видит ваш обычный IP.": "Direct connections reveal your normal IP to the site.",
+    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "The last 100 connection events and the latest failure. No browsing history, tokens or keys. The log stays in memory until you sign out or close the app."
   },
   "zh": {
     "Пробую {0}…": "正在尝试 {0}…",
@@ -1245,7 +1247,8 @@
     "Главная": "首页",
     "Рекомендуемые сервисы": "推荐服务",
     "Если соединение не удалось, попробуем VPN или прямой интернет.": "连接失败时，我们会尝试 VPN 或直连。",
-    "При прямом подключении сайт видит ваш обычный IP.": "直连会向网站显示您的常用 IP。"
+    "При прямом подключении сайт видит ваш обычный IP.": "直连会向网站显示您的常用 IP。",
+    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "最近 100 条连接事件和最后一次故障。不包含浏览历史、令牌或密钥。日志仅保存在内存中，退出账号或关闭应用后清除。"
   },
   "es": {
     "Пробую {0}…": "Probando {0}…",
@@ -1661,7 +1664,8 @@
     "Главная": "Inicio",
     "Рекомендуемые сервисы": "Servicios recomendados",
     "Если соединение не удалось, попробуем VPN или прямой интернет.": "Si falla la conexión, probaremos VPN o internet directo.",
-    "При прямом подключении сайт видит ваш обычный IP.": "La conexión directa revela tu IP habitual al sitio."
+    "При прямом подключении сайт видит ваш обычный IP.": "La conexión directa revela tu IP habitual al sitio.",
+    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "Los últimos 100 eventos de conexión y el último fallo. Sin historial de navegación, tokens ni claves. El registro permanece en memoria hasta cerrar sesión o la aplicación."
   },
   "de": {
     "Пробую {0}…": "Versuche {0}…",
@@ -2077,7 +2081,8 @@
     "Главная": "Startseite",
     "Рекомендуемые сервисы": "Empfohlene Dienste",
     "Если соединение не удалось, попробуем VPN или прямой интернет.": "Bei Verbindungsfehlern versuchen wir VPN oder direktes Internet.",
-    "При прямом подключении сайт видит ваш обычный IP.": "Bei einer direkten Verbindung sieht die Website Ihre normale IP."
+    "При прямом подключении сайт видит ваш обычный IP.": "Bei einer direkten Verbindung sieht die Website Ihre normale IP.",
+    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "Die letzten 100 Verbindungsereignisse und der letzte Fehler. Ohne Browserverlauf, Tokens oder Schlüssel. Das Protokoll bleibt bis zum Abmelden oder Schließen der App im Arbeitsspeicher."
   },
   "fr": {
     "Пробую {0}…": "Essai de {0}…",
@@ -2493,6 +2498,7 @@
     "Главная": "Accueil",
     "Рекомендуемые сервисы": "Services recommandés",
     "Если соединение не удалось, попробуем VPN или прямой интернет.": "Si la connexion échoue, nous essaierons le VPN ou Internet direct.",
-    "При прямом подключении сайт видит ваш обычный IP.": "En connexion directe, le site voit votre adresse IP habituelle."
+    "При прямом подключении сайт видит ваш обычный IP.": "En connexion directe, le site voit votre adresse IP habituelle.",
+    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.": "Les 100 derniers événements de connexion et le dernier échec. Aucun historique de navigation, jeton ni clé. Le journal reste en mémoire jusqu’à la déconnexion du compte ou la fermeture de l’application."
   }
 }

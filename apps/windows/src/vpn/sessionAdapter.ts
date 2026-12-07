@@ -4,6 +4,14 @@ import type { ConnectedVpnSession } from "./connection";
 import type { ConnectionDetails } from "./connectionDetails";
 import { getDeviceTrafficSelection, selectionAnalytics } from "./traffic";
 import { vpnDeadline } from "./deadline";
+import {
+  diagnosticCode,
+  type DiagnosticTrace,
+  type DiagnosticStage,
+  type DiagnosticOutcome,
+  type ProbeObserver,
+  type VpnDiagnosticJournal,
+} from "./diagnostics";
 
 interface Lease<C> {
   id: string;
@@ -21,10 +29,16 @@ export interface SessionEngine<C> {
     context: { id: string; country: string },
   ): Promise<void>;
   stop(): Promise<void>;
-  verify(configuration: C, id: string, token: string): Promise<boolean>;
+  verify(
+    configuration: C,
+    id: string,
+    token: string,
+    observe?: ProbeObserver,
+  ): Promise<boolean>;
   isUp(): Promise<boolean>;
 }
 export interface SessionAdapterOptions<C> {
+  journal?: VpnDiagnosticJournal;
   baseUrl: string;
   transport: HttpTransport;
   bearer: () => Promise<string>;
@@ -52,12 +66,107 @@ export function createSessionAdapter<C>(
   let connected = false;
   let failure: string | null = null;
   let healthFailures = 0;
+  let trace: DiagnosticTrace | undefined;
+  function beginTrace() {
+    try {
+      trace = options.journal?.begin(method);
+    } catch {
+      trace = undefined;
+    }
+  }
+  function bindSession(id: string | null) {
+    try {
+      trace?.setSession(id);
+    } catch {
+      /* Optional diagnostics only. */
+    }
+  }
+  function record(
+    stage: DiagnosticStage,
+    outcome: DiagnosticOutcome,
+    data: Parameters<DiagnosticTrace["record"]>[2] = {},
+    context = trace,
+  ) {
+    try {
+      context?.record(stage, outcome, data);
+    } catch {
+      /* Diagnostic failures never affect VPN. */
+    }
+  }
+  async function measure<T>(
+    stage: DiagnosticStage,
+    operation: () => Promise<T>,
+    timeout_ms?: number,
+    signal?: AbortSignal,
+    negative?: string,
+  ): Promise<T> {
+    const context = trace,
+      revision = epoch,
+      start = performance.now();
+    record(stage, "STARTED", { timeout_ms }, context);
+    try {
+      const value = await operation();
+      const cancelled = signal?.aborted || revision !== epoch;
+      const failed = negative && value === false;
+      record(
+        stage,
+        cancelled ? "CANCELLED" : failed ? "FAILURE" : "SUCCESS",
+        {
+          duration_ms: performance.now() - start,
+          timeout_ms,
+          code: cancelled ? "CANCELLED" : failed ? negative : undefined,
+          consecutive_failures: failed ? healthFailures + 1 : healthFailures,
+        },
+        context,
+      );
+      return value;
+    } catch (error) {
+      const cancelled = signal?.aborted || revision !== epoch;
+      record(
+        stage,
+        cancelled ? "CANCELLED" : "FAILURE",
+        {
+          duration_ms: performance.now() - start,
+          timeout_ms,
+          code: cancelled ? "CANCELLED" : diagnosticCode(error),
+          consecutive_failures: healthFailures + 1,
+        },
+        context,
+      );
+      throw error;
+    }
+  }
+  function probe(configuration: C, id: string, token: string) {
+    const context = trace,
+      revision = epoch;
+    return native.verify(configuration, id, token, (event) => {
+      if (revision !== epoch || failure) return;
+      record(
+        event.stage,
+        event.outcome,
+        {
+          duration_ms: event.duration_ms,
+          code: event.code,
+          timeout_ms: event.timeout_ms ?? undefined,
+          http_status_class: event.http_status_class ?? undefined,
+          consecutive_failures:
+            event.outcome === "FAILURE" ? healthFailures + 1 : healthFailures,
+        },
+        context,
+      );
+    });
+  }
   const pause = () => new Promise<void>((resolve) => setTimeout(resolve, 1000));
   const check = (signal: AbortSignal) => {
     signal.throwIfAborted();
     if (failure) throw new Error(failure);
   };
   function lost(code: string) {
+    record("CONNECTION", "FAILURE", {
+      code,
+      consecutive_failures: healthFailures,
+      fatal: true,
+    });
     failure = code;
     clearTimeout(heartbeat);
     clearTimeout(expiry);
@@ -143,6 +252,7 @@ export function createSessionAdapter<C>(
       }
     }
     lease ??= await cleanupCall("/current");
+    bindSession(lease?.id ?? null);
     if (!lease) {
       allocated = false;
       return;
@@ -160,14 +270,15 @@ export function createSessionAdapter<C>(
   async function cleanup(recover = false) {
     let localError: unknown;
     try {
-      await native.stop();
+      await measure("CLEANUP_LOCAL", () => native.stop());
       local = false;
     } catch (error) {
       localError = error;
     }
     // Revocation is required even after a native/UAC failure. Otherwise the
     // server keeps renewing an abandoned grant and charging the whole account.
-    if (recover || allocated || lease) await closeRemote();
+    if (recover || allocated || lease)
+      await measure("CLEANUP_REMOTE", closeRemote, 60_000);
     if (localError) throw localError;
   }
   function armDeadline(row: Lease<C>) {
@@ -184,7 +295,11 @@ export function createSessionAdapter<C>(
     heartbeat = setTimeout(async () => {
       try {
         if (run !== epoch || !lease) return;
-        const row = await call(`/${lease.id}/heartbeat`, "POST");
+        const row = await measure(
+          "HEARTBEAT",
+          () => call(`/${lease!.id}/heartbeat`, "POST"),
+          15_000,
+        );
         if (run !== epoch) return;
         if (
           !row ||
@@ -198,17 +313,27 @@ export function createSessionAdapter<C>(
         };
         armDeadline(row);
         if (connected && local) {
-          if (!(await native.isUp())) {
+          if (
+            !(await measure(
+              "RUNTIME_STATUS",
+              () => native.isUp(),
+              undefined,
+              undefined,
+              "VPN_TUNNEL_DOWN",
+            ))
+          ) {
             if (run === epoch && !failure) lost("VPN_TUNNEL_DOWN");
             return;
           }
           const configuration = lease.configuration;
           const healthy =
             configuration !== undefined &&
-            (await native.verify(
-              configuration,
-              row.id,
-              await options.bearer(),
+            (await measure(
+              "VERIFY",
+              async () => probe(configuration, row.id, await options.bearer()),
+              undefined,
+              undefined,
+              "VPN_EGRESS_MISMATCH",
             ));
           if (run !== epoch || failure) return;
           if (!healthy) throw new Error("VPN_EGRESS_MISMATCH");
@@ -232,105 +357,161 @@ export function createSessionAdapter<C>(
   return {
     id: method,
     name,
-    recover: () => cleanup(true),
+    recover: () => {
+      beginTrace();
+      return cleanup(true);
+    },
     async connect(selection, signal) {
-      connected = false;
-      failure = null;
-      healthFailures = 0;
-      await cleanup(true); // Recover only our local tunnel and this device's remote grant.
-      check(signal);
-      const analytics = selectionAnalytics(
-        getDeviceTrafficSelection().current(),
-        options.fullTrafficOnly?.(),
-      );
-      const publicKey = options.fullTrafficOnly?.()
-        ? await native.prepare(true)
-        : await native.prepare();
-      check(signal);
-      allocated = true; // An ambiguous POST still requires lookup and confirmed removal.
-      lease = await call(
-        "",
-        "POST",
-        {
-          public_key: publicKey,
-          ...analytics,
-          method,
-          country:
-            selection.mode === "COUNTRY" ? selection.country_code : "AUTO",
-        },
-        crypto.randomUUID(),
-      );
-      if (!lease) throw new Error("VPN_INVALID_RESPONSE");
-      const run = ++epoch;
-      armDeadline(lease);
-      keepAlive(run);
-      await vpnDeadline(15_000, signal, "VPN_SETUP_TIMEOUT", async (budget) => {
-        while (lease?.status === "PROVISIONING") {
-          check(budget);
-          await pause();
-          check(budget);
-          const next = await call(
-            `/${lease.id}`,
-            "GET",
-            undefined,
-            undefined,
-            budget,
-          );
-          check(budget);
-          if (!next) throw new Error("VPN_INVALID_RESPONSE");
-          lease = next;
-        }
-      });
-      check(signal);
-      if (lease.status !== "READY" || !lease.configuration)
-        throw new Error("VPN_SETUP_FAILED");
-      const row = lease,
-        configuration = lease.configuration;
-      options.validate(configuration, row.id, row.country);
-      await native.start(configuration, { id: row.id, country: row.country });
-      local = true;
-      check(signal);
-      // DNS and HTTPS are bound by the native implementation to the allocated tunnel IP.
-      const verified = await vpnDeadline(
-        8_000,
-        signal,
-        "VPN_VERIFICATION_FAILED",
-        async (budget) => {
-          const probe = async () => {
-            const token = await options.bearer();
-            check(budget);
-            const result = await native.verify(configuration, row.id, token);
-            check(budget);
-            return result;
-          };
-          try {
-            return await probe();
-          } catch {
-            check(budget);
-            if (!(await native.isUp()))
-              throw new Error("VPN_VERIFICATION_FAILED");
-            await pause();
-            check(budget);
-            // One cold-route retry on this lease; an explicit mismatch is final.
-            return probe();
-          }
-        },
-      );
-      if (!verified) throw new Error("VPN_EGRESS_MISMATCH");
-      check(signal);
-      connected = true;
-      const session: ConnectedVpnSession = {
-        sessionId: row.id,
-        countryCode: row.country,
-        expiresAt: row.expires_at,
-        remainingSeconds: null,
-      };
-      return {
-        connected: true,
-        internetVerified: true,
-        session,
-        details: options.details(configuration),
-      };
+      beginTrace();
+      record("CONNECTION", "STARTED");
+      try {
+        connected = false;
+        failure = null;
+        healthFailures = 0;
+        await cleanup(true); // Recover only our local tunnel and this device's remote grant.
+        check(signal);
+        const analytics = selectionAnalytics(
+          getDeviceTrafficSelection().current(),
+          options.fullTrafficOnly?.(),
+        );
+        const publicKey = await measure(
+          "PREPARE",
+          () =>
+            options.fullTrafficOnly?.()
+              ? native.prepare(true)
+              : native.prepare(),
+          undefined,
+          signal,
+        );
+        check(signal);
+        allocated = true; // An ambiguous POST still requires lookup and confirmed removal.
+        lease = await measure(
+          "ADMISSION",
+          () =>
+            call(
+              "",
+              "POST",
+              {
+                public_key: publicKey,
+                ...analytics,
+                method,
+                country:
+                  selection.mode === "COUNTRY"
+                    ? selection.country_code
+                    : "AUTO",
+              },
+              crypto.randomUUID(),
+            ),
+          15_000,
+          signal,
+        );
+        if (!lease) throw new Error("VPN_INVALID_RESPONSE");
+        bindSession(lease.id);
+        const run = ++epoch;
+        armDeadline(lease);
+        keepAlive(run);
+        await measure(
+          "PROVISIONING",
+          () =>
+            vpnDeadline(15_000, signal, "VPN_SETUP_TIMEOUT", async (budget) => {
+              while (lease?.status === "PROVISIONING") {
+                check(budget);
+                await pause();
+                check(budget);
+                const next = await call(
+                  `/${lease.id}`,
+                  "GET",
+                  undefined,
+                  undefined,
+                  budget,
+                );
+                check(budget);
+                if (!next) throw new Error("VPN_INVALID_RESPONSE");
+                lease = next;
+              }
+            }),
+          15_000,
+          signal,
+        );
+        check(signal);
+        if (lease.status !== "READY" || !lease.configuration)
+          throw new Error("VPN_SETUP_FAILED");
+        const row = lease,
+          configuration = lease.configuration;
+        options.validate(configuration, row.id, row.country);
+        await measure(
+          "RUNTIME_START",
+          () =>
+            native.start(configuration, { id: row.id, country: row.country }),
+          undefined,
+          signal,
+        );
+        local = true;
+        check(signal);
+        // DNS and HTTPS are bound by the native implementation to the allocated tunnel IP.
+        const verified = await measure(
+          "VERIFY",
+          () =>
+            vpnDeadline(
+              8_000,
+              signal,
+              "VPN_VERIFICATION_FAILED",
+              async (budget) => {
+                const attemptProbe = async () => {
+                  const token = await options.bearer();
+                  check(budget);
+                  const result = await probe(configuration, row.id, token);
+                  check(budget);
+                  return result;
+                };
+                try {
+                  return await attemptProbe();
+                } catch {
+                  check(budget);
+                  if (
+                    !(await measure(
+                      "RUNTIME_STATUS",
+                      () => native.isUp(),
+                      undefined,
+                      budget,
+                      "VPN_TUNNEL_DOWN",
+                    ))
+                  )
+                    throw new Error("VPN_VERIFICATION_FAILED");
+                  await pause();
+                  check(budget);
+                  // One cold-route retry on this lease; an explicit mismatch is final.
+                  return attemptProbe();
+                }
+              },
+            ),
+          8_000,
+          signal,
+          "VPN_EGRESS_MISMATCH",
+        );
+        if (!verified) throw new Error("VPN_EGRESS_MISMATCH");
+        check(signal);
+        connected = true;
+        record("CONNECTION", "SUCCESS");
+        const session: ConnectedVpnSession = {
+          sessionId: row.id,
+          countryCode: row.country,
+          expiresAt: row.expires_at,
+          remainingSeconds: null,
+        };
+        return {
+          connected: true,
+          internetVerified: true,
+          session,
+          details: options.details(configuration),
+        };
+      } catch (error) {
+        record("CONNECTION", signal.aborted ? "CANCELLED" : "FAILURE", {
+          code: signal.aborted ? "CANCELLED" : diagnosticCode(error),
+          fatal: !signal.aborted,
+        });
+        throw error;
+      }
     },
     async disconnect() {
       epoch++;

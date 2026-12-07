@@ -6,7 +6,17 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from prettylisavpn.support.domain import Diagnostics
+from prettylisavpn.support.domain import Diagnostics, WindowsDiagnostics
+
+
+def test_windows_event_journal_contract():
+    path = (
+        Path(__file__).resolve().parents[4]
+        / "apps/windows/src/test/fixtures/support-windows-v4.json"
+    )
+    parsed = WindowsDiagnostics.model_validate_json(path.read_text(encoding="utf-8"))
+    assert parsed.logs.last_failure.code == "VPN_DNS_TIMEOUT"
+    assert len(parsed.logs.events) == 2
 
 
 def test_windows_lost_connection_diagnostic_contract():

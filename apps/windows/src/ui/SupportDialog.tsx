@@ -9,6 +9,7 @@ import {
 } from "react";
 import { useApplication } from "../state/application";
 import { SupportError } from "../support/client";
+import { emptyDiagnosticSnapshot } from "../vpn/diagnostics";
 import {
   type SupportSubmission,
   type SupportReceipt,
@@ -37,9 +38,14 @@ export function SupportDialog({
     vpnConnection.current,
     vpnConnection.current,
   );
+  const journal = vpnConnection.diagnosticJournal;
+  const logs = useSyncExternalStore(
+    journal?.subscribe ?? (() => () => {}),
+    journal?.current ?? (() => emptyDiagnosticSnapshot),
+  );
   const diagnostics = useMemo(
-    () => supportDiagnostics(frontend, backend, active, vpn),
-    [frontend, backend, active, vpn],
+    () => supportDiagnostics(frontend, backend, active, vpn, logs),
+    [frontend, backend, active, vpn, logs],
   );
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
@@ -350,6 +356,11 @@ export function SupportDialog({
             {includeDiagnostics ? (
               <details>
                 <summary>{t("что будет приложено")}</summary>
+                <p>
+                  {t(
+                    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.",
+                  )}
+                </p>
                 <pre>
                   {t(
                     JSON.stringify(

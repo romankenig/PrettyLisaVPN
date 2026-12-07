@@ -1,14 +1,21 @@
 import { expect, it } from "vitest";
 import { supportDiagnostics, supportFailureCode } from "../support/model";
-import fixture from "./fixtures/support-windows-v1.json";
+import type { DiagnosticSnapshot } from "../vpn/diagnostics";
+import fixture from "./fixtures/support-windows-v4.json";
 
-it("serializes a lost connection into the shared backend-validated v1 fixture", () => {
-  const result = supportDiagnostics("0.36.1", "1.4.1", null, {
-    phase: "FAILED",
-    backend: "NONE",
-    tunnel: "DOWN",
-    failure_code: "VPN_CONNECTION_LOST",
-  });
+it("serializes a lost connection into the shared backend-validated v4 fixture", () => {
+  const result = supportDiagnostics(
+    "0.37.0",
+    "1.5.0",
+    null,
+    {
+      phase: "FAILED",
+      backend: "NONE",
+      tunnel: "DOWN",
+      failure_code: "VPN_CONNECTION_LOST",
+    },
+    fixture.logs as DiagnosticSnapshot,
+  );
   expect({
     ...result,
     collected_at: fixture.collected_at,
