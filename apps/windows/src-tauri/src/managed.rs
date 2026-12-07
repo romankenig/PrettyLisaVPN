@@ -576,10 +576,17 @@ mod tests {
             EMBEDDED_ENGINE_SHA256,
         )
         .is_err());
-        let mut damaged = EMBEDDED_ENGINE.to_vec();
+        // Mutating compressed padding can preserve the executable exactly.
+        // Corrupt the actual payload and recompress it to exercise the digest check.
+        let mut damaged = decoded;
         let middle = damaged.len() / 2;
         damaged[middle] ^= 1;
-        assert!(unpack_engine(&damaged, EMBEDDED_ENGINE_SHA256).is_err());
+        let mut compressed = Vec::new();
+        {
+            let mut writer = brotli::CompressorWriter::new(&mut compressed, 4096, 1, 22);
+            writer.write_all(&damaged).unwrap();
+        }
+        assert!(unpack_engine(&compressed, EMBEDDED_ENGINE_SHA256).is_err());
         assert!(unpack_engine(EMBEDDED_ENGINE, &[0; 32]).is_err());
     }
 

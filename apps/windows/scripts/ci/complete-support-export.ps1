@@ -54,7 +54,12 @@ public static class ExportDialog {
         return Field != IntPtr.Zero && Save != IntPtr.Zero;
     }
     public static void Complete(string destination) {
-        if (SetMessage(Field, 0x000C, IntPtr.Zero, destination) == IntPtr.Zero || Text(Field) != destination)
+        // Shell's editable combo maintains its own filename model. WM_SETTEXT
+        // changes the Edit display without the user edit notifications it needs.
+        SendMessage(Field, 0x00B1, IntPtr.Zero, new IntPtr(-1)); // EM_SETSEL: all
+        foreach (char character in destination)
+            SendMessage(Field, 0x0102, new IntPtr(character), IntPtr.Zero); // WM_CHAR
+        if (Text(Field) != destination)
             throw new Exception("Native filename could not be entered");
         SendMessage(Save, 0x00F5, IntPtr.Zero, IntPtr.Zero);
     }
