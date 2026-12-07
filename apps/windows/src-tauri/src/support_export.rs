@@ -31,42 +31,55 @@ pub async fn save_support_diagnostics(
         .hwnd()
         .map_err(|_| FAILED)?
         .0 as isize;
+    let (sender, receiver) = std::sync::mpsc::channel();
+    // Use the window's UI/STA thread for the owned shell dialog. File I/O stays off it.
+    app.run_on_main_thread(move || {
+        let _ = sender.send(choose_path(owner));
+    })
+    .map_err(|_| FAILED)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let mut filename = vec![0u16; 32_768];
-        let default: Vec<u16> = "PrettyLisaVPN-diagnostics.json".encode_utf16().collect();
-        filename[..default.len()].copy_from_slice(&default);
-        let filter: Vec<u16> = "JSON (*.json)\0*.json\0\0".encode_utf16().collect();
-        let extension: Vec<u16> = "json\0".encode_utf16().collect();
-        let mut dialog = OPENFILENAMEW {
-            lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
-            hwndOwner: owner as _,
-            lpstrFilter: filter.as_ptr(),
-            nFilterIndex: 1,
-            lpstrFile: filename.as_mut_ptr(),
-            nMaxFile: filename.len() as u32,
-            lpstrDefExt: extension.as_ptr(),
-            Flags: OFN_EXPLORER
-                | OFN_OVERWRITEPROMPT
-                | OFN_PATHMUSTEXIST
-                | OFN_NOCHANGEDIR
-                | OFN_DONTADDTORECENT,
-            ..Default::default()
+        let Some(path) = receiver.recv().map_err(|_| FAILED)?? else {
+            return Ok(false);
         };
-        // All buffers outlive this modal call. No destination is accepted from JavaScript.
-        if unsafe { GetSaveFileNameW(&mut dialog) } == 0 {
-            return if unsafe { CommDlgExtendedError() } == 0 {
-                Ok(false)
-            } else {
-                Err(FAILED)
-            };
-        }
-        let length = filename.iter().position(|c| *c == 0).ok_or(FAILED)?;
-        let path = PathBuf::from(OsString::from_wide(&filename[..length]));
         std::fs::write(path, bytes).map_err(|_| FAILED)?;
         Ok(true)
     })
     .await
     .map_err(|_| FAILED)?
+}
+
+fn choose_path(owner: isize) -> Result<Option<PathBuf>, &'static str> {
+    let mut filename = vec![0u16; 32_768];
+    let default: Vec<u16> = "PrettyLisaVPN-diagnostics.json".encode_utf16().collect();
+    filename[..default.len()].copy_from_slice(&default);
+    let filter: Vec<u16> = "JSON (*.json)\0*.json\0\0".encode_utf16().collect();
+    let extension: Vec<u16> = "json\0".encode_utf16().collect();
+    let mut dialog = OPENFILENAMEW {
+        lStructSize: std::mem::size_of::<OPENFILENAMEW>() as u32,
+        hwndOwner: owner as _,
+        lpstrFilter: filter.as_ptr(),
+        nFilterIndex: 1,
+        lpstrFile: filename.as_mut_ptr(),
+        nMaxFile: filename.len() as u32,
+        lpstrDefExt: extension.as_ptr(),
+        Flags: OFN_EXPLORER
+            | OFN_OVERWRITEPROMPT
+            | OFN_PATHMUSTEXIST
+            | OFN_NOCHANGEDIR
+            | OFN_DONTADDTORECENT,
+        ..Default::default()
+    };
+    // All buffers outlive this modal call. No destination is accepted from JavaScript.
+    if unsafe { GetSaveFileNameW(&mut dialog) } == 0 {
+        return if unsafe { CommDlgExtendedError() } == 0 {
+            Ok(None)
+        } else {
+            Err(FAILED)
+        };
+    }
+    let length = filename.iter().position(|c| *c == 0).ok_or(FAILED)?;
+    let path = PathBuf::from(OsString::from_wide(&filename[..length]));
+    Ok(Some(path))
 }
 
 #[cfg(test)]

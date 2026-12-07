@@ -2,52 +2,75 @@ param([int]$AppProcessId, [string]$Destination)
 $ErrorActionPreference = 'Stop'
 # Isolated GitHub Windows runner only. Never automate the owner's desktop.
 if ($env:GITHUB_ACTIONS -ne 'true') { throw 'CI-only native export acceptance' }
-Add-Type -AssemblyName UIAutomationClient
-Add-Type -AssemblyName UIAutomationTypes
-$root = [System.Windows.Automation.AutomationElement]::RootElement
-$condition = [System.Windows.Automation.AndCondition]::new(
-    [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $AppProcessId),
-    [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ClassNameProperty, '#32770')
-)
-$dialog = $null
+Add-Type @"
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text;
+public static class ExportDialog {
+    public delegate bool EnumProc(IntPtr hwnd, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc callback, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, EnumProc callback, IntPtr data);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr hwnd, out uint process);
+    [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetClassName(IntPtr hwnd, StringBuilder text, int size);
+    [DllImport("user32.dll")] static extern int GetDlgCtrlID(IntPtr hwnd);
+    [DllImport("user32.dll", EntryPoint="SendMessageW", CharSet=CharSet.Unicode)] static extern IntPtr ReadMessage(IntPtr hwnd, uint message, IntPtr count, StringBuilder text);
+    [DllImport("user32.dll", EntryPoint="SendMessageW", CharSet=CharSet.Unicode)] static extern IntPtr SetMessage(IntPtr hwnd, uint message, IntPtr count, string text);
+    [DllImport("user32.dll", EntryPoint="SendMessageW")] static extern IntPtr SendMessage(IntPtr hwnd, uint message, IntPtr w, IntPtr l);
+    public static string Text(IntPtr hwnd) {
+        var text = new StringBuilder(4096);
+        ReadMessage(hwnd, 0x000D, new IntPtr(text.Capacity), text);
+        return text.ToString();
+    }
+    static string Class(IntPtr hwnd) {
+        var text = new StringBuilder(256);
+        GetClassName(hwnd, text, text.Capacity);
+        return text.ToString();
+    }
+    public static IntPtr Field, Save;
+    public static string Evidence = "";
+    public static bool Find(uint process) {
+        Field = Save = IntPtr.Zero;
+        var evidence = new StringBuilder();
+        EnumWindows((dialog, data) => {
+            uint pid;
+            GetWindowThreadProcessId(dialog, out pid);
+            if (pid != process || Class(dialog) != "#32770") return true;
+            evidence.AppendLine("Dialog: " + Text(dialog));
+            IntPtr field = IntPtr.Zero, save = IntPtr.Zero;
+            EnumChildWindows(dialog, (child, unused) => {
+                var kind = Class(child);
+                var value = Text(child);
+                evidence.AppendLine(kind + " id=" + GetDlgCtrlID(child) + " text=" + value);
+                if (kind == "Edit" && value.StartsWith("PrettyLisaVPN-diagnostics", StringComparison.Ordinal)) field = child;
+                if (kind == "Button" && GetDlgCtrlID(child) == 1) save = child;
+                return true;
+            }, IntPtr.Zero);
+            if (field == IntPtr.Zero || save == IntPtr.Zero) return true;
+            Field = field; Save = save;
+            return false;
+        }, IntPtr.Zero);
+        Evidence = evidence.ToString();
+        return Field != IntPtr.Zero && Save != IntPtr.Zero;
+    }
+    public static void Complete(string destination) {
+        if (SetMessage(Field, 0x000C, IntPtr.Zero, destination) == IntPtr.Zero || Text(Field) != destination)
+            throw new Exception("Native filename could not be entered");
+        SendMessage(Save, 0x00F5, IntPtr.Zero, IntPtr.Zero);
+    }
+}
+"@
+$found = $false
 for ($attempt = 0; $attempt -lt 50; $attempt++) {
-    # Owned modal windows can be children of the app in the UI Automation tree.
-    $dialog = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
-    if ($dialog) { break }
+    if ([ExportDialog]::Find($AppProcessId)) { $found = $true; break }
     Start-Sleep -Milliseconds 100
 }
-if (!$dialog) {
-    $windows = $root.FindAll([System.Windows.Automation.TreeScope]::Children,
-        [System.Windows.Automation.Condition]::TrueCondition)
-    foreach ($window in $windows) {
-        Write-Output ("UIA window pid={0} class={1}" -f $window.Current.ProcessId, $window.Current.ClassName)
-    }
-    throw "Native Save As dialog not found for process $AppProcessId"
+if (!$found) {
+    # All content here belongs to the synthetic CI application and native Save As.
+    Write-Output ([ExportDialog]::Evidence)
+    throw 'Native export dialog controls not found'
 }
-$filename = $null
-for ($attempt = 0; $attempt -lt 50; $attempt++) {
-    # Windows exposes this as Edit or editable ComboBox, with varying IDs.
-    # The app supplies a unique default value; wait for its provider to initialize.
-    $fields = $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-        [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::IsValuePatternAvailableProperty, $true))
-    foreach ($field in $fields) {
-        $pattern = $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
-        if (!$pattern.Current.IsReadOnly -and $pattern.Current.Value -match '^PrettyLisaVPN-diagnostics(\.json)?$') {
-            $filename = $field
-            break
-        }
-    }
-    if ($filename) { break }
-    Start-Sleep -Milliseconds 100
-}
-if (!$filename) { throw 'Native filename field not found' }
-$value = $filename.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
-$value.SetValue($Destination)
-$save = $dialog.FindFirst([System.Windows.Automation.TreeScope]::Descendants,
-    [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::AutomationIdProperty, '1'))
-if (!$save) { throw 'Native Save button not found' }
-$invoke = $save.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern)
-$invoke.Invoke()
+[ExportDialog]::Complete($Destination)
 for ($attempt = 0; $attempt -lt 50; $attempt++) {
     if (Test-Path -LiteralPath $Destination) { return }
     Start-Sleep -Milliseconds 100
