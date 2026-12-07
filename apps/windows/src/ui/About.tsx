@@ -114,7 +114,12 @@ export function About({
         </p>
       )}
       <section className="telegram-card" aria-labelledby="telegram-title">
-        <div>
+        <div className="telegram-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="currentColor">
+            <path d="M21.5 3.6 18.2 20c-.2 1.1-.9 1.4-1.8.9l-5-3.7-2.4 2.3c-.3.3-.5.5-1 .5l.4-5.1 9.3-8.4c.4-.4-.1-.6-.6-.3L5.6 13.4.7 11.9c-1.1-.3-1.1-1.1.2-1.6L20.1 2.9c.9-.3 1.7.2 1.4.7Z" />
+          </svg>
+        </div>
+        <div className="telegram-copy">
           <h2 id="telegram-title">{t("будем на связи")}</h2>
           <p>
             <span className="product-name">PrettyLisaVPN</span> ·{" "}

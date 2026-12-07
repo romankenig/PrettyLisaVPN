@@ -42,15 +42,26 @@ describe("device traffic rules", () => {
       },
     };
     const store = createTrafficSelection(storage);
-    const catalog = ["youtube", "telegram", "gosuslugi", "max"].map(
-      (slug, index) => ({
-        id: `00000000-0000-4000-8000-00000000000${index}`,
-        slug,
-        name: slug,
-        icon: slug,
-        domains: [`${slug}.example.com`],
-      }),
-    );
+    const catalog = [
+      "youtube",
+      "telegram",
+      "vk",
+      "gosuslugi",
+      "dzen",
+      "ok",
+      "mail",
+      "yandex",
+      "max",
+      "ozon",
+      "rutube",
+      "wildberries",
+    ].map((slug, index) => ({
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+      slug,
+      name: slug,
+      icon: slug,
+      domains: [`${slug}.example.com`],
+    }));
     expect(store.current().preset_defaults).toBe(true);
     expect(seedTrafficDefaults(store.current(), catalog.slice(0, 2))).toBe(
       store.current(),
@@ -64,8 +75,16 @@ describe("device traffic rules", () => {
       "telegram",
     ]);
     expect(seeded.exclude.services.map((v) => v.slug)).toEqual([
+      "vk",
       "gosuslugi",
+      "dzen",
+      "ok",
+      "mail",
+      "yandex",
       "max",
+      "ozon",
+      "rutube",
+      "wildberries",
     ]);
     store.save(seeded);
     expect(createTrafficSelection(storage).current()).toEqual(seeded);

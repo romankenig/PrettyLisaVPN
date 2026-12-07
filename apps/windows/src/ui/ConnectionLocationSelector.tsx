@@ -107,7 +107,7 @@ export function ConnectionLocationSelector({
 
   useEffect(() => {
     onConnectabilityChange(
-      state.phase === "ready" &&
+      (state.phase === "ready" || state.phase === "refreshing") &&
         (selection.mode === "AUTO"
           ? state.data.autopilot.available
           : state.data.countries.some(
@@ -175,7 +175,8 @@ export function ConnectionLocationSelector({
             choice.selection.mode === "COUNTRY" &&
             choice.selection.country_code === selection.country_code,
         ) ?? autopilot);
-  const usable = !disabled && state.phase === "ready";
+  const usable =
+    !disabled && (state.phase === "ready" || state.phase === "refreshing");
   const expanded = open && usable;
   function choose(choice: Choice) {
     if (!usable || !choice.available) return;
@@ -336,11 +337,6 @@ export function ConnectionLocationSelector({
           {t("не удалось завершить гостевую сессию. попробуйте снова")}
         </p>
       )}
-      {state.phase === "loading" || state.phase === "refreshing" ? (
-        <p className="availability-note" role="status">
-          {t("загружаем доступные локации…")}
-        </p>
-      ) : null}
       {state.phase === "error" || state.phase === "stale" ? (
         <p className="availability-warning" role="alert">
           {t(state.message)}

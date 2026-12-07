@@ -110,7 +110,7 @@ fn validate(config: &Configuration) -> Result<Ipv4Addr, &'static str> {
 fn resolve(address: Ipv4Addr) -> Result<Ipv4Addr, &'static str> {
     let socket = UdpSocket::bind((address, 0)).map_err(|_| "VPN_DNS_FAILED")?;
     socket
-        .set_read_timeout(Some(Duration::from_secs(8)))
+        .set_read_timeout(Some(Duration::from_secs(2)))
         .map_err(|_| FAILED)?;
     socket
         .connect((Ipv4Addr::new(1, 1, 1, 1), 53))
@@ -230,7 +230,8 @@ pub(super) async fn verify_tunnel(
         .resolve(HOST, SocketAddr::new(IpAddr::V4(resolved), 443))
         .no_proxy()
         .redirect(Policy::none())
-        .timeout(Duration::from_secs(15))
+        .connect_timeout(Duration::from_secs(2))
+        .timeout(Duration::from_secs(2))
         .build()
         .map_err(|_| FAILED)?;
     let token = Zeroizing::new(access_token);

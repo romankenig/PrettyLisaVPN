@@ -1,4 +1,5 @@
 import { placeholderAdapters } from "../review/placeholders";
+import { languagePreference, type Language } from "../i18n";
 import { emptyTraffic, getDeviceTrafficSelection } from "../vpn/traffic";
 import {
   act,
@@ -30,6 +31,20 @@ const profile: MeResponse = {
   plan: "PREMIUM",
   active_device_count: 3,
 };
+
+it.each([
+  ["ru", "Подключить", "Не подключено"],
+  ["en", "Connect", "Not connected"],
+  ["zh", "连接", "未连接"],
+  ["es", "Conectar", "Sin conexión"],
+  ["de", "Verbinden", "Nicht verbunden"],
+  ["fr", "Connecter", "Non connecté"],
+])("localizes connection controls in %s", async (locale, button, status) => {
+  languagePreference.choose(locale as Language);
+  renderRestored();
+  expect(await screen.findByRole("button", { name: button })).toBeVisible();
+  expect(screen.getByRole("heading", { name: status })).toBeVisible();
+});
 
 function mockApi(): ApiClient {
   return {
@@ -184,7 +199,7 @@ describe("authenticated Home", () => {
     const connect = vi.spyOn(vpn, "connect");
     renderWithSession(api, storage, session, vpn);
     await screen.findByRole("timer");
-    fireEvent.click(screen.getByRole("button", { name: "CONNECT" }));
+    fireEvent.click(screen.getByRole("button", { name: "Подключить" }));
     expect(
       await screen.findByRole("heading", { name: "подписка" }),
     ).toBeVisible();
@@ -195,15 +210,26 @@ describe("authenticated Home", () => {
   });
 
   it("loads first-use split defaults through the authenticated catalog and renders both lists", async () => {
-    const catalog = ["youtube", "telegram", "gosuslugi", "max"].map(
-      (slug, index) => ({
-        id: `00000000-0000-4000-8000-00000000000${index}`,
-        slug,
-        name: slug,
-        icon: slug,
-        domains: [`${slug}.example.com`],
-      }),
-    );
+    const catalog = [
+      "youtube",
+      "telegram",
+      "vk",
+      "gosuslugi",
+      "dzen",
+      "ok",
+      "mail",
+      "yandex",
+      "max",
+      "ozon",
+      "rutube",
+      "wildberries",
+    ].map((slug, index) => ({
+      id: `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`,
+      slug,
+      name: slug,
+      icon: slug,
+      domains: [`${slug}.example.com`],
+    }));
     const fetch = vi
       .fn()
       .mockImplementation(
@@ -245,7 +271,18 @@ describe("authenticated Home", () => {
         getDeviceTrafficSelection()
           .current()
           .exclude.services.map((v) => v.slug),
-      ).toEqual(["gosuslugi", "max"]);
+      ).toEqual([
+        "vk",
+        "gosuslugi",
+        "dzen",
+        "ok",
+        "mail",
+        "yandex",
+        "max",
+        "ozon",
+        "rutube",
+        "wildberries",
+      ]);
       expect(fetch).toHaveBeenCalledTimes(1);
     } finally {
       view.unmount();
@@ -732,11 +769,11 @@ describe("authenticated Home", () => {
   it("keeps controls on the left and shows traffic modes on the right", async () => {
     renderRestored();
     await waitFor(() =>
-      expect(screen.getByRole("button", { name: "CONNECT" })).toBeEnabled(),
+      expect(screen.getByRole("button", { name: "Подключить" })).toBeEnabled(),
     );
     expect(
       screen
-        .getByRole("button", { name: "CONNECT" })
+        .getByRole("button", { name: "Подключить" })
         .closest(".home-connect-panel"),
     ).not.toBeNull();
     expect(screen.getByRole("heading", { name: "что защищаем" })).toBeVisible();
@@ -778,7 +815,7 @@ describe("authenticated Home", () => {
     expect(screen.getByText("PREMIUM ⭐")).toBeInTheDocument();
     expect(screen.getByText("3 из 5")).toBeInTheDocument();
     expect(screen.queryByText("активен")).not.toBeInTheDocument();
-    expect(screen.getByText("home")).toBeInTheDocument();
+    expect(screen.getByText("Главная")).toBeInTheDocument();
     expect(screen.getByText("аккаунт")).toBeInTheDocument();
     expect(api.me).toHaveBeenCalledWith(
       "access-token",
@@ -792,11 +829,11 @@ describe("authenticated Home", () => {
 
     expect(screen.getByText(profile.email!)).toBeInTheDocument();
     expect(api.me).toHaveBeenCalledTimes(1);
-    expect(screen.getByText("Not connected")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "CONNECT" })).toBeEnabled();
+    expect(screen.getByText("Не подключено")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Подключить" })).toBeEnabled();
     expect(
-      screen.getByText("загружаем доступные локации…"),
-    ).toBeInTheDocument();
+      screen.queryByText("загружаем доступные локации…"),
+    ).not.toBeInTheDocument();
   });
 
   it("refreshes plan and device count when returning Home", async () => {
@@ -949,7 +986,7 @@ describe("authenticated Home", () => {
       plan: "FREE",
     });
     const connectButton = await screen.findByRole("button", {
-      name: "CONNECT",
+      name: "Подключить",
     });
     await waitFor(() => expect(connectButton).toBeEnabled());
 
@@ -959,7 +996,7 @@ describe("authenticated Home", () => {
 
     finishConnection();
     expect(
-      await screen.findByRole("heading", { name: "Connected" }),
+      await screen.findByRole("heading", { name: "Подключено" }),
     ).toBeInTheDocument();
     expect(
       screen.getByRole("combobox", { name: /куда подключиться/ }),
@@ -968,9 +1005,9 @@ describe("authenticated Home", () => {
       screen.getByRole("timer", { name: "Остаток Free" }),
     ).toHaveTextContent("—");
 
-    fireEvent.click(screen.getByRole("button", { name: "DISCONNECT" }));
+    fireEvent.click(screen.getByRole("button", { name: "Отключить" }));
     expect(
-      await screen.findByRole("heading", { name: "Not connected" }),
+      await screen.findByRole("heading", { name: "Не подключено" }),
     ).toBeInTheDocument();
     expect(vpnConnection.disconnect).toHaveBeenCalledOnce();
   });
@@ -981,21 +1018,21 @@ it("executes placeholders in the actual Home and cancels from its button", async
   const connection = createVpnConnectionManager(placeholderAdapters());
   renderRestored(mockApi(), createTestCredentialStorage(), connection);
   await waitFor(() =>
-    expect(screen.getByRole("button", { name: "CONNECT" })).toBeEnabled(),
+    expect(screen.getByRole("button", { name: "Подключить" })).toBeEnabled(),
   );
-  fireEvent.click(screen.getByRole("button", { name: "CONNECT" }));
+  fireEvent.click(screen.getByRole("button", { name: "Подключить" }));
   expect(await screen.findByText("Пробую WireGuard…")).toBeVisible();
   expect(
-    screen.getByText("Первое подключение может занять пару минут."),
+    screen.getByText("Подбираем рабочий способ подключения…"),
   ).toBeVisible();
   expect(
-    screen.queryByRole("heading", { name: "Connected" }),
+    screen.queryByRole("heading", { name: "Подключено" }),
   ).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Отменить" }));
   await waitFor(() => expect(connection.current().phase).toBe("DISCONNECTED"));
   expect(screen.queryByText("Пробую WireGuard…")).not.toBeInTheDocument();
   expect(
-    screen.queryByText("Первое подключение может занять пару минут."),
+    screen.queryByText("Подбираем рабочий способ подключения…"),
   ).not.toBeInTheDocument();
   connection.dispose();
 });

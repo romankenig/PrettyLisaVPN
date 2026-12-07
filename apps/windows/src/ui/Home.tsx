@@ -181,7 +181,7 @@ export function Home() {
 
   return (
     <section className="account-home" aria-labelledby="home-title">
-      <p className="eyebrow">home</p>
+      <p className="eyebrow">{t("Главная")}</p>
       <div className="home-heading">
         <h1 id="home-title" className="product-name">
           PrettyLisaVPN
@@ -256,15 +256,15 @@ export function Home() {
             >
               {t(
                 connectionState.phase === "DISCONNECTING"
-                  ? "DISCONNECTING"
+                  ? "Отключение…"
                   : connectionState.phase === "FAILED" &&
                       connectionState.failure_code === "CLEANUP_FAILED"
                     ? "Завершить отключение"
                     : connectionState.phase === "CONNECTING"
                       ? "Отменить"
                       : canDisconnect(connectionState)
-                        ? "DISCONNECT"
-                        : "CONNECT",
+                        ? "Отключить"
+                        : "Подключить",
               )}
             </button>
             <h2 className="connection-status" aria-live="polite">
@@ -301,7 +301,7 @@ export function Home() {
                 className="field-help connection-duration-hint"
                 data-testid="connection-duration-hint"
               >
-                {t("Первое подключение может занять пару минут.")}
+                {t("Подбираем рабочий способ подключения…")}
               </p>
             ) : null}
             {connectionErrorMessage !== null ||
@@ -466,20 +466,20 @@ function canDisconnect(state: VpnConnectionState) {
 }
 
 function connectionHeading(state: VpnConnectionState) {
-  if (state.phase === "CONNECTED") return "Connected";
-  if (state.phase === "TUNNEL_ESTABLISHED") return "TUNNEL ESTABLISHED";
-  if (state.phase === "VERIFYING_INTERNET") return "VERIFYING INTERNET";
-  if (state.phase === "DEGRADED") return "DEGRADED";
+  if (state.phase === "CONNECTED") return "Подключено";
+  if (state.phase === "TUNNEL_ESTABLISHED") return "Туннель установлен";
+  if (state.phase === "VERIFYING_INTERNET") return "Проверяем интернет…";
+  if (state.phase === "DEGRADED") return "Соединение нестабильно";
   if (state.phase === "FAILED")
     return state.failure_code === "CLEANUP_FAILED"
       ? "Нужно завершить отключение"
       : "Не удалось подключиться";
   if (state.phase === "CONNECTING" || state.phase === "RECONCILING")
-    return "CONNECTING";
+    return "Подключение…";
   if (state.phase === "DISCONNECTING" && state.tunnel === "UP")
-    return "DISCONNECTING";
-  if (state.tunnel === "DOWN") return "Not connected";
-  return "Connection status unavailable";
+    return "Отключение…";
+  if (state.tunnel === "DOWN") return "Не подключено";
+  return "Состояние соединения недоступно";
 }
 
 function ConnectionErrorMessage({ error }: { readonly error: unknown }) {

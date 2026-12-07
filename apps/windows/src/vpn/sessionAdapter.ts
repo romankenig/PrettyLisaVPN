@@ -3,6 +3,7 @@ import type { ConnectionAdapter } from "./protocol";
 import type { ConnectedVpnSession } from "./connection";
 import type { ConnectionDetails } from "./connectionDetails";
 import { getDeviceTrafficSelection, selectionAnalytics } from "./traffic";
+import { vpnDeadline } from "./deadline";
 
 interface Lease<C> {
   id: string;
@@ -72,14 +73,20 @@ export function createSessionAdapter<C>(
     method = "GET",
     body?: object,
     request?: string,
+    signal?: AbortSignal,
   ): Promise<Lease<C> | null> {
+    signal?.throwIfAborted();
     const token = await options.bearer();
+    signal?.throwIfAborted();
     const response = await options
       .transport(base.href + suffix, {
         method,
         redirect: "error",
         cache: "no-store",
-        signal: AbortSignal.timeout(15_000),
+        signal: AbortSignal.any([
+          AbortSignal.timeout(15_000),
+          ...(signal ? [signal] : []),
+        ]),
         headers: {
           Authorization: `Bearer ${token}`,
           "Content-Type": "application/json",
@@ -101,6 +108,7 @@ export function createSessionAdapter<C>(
       );
     }
     const value = (await response.json()) as Lease<C> | null;
+    signal?.throwIfAborted();
     if (
       value &&
       (!/^[0-9a-f-]{36}$/.test(value.id) ||
@@ -251,14 +259,23 @@ export function createSessionAdapter<C>(
       const run = ++epoch;
       armDeadline(lease);
       keepAlive(run);
-      const until = Date.now() + 60_000;
-      while (lease.status === "PROVISIONING") {
-        check(signal);
-        if (Date.now() >= until) throw new Error("VPN_SETUP_TIMEOUT");
-        await pause();
-        lease = await call(`/${lease.id}`);
-        if (!lease) throw new Error("VPN_INVALID_RESPONSE");
-      }
+      await vpnDeadline(15_000, signal, "VPN_SETUP_TIMEOUT", async (budget) => {
+        while (lease?.status === "PROVISIONING") {
+          check(budget);
+          await pause();
+          check(budget);
+          const next = await call(
+            `/${lease.id}`,
+            "GET",
+            undefined,
+            undefined,
+            budget,
+          );
+          check(budget);
+          if (!next) throw new Error("VPN_INVALID_RESPONSE");
+          lease = next;
+        }
+      });
       check(signal);
       if (lease.status !== "READY" || !lease.configuration)
         throw new Error("VPN_SETUP_FAILED");
@@ -269,20 +286,31 @@ export function createSessionAdapter<C>(
       local = true;
       check(signal);
       // DNS and HTTPS are bound by the native implementation to the allocated tunnel IP.
-      let verified = false;
-      for (let attempt = 0; attempt < 3 && !verified; attempt++) {
-        check(signal);
-        await pause();
-        try {
-          verified = await native.verify(
-            configuration,
-            row.id,
-            await options.bearer(),
-          );
-        } catch {
-          if (attempt === 2) throw new Error("VPN_VERIFICATION_FAILED");
-        }
-      }
+      const verified = await vpnDeadline(
+        8_000,
+        signal,
+        "VPN_VERIFICATION_FAILED",
+        async (budget) => {
+          const probe = async () => {
+            const token = await options.bearer();
+            check(budget);
+            const result = await native.verify(configuration, row.id, token);
+            check(budget);
+            return result;
+          };
+          try {
+            return await probe();
+          } catch {
+            check(budget);
+            if (!(await native.isUp()))
+              throw new Error("VPN_VERIFICATION_FAILED");
+            await pause();
+            check(budget);
+            // One cold-route retry on this lease; an explicit mismatch is final.
+            return probe();
+          }
+        },
+      );
       if (!verified) throw new Error("VPN_EGRESS_MISMATCH");
       check(signal);
       connected = true;

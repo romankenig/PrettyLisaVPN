@@ -320,6 +320,15 @@ def fixture(method, path, body):
         return 200, {"services": [
             {"id": "0bd811da-f080-4f25-887a-67bf534ac2c6", "slug": "youtube", "name": "YouTube", "icon": "youtube", "domains": ["youtube.com", "*.youtube.com", "*.googlevideo.com"]},
             {"id": "4e2b8d7c-289f-4c57-8f26-aeb680408cda", "slug": "instagram", "name": "Instagram", "icon": "instagram", "domains": ["instagram.com", "*.instagram.com", "*.cdninstagram.com"]},
+        ] + [
+            {"id": f"00000000-0000-4000-8000-{index:012d}", "slug": slug,
+             "name": name, "icon": slug, "domains": [f"{slug}.example.com"]}
+            for index, (slug, name) in enumerate([
+                ("telegram", "Telegram"), ("vk", "ВКонтакте"), ("gosuslugi", "Госуслуги"),
+                ("dzen", "Дзен"), ("ok", "Одноклассники"), ("mail", "Mail"),
+                ("yandex", "Яндекс"), ("max", "MAX"), ("ozon", "Ozon"),
+                ("rutube", "Rutube"), ("wildberries", "Wildberries"),
+            ], 20)
         ]}
     if method == "GET" and path == "/vpn/countries":
         return 200, {

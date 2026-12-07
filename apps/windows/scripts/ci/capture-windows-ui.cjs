@@ -485,7 +485,7 @@ async function main() {
     .getByRole("heading", { name: "куда подключиться", exact: true })
     .waitFor();
   await page
-    .getByRole("heading", { name: "Not connected", exact: true })
+    .getByRole("heading", { name: "Не подключено", exact: true })
     .waitFor();
   for (const item of await page
     .getByRole("navigation")
@@ -643,6 +643,15 @@ async function main() {
   )
     throw new Error("Traffic lists are not independent");
   await trafficDialog
+    .getByRole("button", { name: "Рекомендуемые сервисы", exact: true })
+    .click();
+  const recommended = await trafficDialog
+    .getByRole("switch", { checked: true })
+    .count();
+  if (recommended !== 10)
+    throw new Error("Expected Android/Chrome's ten recommended exclusions");
+  await screenshot("04-traffic-recommended-exclusions");
+  await trafficDialog
     .getByRole("switch", { name: "Instagram", exact: true })
     .check();
   await trafficDialog.locator(".traffic-dialog__body").evaluate((body) => {
@@ -735,7 +744,7 @@ async function main() {
   await page.getByRole("link", { name: "главная", exact: true }).click();
   await page.getByRole("timer").filter({ hasText: "00:00" }).waitFor();
   await screenshot("04-home-free-exhausted");
-  await page.getByRole("button", { name: "CONNECT", exact: true }).click();
+  await page.getByRole("button", { name: "Подключить", exact: true }).click();
   await page.getByRole("heading", { name: "подписка", exact: true }).waitFor();
   await page.getByText(/Бесплатный час на сегодня закончился/).waitFor();
   await page.getByRole("button", { name: "купить", exact: true }).waitFor();
@@ -771,10 +780,10 @@ async function main() {
   if (!(await combo.textContent()).includes("Германия"))
     throw new Error("Country choice failed");
   await screenshot("04b-home-country");
-  await page.getByRole("button", { name: "CONNECT", exact: true }).click();
+  await page.getByRole("button", { name: "Подключить", exact: true }).click();
   await page.getByText("Пробую WireGuard…", { exact: true }).waitFor();
   await page
-    .getByText("Первое подключение может занять пару минут.", { exact: true })
+    .getByText("Подбираем рабочий способ подключения…", { exact: true })
     .waitFor();
   await screenshot("04b-home-trying-wireguard");
   await page
@@ -785,21 +794,21 @@ async function main() {
     .getByText(/Hysteria \/ Hysteria 2 не подключился. Все способы проверены/)
     .waitFor({ timeout: 50_000 });
   if (
-    await page.getByRole("heading", { name: "Connected", exact: true }).count()
+    await page.getByRole("heading", { name: "Подключено", exact: true }).count()
   )
     throw new Error("Placeholders must never report Connected");
   await screenshot("04d-home-all-methods-failed");
-  await page.getByRole("button", { name: "CONNECT", exact: true }).click();
+  await page.getByRole("button", { name: "Подключить", exact: true }).click();
   await page.getByRole("button", { name: "Отменить", exact: true }).click();
   await page
-    .getByRole("heading", { name: "Not connected", exact: true })
+    .getByRole("heading", { name: "Не подключено", exact: true })
     .waitFor();
   await screenshot("04e-home-cancelled");
   await page.evaluate(() => {
     document.documentElement.dataset.vpnReviewConnect = "1";
     document.documentElement.dataset.vpnReviewAttempts = "";
   });
-  await page.getByRole("button", { name: "CONNECT", exact: true }).click();
+  await page.getByRole("button", { name: "Подключить", exact: true }).click();
   await page
     .getByRole("button", { name: "изменить способ подключения", exact: true })
     .waitFor();
@@ -840,9 +849,9 @@ async function main() {
       document.documentElement.dataset.vpnReviewAttempts ===
       "wireguard,amneziawg,wireguard,amneziawg",
   );
-  await page.getByRole("button", { name: "DISCONNECT", exact: true }).click();
+  await page.getByRole("button", { name: "Отключить", exact: true }).click();
   await page
-    .getByRole("heading", { name: "Not connected", exact: true })
+    .getByRole("heading", { name: "Не подключено", exact: true })
     .waitFor();
   if (
     await page
@@ -1427,6 +1436,17 @@ async function main() {
       locale,
     );
     await screenshot("13-home-" + locale);
+    const localizedConnect = {
+      ru: "Подключить",
+      en: "Connect",
+      zh: "连接",
+      es: "Conectar",
+      de: "Verbinden",
+      fr: "Connecter",
+    };
+    await page
+      .getByRole("button", { name: localizedConnect[locale], exact: true })
+      .waitFor();
     if (
       locale !== "ru" &&
       (await page
