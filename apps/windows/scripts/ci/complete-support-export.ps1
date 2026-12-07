@@ -24,14 +24,21 @@ if (!$dialog) {
     }
     throw "Native Save As dialog not found for process $AppProcessId"
 }
-$edits = $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants,
-    [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit))
 $filename = $null
-foreach ($edit in $edits) {
-    if ($edit.Current.Name -eq 'File name:' -or $edit.Current.AutomationId -eq '1152') {
-        $filename = $edit
-        break
+for ($attempt = 0; $attempt -lt 50; $attempt++) {
+    # Windows exposes this as Edit or editable ComboBox, with varying IDs.
+    # The app supplies a unique default value; wait for its provider to initialize.
+    $fields = $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants,
+        [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::IsValuePatternAvailableProperty, $true))
+    foreach ($field in $fields) {
+        $pattern = $field.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
+        if (!$pattern.Current.IsReadOnly -and $pattern.Current.Value -match '^PrettyLisaVPN-diagnostics(\.json)?$') {
+            $filename = $field
+            break
+        }
     }
+    if ($filename) { break }
+    Start-Sleep -Milliseconds 100
 }
 if (!$filename) { throw 'Native filename field not found' }
 $value = $filename.GetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern)
