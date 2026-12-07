@@ -587,6 +587,11 @@ async function main() {
   await trafficDialog
     .getByRole("switch", { name: "Instagram", exact: true })
     .check();
+  // This scenario deliberately checks two logos followed by custom masks.
+  // Telegram is now present in the complete first-use defaults catalog.
+  await trafficDialog
+    .getByRole("switch", { name: "Telegram", exact: true })
+    .uncheck();
   const selectedNames = await trafficDialog
     .locator('[data-testid="traffic-group-selected"]')
     .getByRole("switch")
