@@ -11,11 +11,19 @@ $condition = [System.Windows.Automation.AndCondition]::new(
 )
 $dialog = $null
 for ($attempt = 0; $attempt -lt 50; $attempt++) {
-    $dialog = $root.FindFirst([System.Windows.Automation.TreeScope]::Children, $condition)
+    # Owned modal windows can be children of the app in the UI Automation tree.
+    $dialog = $root.FindFirst([System.Windows.Automation.TreeScope]::Descendants, $condition)
     if ($dialog) { break }
     Start-Sleep -Milliseconds 100
 }
-if (!$dialog) { throw 'Native Save As dialog did not open' }
+if (!$dialog) {
+    $windows = $root.FindAll([System.Windows.Automation.TreeScope]::Children,
+        [System.Windows.Automation.Condition]::TrueCondition)
+    foreach ($window in $windows) {
+        Write-Output ("UIA window pid={0} class={1}" -f $window.Current.ProcessId, $window.Current.ClassName)
+    }
+    throw "Native Save As dialog not found for process $AppProcessId"
+}
 $edits = $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants,
     [System.Windows.Automation.PropertyCondition]::new([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit))
 $filename = $null

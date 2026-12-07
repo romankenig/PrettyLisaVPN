@@ -2838,7 +2838,7 @@ input,
 .subscription-facts {
   display: grid;
   gap: 14px;
-  margin-bottom: 12px;
+  margin: 0 0 12px;
 }
 .subscription-facts > div {
   display: flex;
@@ -2866,6 +2866,7 @@ input,
   font-size: 12px;
 }
 .subscription-facts dt {
+  margin: 0;
   color: var(--color-scorpion);
   font-size: 13px;
 }
