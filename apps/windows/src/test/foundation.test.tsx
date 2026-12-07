@@ -554,3 +554,28 @@ it("keeps native functionality behind the desktop adapter", async () => {
     ).toBeInTheDocument(),
   );
 });
+it("accepts backend UUID installation identifiers without imposing UUID version bits", async () => {
+  const device = {
+    id: "123e4567-e89b-42d3-a456-426614174010",
+    installation_id: "01234567-89ab-0cde-0123-456789abcdef",
+    device_name: "Legacy installation",
+    platform: "ANDROID",
+    status: "ACTIVE",
+    created_at: "2026-09-01T10:00:00Z",
+    updated_at: "2026-09-02T10:00:00Z",
+    revoked_at: null,
+    last_login_at: null,
+    is_current: false,
+  };
+  const transport = vi
+    .fn<HttpTransport>()
+    .mockResolvedValue(jsonResponse([device]));
+  const api = createApiClient("https://api.example.invalid", transport, 5000);
+  await expect(api.listDevices("token")).resolves.toEqual([device]);
+  transport.mockResolvedValue(
+    jsonResponse([{ ...device, installation_id: "not-a-uuid" }]),
+  );
+  await expect(api.listDevices("token")).rejects.toEqual(
+    new ApiError("INVALID_RESPONSE"),
+  );
+});

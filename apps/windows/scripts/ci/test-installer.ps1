@@ -67,7 +67,7 @@ try {
     $null = $client.Handle
     Check 'standard user IPC completes without UAC' ($client.WaitForExit(30000))
     if ($client.ExitCode -ne 0) { Get-Content -LiteralPath $errorPath }
-    Check 'standard user receives engine DOWN' ($client.ExitCode -eq 0)
+    Check 'standard user receives engine DOWN, flushes DNS through the service and confirms stop' ($client.ExitCode -eq 0)
     Start-Sleep -Seconds 2
     # Identical bytes outside the protected installation are not authorized.
     $foreignExecutable = Join-Path $env:RUNNER_TEMP 'prettylisa-uninstalled.exe'

@@ -516,7 +516,7 @@ async function main() {
   if ((await page.locator(".account-summary").innerText()).includes("статус"))
     throw new Error("Account status must be removed");
   await screenshot("04-home");
-  const automaticRoute = page.getByRole("checkbox", {
+  const automaticRoute = page.getByRole("switch", {
     name: "Автоподбор маршрута",
   });
   if (await automaticRoute.count())
@@ -1278,6 +1278,9 @@ async function main() {
     .getByText(frontendVersion, { exact: true })
     .waitFor();
   await screenshot("08-about");
+  await page.locator(".telegram-card").scrollIntoViewIfNeeded();
+  await page.getByText("@prettylisavpn", { exact: true }).waitFor();
+  await screenshot("08-about-telegram");
   const about = page.locator(".about-page");
   if ((await about.locator(".eyebrow").count()) !== 0)
     throw new Error("About must not have an application eyebrow");

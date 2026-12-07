@@ -134,13 +134,13 @@ describe("authenticated Home", () => {
     renderRestored(mockApi(), createTestCredentialStorage(), vpn);
     await screen.findByRole("heading", { name: "что защищаем" });
     expect(
-      screen.queryByRole("checkbox", { name: "Автоподбор маршрута" }),
+      screen.queryByRole("switch", { name: "Автоподбор маршрута" }),
     ).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("link", { name: "настройки" }));
     fireEvent.click(
       await screen.findByRole("link", { name: /расширенные настройки/i }),
     );
-    const toggle = await screen.findByRole("checkbox", {
+    const toggle = await screen.findByRole("switch", {
       name: "Автоподбор маршрута",
     });
     expect(toggle).toBeChecked();
@@ -154,7 +154,7 @@ describe("authenticated Home", () => {
     expect(getDeviceTrafficSelection().current().automatic_route).toBe(false);
     fireEvent.click(screen.getByRole("link", { name: "главная" }));
     expect(
-      screen.queryByRole("checkbox", { name: "Автоподбор маршрута" }),
+      screen.queryByRole("switch", { name: "Автоподбор маршрута" }),
     ).not.toBeInTheDocument();
   });
   it("opens PREMIUM without starting a tunnel when the fresh FREE hour is exhausted", async () => {
@@ -776,7 +776,7 @@ describe("authenticated Home", () => {
 
     expect(await screen.findByText(profile.email!)).toBeInTheDocument();
     expect(screen.getByText("PREMIUM ⭐")).toBeInTheDocument();
-    expect(screen.getByText("3")).toBeInTheDocument();
+    expect(screen.getByText("3 из 5")).toBeInTheDocument();
     expect(screen.queryByText("активен")).not.toBeInTheDocument();
     expect(screen.getByText("home")).toBeInTheDocument();
     expect(screen.getByText("аккаунт")).toBeInTheDocument();
@@ -811,7 +811,7 @@ describe("authenticated Home", () => {
     });
     fireEvent.click(screen.getByRole("link", { name: "главная" }));
     expect(await screen.findByText("FREE 🕊️")).toBeVisible();
-    expect(screen.getByText("1")).toBeVisible();
+    expect(screen.getByText("1 из 5")).toBeVisible();
     expect(screen.queryByText("PREMIUM ⭐")).not.toBeInTheDocument();
     expect(api.me).toHaveBeenCalledTimes(2);
   });

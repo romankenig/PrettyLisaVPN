@@ -74,19 +74,24 @@ export function createSessionAdapter<C>(
     request?: string,
   ): Promise<Lease<C> | null> {
     const token = await options.bearer();
-    const response = await options.transport(base.href + suffix, {
-      method,
-      redirect: "error",
-      cache: "no-store",
-      signal: AbortSignal.timeout(15_000),
-      headers: {
-        Authorization: `Bearer ${token}`,
-        "Content-Type": "application/json",
-        ...(request ? { "Idempotency-Key": request } : {}),
-      },
-      ...(method === "POST" ? { body: JSON.stringify(body ?? {}) } : {}),
-    });
+    const response = await options
+      .transport(base.href + suffix, {
+        method,
+        redirect: "error",
+        cache: "no-store",
+        signal: AbortSignal.timeout(15_000),
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          ...(request ? { "Idempotency-Key": request } : {}),
+        },
+        ...(method === "POST" ? { body: JSON.stringify(body ?? {}) } : {}),
+      })
+      .catch(() => {
+        throw new Error("VPN_NETWORK_ERROR");
+      });
     if (!response.ok) {
+      if (response.status >= 500) throw new Error("VPN_SERVER_UNAVAILABLE");
       const value = await response.json().catch(() => null);
       const code = value?.error?.code;
       throw new Error(
@@ -109,15 +114,34 @@ export function createSessionAdapter<C>(
     return value;
   }
   async function closeRemote() {
-    lease ??= await call("/current");
+    // Deletion and reads are idempotent. A brief route/DNS transition after
+    // native.stop must not strand fallback; unknown outcomes still fence it.
+    const until = Date.now() + 60_000;
+    async function cleanupCall(suffix: string, method = "GET") {
+      for (;;) {
+        try {
+          return await call(suffix, method);
+        } catch (error) {
+          if (
+            !(error instanceof Error) ||
+            !["VPN_NETWORK_ERROR", "VPN_SERVER_UNAVAILABLE"].includes(
+              error.message,
+            ) ||
+            Date.now() >= until
+          )
+            throw error;
+          await pause();
+        }
+      }
+    }
+    lease ??= await cleanupCall("/current");
     if (!lease) {
       allocated = false;
       return;
     }
     if (lease.status !== "CLOSED") {
-      await call(`/${lease.id}`, "DELETE");
-      const until = Date.now() + 30_000;
-      while ((await call(`/${lease.id}`))?.status !== "CLOSED") {
+      await cleanupCall(`/${lease.id}`, "DELETE");
+      while ((await cleanupCall(`/${lease.id}`))?.status !== "CLOSED") {
         if (Date.now() >= until) throw new Error("VPN_CLEANUP_PENDING");
         await pause();
       }

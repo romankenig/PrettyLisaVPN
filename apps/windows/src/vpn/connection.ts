@@ -119,8 +119,8 @@ export function createVpnConnectionManager(
   const fail = (method: string, code: string) =>
     emit({
       phase: "FAILED",
-      backend: "NONE",
-      tunnel: "DOWN",
+      backend: code === "CLEANUP_FAILED" ? "UNAVAILABLE" : "NONE",
+      tunnel: code === "CLEANUP_FAILED" ? "UNAVAILABLE" : "DOWN",
       failure_code: code,
       attempt: { method, previousMethod: null, retry: false },
     });
@@ -133,7 +133,9 @@ export function createVpnConnectionManager(
       emit({ phase: "DISCONNECTING", backend: "ACTIVE", tunnel: "DOWN" });
     const completion = run?.done;
     stopping = (async () => {
-      await completion;
+      // A failed attempt has already retained its adapter for cleanup below.
+      // Do not let its rejected promise prevent the explicit stop/retry.
+      await completion?.catch(() => {});
       if (active) {
         await active.disconnect();
         active = null;

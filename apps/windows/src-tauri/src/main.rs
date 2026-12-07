@@ -46,6 +46,7 @@ fn main() {
             message_browser::open_message_url,
             demo_identity::get_demo_device_key,
             public_documents::open_public_document,
+            public_documents::open_telegram_channel,
             public_location::get_public_location,
             public_location::get_vpn_location,
             public_location::get_direct_location,

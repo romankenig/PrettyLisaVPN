@@ -5,6 +5,50 @@ import { createAuthenticationSession } from "../auth/session";
 import { createTestCredentialStorage } from "./fakes";
 
 afterEach(() => vi.useRealTimers());
+it("retries a transient cleanup transport failure before starting another method", async () => {
+  const direct = setup(),
+    relay = setup(true);
+  vi.mocked(direct.native.verify).mockResolvedValue(false);
+  const original = direct.transport.getMockImplementation()!;
+  let deletes = 0;
+  direct.transport.mockImplementation(async (input, init) => {
+    if (init?.method === "DELETE" && ++deletes === 1)
+      throw new TypeError("network handover");
+    return original(input, init);
+  });
+  const manager = createVpnConnectionManager([direct.adapter, relay.adapter]);
+  const connecting = manager.connect("", selection);
+  await vi.advanceTimersByTimeAsync(12_000);
+  await connecting;
+  expect(deletes).toBe(2);
+  expect(direct.row.status).toBe("CLOSED");
+  expect(manager.current().phase).toBe("CONNECTED");
+  await manager.disconnect("");
+});
+
+it("keeps fallback fenced until remote cleanup confirms, including on retry", async () => {
+  const direct = setup(),
+    relay = setup(true);
+  vi.mocked(direct.native.verify).mockResolvedValue(false);
+  const original = direct.transport.getMockImplementation()!;
+  direct.transport.mockImplementation(async (input, init) => {
+    if (init?.method === "DELETE") return Response.json({}, { status: 503 });
+    return original(input, init);
+  });
+  const manager = createVpnConnectionManager([direct.adapter, relay.adapter]);
+  const connecting = manager.connect("", selection);
+  await vi.advanceTimersByTimeAsync(70_000);
+  await connecting;
+  expect(manager.current()).toMatchObject({
+    phase: "FAILED",
+    failure_code: "CLEANUP_FAILED",
+    tunnel: "UNAVAILABLE",
+  });
+  expect(relay.native.start).not.toHaveBeenCalled();
+  direct.transport.mockImplementation(original);
+  await manager.disconnect("");
+  expect(manager.current().phase).toBe("DISCONNECTED");
+});
 const selection = { mode: "COUNTRY", country_code: "DE" } as const;
 function setup(viaRelay = false) {
   vi.useFakeTimers();

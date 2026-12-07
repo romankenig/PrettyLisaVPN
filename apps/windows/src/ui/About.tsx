@@ -17,6 +17,7 @@ export function About({
   const language = useLanguage();
   const faq = catalog[language];
   const [linkFailed, setLinkFailed] = useState(false);
+  const [telegramFailed, setTelegramFailed] = useState(false);
   const { session } = useApplication();
   const active = useSyncExternalStore(
     session.subscribe,
@@ -112,6 +113,32 @@ export function About({
           {t("не удалось завершить гостевую сессию. попробуйте снова")}
         </p>
       )}
+      <section className="telegram-card" aria-labelledby="telegram-title">
+        <div>
+          <h2 id="telegram-title">{t("будем на связи")}</h2>
+          <p>
+            <span className="product-name">PrettyLisaVPN</span> ·{" "}
+            {t("новости и обновления в Telegram")}
+          </p>
+          <span className="telegram-handle">@prettylisavpn</span>
+        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setTelegramFailed(false);
+            void invoke("open_telegram_channel").catch(() =>
+              setTelegramFailed(true),
+            );
+          }}
+        >
+          {t("подписаться")} ↗
+        </button>
+        {telegramFailed && (
+          <p role="alert">
+            {t("Не удалось открыть Telegram. Попробуйте снова.")}
+          </p>
+        )}
+      </section>
       <LegalDocuments />
       <p className="about-dedication">inspired by love of my life, Lisa</p>
       {supportOpen ? (

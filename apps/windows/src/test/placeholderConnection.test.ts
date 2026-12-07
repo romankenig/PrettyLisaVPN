@@ -201,3 +201,28 @@ it("waits for VPN handoff before reserving access and cancellation prevents a la
   expect(start).not.toHaveBeenCalled();
   expect(manager.current().phase).toBe("DISCONNECTED");
 });
+it("cancellation retries retained cleanup after the attempt promise rejects", async () => {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let stops = 0;
+  const adapter = {
+    id: "wireguard",
+    name: "WireGuard",
+    async connect() {
+      await gate;
+      return { connected: false as const };
+    },
+    async disconnect() {
+      if (++stops === 1) throw new Error("transient stop failure");
+    },
+  };
+  const manager = createVpnConnectionManager([adapter]);
+  const connecting = manager.connect("", { mode: "AUTO" });
+  const stopping = manager.disconnect("");
+  release();
+  await Promise.all([connecting, stopping]);
+  expect(stops).toBe(2);
+  expect(manager.current().phase).toBe("DISCONNECTED");
+});

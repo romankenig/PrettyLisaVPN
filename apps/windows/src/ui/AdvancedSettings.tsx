@@ -61,11 +61,17 @@ export function AdvancedSettings({
             >
               <path d="M20 11a8 8 0 1 0-2.3 6.7M20 4v7h-7" />
             </svg>
+            <span>{t("Перемешать")}</span>
           </button>
         </div>
         <p>
           {t(
             "Изменения применятся при следующем подключении. Выберите хотя бы один способ.",
+          )}
+        </p>
+        <p className="method-order-hint">
+          {t(
+            "Оставьте все способы — приложение само найдёт рабочий. Варианты с + подключаются через промежуточный сервер.",
           )}
         </p>
         <p className="method-order-hint">
@@ -84,7 +90,10 @@ export function AdvancedSettings({
         </label>
         <div className="method-grid">
           {displayed.map((method) => (
-            <label key={method.id} className="method-checkbox">
+            <label
+              key={method.id}
+              className={`method-checkbox ${active.includes(method.id) ? "method-checkbox--selected" : ""}`}
+            >
               <input
                 type="checkbox"
                 checked={active.includes(method.id)}

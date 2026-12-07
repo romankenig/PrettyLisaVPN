@@ -208,6 +208,13 @@ fn exchange(session: &mut Session, request: Value) -> Result<Value, &'static str
     let bytes = frame(&mut session.pipe, None, Duration::from_secs(40))?;
     serde_json::from_slice(&bytes).map_err(|_| "ENGINE_INVALID_RESPONSE")
 }
+fn flush_dns(session: &mut Session) -> Result<(), &'static str> {
+    if exchange(session, json!({"action":"flush_dns"}))?["status"] == "OK" {
+        Ok(())
+    } else {
+        Err("VPN_DNS_CACHE_FAILED")
+    }
+}
 fn launch() -> Result<Session, &'static str> {
     let expected = super::vpn_service::process_id()?.ok_or(super::vpn_service::ERROR)?;
     let pipe = pipe_client(super::vpn_service::PIPE)?;
@@ -254,8 +261,11 @@ fn stop(state: &ManagedState) -> Result<(), &'static str> {
     if let Some(mut session) = guard.session.take() {
         if matches!(exchange(&mut session, json!({"action":"stop"})), Ok(value) if value["status"] == "DOWN")
         {
+            // The installed LocalSystem service owns privileged DNS maintenance.
+            // Preserve the session even on failure so explicit cleanup can retry.
+            let flushed = flush_dns(&mut session);
             guard.session = Some(session);
-            super::vpn_handoff::flush_dns()?;
+            flushed?;
             return Ok(());
         }
         guard.cleanup_pending = true;
@@ -266,11 +276,17 @@ fn stop(state: &ManagedState) -> Result<(), &'static str> {
     }
     Ok(())
 }
-/// Read-only installed-client diagnostic used by installer acceptance tests.
+/// Fixed installed-client diagnostic used by installer acceptance tests.
 /// The caller cannot supply a command, path or profile via this entry point.
 pub fn service_check() -> Result<(), &'static str> {
-    let result = exchange(&mut launch()?, json!({"action":"status"}))?;
+    let mut session = launch()?;
+    let result = exchange(&mut session, json!({"action":"status"}))?;
     if result["status"] == "DOWN" {
+        // Installer acceptance runs this as a standard user without UAC.
+        flush_dns(&mut session)?;
+        if exchange(&mut session, json!({"action":"stop"}))?["status"] != "DOWN" {
+            return Err("ENGINE_CLEANUP_REQUIRED");
+        }
         Ok(())
     } else {
         Err("ENGINE_CLEANUP_REQUIRED")
@@ -293,7 +309,7 @@ pub async fn engine_start(app: AppHandle, profile: Value) -> Result<(), &'static
         } else {
             guard.session = Some(launch()?);
         }
-        super::vpn_handoff::flush_dns()?;
+        flush_dns(guard.session.as_mut().ok_or(ERROR)?)?;
         let result = exchange(
             guard.session.as_mut().ok_or(ERROR)?,
             json!({"action":"start","profile":profile}),
@@ -502,7 +518,10 @@ fn serve_child(pipe: &mut File, parent: &Handle, child: &mut Child) -> Result<()
             other => other?,
         };
         let value: Value = serde_json::from_slice(&bytes).map_err(|_| ERROR)?;
-        validate_request(&value)?;
+        if let Some(response) = service_command(&value, super::vpn_handoff::flush_dns)? {
+            write_frame(pipe, &response)?;
+            continue;
+        }
         write_frame(&mut input, &value)?;
         let until = Instant::now() + Duration::from_secs(35);
         let reply = loop {
@@ -523,8 +542,23 @@ fn validate_request(value: &Value) -> Result<(), &'static str> {
     let object = value.as_object().ok_or(ERROR)?;
     match value["action"].as_str() {
         Some("start") if object.len() == 2 && value["profile"].is_object() => Ok(()),
-        Some("stop" | "status" | "direct_location") if object.len() == 1 => Ok(()),
+        Some("stop" | "status" | "direct_location" | "flush_dns") if object.len() == 1 => Ok(()),
         _ => Err("ENGINE_INVALID_CONFIGURATION"),
+    }
+}
+
+// This runs only after authenticating the installed client. No command/path,
+// arguments, DNS query or destination is accepted from the unprivileged caller.
+fn service_command(
+    value: &Value,
+    flush: impl FnOnce() -> Result<(), &'static str>,
+) -> Result<Option<Value>, &'static str> {
+    validate_request(value)?;
+    if value["action"] == "flush_dns" {
+        flush()?;
+        Ok(Some(json!({"status":"OK"})))
+    } else {
+        Ok(None)
     }
 }
 
@@ -571,6 +605,8 @@ mod tests {
             json!({"action":"status", "profile":{}}),
             json!({"action":"start", "profile":{}, "args":[]}),
             json!({"action":"start", "profile":"file.conf"}),
+            json!({"action":"flush_dns", "args":["/release"]}),
+            json!({"action":"flush_dns", "path":"cmd.exe"}),
         ] {
             assert!(validate_request(&request).is_err());
         }
@@ -578,9 +614,33 @@ mod tests {
             json!({"action":"status"}),
             json!({"action":"stop"}),
             json!({"action":"start", "profile":{}}),
+            json!({"action":"flush_dns"}),
         ] {
             assert!(validate_request(&request).is_ok());
         }
+    }
+    #[test]
+    fn privileged_dns_dispatch_preserves_failure_and_does_not_touch_other_commands() {
+        assert_eq!(
+            service_command(&json!({"action":"flush_dns"}), || Ok(())).unwrap(),
+            Some(json!({"status":"OK"}))
+        );
+        assert_eq!(
+            service_command(&json!({"action":"flush_dns"}), || Err(
+                "VPN_DNS_CACHE_FAILED"
+            )),
+            Err("VPN_DNS_CACHE_FAILED")
+        );
+        assert_eq!(
+            service_command(&json!({"action":"status"}), || panic!("must not flush")).unwrap(),
+            None
+        );
+        assert!(
+            service_command(&json!({"action":"flush_dns", "args":[]}), || panic!(
+                "must not flush"
+            ))
+            .is_err()
+        );
     }
     fn test_pipe_name(id: &str) -> String {
         format!(r"\\.\pipe\PrettyLisaVPN-test-{id}")

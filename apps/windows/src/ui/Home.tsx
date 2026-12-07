@@ -257,11 +257,14 @@ export function Home() {
               {t(
                 connectionState.phase === "DISCONNECTING"
                   ? "DISCONNECTING"
-                  : connectionState.phase === "CONNECTING"
-                    ? "Отменить"
-                    : canDisconnect(connectionState)
-                      ? "DISCONNECT"
-                      : "CONNECT",
+                  : connectionState.phase === "FAILED" &&
+                      connectionState.failure_code === "CLEANUP_FAILED"
+                    ? "Завершить отключение"
+                    : connectionState.phase === "CONNECTING"
+                      ? "Отменить"
+                      : canDisconnect(connectionState)
+                        ? "DISCONNECT"
+                        : "CONNECT",
               )}
             </button>
             <h2 className="connection-status" aria-live="polite">
@@ -366,7 +369,11 @@ function AccountSummary({ profile }: { readonly profile: MeResponse }) {
       </div>
       <div>
         <span>{t("активные устройства")}</span>
-        <strong>{t(profile.active_device_count)}</strong>
+        <strong>
+          {t(
+            `${profile.active_device_count} из ${profile.plan === "DEMO" ? 1 : 5}`,
+          )}
+        </strong>
       </div>
     </div>
   );
@@ -428,6 +435,8 @@ function unavailableMessage(
 }
 
 function connectionUnavailableMessage(state: VpnConnectionState) {
+  if (state.phase === "FAILED" && state.failure_code === "CLEANUP_FAILED")
+    return "Не удалось завершить предыдущую попытку. Нажмите «Завершить отключение», затем подключитесь снова.";
   if (
     state.phase === "FAILED" &&
     state.failure_code === "VPN_SERVICE_UNAVAILABLE"
@@ -461,7 +470,10 @@ function connectionHeading(state: VpnConnectionState) {
   if (state.phase === "TUNNEL_ESTABLISHED") return "TUNNEL ESTABLISHED";
   if (state.phase === "VERIFYING_INTERNET") return "VERIFYING INTERNET";
   if (state.phase === "DEGRADED") return "DEGRADED";
-  if (state.phase === "FAILED") return "FAILED";
+  if (state.phase === "FAILED")
+    return state.failure_code === "CLEANUP_FAILED"
+      ? "Нужно завершить отключение"
+      : "Не удалось подключиться";
   if (state.phase === "CONNECTING" || state.phase === "RECONCILING")
     return "CONNECTING";
   if (state.phase === "DISCONNECTING" && state.tunnel === "UP")
