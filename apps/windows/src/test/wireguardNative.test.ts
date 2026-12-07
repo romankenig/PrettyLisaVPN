@@ -12,7 +12,7 @@ beforeEach(() => {
 });
 
 it("uses the installed service even for the full WireGuard tunnel", async () => {
-  vi.mocked(invoke).mockResolvedValue(true);
+  vi.mocked(invoke).mockResolvedValue({ verified: true, events: [] });
   await wireGuardNative.prepare();
   await wireGuardNative.start(
     {

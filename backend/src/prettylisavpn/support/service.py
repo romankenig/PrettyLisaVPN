@@ -12,9 +12,10 @@ from sqlalchemy.exc import SQLAlchemyError
 
 from prettylisavpn.auth.session_service import AccessIdentity, AuthenticatedSessionHandler
 from prettylisavpn.auth_sessions.model import AuthSessionRecord
+from prettylisavpn.client_vpn.model import ClientLeaseRecord
 from prettylisavpn.connections import Postgres
 from prettylisavpn.legacy_vpn.sessions import VpnSessionRecord
-from prettylisavpn.support.domain import Receipt, Report, Status, SupportError
+from prettylisavpn.support.domain import Receipt, Report, Status, SupportError, WindowsDiagnostics
 from prettylisavpn.support.images import TOTAL_BYTES, Screenshot
 from prettylisavpn.support.model import SupportAttachmentRecord, SupportRequestRecord
 from prettylisavpn.users.model import UserRecord
@@ -92,15 +93,30 @@ class SupportService:
                         )
                         if owned is None:
                             diagnostics.auth_session_id = None
-                    if diagnostics.vpn.session_id is not None:
-                        owned = await session.scalar(
-                            select(VpnSessionRecord.id).where(
-                                VpnSessionRecord.id == diagnostics.vpn.session_id,
-                                VpnSessionRecord.user_id == identity.user_id,
+                    references = {diagnostics.vpn.session_id} - {None}
+                    events = []
+                    if isinstance(diagnostics, WindowsDiagnostics):
+                        events = list(diagnostics.logs.events)
+                        if diagnostics.logs.last_failure is not None:
+                            events.append(diagnostics.logs.last_failure)
+                        references.update(event.session_id for event in events if event.session_id)
+                    # A single bounded batch per session table, including closed client leases.
+                    owned_ids: set[UUID] = set()
+                    if references:
+                        for model in (ClientLeaseRecord, VpnSessionRecord):
+                            owned_ids.update(
+                                await session.scalars(
+                                    select(model.id).where(
+                                        model.id.in_(references),
+                                        model.user_id == identity.user_id,
+                                    )
+                                )
                             )
-                        )
-                        if owned is None:
-                            diagnostics.vpn.session_id = None
+                    if diagnostics.vpn.session_id not in owned_ids:
+                        diagnostics.vpn.session_id = None
+                    for event in events:
+                        if event.session_id not in owned_ids:
+                            event.session_id = None
                 payload = sanitized.model_dump(mode="json")
                 # The authenticated account is server-owned; the editable reply address is separate.
                 payload["account_email"] = user.email

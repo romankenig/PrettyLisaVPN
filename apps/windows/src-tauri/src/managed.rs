@@ -362,7 +362,7 @@ pub async fn engine_verify(
     app: AppHandle,
     session_id: String,
     access_token: String,
-) -> Result<bool, &'static str> {
+) -> Result<super::wireguard::VerificationReport, &'static str> {
     if !engine_is_up(app).await? {
         return Err(ERROR);
     }

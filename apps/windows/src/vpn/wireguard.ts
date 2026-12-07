@@ -2,6 +2,8 @@ import { invoke } from "@tauri-apps/api/core";
 import type { HttpTransport } from "../native/http";
 import type { ConnectionAdapter } from "./protocol";
 import { createSessionAdapter } from "./sessionAdapter";
+import type { ProbeObserver, VpnDiagnosticJournal } from "./diagnostics";
+import { verifyNativeTunnel } from "./nativeProbe";
 import {
   getDeviceTrafficSelection,
   routingPolicy,
@@ -23,7 +25,12 @@ export interface WireGuardNative {
     context: { id: string; country: string },
   ): Promise<void>;
   stop(): Promise<void>;
-  verify(address: string, id: string, token: string): Promise<boolean>;
+  verify(
+    address: string,
+    id: string,
+    token: string,
+    observe?: ProbeObserver,
+  ): Promise<boolean>;
   isUp(): Promise<boolean>;
 }
 let routing: RoutingPolicy = { mode: "all", domains: [] };
@@ -43,8 +50,8 @@ export const wireGuardNative: WireGuardNative = {
       routing,
     }),
   stop: () => invoke("wg_stop"),
-  verify: (_address, sessionId, accessToken) =>
-    invoke("engine_verify", { sessionId, accessToken }),
+  verify: (_address, sessionId, accessToken, observe) =>
+    verifyNativeTunnel(sessionId, accessToken, observe),
   isUp: () => invoke<boolean>("engine_is_up"),
 };
 export function createWireGuardAdapter(options: {
@@ -55,6 +62,7 @@ export function createWireGuardAdapter(options: {
   fullTrafficOnly?: () => boolean;
   native?: WireGuardNative;
   viaRelay?: boolean;
+  journal?: VpnDiagnosticJournal;
 }): ConnectionAdapter {
   const native = options.native ?? wireGuardNative;
   const method = options.viaRelay ? "wireguard_relay" : "wireguard";
@@ -66,8 +74,8 @@ export function createWireGuardAdapter(options: {
     path: "/vpn/wireguard/sessions",
     native: {
       ...native,
-      verify: (configuration, id, token) =>
-        native.verify(configuration.address, id, token),
+      verify: (configuration, id, token, observe) =>
+        native.verify(configuration.address, id, token, observe),
     },
     validate: () => {},
     details: (configuration) => ({
