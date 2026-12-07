@@ -296,7 +296,7 @@ it("retains private configuration across heartbeat responses and tolerates one p
   await vi.advanceTimersByTimeAsync(60000);
   expect(lost).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(60000);
-  expect(lost).toHaveBeenCalledExactlyOnceWith("VPN_CONNECTION_LOST");
+  expect(lost).toHaveBeenCalledExactlyOnceWith("VPN_EGRESS_MISMATCH");
   await adapter.disconnect();
 });
 
@@ -317,6 +317,33 @@ it("ignores a late health check after disconnection", async () => {
   finish(false);
   await vi.advanceTimersByTimeAsync(60000);
   expect(lost).not.toHaveBeenCalled();
+});
+
+it.each(["VPN_DNS_FAILED", "VPN_HTTPS_FAILED", "ENGINE_UNAVAILABLE"])(
+  "retains native string rejection %s after two failed health probes",
+  async (code) => {
+    const { adapter, native, lost } = setup();
+    const connecting = adapter.connect(selection, new AbortController().signal);
+    await vi.advanceTimersByTimeAsync(2500);
+    await connecting;
+    vi.mocked(native.verify).mockRejectedValue(code);
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(lost).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(30000);
+    expect(lost).toHaveBeenCalledExactlyOnceWith(code);
+    await adapter.disconnect();
+  },
+);
+
+it("distinguishes a stopped native tunnel from an egress failure", async () => {
+  const { adapter, native, lost } = setup();
+  const connecting = adapter.connect(selection, new AbortController().signal);
+  await vi.advanceTimersByTimeAsync(2500);
+  await connecting;
+  vi.mocked(native.isUp).mockResolvedValue(false);
+  await vi.advanceTimersByTimeAsync(30000);
+  expect(lost).toHaveBeenCalledExactlyOnceWith("VPN_TUNNEL_DOWN");
+  await adapter.disconnect();
 });
 
 it("does not try other methods when the device's daily budget is exhausted", async () => {

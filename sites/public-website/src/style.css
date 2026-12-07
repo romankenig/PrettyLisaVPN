@@ -50,6 +50,9 @@ button:disabled {
 button {
   border: 0;
 }
+button:not(:disabled):not([aria-disabled="true"]) {
+  cursor: pointer;
+}
 img {
   max-width: 100%;
 }
@@ -231,11 +234,13 @@ a:hover {
   border-radius: 9px;
   line-height: 1.4;
   text-align: center;
-  transition: background 0.15s;
+  cursor: pointer;
+  transition: background 0.15s, box-shadow 0.15s;
 }
-.button:hover {
+.button:not(:disabled):not([aria-disabled="true"]):hover {
   background: #72e0d6;
   color: #122d2a;
+  box-shadow: 0 5px 14px rgb(44 1 109 / 18%);
 }
 .button > span:last-child {
   font-size: 23px;
@@ -1513,6 +1518,10 @@ a:hover {
   font: inherit;
   cursor: pointer;
   display: inline-block;
+  transition: box-shadow 0.15s;
+}
+.portal-secondary:not(:disabled):not([aria-disabled="true"]):hover {
+  box-shadow: 0 4px 12px rgb(44 1 109 / 15%);
 }
 .portal form {
   display: grid;

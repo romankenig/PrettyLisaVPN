@@ -199,7 +199,7 @@ export function createSessionAdapter<C>(
         armDeadline(row);
         if (connected && local) {
           if (!(await native.isUp())) {
-            if (run === epoch && !failure) lost("VPN_CONNECTION_LOST");
+            if (run === epoch && !failure) lost("VPN_TUNNEL_DOWN");
             return;
           }
           const configuration = lease.configuration;
@@ -211,14 +211,19 @@ export function createSessionAdapter<C>(
               await options.bearer(),
             ));
           if (run !== epoch || failure) return;
-          if (!healthy) throw new Error("VPN_CONNECTION_LOST");
+          if (!healthy) throw new Error("VPN_EGRESS_MISMATCH");
         }
         healthFailures = 0;
         keepAlive(run);
       } catch (error) {
         if (run !== epoch || failure) return;
+        // Tauri rejects with a string. Preserve only machine codes, never raw
+        // exceptions/configuration, so a DNS/HTTPS failure remains diagnosable.
+        const raw = error instanceof Error ? error.message : error;
         const code =
-          error instanceof Error ? error.message : "VPN_CONNECTION_LOST";
+          typeof raw === "string" && /^[A-Z_]{1,64}$/.test(raw)
+            ? raw
+            : "VPN_CONNECTION_LOST";
         if (isTerminalVpnFailure(code) || ++healthFailures >= 2) lost(code);
         else keepAlive(run);
       }
