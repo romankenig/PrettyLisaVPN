@@ -1,3 +1,48 @@
+# Windows 0.37.0: журнал диагностики
+
+Тестовый контур; backend 1.5.0. О приложении → Поддержка → «что будет приложено»
+показывает Windows diagnostics v4 с журналом до 100 событий и последним сбоем.
+Существующий checkbox включает/исключает технические данные из обращения.
+Снимок фиксируется при первой отправке и повторяется без изменений при неизвестном
+результате. Журнал очищается при выходе/смене аккаунта и закрытии приложения.
+Новых маршрутов, auth guards и внешних переходов нет; приём v4 реализован в backend,
+его тестовое развёртывание должно предшествовать публикации Windows.
+См. [контракт и проверка](windows-0370.md).
+
+# Windows 0.36.1: настройки, подписка и поддержка
+
+Тестовый контур. Настройки → Расширенные настройки: сокращены пояснения,
+поведение тумблера и способов прежнее. Настройки → Подписка: компактная ширина,
+существующий переход оплаты в браузер сохранён. О приложении → Поддержка:
+технические данные используют совместимые коды v1; отказ после обрыва соединения
+исправлен в сериализаторе. Новых маршрутов и auth guards нет. Журнал событий
+предложен в [handoff](windows-0361.md), но пока не реализован и требует отдельного
+backend-контракта. Текущая форма использует существующий рабочий endpoint.
+
+# Windows 0.36.0: локализация, фоновые страны и рекомендации
+
+Тестовый контур. Главная → подключение/отключение и статусы локализованы во всех
+языках. Обновление стран проходит без дополнительной надписи и сохраняет доступ
+к загруженным вариантам. «Кроме выбранного» → «Выбрать сервисы» → «Рекомендуемые
+сервисы» меняет только черновик; «Отмена» отбрасывает его, «Сохранить» использует
+существующее отключение перед применением правил. Telegram сохраняет прежний
+фиксированный внешний переход. Новых маршрутов/auth guards/backend API нет;
+ожидающей серверной интеграции нет. См. [Windows 0.36.0](windows-0360.md).
+
+# Windows 0.35.0: устройства, настройки и Telegram
+
+Тестовый контур. Главная показывает N из 5 (DEMO: из 1). Настройки → Устройства
+повторяет GET при кратком обрыве сети. Настройки → Расширенные настройки: тумблер
+автоподбора, карточки методов и общий скролл; сохранение маршрута ждёт отключения.
+О приложении → карточка Telegram между FAQ/поддержкой и документами → фиксированный
+канал во внешнем браузере. Ошибка открытия допускает повтор. Главная → ошибка
+очистки → «Завершить отключение» → после подтверждения можно подключиться снова.
+Это реализованные переходы с существующим backend; новой ожидающей интеграции нет.
+Устройства → подтверждение отзыва → до трёх попыток того же DELETE при временном
+сбое → закрытие подтверждения и обновление списка. При постоянной ошибке диалог
+остаётся для повтора; смена аккаунта или уход с экрана прекращает повторы.
+См. [проверки и ручную приёмку](windows-0350.md).
+
 # Chrome 0.11.1: отзывчивость действий
 
 Тестовый контур. Открытие popup не перезапускает проверку соединения. Действия
@@ -1572,3 +1617,18 @@ installation ID. Failure keeps the existing sign-in screen and shows the identit
 recovery error; no registration API call is sent. Existing signed-in session
 refresh is unchanged. No new route or pending backend integration. See
 [Chrome 1.1.1](chrome-111.md).
+
+## Windows 1.0.0: connection deadline and diagnostics export
+
+Тестовый контур; backend 1.5.0 unchanged. Home → connect stops new attempts at
+10 seconds and shows failure; cleanup can continue with a disabled action until
+confirmed. Late callbacks cannot restore Connected. Support → technical preview →
+«Скачать всё» opens native Windows Save As and exports the complete shown v4 JSON,
+including a frozen uncertain-submission snapshot. Cancel returns to the same form;
+write failure permits retry. No support submission or new backend integration.
+Subscription retains its routes/guards/payment handoff in one compact paid card.
+During setup and cleanup, Home retains its cached profile and defers /me reads
+and network warnings. Leaving that transition triggers a fresh profile read.
+Paid subscription states fit the native window without scrolling; actions remain
+the same website payment transitions.
+See [Windows 1.0.0](windows-100.md).

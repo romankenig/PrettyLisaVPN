@@ -8,6 +8,47 @@ import type { SessionEngine } from "../vpn/sessionAdapter";
 import { createVpnConnectionManager } from "../vpn/connection";
 
 afterEach(() => vi.useRealTimers());
+it("ends provisioning at the overall ten second deadline and revokes the grant", async () => {
+  const { adapter, native, row } = setup("vless");
+  row.status = "PROVISIONING";
+  const manager = createVpnConnectionManager([adapter]);
+  const connecting = manager.connect("", { mode: "AUTO" });
+  await vi.advanceTimersByTimeAsync(9999);
+  expect(manager.current().phase).toBe("CONNECTING");
+  await vi.advanceTimersByTimeAsync(1);
+  await connecting;
+  expect(manager.current().phase).toBe("FAILED");
+  expect(row.status).toBe("CLOSED");
+  expect(native.start).not.toHaveBeenCalled();
+});
+it("limits verification including stalled native calls to eight seconds and closes before fallback", async () => {
+  const first = setup("amneziawg"),
+    second = setup("vless");
+  vi.mocked(first.native.verify).mockImplementation(
+    () => new Promise(() => {}),
+  );
+  const manager = createVpnConnectionManager([first.adapter, second.adapter]);
+  const connecting = manager.connect("", { mode: "AUTO" });
+  await vi.advanceTimersByTimeAsync(7999);
+  expect(second.native.start).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  await connecting;
+  expect(first.row.status).toBe("CLOSED");
+  expect(manager.current().phase).toBe("CONNECTED");
+  await manager.disconnect("");
+});
+
+it("retries a cold native probe once within the same budget", async () => {
+  const { adapter, native } = setup("vless");
+  vi.mocked(native.verify).mockRejectedValueOnce(new Error("VPN_DNS_FAILED"));
+  const manager = createVpnConnectionManager([adapter]);
+  const connecting = manager.connect("", { mode: "AUTO" });
+  await vi.advanceTimersByTimeAsync(1000);
+  await connecting;
+  expect(native.verify).toHaveBeenCalledTimes(2);
+  expect(manager.current().phase).toBe("CONNECTED");
+  await manager.disconnect("");
+});
 function setup(id: string) {
   vi.useFakeTimers();
   const session = crypto.randomUUID();
@@ -77,7 +118,12 @@ it.each(Object.keys(managedMethods).flatMap((id) => [id, id + "_relay"]))(
       id: row.id,
       country: row.country,
     });
-    expect(native.verify).toHaveBeenCalledWith(configuration, row.id, "access");
+    expect(native.verify).toHaveBeenCalledWith(
+      configuration,
+      row.id,
+      "access",
+      expect.any(Function),
+    );
     expect(
       JSON.parse(
         requests.find((request) => request.method === "POST")!.body as string,

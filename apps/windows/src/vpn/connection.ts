@@ -4,6 +4,7 @@ import type { VpnLocationSelection } from "./selection";
 import type { ConnectionDetails } from "./connectionDetails";
 import type { ConnectionAttempt } from "./attempt";
 import { createMethodPreference } from "./methodPreference";
+import type { VpnDiagnosticJournal } from "./diagnostics";
 
 export interface ConnectedVpnSession {
   readonly sessionId: string;
@@ -44,6 +45,7 @@ export type VpnConnectionState =
       readonly tunnel: ProtocolStatus | "UNAVAILABLE";
       readonly session?: ConnectedVpnSession;
       readonly failure_code?: string;
+      readonly cleanupPending?: boolean;
       readonly attempt?: ConnectionAttempt;
     }
   | {
@@ -56,6 +58,7 @@ export type VpnConnectionState =
     };
 
 export interface VpnConnectionManager {
+  readonly diagnosticJournal?: VpnDiagnosticJournal;
   /** Read-only probe for pre-login locale detection; never starts or stops a tunnel. */
   localTunnelStatus?(): Promise<ProtocolStatus>;
   connectionDetails?(): Promise<ConnectionDetails | null>;
@@ -96,6 +99,7 @@ export function createVpnConnectionManager(
   preference = createMethodPreference(),
   enabledMethods: () => readonly string[] | null = () => null,
   beforeConnect?: (signal: AbortSignal) => Promise<void>,
+  diagnosticJournal?: VpnDiagnosticJournal,
 ): VpnConnectionManager {
   const idle = (): VpnConnectionState => ({
     phase: "DISCONNECTED",
@@ -119,8 +123,8 @@ export function createVpnConnectionManager(
   const fail = (method: string, code: string) =>
     emit({
       phase: "FAILED",
-      backend: "NONE",
-      tunnel: "DOWN",
+      backend: code === "CLEANUP_FAILED" ? "UNAVAILABLE" : "NONE",
+      tunnel: code === "CLEANUP_FAILED" ? "UNAVAILABLE" : "DOWN",
       failure_code: code,
       attempt: { method, previousMethod: null, retry: false },
     });
@@ -133,7 +137,9 @@ export function createVpnConnectionManager(
       emit({ phase: "DISCONNECTING", backend: "ACTIVE", tunnel: "DOWN" });
     const completion = run?.done;
     stopping = (async () => {
-      await completion;
+      // A failed attempt has already retained its adapter for cleanup below.
+      // Do not let its rejected promise prevent the explicit stop/retry.
+      await completion?.catch(() => {});
       if (active) {
         await active.disconnect();
         active = null;
@@ -152,6 +158,7 @@ export function createVpnConnectionManager(
   };
 
   const manager: VpnConnectionManager = {
+    diagnosticJournal,
     current: () => state,
     subscribe(listener) {
       listeners.add(listener);
@@ -193,6 +200,7 @@ export function createVpnConnectionManager(
       await stopping;
     },
     setOwner(value) {
+      diagnosticJournal?.setOwner(value);
       if (owner !== value) {
         intentRevision++;
         owner = value;
@@ -207,6 +215,35 @@ export function createVpnConnectionManager(
         done: Promise.resolve(),
       };
       run = current;
+      let expired = false;
+      let settled = false;
+      let cleanupFailed = false;
+      const deadlineTrace = diagnosticJournal?.begin("unknown");
+      let timedOut!: () => void;
+      const deadline = new Promise<void>((resolve) => {
+        timedOut = resolve;
+      });
+      const timeoutState = (pending: boolean) =>
+        emit({
+          phase: "FAILED",
+          backend: pending ? "UNAVAILABLE" : "NONE",
+          tunnel: pending ? "UNAVAILABLE" : "DOWN",
+          failure_code: "VPN_SETUP_TIMEOUT",
+          cleanupPending: pending,
+          attempt: "attempt" in state ? state.attempt : undefined,
+        });
+      const timer = setTimeout(() => {
+        if (settled || current.controller.signal.aborted) return;
+        expired = true;
+        deadlineTrace?.record("CONNECTION", "FAILURE", {
+          code: "VPN_SETUP_TIMEOUT",
+          timeout_ms: 10_000,
+          fatal: true,
+        });
+        current.controller.abort(new Error("VPN_SETUP_TIMEOUT"));
+        timeoutState(true);
+        timedOut();
+      }, 10_000);
       current.done = (async () => {
         if (beforeConnect) {
           emit({ phase: "CONNECTING", backend: "NONE", tunnel: "DOWN" });
@@ -304,19 +341,26 @@ export function createVpnConnectionManager(
           }
           previousMethod = adapter.name;
         }
-        fail(previousMethod ?? "", firstFailure ?? "METHODS_EXHAUSTED");
-      })();
-      try {
-        await current.done;
-      } catch {
         if (!current.controller.signal.aborted)
-          fail(
-            ("attempt" in state ? state.attempt?.method : "") ?? "",
-            "CLEANUP_FAILED",
-          );
-      } finally {
-        if (run === current) run = null;
-      }
+          fail(previousMethod ?? "", firstFailure ?? "METHODS_EXHAUSTED");
+      })()
+        .catch(() => {
+          cleanupFailed = true;
+          if (!current.controller.signal.aborted || expired)
+            fail(
+              ("attempt" in state ? state.attempt?.method : "") ?? "",
+              "CLEANUP_FAILED",
+            );
+        })
+        .finally(() => {
+          settled = true;
+          clearTimeout(timer);
+          if (run === current) run = null;
+          if (expired && !cleanupFailed && !stopping) timeoutState(false);
+        });
+      // Return the failure at the deadline, but retain run until real cleanup settles.
+      // Late native results cannot connect or start a fallback/new attempt.
+      await Promise.race([current.done, deadline]);
     },
     disconnect() {
       intentRevision++;
@@ -342,6 +386,7 @@ export function createVpnConnectionManager(
       }
     },
     dispose() {
+      diagnosticJournal?.setOwner(null);
       intentRevision++;
       disposed = true;
       void disconnect().catch(() => fail("", "CLEANUP_FAILED"));

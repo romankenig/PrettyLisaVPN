@@ -5,6 +5,7 @@ directional threshold. Bytes are apportioned uniformly within a measured interva
 overlapping connection durations form a union, not device-seconds.
 """
 
+from bisect import bisect_left
 from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass, field
@@ -101,6 +102,21 @@ def union_seconds(spans: list[tuple[float, float]]) -> float:
     return total
 
 
+def add_coverage(spans: list[tuple[float, float]], left: float, right: float) -> None:
+    """Keep an exact disjoint union instead of retaining every collector sample."""
+    if right <= left:
+        return
+    first = bisect_left(spans, (left, float("-inf")))
+    if first and spans[first - 1][1] >= left:
+        first -= 1
+    last = first
+    while last < len(spans) and spans[last][0] <= right:
+        left = min(left, spans[last][0])
+        right = max(right, spans[last][1])
+        last += 1
+    spans[first:last] = [(left, right)]
+
+
 @dataclass
 class Window:
     spans: list[tuple[float, float]] = field(default_factory=list)
@@ -138,7 +154,7 @@ class TrafficRollup:
             return
         if complete:
             for bucket, left, right in self.parts(start, end, self.step):
-                self.coverage[bucket].setdefault(node, []).append((left, right))
+                add_coverage(self.coverage[bucket].setdefault(node, []), left, right)
         for row in data:
             for slot, left, right in self.parts(row["start"], row["end"], 5):
                 window = self.windows[slot].setdefault(row["user"], Window())

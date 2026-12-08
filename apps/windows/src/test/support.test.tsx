@@ -8,6 +8,10 @@ import {
 } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SupportError } from "../support/client";
+import {
+  createVpnDiagnosticJournal,
+  type VpnDiagnosticJournal,
+} from "../vpn/diagnostics";
 import { createApiClient } from "../api/client";
 import { loadConfig } from "../config/config";
 import { ApplicationProvider } from "../state/application";
@@ -36,7 +40,7 @@ beforeEach(() => {
   };
 });
 
-function setup(sender?: SupportSender) {
+function setup(sender?: SupportSender, journal?: VpnDiagnosticJournal) {
   const session = createTestAuthenticationSession();
   session.activateRestored({
     accessToken: "never-include-access-token",
@@ -51,7 +55,7 @@ function setup(sender?: SupportSender) {
       active_device_count: 2,
     },
   });
-  const vpn = createTestVpnConnection();
+  const vpn = { ...createTestVpnConnection(), diagnosticJournal: journal };
   const transport = vi.fn().mockRejectedValue(new Error("not configured"));
   const view = render(
     <ApplicationProvider
@@ -94,6 +98,89 @@ const png = () =>
   });
 
 describe("about and support", () => {
+  it("previews the journal and freezes it for an uncertain retry", async () => {
+    const journal = createVpnDiagnosticJournal();
+    journal.setOwner("test");
+    const trace = journal.begin("wireguard");
+    trace.record("CONNECTION", "FAILURE", {
+      code: "VPN_DNS_TIMEOUT",
+      fatal: true,
+    });
+    const sender = {
+      send: vi
+        .fn()
+        .mockRejectedValueOnce(new Error("response lost"))
+        .mockResolvedValue({ request_id: "ticket-journal" }),
+    };
+    setup(sender, journal);
+    const form = openForm();
+    fillForm();
+    fireEvent.click(screen.getByText("что будет приложено"));
+    expect(form.querySelector("pre")).toHaveTextContent("VPN_DNS_TIMEOUT");
+    fireEvent.click(screen.getByRole("button", { name: "отправить" }));
+    await screen.findByRole("alert");
+    const first = sender.send.mock.calls[0][0];
+    act(() => trace.record("HEARTBEAT", "SUCCESS"));
+    expect(first.diagnostics.logs.events).toHaveLength(1);
+    vi.mocked(invoke).mockResolvedValueOnce(true);
+    fireEvent.click(screen.getByRole("button", { name: "Скачать всё" }));
+    await screen.findByText("Диагностика сохранена");
+    expect(invoke).toHaveBeenCalledWith("save_support_diagnostics", {
+      diagnostics: first.diagnostics,
+    });
+    fireEvent.click(screen.getByRole("button", { name: "отправить" }));
+    await screen.findByRole("status");
+    expect(sender.send.mock.calls[1][0]).toBe(first);
+  });
+  it("downloads the entire displayed snapshot without submitting the form and handles cancellation or write failure", async () => {
+    const sender = { send: vi.fn() };
+    setup(sender);
+    const form = openForm();
+    fireEvent.click(screen.getByText("что будет приложено"));
+    const expected = JSON.parse(form.querySelector("pre")!.textContent!);
+    vi.mocked(invoke).mockResolvedValueOnce(false);
+    fireEvent.click(screen.getByRole("button", { name: "Скачать всё" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Скачать всё" })).toBeEnabled(),
+    );
+    expect(invoke).toHaveBeenCalledWith("save_support_diagnostics", {
+      diagnostics: expected,
+    });
+    expect(screen.queryByText("Диагностика сохранена")).not.toBeInTheDocument();
+    vi.mocked(invoke).mockRejectedValueOnce(new Error("private path"));
+    fireEvent.click(screen.getByRole("button", { name: "Скачать всё" }));
+    await screen.findByText("Не удалось сохранить файл. Попробуйте ещё раз.");
+    expect(form).not.toHaveTextContent("private path");
+    vi.mocked(invoke).mockResolvedValueOnce(true);
+    fireEvent.click(screen.getByRole("button", { name: "Скачать всё" }));
+    await screen.findByText("Диагностика сохранена");
+    expect(sender.send).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "приложить технические данные" }),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Скачать всё" }),
+    ).not.toBeInTheDocument();
+  });
+  it("opens only the fixed Telegram command and allows retry after browser failure", async () => {
+    const { container } = setup();
+    const sections = [
+      ...container.querySelectorAll(
+        ".about-sections, .telegram-card, .legal-documents",
+      ),
+    ];
+    expect(sections[1]).toHaveClass("telegram-card");
+    vi.mocked(invoke).mockRejectedValueOnce(new Error("browser unavailable"));
+    fireEvent.click(screen.getByRole("button", { name: /подписаться/ }));
+    expect(invoke).toHaveBeenCalledWith("open_telegram_channel");
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Не удалось открыть Telegram",
+    );
+    fireEvent.click(screen.getByRole("button", { name: /подписаться/ }));
+    await waitFor(() =>
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument(),
+    );
+  });
   it("shows component versions, FAQ answers and links without opening external pages", () => {
     const { container } = setup();
     expect(screen.getByText("frontend")).toBeInTheDocument();

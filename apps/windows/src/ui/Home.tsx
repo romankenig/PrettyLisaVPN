@@ -57,6 +57,16 @@ export function Home() {
   );
   const [connectionErrorMessage, setConnectionErrorMessage] =
     useState<ReactNode>(null);
+  const networkChanging =
+    [
+      "RECONCILING",
+      "CONNECTING",
+      "TUNNEL_ESTABLISHED",
+      "VERIFYING_INTERNET",
+      "DISCONNECTING",
+    ].includes(connectionState.phase) ||
+    (connectionState.phase === "FAILED" &&
+      connectionState.cleanupPending === true);
 
   useEffect(() => {
     const timer = setInterval(
@@ -72,11 +82,12 @@ export function Home() {
   }, [activeSession, vpnConnection]);
 
   useEffect(() => {
-    if (profileToken === undefined) return;
+    if (profileToken === undefined || networkChanging) return;
     const controller = new AbortController();
     setRefreshing(true);
-    if (session.current()?.profile === null)
-      setProfileState({ phase: "loading" });
+    setProfileState({
+      phase: session.current()?.profile ? "ready" : "loading",
+    });
     void readWithNetworkGrace(
       () => api.me(profileToken, controller.signal),
       controller.signal,
@@ -103,14 +114,7 @@ export function Home() {
         if (!controller.signal.aborted) setRefreshing(false);
       });
     return () => controller.abort();
-  }, [
-    profileToken,
-    api,
-    profileAttempt,
-    refreshKey,
-    session,
-    connectionState.phase,
-  ]);
+  }, [profileToken, api, profileAttempt, refreshKey, session, networkChanging]);
 
   if (activeSession === null) return null;
   const profile = activeSession.profile;
@@ -181,7 +185,7 @@ export function Home() {
 
   return (
     <section className="account-home" aria-labelledby="home-title">
-      <p className="eyebrow">home</p>
+      <p className="eyebrow">{t("Главная")}</p>
       <div className="home-heading">
         <h1 id="home-title" className="product-name">
           PrettyLisaVPN
@@ -189,7 +193,7 @@ export function Home() {
         <button
           type="button"
           className="location-refresh home-refresh"
-          disabled={refreshing}
+          disabled={refreshing || networkChanging}
           aria-label={t("Обновить главную")}
           aria-busy={refreshing}
           onClick={() => setRefreshKey((value) => value + 1)}
@@ -203,10 +207,10 @@ export function Home() {
         </button>
       </div>
 
-      {profileState.phase === "loading" ? (
+      {profileState.phase === "loading" && !networkChanging ? (
         <p role="status">{t("загружаем данные аккаунта…")}</p>
       ) : null}
-      {profileState.phase === "error" ? (
+      {profileState.phase === "error" && !networkChanging && !refreshing ? (
         <div className="account-error" role="alert">
           <p>{t(profileState.message)}</p>
           <button
@@ -249,19 +253,29 @@ export function Home() {
           <div className="connection-card">
             <button
               type="button"
-              disabled={connectionState.phase === "DISCONNECTING"}
+              disabled={
+                connectionState.phase === "DISCONNECTING" ||
+                (connectionState.phase === "FAILED" &&
+                  connectionState.cleanupPending)
+              }
               onClick={() =>
                 void (canDisconnect(connectionState) ? disconnect() : connect())
               }
             >
               {t(
-                connectionState.phase === "DISCONNECTING"
-                  ? "DISCONNECTING"
-                  : connectionState.phase === "CONNECTING"
-                    ? "Отменить"
-                    : canDisconnect(connectionState)
-                      ? "DISCONNECT"
-                      : "CONNECT",
+                connectionState.phase === "FAILED" &&
+                  connectionState.cleanupPending
+                  ? "Завершаем отключение…"
+                  : connectionState.phase === "DISCONNECTING"
+                    ? "Отключение…"
+                    : connectionState.phase === "FAILED" &&
+                        connectionState.failure_code === "CLEANUP_FAILED"
+                      ? "Завершить отключение"
+                      : connectionState.phase === "CONNECTING"
+                        ? "Отменить"
+                        : canDisconnect(connectionState)
+                          ? "Отключить"
+                          : "Подключить",
               )}
             </button>
             <h2 className="connection-status" aria-live="polite">
@@ -298,7 +312,7 @@ export function Home() {
                 className="field-help connection-duration-hint"
                 data-testid="connection-duration-hint"
               >
-                {t("Первое подключение может занять пару минут.")}
+                {t("Подбираем рабочий способ подключения…")}
               </p>
             ) : null}
             {connectionErrorMessage !== null ||
@@ -366,7 +380,11 @@ function AccountSummary({ profile }: { readonly profile: MeResponse }) {
       </div>
       <div>
         <span>{t("активные устройства")}</span>
-        <strong>{t(profile.active_device_count)}</strong>
+        <strong>
+          {t(
+            `${profile.active_device_count} из ${profile.plan === "DEMO" ? 1 : 5}`,
+          )}
+        </strong>
       </div>
     </div>
   );
@@ -428,6 +446,10 @@ function unavailableMessage(
 }
 
 function connectionUnavailableMessage(state: VpnConnectionState) {
+  if (state.phase === "FAILED" && state.failure_code === "VPN_SETUP_TIMEOUT")
+    return "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.";
+  if (state.phase === "FAILED" && state.failure_code === "CLEANUP_FAILED")
+    return "Не удалось завершить предыдущую попытку. Нажмите «Завершить отключение», затем подключитесь снова.";
   if (
     state.phase === "FAILED" &&
     state.failure_code === "VPN_SERVICE_UNAVAILABLE"
@@ -457,17 +479,20 @@ function canDisconnect(state: VpnConnectionState) {
 }
 
 function connectionHeading(state: VpnConnectionState) {
-  if (state.phase === "CONNECTED") return "Connected";
-  if (state.phase === "TUNNEL_ESTABLISHED") return "TUNNEL ESTABLISHED";
-  if (state.phase === "VERIFYING_INTERNET") return "VERIFYING INTERNET";
-  if (state.phase === "DEGRADED") return "DEGRADED";
-  if (state.phase === "FAILED") return "FAILED";
+  if (state.phase === "CONNECTED") return "Подключено";
+  if (state.phase === "TUNNEL_ESTABLISHED") return "Туннель установлен";
+  if (state.phase === "VERIFYING_INTERNET") return "Проверяем интернет…";
+  if (state.phase === "DEGRADED") return "Соединение нестабильно";
+  if (state.phase === "FAILED")
+    return state.failure_code === "CLEANUP_FAILED"
+      ? "Нужно завершить отключение"
+      : "Не удалось подключиться";
   if (state.phase === "CONNECTING" || state.phase === "RECONCILING")
-    return "CONNECTING";
+    return "Подключение…";
   if (state.phase === "DISCONNECTING" && state.tunnel === "UP")
-    return "DISCONNECTING";
-  if (state.tunnel === "DOWN") return "Not connected";
-  return "Connection status unavailable";
+    return "Отключение…";
+  if (state.tunnel === "DOWN") return "Не подключено";
+  return "Состояние соединения недоступно";
 }
 
 function ConnectionErrorMessage({ error }: { readonly error: unknown }) {

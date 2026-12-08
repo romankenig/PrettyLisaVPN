@@ -49,6 +49,7 @@ async def test_large_history_keeps_rollup_continuous_across_database_batches(fle
     assert result["points"] == filtered["points"]
     assert sum(p["download"]["bytes"] for p in result["points"]) == 601 * 12500
     assert sum(p["download"]["active_seconds"] for p in result["points"]) == 601 * 5
+    assert sum(sum(p["coverage"]["server_seconds"].values()) for p in result["points"]) == 601 * 5
     assert all(
         p["download"]["mean_mbps"] == pytest.approx(0.02)
         for p in result["points"]

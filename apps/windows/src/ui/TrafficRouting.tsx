@@ -17,6 +17,7 @@ import {
   parseTrafficCatalog,
   refreshServices,
   seedTrafficDefaults,
+  recommendedExclusions,
   routingPolicy,
   type TrafficSelection,
   type TrafficService,
@@ -76,19 +77,22 @@ export function AutomaticRouteSetting() {
   }
   return (
     <section className="automatic-route">
-      <label>
+      <label className="route-switch">
         <input
           type="checkbox"
+          role="switch"
           checked={selected.automatic_route !== false}
           disabled={busy}
           onChange={(event) => void change(event.target.checked)}
-        />{" "}
+        />
+        <span className="switch-track" aria-hidden="true" />
         {t("Автоподбор маршрута")}
       </label>
       <p className="traffic-mode__hint">
-        {t(
-          "Если соединение не удалось, попробовать VPN или прямой интернет. При прямом подключении сайт видит ваш обычный IP. Изменение отключит VPN.",
-        )}
+        {t("Если соединение не удалось, попробуем VPN или прямой интернет.")}
+        <span className="routing-privacy-hint">
+          {t("При прямом подключении сайт видит ваш обычный IP.")}
+        </span>
       </p>
       {error && (
         <p role="alert">
@@ -480,6 +484,7 @@ function TrafficDialog({
     return () => controller.abort();
   }, [app]);
   const list = draft[tab];
+  const recommendations = recommendedExclusions(catalog);
   const services = [
     ...catalog,
     ...list.services.filter((s) => !catalog.some((c) => c.id === s.id)),
@@ -496,6 +501,23 @@ function TrafficDialog({
     >
       <h2 id="traffic-dialog-title">{t("Выбрать сервисы")}</h2>
       <div className="traffic-dialog__body">
+        {tab === "exclude" && (
+          <button
+            type="button"
+            className="traffic-recommendations"
+            disabled={busy || !recommendations}
+            onClick={() => {
+              if (recommendations)
+                setDraft((value) => ({
+                  ...value,
+                  preset_defaults: false,
+                  exclude: { ...value.exclude, services: recommendations },
+                }));
+            }}
+          >
+            {t("Рекомендуемые сервисы")}
+          </button>
+        )}
         {loading && <p role="status">{t("Загрузка сервисов…")}</p>}
         {unavailable && (
           <p role="status">

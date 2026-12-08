@@ -8,13 +8,17 @@ import { createManagedAdapter, managedNative, managedMethods } from "./managed";
 import { createWireGuardAdapter, wireGuardNative } from "./wireguard";
 import { createDeviceMethodPreference } from "./methodPreference";
 import { getDeviceMethodSelection } from "./methodSelection";
+import { createVpnDiagnosticJournal } from "./diagnostics";
 
 export function createDefaultVpnConnection(
   baseUrl: string,
   session: AuthenticationSession,
   api: ApiClient,
 ) {
+  const journal = createVpnDiagnosticJournal();
   const options = {
+    recovery: { confirmed: false },
+    journal,
     baseUrl,
     transport: createHttpTransport(),
     bearer: () => session.bearer(api),
@@ -40,6 +44,7 @@ export function createDefaultVpnConnection(
       await invoke("vpn_handoff");
       signal.throwIfAborted();
     },
+    journal,
   );
   manager.localTunnelStatus = async () =>
     (await wireGuardNative.isUp()) || (await managedNative.isUp())
