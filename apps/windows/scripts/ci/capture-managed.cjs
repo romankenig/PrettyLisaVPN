@@ -114,6 +114,38 @@ async function connectWebView() {
 async function nativeUp() {
   return page.evaluate(() => window.__TAURI_INTERNALS__.invoke("engine_is_up"));
 }
+async function connectionDiagnostics() {
+  // DEMO intentionally cannot open support without registering. Read only the
+  // existing redacted journal through React's provider on this isolated runner;
+  // never serialize the provider, account, credentials or native configuration.
+  return page.evaluate(() => {
+    const node = document.querySelector(".account-home");
+    const key =
+      node && Object.keys(node).find((k) => k.startsWith("__reactFiber$"));
+    for (let fiber = key ? node[key] : null; fiber; fiber = fiber.return) {
+      const journal =
+        fiber.memoizedProps?.value?.vpnConnection?.diagnosticJournal;
+      if (journal) {
+        const snapshot = journal.current();
+        return {
+          events: snapshot.events.map((event) => ({
+            at: event.at,
+            elapsed_ms: event.elapsed_ms,
+            duration_ms: event.duration_ms,
+            method: event.method,
+            stage: event.stage,
+            outcome: event.outcome,
+            code: event.code,
+            timeout_ms: event.timeout_ms,
+            http_status_class: event.http_status_class,
+          })),
+          dropped_events: snapshot.dropped_events,
+        };
+      }
+    }
+    throw new Error("Redacted connection journal unavailable");
+  });
+}
 async function capture(method) {
   const result = spawnSync(
     "pwsh",
@@ -417,6 +449,13 @@ async function main() {
             .locator(".connection-info, .connection-attempt")
             .count()) &&
           !(await button.isDisabled());
+        if (demo) {
+          row.diagnostics = await connectionDiagnostics();
+          console.log(
+            "DEMO connection stages",
+            JSON.stringify(row.diagnostics),
+          );
+        }
         save();
       }
       if (!row.cleanup)
