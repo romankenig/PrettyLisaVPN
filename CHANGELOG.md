@@ -13,6 +13,8 @@
   fences reconnects and late setup success is ignored.
 - Paid subscriptions fit the native window; account warnings are deferred during
   tunnel setup. Support can save the complete displayed diagnostics JSON.
+- Startup reconciliation prepares the engine process in DOWN state without
+  creating a tunnel, keeping cold unpack/start work outside the connection budget.
 - Includes tested Windows 0.35–0.37 device, localization, settings, Telegram and
   diagnostics v4 changes. Backend accepts v4 while preserving older contracts.
 - Backend merges exact coverage intervals instead of retaining every five-second
