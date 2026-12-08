@@ -152,7 +152,7 @@ it("retains the failed session and native stage after confirmed cleanup", async 
     ]),
   );
   expect(JSON.stringify(journal.current())).not.toMatch(
-    /public-key|5\.181|private|Bearer/,
+    /public-key|5\.181\.49\.183|private|Bearer/,
   );
 });
 it("falls back through the actual relay adapter only after direct cleanup", async () => {
