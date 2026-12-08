@@ -869,6 +869,115 @@ describe("authenticated Home", () => {
     expect(api.me).toHaveBeenCalledTimes(2);
   });
 
+  it("defers account reads and hides an old warning throughout VPN setup and cleanup", async () => {
+    const api = mockApi();
+    vi.mocked(api.me).mockRejectedValue(new ApiError("SERVER_ERROR"));
+    let state: ReturnType<VpnConnectionManager["current"]> = {
+      phase: "DISCONNECTED",
+      backend: "NONE",
+      tunnel: "DOWN",
+    };
+    const listeners = new Set<() => void>();
+    const vpn: VpnConnectionManager = {
+      ...createTestVpnConnection(),
+      current: () => state,
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    const change = (next: typeof state) =>
+      act(() => {
+        state = next;
+        listeners.forEach((listener) => listener());
+      });
+    renderRestored(api, createTestCredentialStorage(), vpn);
+    await screen.findByText(/Не удалось загрузить данные аккаунта/);
+    for (const phase of [
+      "RECONCILING",
+      "CONNECTING",
+      "TUNNEL_ESTABLISHED",
+      "VERIFYING_INTERNET",
+    ] as const) {
+      change({ phase, backend: "ACTIVE", tunnel: "DOWN" });
+      expect(
+        screen.queryByText(/Не удалось загрузить данные аккаунта/),
+      ).toBeNull();
+      expect(screen.getByText(profile.email!)).toBeVisible();
+      expect(api.me).toHaveBeenCalledTimes(1);
+    }
+    change({
+      phase: "FAILED",
+      backend: "UNAVAILABLE",
+      tunnel: "UNAVAILABLE",
+      failure_code: "VPN_SETUP_TIMEOUT",
+      cleanupPending: true,
+    });
+    expect(api.me).toHaveBeenCalledTimes(1);
+    expect(
+      screen.queryByText(/Не удалось загрузить данные аккаунта/),
+    ).toBeNull();
+    vi.mocked(api.me).mockResolvedValue(profile);
+    change({
+      phase: "FAILED",
+      backend: "NONE",
+      tunnel: "DOWN",
+      failure_code: "VPN_SETUP_TIMEOUT",
+      cleanupPending: false,
+    });
+    await waitFor(() => expect(api.me).toHaveBeenCalledTimes(2));
+    expect(
+      screen.queryByText(/Не удалось загрузить данные аккаунта/),
+    ).toBeNull();
+    vi.mocked(api.me).mockRejectedValue(new ApiError("SERVER_ERROR"));
+    await waitFor(() =>
+      expect(
+        screen.getByRole("button", { name: "Обновить главную" }),
+      ).toBeEnabled(),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Обновить главную" }));
+    expect(
+      await screen.findByText(/Не удалось загрузить данные аккаунта/),
+    ).toBeVisible();
+  });
+
+  it("ignores a pending account read that fails after VPN setup starts", async () => {
+    const api = mockApi();
+    let rejectRead!: (error: Error) => void;
+    vi.mocked(api.me).mockImplementationOnce(
+      () =>
+        new Promise((_resolve, reject) => {
+          rejectRead = reject;
+        }),
+    );
+    let state: ReturnType<VpnConnectionManager["current"]> = {
+      phase: "DISCONNECTED",
+      backend: "NONE",
+      tunnel: "DOWN",
+    };
+    const listeners = new Set<() => void>();
+    const vpn: VpnConnectionManager = {
+      ...createTestVpnConnection(),
+      current: () => state,
+      subscribe: (listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    };
+    renderRestored(api, createTestCredentialStorage(), vpn);
+    await waitFor(() => expect(api.me).toHaveBeenCalledTimes(1));
+    await act(async () => {
+      state = { phase: "CONNECTING", backend: "UNKNOWN", tunnel: "UNKNOWN" };
+      listeners.forEach((listener) => listener());
+    });
+    expect(vi.mocked(api.me).mock.calls[0][1]?.aborted).toBe(true);
+    await act(async () => rejectRead(new ApiError("SERVER_ERROR")));
+    expect(
+      screen.queryByText(/Не удалось загрузить данные аккаунта/),
+    ).toBeNull();
+    expect(api.me).toHaveBeenCalledTimes(1);
+  });
+
   it("logs out through the backend and clears secure credentials", async () => {
     const api = mockApi();
     const storage = createTestCredentialStorage();

@@ -328,15 +328,37 @@ export function createSessionAdapter<C>(
             return;
           }
           const configuration = lease.configuration;
-          const healthy =
-            configuration !== undefined &&
-            (await measure(
+          const verifyHealth = () =>
+            measure(
               "VERIFY",
-              async () => probe(configuration, row.id, await options.bearer()),
+              async () => probe(configuration!, row.id, await options.bearer()),
               undefined,
               undefined,
               "VPN_EGRESS_MISMATCH",
-            ));
+            );
+          const healthy =
+            configuration !== undefined &&
+            (await verifyHealth().catch(async (error: unknown) => {
+              // A slow control-plane probe alone must not tear down a working
+              // tunnel. Confirm transient failure once on the same live lease;
+              // explicit egress rejection and revoked access are never retried.
+              if (!isTransientHealthFailure(error)) throw error;
+              await pause();
+              if (run !== epoch || failure) return false;
+              const up = await measure(
+                "RUNTIME_STATUS",
+                () => native.isUp(),
+                undefined,
+                undefined,
+                "VPN_TUNNEL_DOWN",
+              );
+              if (run !== epoch || failure) return false;
+              if (!up) {
+                lost("VPN_TUNNEL_DOWN");
+                return false;
+              }
+              return verifyHealth();
+            }));
           if (run !== epoch || failure) return;
           if (!healthy) throw new Error("VPN_EGRESS_MISMATCH");
         }
@@ -545,4 +567,15 @@ export function isTerminalVpnFailure(code: string): boolean {
   return /^(VPN_ACCESS_ENDED|VPN_SESSION_EXPIRED|FREE_QUOTA_EXHAUSTED|FREE_DAILY_LIMIT_REACHED|FREE_QUOTA_RESERVED|DEMO_QUOTA_EXHAUSTED|REGISTRATION_REQUIRED|ACCOUNT_UNAVAILABLE|AUTH_.*|DEVICE_REVOKED)$/.test(
     code,
   );
+}
+
+function isTransientHealthFailure(error: unknown): boolean {
+  return [
+    "VPN_DNS_TIMEOUT",
+    "VPN_DNS_FAILED",
+    "VPN_HTTPS_TIMEOUT",
+    "VPN_HTTPS_FAILED",
+    "VPN_SERVER_UNAVAILABLE",
+    "VPN_NETWORK_ERROR",
+  ].includes(diagnosticCode(error));
 }

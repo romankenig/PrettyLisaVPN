@@ -1067,7 +1067,11 @@ async function main() {
     )
       throw new Error("Canceled one-time contract still offers cancellation");
     await page.locator(".subscription-scroll").evaluate((node) => {
-      node.scrollTop = 0;
+      if (node.scrollHeight > node.clientHeight + 1)
+        throw new Error("Paid subscription must fit without scrolling");
+      const card = node.querySelector(".subscription-details");
+      if (!card || card.getBoundingClientRect().bottom > window.innerHeight)
+        throw new Error("Subscription actions must fit the native window");
     });
     await screenshot(`05c-subscription-${scenario}-website`);
   }

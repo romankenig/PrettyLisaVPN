@@ -1613,7 +1613,7 @@ input,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 .subscription-heading h1 {
   margin: 0;
@@ -1782,10 +1782,10 @@ input,
   color: var(--color-persian-red);
 }
 .subscription-details > .billing-primary {
-  margin-top: 16px;
+  margin-top: 12px;
 }
 .subscription-details > .billing-danger {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .billing-footnote {
   margin: 8px 0 0;
@@ -2809,19 +2809,25 @@ input,
 }
 .subscription-details {
   margin-top: 0;
-  padding: 20px;
+  padding: 16px;
+}
+.subscription-plan-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
 }
 .subscription-plan-heading > span {
   color: var(--color-scorpion);
   font-size: 12px;
 }
 .subscription-plan-heading h2 {
-  margin: 5px 0 0;
+  margin: 0;
   font-size: 24px;
 }
 .subscription-access {
-  margin: 16px 0;
-  padding: 12px 14px;
+  margin: 12px 0;
+  padding: 8px 12px;
   background: rgb(95 34 217 / 6%);
   border-radius: 10px;
 }
@@ -2837,15 +2843,15 @@ input,
 }
 .subscription-facts {
   display: grid;
-  gap: 14px;
-  margin: 0 0 12px;
+  gap: 6px;
+  margin: 0 0 8px;
 }
 .subscription-facts > div {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 20px;
-  padding-bottom: 12px;
+  padding-bottom: 6px;
   border-bottom: 1px solid rgb(91 91 91 / 20%);
 }
 .support-export {

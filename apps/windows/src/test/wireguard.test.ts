@@ -375,6 +375,46 @@ it("ignores a late health check after disconnection", async () => {
   expect(lost).not.toHaveBeenCalled();
 });
 
+it("confirms transient health timeouts before counting a failed monitoring cycle", async () => {
+  const { adapter, native, lost, journal } = setup();
+  const connecting = adapter.connect(selection, new AbortController().signal);
+  await vi.advanceTimersByTimeAsync(2500);
+  await connecting;
+  // Reproduce near-budget probes without a real tunnel or browsing requests.
+  vi.mocked(native.verify)
+    .mockRejectedValueOnce(new Error("VPN_HTTPS_TIMEOUT"))
+    .mockImplementationOnce(
+      () => new Promise((resolve) => setTimeout(() => resolve(true), 2200)),
+    );
+  await vi.advanceTimersByTimeAsync(34_000);
+  expect(lost).not.toHaveBeenCalled();
+  const checks = journal
+    .current()
+    .events.filter((event) => event.stage === "VERIFY");
+  expect(checks.some((event) => event.code === "VPN_HTTPS_TIMEOUT")).toBe(true);
+  expect(checks.at(-1)?.outcome).toBe("SUCCESS");
+  vi.mocked(native.verify).mockRejectedValue(new Error("VPN_HTTPS_TIMEOUT"));
+  await vi.advanceTimersByTimeAsync(31_000);
+  expect(lost).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(31_000);
+  expect(lost).toHaveBeenCalledExactlyOnceWith("VPN_HTTPS_TIMEOUT");
+  await adapter.disconnect();
+});
+
+it("does not launch the confirmation probe after disconnect during its pause", async () => {
+  const { adapter, native, lost } = setup();
+  const connecting = adapter.connect(selection, new AbortController().signal);
+  await vi.advanceTimersByTimeAsync(2500);
+  await connecting;
+  vi.mocked(native.verify).mockRejectedValue(new Error("VPN_HTTPS_TIMEOUT"));
+  await vi.advanceTimersByTimeAsync(27_750);
+  const calls = vi.mocked(native.verify).mock.calls.length;
+  await adapter.disconnect();
+  await vi.advanceTimersByTimeAsync(35_000);
+  expect(native.verify).toHaveBeenCalledTimes(calls);
+  expect(lost).not.toHaveBeenCalled();
+});
+
 it.each(["VPN_DNS_FAILED", "VPN_HTTPS_FAILED", "ENGINE_UNAVAILABLE"])(
   "retains native string rejection %s after two failed health probes",
   async (code) => {

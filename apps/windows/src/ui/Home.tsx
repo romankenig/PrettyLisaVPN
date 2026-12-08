@@ -57,6 +57,16 @@ export function Home() {
   );
   const [connectionErrorMessage, setConnectionErrorMessage] =
     useState<ReactNode>(null);
+  const networkChanging =
+    [
+      "RECONCILING",
+      "CONNECTING",
+      "TUNNEL_ESTABLISHED",
+      "VERIFYING_INTERNET",
+      "DISCONNECTING",
+    ].includes(connectionState.phase) ||
+    (connectionState.phase === "FAILED" &&
+      connectionState.cleanupPending === true);
 
   useEffect(() => {
     const timer = setInterval(
@@ -72,11 +82,12 @@ export function Home() {
   }, [activeSession, vpnConnection]);
 
   useEffect(() => {
-    if (profileToken === undefined) return;
+    if (profileToken === undefined || networkChanging) return;
     const controller = new AbortController();
     setRefreshing(true);
-    if (session.current()?.profile === null)
-      setProfileState({ phase: "loading" });
+    setProfileState({
+      phase: session.current()?.profile ? "ready" : "loading",
+    });
     void readWithNetworkGrace(
       () => api.me(profileToken, controller.signal),
       controller.signal,
@@ -103,14 +114,7 @@ export function Home() {
         if (!controller.signal.aborted) setRefreshing(false);
       });
     return () => controller.abort();
-  }, [
-    profileToken,
-    api,
-    profileAttempt,
-    refreshKey,
-    session,
-    connectionState.phase,
-  ]);
+  }, [profileToken, api, profileAttempt, refreshKey, session, networkChanging]);
 
   if (activeSession === null) return null;
   const profile = activeSession.profile;
@@ -189,7 +193,7 @@ export function Home() {
         <button
           type="button"
           className="location-refresh home-refresh"
-          disabled={refreshing}
+          disabled={refreshing || networkChanging}
           aria-label={t("Обновить главную")}
           aria-busy={refreshing}
           onClick={() => setRefreshKey((value) => value + 1)}
@@ -203,10 +207,10 @@ export function Home() {
         </button>
       </div>
 
-      {profileState.phase === "loading" ? (
+      {profileState.phase === "loading" && !networkChanging ? (
         <p role="status">{t("загружаем данные аккаунта…")}</p>
       ) : null}
-      {profileState.phase === "error" ? (
+      {profileState.phase === "error" && !networkChanging && !refreshing ? (
         <div className="account-error" role="alert">
           <p>{t(profileState.message)}</p>
           <button
