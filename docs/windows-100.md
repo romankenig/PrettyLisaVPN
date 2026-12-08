@@ -53,7 +53,7 @@ Save As и сохраняет весь показанный diagnostics v4 в UT
 
 ## Проверки и поставка
 
-Локально: TypeScript, ESLint, Vite, форматирование и 453 Vitest tests:
+Локально: TypeScript, ESLint, Vite, форматирование и 457 Vitest tests:
 общий дедлайн, fallback, handoff, поздний успех, удержание cleanup, медленный
 успешный probe, recovery и экспорт текущего/зафиксированного снимка.
 Native tests/Clippy, сборка текущего managed engine, NSIS install/repair/uninstall
@@ -64,7 +64,9 @@ UI review также открывает настоящий Save As, записы
 Product HEAD, временный PR merge SHA, build SHA/run/attempt, результаты всех
 workflow, native screenshots и hash опубликованного EXE фиксируются в PR после
 последнего push. До успешного develop publisher запись не означает публикацию.
-Backend follow-up не требуется; diagnostics v4 совместим с backend 1.5.0.
+Diagnostics v4 совместим с backend 1.5.0. Из-за выявленного OOM владелец
+согласовал исправление и перенос backend 1.5.1 на оба production HA сервера;
+см. [серверный handoff](backend-151-memory.md).
 
 Проверка владельцем после установки: подключение к AUTO и выбранной стране;
 при неуспехе сообщение не позже 10 секунд; после очистки повтор доступен;

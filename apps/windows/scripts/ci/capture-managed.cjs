@@ -7,9 +7,12 @@ const { spawn, spawnSync } = require("node:child_process");
 const { chromium } = require("playwright-core");
 const output = path.resolve("artifacts/managed-acceptance");
 fs.mkdirSync(output, { recursive: true });
-const account = JSON.parse(
-  fs.readFileSync(process.env.ACCEPTANCE_CREDENTIAL_PATH, "utf8"),
-);
+const demo = process.env.ACCEPTANCE_DEMO === "1";
+if (demo && process.env.GITHUB_ACTIONS !== "true")
+  throw new Error("Live DEMO acceptance requires an isolated CI runner");
+const account = demo
+  ? { country: "AUTO", methods: ["auto"], routing_modes: ["all"] }
+  : JSON.parse(fs.readFileSync(process.env.ACCEPTANCE_CREDENTIAL_PATH, "utf8"));
 const families = new Map([
   ["wireguard", "WireGuard"],
   ["amneziawg", "Amnezia"],
@@ -24,9 +27,11 @@ const families = new Map([
   ["hysteria2_salamander", "Salamander"],
 ]);
 if (
-  !["DE", "US"].includes(account.country) ||
+  !["DE", "US", ...(demo ? ["AUTO"] : [])].includes(account.country) ||
   !account.methods?.length ||
-  !account.methods.every((id) => families.has(id.replace(/_relay$/, "")))
+  !account.methods.every(
+    (id) => (demo && id === "auto") || families.has(id.replace(/_relay$/, "")),
+  )
 )
   throw new Error("Invalid acceptance matrix");
 const modes = account.routing_modes || ["all"];
@@ -75,6 +80,7 @@ const report = {
   run: process.env.GITHUB_RUN_ID,
   attempt: process.env.GITHUB_RUN_ATTEMPT,
   country: account.country,
+  demo,
   results: [],
 };
 const save = () =>
@@ -150,11 +156,22 @@ async function main() {
     );
     await connectWebView();
     await page.locator("#login-email").waitFor();
-    await page.evaluate(async (credential) => {
-      await window.__TAURI_INTERNALS__.invoke("save_refresh_credential", {
-        credential,
-      });
-    }, account.credential);
+    if (demo) {
+      // Normal registration-free admission; no privileged account, fixtures,
+      // secret override or bypass of the device's fifteen-minute quota.
+      await page.evaluate(() =>
+        localStorage.setItem("prettylisavpn:language", "en"),
+      );
+      await page.reload();
+      await page.locator(".demo-login").click();
+      await page.locator(".account-home").waitFor();
+    } else {
+      await page.evaluate(async (credential) => {
+        await window.__TAURI_INTERNALS__.invoke("save_refresh_credential", {
+          credential,
+        });
+      }, account.credential);
+    }
     for (const [method, mode] of account.methods.flatMap((method) =>
       modes.map((mode) => [method, mode]),
     )) {
@@ -178,19 +195,24 @@ async function main() {
             JSON.stringify({ mode, include: list, exclude: list }),
           );
           localStorage.setItem("prettylisavpn:language", "en");
-          localStorage.setItem(
-            "prettylisavpn:enabled-vpn-methods:v1",
-            JSON.stringify([method]),
-          );
-          localStorage.setItem(
-            `prettylisavpn.location.${userId}`,
-            JSON.stringify({ mode: "COUNTRY", country_code: country }),
-          );
+          if (method === "auto")
+            localStorage.removeItem("prettylisavpn:enabled-vpn-methods:v1");
+          else
+            localStorage.setItem(
+              "prettylisavpn:enabled-vpn-methods:v1",
+              JSON.stringify([method]),
+            );
+          if (userId)
+            localStorage.setItem(
+              `prettylisavpn.location.${userId}`,
+              JSON.stringify({ mode: "COUNTRY", country_code: country }),
+            );
         },
         { userId: account.userId, country: account.country, method, mode },
       );
       await page.reload();
-      await page.getByText(account.email, { exact: true }).waitFor();
+      if (demo) await page.locator(".account-home").waitFor();
+      else await page.getByText(account.email, { exact: true }).waitFor();
       await page.locator(".location-trigger").waitFor();
       // Home restores/cleans the previous session asynchronously after sign-in.
       // A click during RECONCILING is intentionally ignored by the controller.
@@ -214,7 +236,7 @@ async function main() {
         const start = Date.now();
         await page.locator(".connection-card > button").click();
         let started = false;
-        while (Date.now() - start < 180000) {
+        while (Date.now() - start < (demo ? 15_000 : 180000)) {
           if (await page.locator(".connection-attempt").count()) started = true;
           if (await page.locator(".connection-info").count()) {
             row.connected = true;
@@ -229,21 +251,22 @@ async function main() {
           const expected =
             families.get(method.replace(/_relay$/, "")) +
             (method.endsWith("_relay") ? "+" : "");
-          await page.waitForFunction(
-            (expected) =>
-              window.document
-                .querySelector(".connection-info")
-                ?.textContent?.startsWith(expected),
-            expected,
-          );
+          if (!demo)
+            await page.waitForFunction(
+              (expected) =>
+                window.document
+                  .querySelector(".connection-info")
+                  ?.textContent?.startsWith(expected),
+              expected,
+            );
           const sustained = Date.now();
           while (
-            Date.now() - sustained < 40000 &&
+            Date.now() - sustained < (demo ? 300_000 : 40000) &&
             (await page.locator(".connection-info").count())
           )
             await delay(500);
           row.sustained_seconds = Math.floor((Date.now() - sustained) / 1000);
-          if (mode === "all") {
+          if (mode === "all" && !demo) {
             // Fixed owner-requested regression targets; never collect browsing history,
             // page content, cookies or response headers in diagnostics/artifacts.
             row.website_probes = [];
@@ -298,7 +321,9 @@ async function main() {
               "15",
               "--interface",
               "172.30.255.1",
-              "https://api.prettylisavpn.com/health",
+              demo
+                ? "https://api.test.prettylisavpn.com/health"
+                : "https://api.prettylisavpn.com/health",
             ],
             { encoding: "utf8", timeout: 20000 },
           );
@@ -405,7 +430,8 @@ async function main() {
           r.native_up &&
           r.tunnel_https &&
           r.cleanup &&
-          r.sustained_seconds >= 40,
+          r.sustained_seconds >= (demo ? 300 : 40) &&
+          (!demo || r.connect_seconds <= 11),
       )
     )
       throw new Error("Real method matrix failed; inspect redacted proof");
