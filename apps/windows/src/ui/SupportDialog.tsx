@@ -1,4 +1,5 @@
 import { t, useLanguage } from "../i18n";
+import { invoke } from "@tauri-apps/api/core";
 import {
   useEffect,
   useMemo,
@@ -54,6 +55,8 @@ export function SupportDialog({
   const [includeDiagnostics, setIncludeDiagnostics] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportResult, setExportResult] = useState<string | null>(null);
   const [frozen, setFrozen] = useState(false);
   const [checkingFiles, setCheckingFiles] = useState(false);
   const [receipt, setReceipt] = useState<SupportReceipt | null>(null);
@@ -170,6 +173,23 @@ export function SupportDialog({
     } finally {
       inFlight.current = false;
       if (alive.current) setPending(false);
+    }
+  }
+
+  async function downloadDiagnostics() {
+    if (exporting) return;
+    setExporting(true);
+    setExportResult(null);
+    try {
+      const saved = await invoke<boolean>("save_support_diagnostics", {
+        diagnostics: frozen ? attempt.current?.diagnostics : diagnostics,
+      });
+      if (alive.current && saved) setExportResult("Диагностика сохранена");
+    } catch {
+      if (alive.current)
+        setExportResult("Не удалось сохранить файл. Попробуйте ещё раз.");
+    } finally {
+      if (alive.current) setExporting(false);
     }
   }
 
@@ -361,13 +381,23 @@ export function SupportDialog({
                     "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.",
                   )}
                 </p>
+                <div className="support-export">
+                  <button
+                    type="button"
+                    disabled={exporting}
+                    onClick={() => void downloadDiagnostics()}
+                  >
+                    {t(exporting ? "Сохраняем…" : "Скачать всё")}
+                  </button>
+                  {exportResult ? (
+                    <span role="status">{t(exportResult)}</span>
+                  ) : null}
+                </div>
                 <pre>
-                  {t(
-                    JSON.stringify(
-                      frozen ? attempt.current?.diagnostics : diagnostics,
-                      null,
-                      2,
-                    ),
+                  {JSON.stringify(
+                    frozen ? attempt.current?.diagnostics : diagnostics,
+                    null,
+                    2,
                   )}
                 </pre>
               </details>

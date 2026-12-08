@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.exc import IntegrityError
 
 from prettylisavpn.config import Settings
@@ -202,24 +202,25 @@ class FleetService:
         end_hour = now.replace(minute=0, second=0, microsecond=0)
         start = end_hour - timedelta(hours=days * 24 - 1)
         async with self.postgres.session() as session:
-            query = select(FleetNodeRecord).where(FleetNodeRecord.enabled.is_(True))
+            query = (
+                select(FleetNodeRecord, FleetMethodRecord)
+                .outerjoin(
+                    FleetMethodRecord,
+                    and_(
+                        FleetMethodRecord.node_id == FleetNodeRecord.id,
+                        FleetMethodRecord.method == "wireguard",
+                    ),
+                )
+                .where(FleetNodeRecord.enabled.is_(True))
+            )
             if node_id is not None:
                 query = query.where(FleetNodeRecord.id == node_id)
-            nodes = (await session.scalars(query.order_by(FleetNodeRecord.name))).all()
+            roster = (await session.execute(query.order_by(FleetNodeRecord.name))).all()
+            nodes = [node for node, _ in roster]
             if node_id is not None and not nodes:
                 raise FleetError("fleet_node_not_found", 404)
             ids = [node.id for node in nodes]
-            methods = {
-                row.node_id: row
-                for row in (
-                    await session.scalars(
-                        select(FleetMethodRecord).where(
-                            FleetMethodRecord.node_id.in_(ids),
-                            FleetMethodRecord.method == "wireguard",
-                        )
-                    )
-                ).all()
-            }
+            methods = {node.id: method for node, method in roster if method is not None}
             rows = (
                 await session.scalars(
                     select(FleetObservationRecord)

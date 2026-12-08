@@ -83,6 +83,62 @@ async def connect(service, **kwargs):
 
 
 @pytest.mark.parametrize(
+    "plan, select_budget", [(SubscriptionPlan.PLATINUM, 7), (SubscriptionPlan.FREE, 12)]
+)
+async def test_admission_keeps_database_round_trips_bounded(vpn_state, plan, select_budget):
+    postgres, service, _, _, identity = vpn_state
+    async with postgres.session() as session, session.begin():
+        await session.execute(
+            update(SubscriptionRecord)
+            .where(SubscriptionRecord.user_id == identity.user_id)
+            .values(
+                plan=plan,
+                current_period_end=(
+                    datetime.now(UTC) + timedelta(days=2)
+                    if plan == SubscriptionPlan.PLATINUM
+                    else None
+                ),
+            )
+        )
+    selects = []
+
+    def record(_conn, _cursor, statement, _parameters, _context, _many):
+        if statement.lstrip().upper().startswith("SELECT"):
+            selects.append(statement)
+
+    event.listen(postgres.engine.sync_engine, "before_cursor_execute", record)
+    try:
+        result = await connect(service, country="DE")
+        assert result["status"] == "PROVISIONING"
+        # Authentication/fleet are fixture providers. Keep durable admission small
+        # enough for remote PostgreSQL without dropping its account/node locks.
+        assert len(selects) <= select_budget
+        assert any("FOR UPDATE" in sql and "FROM users" in sql for sql in selects)
+        assert any("FOR UPDATE" in sql and "FROM fleet_nodes" in sql for sql in selects)
+    finally:
+        event.remove(postgres.engine.sync_engine, "before_cursor_execute", record)
+
+
+async def test_waiting_admission_rechecks_device_after_account_lock(vpn_state):
+    postgres, service, _, _, identity = vpn_state
+    async with postgres.session() as session:
+        async with session.begin():
+            await session.scalar(
+                select(UserRecord).where(UserRecord.id == identity.user_id).with_for_update()
+            )
+            await session.execute(
+                update(DeviceRecord)
+                .where(DeviceRecord.id == identity.device_id)
+                .values(status=DeviceStatus.REVOKED, revoked_at=datetime.now(UTC))
+            )
+            admission = asyncio.create_task(connect(service, country="DE"))
+            await asyncio.sleep(0.05)
+            assert not admission.done()
+        with pytest.raises(FleetError, match="ACCOUNT_UNAVAILABLE"):
+            await admission
+
+
+@pytest.mark.parametrize(
     "invalid", [None, "blocked", "revoked", "pending", "expired", "session", "owner"]
 )
 async def test_joined_vpn_principals_preserve_access_checks(vpn_state, invalid):

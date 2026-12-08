@@ -8,7 +8,13 @@ from httpx import ASGITransport, AsyncClient
 from pydantic import ValidationError
 from test_fleet import ADMIN, MONITOR, settings
 
-from prettylisavpn.fleet.traffic import Snapshot, TrafficRollup, intervals
+from prettylisavpn.fleet.traffic import (
+    Snapshot,
+    TrafficRollup,
+    add_coverage,
+    intervals,
+    union_seconds,
+)
 from prettylisavpn.fleet.traffic_service import TrafficService
 from prettylisavpn.main import create_app
 
@@ -113,6 +119,43 @@ def test_no_activity_or_missing_samples_are_null_with_independent_coverage():
     assert point["coverage"]["fraction"] == 0.5
     assert point["coverage"]["complete_servers"] == 1
     assert point["coverage"]["expected_servers"] == 2
+
+
+def test_coverage_merging_preserves_gaps_duplicates_and_late_overlaps():
+    import random
+
+    source = [(0.0, 5.0), (10.0, 15.0), (4.0, 11.0), (20.0, 25.0), (20.0, 25.0)]
+    randomizer = random.Random(42)
+    source += [(float(n), float(n + randomizer.randrange(1, 8))) for n in range(30, 500, 10)]
+    randomizer.shuffle(source)
+    merged = []
+    observed = []
+    for left, right in source:
+        observed.append((left, right))
+        add_coverage(merged, left, right)
+        assert union_seconds(merged) == union_seconds(observed)
+        assert all(a[1] < b[0] for a, b in zip(merged, merged[1:], strict=False))
+
+
+def test_weekly_coverage_storage_does_not_grow_with_five_second_polls():
+    import tracemalloc
+
+    days, node_count = 7, 10
+    metric = TrafficRollup(BASE, BASE + days * 86400, 86400, [str(n) for n in range(node_count)], 0)
+    tracemalloc.start()
+    try:
+        for at in range(0, days * 86400, 5):
+            for node in metric.nodes:
+                metric.add(node, [], float(BASE + at), float(BASE + at + 5), True)
+        peak = tracemalloc.get_traced_memory()[1]
+    finally:
+        tracemalloc.stop()
+    # 1.2 million samples used to retain >130 MiB before querying/rendering costs.
+    assert peak < 4 * 1024 * 1024
+    assert sum(len(spans) for nodes in metric.coverage.values() for spans in nodes.values()) <= 80
+    points = metric.points()
+    assert all(point["coverage"]["fraction"] == 1 for point in points)
+    assert all(point["download"]["mean_mbps"] is None for point in points)
 
 
 @pytest.mark.parametrize(

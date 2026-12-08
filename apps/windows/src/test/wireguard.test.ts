@@ -51,7 +51,7 @@ it("keeps fallback fenced until remote cleanup confirms, including on retry", as
   expect(manager.current().phase).toBe("DISCONNECTED");
 });
 const selection = { mode: "COUNTRY", country_code: "DE" } as const;
-function setup(viaRelay = false) {
+function setup(viaRelay = false, recovery?: { confirmed: boolean }) {
   vi.useFakeTimers();
   const row = {
     id: crypto.randomUUID(),
@@ -98,6 +98,7 @@ function setup(viaRelay = false) {
   const journal = createVpnDiagnosticJournal();
   journal.setOwner("test-account");
   const adapter = createWireGuardAdapter({
+    recovery,
     journal,
     baseUrl: "https://api.prettylisavpn.com",
     transport,
@@ -151,7 +152,7 @@ it("retains the failed session and native stage after confirmed cleanup", async 
     ]),
   );
   expect(JSON.stringify(journal.current())).not.toMatch(
-    /public-key|5\.181|private|Bearer/,
+    /public-key|5\.181\.49\.183|private|Bearer/,
   );
 });
 it("falls back through the actual relay adapter only after direct cleanup", async () => {
@@ -374,6 +375,46 @@ it("ignores a late health check after disconnection", async () => {
   expect(lost).not.toHaveBeenCalled();
 });
 
+it("confirms transient health timeouts before counting a failed monitoring cycle", async () => {
+  const { adapter, native, lost, journal } = setup();
+  const connecting = adapter.connect(selection, new AbortController().signal);
+  await vi.advanceTimersByTimeAsync(2500);
+  await connecting;
+  // Reproduce near-budget probes without a real tunnel or browsing requests.
+  vi.mocked(native.verify)
+    .mockRejectedValueOnce(new Error("VPN_HTTPS_TIMEOUT"))
+    .mockImplementationOnce(
+      () => new Promise((resolve) => setTimeout(() => resolve(true), 2200)),
+    );
+  await vi.advanceTimersByTimeAsync(34_000);
+  expect(lost).not.toHaveBeenCalled();
+  const checks = journal
+    .current()
+    .events.filter((event) => event.stage === "VERIFY");
+  expect(checks.some((event) => event.code === "VPN_HTTPS_TIMEOUT")).toBe(true);
+  expect(checks.at(-1)?.outcome).toBe("SUCCESS");
+  vi.mocked(native.verify).mockRejectedValue(new Error("VPN_HTTPS_TIMEOUT"));
+  await vi.advanceTimersByTimeAsync(31_000);
+  expect(lost).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(31_000);
+  expect(lost).toHaveBeenCalledExactlyOnceWith("VPN_HTTPS_TIMEOUT");
+  await adapter.disconnect();
+});
+
+it("does not launch the confirmation probe after disconnect during its pause", async () => {
+  const { adapter, native, lost } = setup();
+  const connecting = adapter.connect(selection, new AbortController().signal);
+  await vi.advanceTimersByTimeAsync(2500);
+  await connecting;
+  vi.mocked(native.verify).mockRejectedValue(new Error("VPN_HTTPS_TIMEOUT"));
+  await vi.advanceTimersByTimeAsync(27_750);
+  const calls = vi.mocked(native.verify).mock.calls.length;
+  await adapter.disconnect();
+  await vi.advanceTimersByTimeAsync(35_000);
+  expect(native.verify).toHaveBeenCalledTimes(calls);
+  expect(lost).not.toHaveBeenCalled();
+});
+
 it.each(["VPN_DNS_FAILED", "VPN_HTTPS_FAILED", "ENGINE_UNAVAILABLE"])(
   "retains native string rejection %s after two failed health probes",
   async (code) => {
@@ -420,4 +461,35 @@ it("does not try other methods when the device's daily budget is exhausted", asy
     failure_code: "DEMO_QUOTA_EXHAUSTED",
   });
   expect(relay.native.prepare).not.toHaveBeenCalled();
+});
+
+it("reuses confirmed recovery but never skips cleanup after an uncertain stop", async () => {
+  const recovery = { confirmed: false };
+  const { adapter, native, requests, row } = setup(false, recovery);
+  await adapter.recover!();
+  expect(recovery.confirmed).toBe(true);
+  const connecting = adapter.connect(selection, new AbortController().signal);
+  await vi.advanceTimersByTimeAsync(250);
+  await connecting;
+  expect(requests.filter((r) => r.url.endsWith("/current"))).toHaveLength(1);
+  expect(native.stop).toHaveBeenCalledOnce();
+  expect(recovery.confirmed).toBe(false);
+  vi.mocked(native.stop).mockRejectedValueOnce(Error("VPN_TUNNEL_STOP_FAILED"));
+  await expect(adapter.disconnect()).rejects.toThrow();
+  expect(row.status).toBe("CLOSED");
+  expect(recovery.confirmed).toBe(false);
+  await adapter.disconnect();
+  expect(recovery.confirmed).toBe(true);
+});
+it("accepts a verified three second HTTPS probe within the ten second overall budget", async () => {
+  const { adapter, native } = setup();
+  vi.mocked(native.verify).mockImplementation(
+    () => new Promise((resolve) => setTimeout(() => resolve(true), 3000)),
+  );
+  const manager = createVpnConnectionManager([adapter]);
+  const done = manager.connect("", selection);
+  await vi.advanceTimersByTimeAsync(3250);
+  await done;
+  expect(manager.current().phase).toBe("CONNECTED");
+  await manager.disconnect("");
 });

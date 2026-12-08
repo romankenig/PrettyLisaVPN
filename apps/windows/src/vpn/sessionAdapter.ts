@@ -38,6 +38,7 @@ export interface SessionEngine<C> {
   isUp(): Promise<boolean>;
 }
 export interface SessionAdapterOptions<C> {
+  recovery?: { confirmed: boolean };
   journal?: VpnDiagnosticJournal;
   baseUrl: string;
   transport: HttpTransport;
@@ -280,6 +281,7 @@ export function createSessionAdapter<C>(
     if (recover || allocated || lease)
       await measure("CLEANUP_REMOTE", closeRemote, 60_000);
     if (localError) throw localError;
+    if (options.recovery) options.recovery.confirmed = true;
   }
   function armDeadline(row: Lease<C>) {
     clearTimeout(expiry);
@@ -326,15 +328,37 @@ export function createSessionAdapter<C>(
             return;
           }
           const configuration = lease.configuration;
-          const healthy =
-            configuration !== undefined &&
-            (await measure(
+          const verifyHealth = () =>
+            measure(
               "VERIFY",
-              async () => probe(configuration, row.id, await options.bearer()),
+              async () => probe(configuration!, row.id, await options.bearer()),
               undefined,
               undefined,
               "VPN_EGRESS_MISMATCH",
-            ));
+            );
+          const healthy =
+            configuration !== undefined &&
+            (await verifyHealth().catch(async (error: unknown) => {
+              // A slow control-plane probe alone must not tear down a working
+              // tunnel. Confirm transient failure once on the same live lease;
+              // explicit egress rejection and revoked access are never retried.
+              if (!isTransientHealthFailure(error)) throw error;
+              await pause();
+              if (run !== epoch || failure) return false;
+              const up = await measure(
+                "RUNTIME_STATUS",
+                () => native.isUp(),
+                undefined,
+                undefined,
+                "VPN_TUNNEL_DOWN",
+              );
+              if (run !== epoch || failure) return false;
+              if (!up) {
+                lost("VPN_TUNNEL_DOWN");
+                return false;
+              }
+              return verifyHealth();
+            }));
           if (run !== epoch || failure) return;
           if (!healthy) throw new Error("VPN_EGRESS_MISMATCH");
         }
@@ -368,7 +392,9 @@ export function createSessionAdapter<C>(
         connected = false;
         failure = null;
         healthFailures = 0;
-        await cleanup(true); // Recover only our local tunnel and this device's remote grant.
+        // Reconcile on startup and cleanup after every attempt already establish this boundary.
+        if (!options.recovery?.confirmed) await cleanup(true);
+        if (options.recovery) options.recovery.confirmed = false;
         check(signal);
         const analytics = selectionAnalytics(
           getDeviceTrafficSelection().current(),
@@ -416,7 +442,7 @@ export function createSessionAdapter<C>(
             vpnDeadline(15_000, signal, "VPN_SETUP_TIMEOUT", async (budget) => {
               while (lease?.status === "PROVISIONING") {
                 check(budget);
-                await pause();
+                await new Promise<void>((resolve) => setTimeout(resolve, 250));
                 check(budget);
                 const next = await call(
                   `/${lease.id}`,
@@ -506,10 +532,22 @@ export function createSessionAdapter<C>(
           details: options.details(configuration),
         };
       } catch (error) {
-        record("CONNECTION", signal.aborted ? "CANCELLED" : "FAILURE", {
-          code: signal.aborted ? "CANCELLED" : diagnosticCode(error),
-          fatal: !signal.aborted,
-        });
+        const timedOut =
+          signal.aborted &&
+          signal.reason instanceof Error &&
+          signal.reason.message === "VPN_SETUP_TIMEOUT";
+        record(
+          "CONNECTION",
+          signal.aborted && !timedOut ? "CANCELLED" : "FAILURE",
+          {
+            code: timedOut
+              ? "VPN_SETUP_TIMEOUT"
+              : signal.aborted
+                ? "CANCELLED"
+                : diagnosticCode(error),
+            fatal: !signal.aborted || timedOut,
+          },
+        );
         throw error;
       }
     },
@@ -529,4 +567,15 @@ export function isTerminalVpnFailure(code: string): boolean {
   return /^(VPN_ACCESS_ENDED|VPN_SESSION_EXPIRED|FREE_QUOTA_EXHAUSTED|FREE_DAILY_LIMIT_REACHED|FREE_QUOTA_RESERVED|DEMO_QUOTA_EXHAUSTED|REGISTRATION_REQUIRED|ACCOUNT_UNAVAILABLE|AUTH_.*|DEVICE_REVOKED)$/.test(
     code,
   );
+}
+
+function isTransientHealthFailure(error: unknown): boolean {
+  return [
+    "VPN_DNS_TIMEOUT",
+    "VPN_DNS_FAILED",
+    "VPN_HTTPS_TIMEOUT",
+    "VPN_HTTPS_FAILED",
+    "VPN_SERVER_UNAVAILABLE",
+    "VPN_NETWORK_ERROR",
+  ].includes(diagnosticCode(error));
 }

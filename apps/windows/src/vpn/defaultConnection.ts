@@ -17,6 +17,7 @@ export function createDefaultVpnConnection(
 ) {
   const journal = createVpnDiagnosticJournal();
   const options = {
+    recovery: { confirmed: false },
     journal,
     baseUrl,
     transport: createHttpTransport(),

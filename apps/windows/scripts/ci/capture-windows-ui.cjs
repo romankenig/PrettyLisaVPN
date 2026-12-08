@@ -51,7 +51,7 @@ fs.writeFileSync(
     "Announcements and acknowledgements use --simulate-messages; real cross-device delivery is not tested.",
     "Primary PNGs capture the real native window, including the custom application title bar.",
     "Extra *-content.png files capture the fixed WebView canvas (only collections scroll).",
-    "This review uses synthetic adapters, never real VPN traffic. The shared executor invokes 14 timed failure fixtures; an explicit synthetic success scenario verifies method reset and reconnect.",
+    "This review uses synthetic adapters, never real VPN traffic. The shared executor caps sequential timed failure fixtures at ten seconds; an explicit synthetic success scenario verifies method reset and reconnect.",
     "No WireGuard service, keys or session API are used in this UI review; real tunnel acceptance is separate.",
     "This exe is a UI review build, not a production VPN distribution.",
     "It targets http://127.0.0.1:8000; run mock-ui-api.py to use the fixtures.",
@@ -796,13 +796,16 @@ async function main() {
     .waitFor();
   await screenshot("04c-home-next-method");
   await page
-    .getByText(/Hysteria \/ Hysteria 2 не подключился. Все способы проверены/)
-    .waitFor({ timeout: 50_000 });
+    .getByText(
+      "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.",
+      { exact: true },
+    )
+    .waitFor({ timeout: 11_000 });
   if (
     await page.getByRole("heading", { name: "Подключено", exact: true }).count()
   )
     throw new Error("Placeholders must never report Connected");
-  await screenshot("04d-home-all-methods-failed");
+  await screenshot("04d-home-ten-second-deadline");
   await page.getByRole("button", { name: "Подключить", exact: true }).click();
   await page.getByRole("button", { name: "Отменить", exact: true }).click();
   await page
@@ -1045,6 +1048,8 @@ async function main() {
           "Subscription card is still stretched across the window",
         );
     }
+    if (await page.locator(".current-plan-summary").count())
+      throw new Error("Paid subscription repeats the plan summary");
     await openWebsitePayment(action);
     if (
       await page
@@ -1062,7 +1067,11 @@ async function main() {
     )
       throw new Error("Canceled one-time contract still offers cancellation");
     await page.locator(".subscription-scroll").evaluate((node) => {
-      node.scrollTop = 0;
+      if (node.scrollHeight > node.clientHeight + 1)
+        throw new Error("Paid subscription must fit without scrolling");
+      const card = node.querySelector(".subscription-details");
+      if (!card || card.getBoundingClientRect().bottom > window.innerHeight)
+        throw new Error("Subscription actions must fit the native window");
     });
     await screenshot(`05c-subscription-${scenario}-website`);
   }
@@ -1409,7 +1418,37 @@ async function main() {
     technical.includes('"private_key"')
   )
     throw new Error("Support diagnostics must use a safe whitelist");
+  await support
+    .getByRole("button", { name: "Скачать всё", exact: true })
+    .waitFor();
   await screenshot("08c-support-diagnostics");
+  const exportPath = path.join(output, "exported-diagnostics.json");
+  await support
+    .getByRole("button", { name: "Скачать всё", exact: true })
+    .click();
+  const exported = spawnSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-File",
+      "scripts/ci/complete-support-export.ps1",
+      "-AppProcessId",
+      String(app.pid),
+      "-Destination",
+      exportPath,
+    ],
+    { encoding: "utf8", timeout: 20_000 },
+  );
+  if (exported.status !== 0)
+    throw new Error(
+      "Native diagnostics export failed: " + exported.stdout + exported.stderr,
+    );
+  const savedDiagnostics = JSON.parse(fs.readFileSync(exportPath, "utf8"));
+  if (JSON.stringify(savedDiagnostics) !== JSON.stringify(diagnostics)) {
+    // serde_json sorts object keys; compare structure rather than serialization order.
+    require("node:assert/strict").deepEqual(savedDiagnostics, diagnostics);
+  }
+  await support.getByText("Диагностика сохранена", { exact: true }).waitFor();
   await support.getByText("что будет приложено", { exact: true }).click();
   await support.getByRole("button", { name: "отправить", exact: true }).click();
   await support.getByRole("alert").waitFor();

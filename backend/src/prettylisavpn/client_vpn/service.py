@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -47,6 +47,12 @@ from prettylisavpn.users.model import UserRecord
 async def principals_valid(
     session: AsyncSession, identity: AccessIdentity, now: datetime, method: str = "wireguard"
 ) -> bool:
+    return await valid_device(session, identity, now, method) is not None
+
+
+async def valid_device(
+    session: AsyncSession, identity: AccessIdentity, now: datetime, method: str = "wireguard"
+) -> DeviceRecord | None:
     principals = (
         await session.execute(
             select(UserRecord, DeviceRecord, AuthSessionRecord)
@@ -60,9 +66,9 @@ async def principals_valid(
         )
     ).one_or_none()
     if principals is None:
-        return False
+        return None
     user, device, auth = principals
-    return bool(
+    valid = bool(
         user
         and user.status == UserStatus.ACTIVE
         and device
@@ -88,24 +94,32 @@ async def principals_valid(
         and auth.revoked_at is None
         and auth.expires_at > now
     )
+    return device if valid else None
 
 
 async def view(
-    session: AsyncSession, row: ClientLeaseRecord, settings: Settings | None = None
+    session: AsyncSession,
+    row: ClientLeaseRecord,
+    settings: Settings | None = None,
+    *,
+    resolved: tuple[FleetNodeRecord, FleetMethodRecord, FleetNodeRecord | None] | None = None,
 ) -> dict[str, Any]:
     managed = base_method(row.method) != "wireguard"
     relay_record = aliased(FleetNodeRecord)
     node, method, relay = (
-        await session.execute(
-            select(FleetNodeRecord, FleetMethodRecord, relay_record)
-            .join(FleetMethodRecord, FleetMethodRecord.node_id == FleetNodeRecord.id)
-            .outerjoin(relay_record, relay_record.id == row.relay_node_id)
-            .where(
-                FleetNodeRecord.id == row.node_id,
-                FleetMethodRecord.method == ("managed" if managed else "wireguard"),
+        resolved
+        or (
+            await session.execute(
+                select(FleetNodeRecord, FleetMethodRecord, relay_record)
+                .join(FleetMethodRecord, FleetMethodRecord.node_id == FleetNodeRecord.id)
+                .outerjoin(relay_record, relay_record.id == row.relay_node_id)
+                .where(
+                    FleetNodeRecord.id == row.node_id,
+                    FleetMethodRecord.method == ("managed" if managed else "wireguard"),
+                )
             )
-        )
-    ).one()
+        ).one()
+    )
     result: dict[str, Any] = {
         "id": str(row.id),
         "status": row.status,
@@ -204,13 +218,37 @@ class ClientVpnService:
             await session.scalar(
                 select(UserRecord).where(UserRecord.id == identity.user_id).with_for_update()
             )
-            if not await principals_valid(session, identity, now, data.method):
+            # Read principals after taking the account lock. Combining that read
+            # with the lock could retain a pre-revocation READ COMMITTED snapshot.
+            device = await valid_device(session, identity, now, data.method)
+            if device is None:
                 raise FleetError("ACCOUNT_UNAVAILABLE", 403)
-            previous = await session.scalar(
-                select(ClientLeaseRecord).where(
-                    ClientLeaseRecord.user_id == identity.user_id,
-                    ClientLeaseRecord.request_id == request_id,
+            existing = list(
+                await session.scalars(
+                    select(ClientLeaseRecord).where(
+                        or_(
+                            and_(
+                                ClientLeaseRecord.user_id == identity.user_id,
+                                ClientLeaseRecord.request_id == request_id,
+                            ),
+                            and_(
+                                ClientLeaseRecord.removed_at.is_(None),
+                                or_(
+                                    ClientLeaseRecord.device_id == identity.device_id,
+                                    ClientLeaseRecord.public_key == data.public_key,
+                                ),
+                            ),
+                        )
+                    )
                 )
+            )
+            previous = next(
+                (
+                    row
+                    for row in existing
+                    if row.user_id == identity.user_id and row.request_id == request_id
+                ),
+                None,
             )
             if previous:
                 if (
@@ -236,18 +274,12 @@ class ClientVpnService:
                 ):
                     raise FleetError("VPN_IDEMPOTENCY_CONFLICT", 409)
                 return await view(session, previous, self.settings)
-            if await session.scalar(
-                select(ClientLeaseRecord.id).where(
-                    ClientLeaseRecord.device_id == identity.device_id,
-                    ClientLeaseRecord.removed_at.is_(None),
-                )
+            if any(
+                row.device_id == identity.device_id and row.removed_at is None for row in existing
             ):
                 raise FleetError("VPN_CLEANUP_PENDING", 409)
-            if await session.scalar(
-                select(ClientLeaseRecord.id).where(
-                    ClientLeaseRecord.public_key == data.public_key,
-                    ClientLeaseRecord.removed_at.is_(None),
-                )
+            if any(
+                row.public_key == data.public_key and row.removed_at is None for row in existing
             ):
                 raise FleetError("VPN_KEY_IN_USE", 409)
             subscription = await SubscriptionRepository(session).get_by_user_id(identity.user_id)
@@ -266,7 +298,6 @@ class ClientVpnService:
             is_free, expires = deadline(subscription, now, quota.usable_seconds if quota else 0)
             if quota and quota.available_seconds <= 0:
                 raise FleetError("FREE_QUOTA_RESERVED", 409)
-            device = await session.get(DeviceRecord, identity.device_id)
             if (
                 data.country == "AUTO"
                 and device is not None
@@ -449,7 +480,7 @@ class ClientVpnService:
                 )
                 session.add(row)
                 await session.flush()
-                return await view(session, row, self.settings)
+                return await view(session, row, self.settings, resolved=(node, method, relay))
             raise FleetError("VPN_NO_AVAILABLE_NODE", 503)
 
     async def get(

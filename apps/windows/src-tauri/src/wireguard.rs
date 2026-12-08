@@ -4,9 +4,6 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use std::{
     net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket},
-    os::windows::process::CommandExt,
-    path::PathBuf,
-    process::{Command, Stdio},
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -15,7 +12,6 @@ use tauri_plugin_http::reqwest::{redirect::Policy, Client};
 use zeroize::Zeroizing;
 const HOST: &str = env!("PRETTYLISA_API_HOST");
 const FAILED: &str = "WIREGUARD_UNAVAILABLE";
-const NO_WINDOW: u32 = 0x08000000;
 
 #[derive(Default)]
 pub struct WireGuardState {
@@ -31,29 +27,12 @@ pub struct Configuration {
     mtu: u16,
 }
 
-fn system(name: &str) -> PathBuf {
-    PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into()))
-        .join("System32")
-        .join(name)
-}
-fn command(program: PathBuf) -> Command {
-    let mut command = Command::new(program);
-    command.creation_flags(NO_WINDOW);
-    command
-}
 pub(super) fn route_preflight() -> Result<(), &'static str> {
     // Read-only verification after the explicit, VPN-only handoff.
-    let script = "$ErrorActionPreference='Stop'; $r=Get-NetRoute -AddressFamily IPv4; if($r | Where-Object {$_.DestinationPrefix -in @('0.0.0.0/1','128.0.0.0/1')}) {exit 17}; $v=Get-NetAdapter | Where-Object {$_.InterfaceDescription -match 'WireGuard|Wintun|TAP|VPN|Kaspersky'}; if($r | Where-Object {$_.DestinationPrefix -eq '0.0.0.0/0' -and $_.InterfaceIndex -in $v.ifIndex}) {exit 17}";
-    let status = command(system("WindowsPowerShell\\v1.0\\powershell.exe"))
-        .args(["-NoProfile", "-NonInteractive", "-Command", script])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map_err(|_| FAILED)?;
-    match status.code() {
-        Some(0) => Ok(()),
-        Some(17) => Err("VPN_CONFLICT"),
-        _ => Err(FAILED),
+    if super::vpn_routes::inspect()?.conflict {
+        Err("VPN_CONFLICT")
+    } else {
+        Ok(())
     }
 }
 
@@ -73,7 +52,7 @@ fn generate_keypair() -> Result<(Zeroizing<String>, String), &'static str> {
 #[tauri::command]
 pub async fn wg_prepare(app: AppHandle) -> Result<String, &'static str> {
     tauri::async_runtime::spawn_blocking(move || {
-        route_preflight()?;
+        // Key generation changes no routes. engine_start checks conflicts immediately before start.
         if super::vpn_service::process_id()?.is_none() {
             return Err(super::vpn_service::ERROR);
         }
@@ -249,12 +228,12 @@ impl VerificationReport {
                 "HTTPS",
                 start,
                 Some("VPN_PROBE_INVALID_RESPONSE"),
-                Some(2000),
+                Some(4000),
                 status_class,
             );
             return;
         };
-        self.record("HTTPS", start, None, Some(2000), status_class);
+        self.record("HTTPS", start, None, Some(4000), status_class);
         self.record(
             "EGRESS",
             Instant::now(),
@@ -316,8 +295,8 @@ pub(super) async fn verify_tunnel(
         .resolve(HOST, SocketAddr::new(IpAddr::V4(resolved), 443))
         .no_proxy()
         .redirect(Policy::none())
-        .connect_timeout(Duration::from_secs(2))
-        .timeout(Duration::from_secs(2))
+        .connect_timeout(Duration::from_secs(3))
+        .timeout(Duration::from_secs(4))
         .build()
         .map_err(|_| FAILED)?;
     let token = Zeroizing::new(access_token);
@@ -340,7 +319,7 @@ pub(super) async fn verify_tunnel(
             } else {
                 "VPN_HTTPS_FAILED"
             };
-            report.record("HTTPS", http_start, Some(code), Some(2000), None);
+            report.record("HTTPS", http_start, Some(code), Some(4000), None);
             return Ok(report);
         }
     };
@@ -350,7 +329,7 @@ pub(super) async fn verify_tunnel(
             "HTTPS",
             http_start,
             Some("VPN_HTTP_REJECTED"),
-            Some(2000),
+            Some(4000),
             status_class,
         );
         return Ok(report);
@@ -365,7 +344,7 @@ pub(super) async fn verify_tunnel(
                     Err(error) if error.is_timeout() => "VPN_HTTPS_TIMEOUT",
                     _ => "VPN_PROBE_INVALID_RESPONSE",
                 };
-                report.record("HTTPS", http_start, Some(code), Some(2000), status_class);
+                report.record("HTTPS", http_start, Some(code), Some(4000), status_class);
                 return Ok(report);
             }
         }

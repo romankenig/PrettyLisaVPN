@@ -53,6 +53,7 @@ export const managedNative: SessionEngine<ManagedConfiguration> = {
     verifyNativeTunnel(sessionId, accessToken, observe),
 };
 export function createManagedAdapter(options: {
+  recovery?: { confirmed: boolean };
   baseUrl: string;
   transport: HttpTransport;
   bearer: () => Promise<string>;
