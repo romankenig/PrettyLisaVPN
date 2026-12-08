@@ -4,9 +4,6 @@ use base64::{engine::general_purpose::STANDARD, Engine};
 use serde::{Deserialize, Serialize};
 use std::{
     net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket},
-    os::windows::process::CommandExt,
-    path::PathBuf,
-    process::{Command, Stdio},
     sync::Mutex,
     time::{Duration, Instant},
 };
@@ -15,7 +12,6 @@ use tauri_plugin_http::reqwest::{redirect::Policy, Client};
 use zeroize::Zeroizing;
 const HOST: &str = env!("PRETTYLISA_API_HOST");
 const FAILED: &str = "WIREGUARD_UNAVAILABLE";
-const NO_WINDOW: u32 = 0x08000000;
 
 #[derive(Default)]
 pub struct WireGuardState {
@@ -31,29 +27,12 @@ pub struct Configuration {
     mtu: u16,
 }
 
-fn system(name: &str) -> PathBuf {
-    PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into()))
-        .join("System32")
-        .join(name)
-}
-fn command(program: PathBuf) -> Command {
-    let mut command = Command::new(program);
-    command.creation_flags(NO_WINDOW);
-    command
-}
 pub(super) fn route_preflight() -> Result<(), &'static str> {
     // Read-only verification after the explicit, VPN-only handoff.
-    let script = "$ErrorActionPreference='Stop'; $r=Get-NetRoute -AddressFamily IPv4; if($r | Where-Object {$_.DestinationPrefix -in @('0.0.0.0/1','128.0.0.0/1')}) {exit 17}; $v=Get-NetAdapter | Where-Object {$_.InterfaceDescription -match 'WireGuard|Wintun|TAP|VPN|Kaspersky'}; if($r | Where-Object {$_.DestinationPrefix -eq '0.0.0.0/0' -and $_.InterfaceIndex -in $v.ifIndex}) {exit 17}";
-    let status = command(system("WindowsPowerShell\\v1.0\\powershell.exe"))
-        .args(["-NoProfile", "-NonInteractive", "-Command", script])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map_err(|_| FAILED)?;
-    match status.code() {
-        Some(0) => Ok(()),
-        Some(17) => Err("VPN_CONFLICT"),
-        _ => Err(FAILED),
+    if super::vpn_routes::inspect()?.conflict {
+        Err("VPN_CONFLICT")
+    } else {
+        Ok(())
     }
 }
 

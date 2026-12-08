@@ -39,6 +39,11 @@ fn bounded(mut command: Command, timeout: Duration) -> Result<(), &'static str> 
 #[tauri::command]
 pub async fn vpn_handoff() -> Result<(), &'static str> {
     tauri::async_runtime::spawn_blocking(|| {
+        // The common case has no competing VPN. Avoid starting PowerShell and
+        // its network CIM providers just to discover that there is nothing to exit.
+        if !super::vpn_routes::inspect()?.kaspersky_active {
+            return Ok(());
+        }
         let mut command = Command::new(system("WindowsPowerShell\\v1.0\\powershell.exe"));
         command.args(["-NoProfile", "-NonInteractive", "-Command", SCRIPT]);
         // engine_start performs the full conflict check just before changing routes.
