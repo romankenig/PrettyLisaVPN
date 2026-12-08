@@ -91,7 +91,14 @@ async def test_admission_keeps_database_round_trips_bounded(vpn_state, plan, sel
         await session.execute(
             update(SubscriptionRecord)
             .where(SubscriptionRecord.user_id == identity.user_id)
-            .values(plan=plan)
+            .values(
+                plan=plan,
+                current_period_end=(
+                    datetime.now(UTC) + timedelta(days=2)
+                    if plan == SubscriptionPlan.PLATINUM
+                    else None
+                ),
+            )
         )
     selects = []
 
