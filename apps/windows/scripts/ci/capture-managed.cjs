@@ -119,7 +119,7 @@ async function connectionDiagnostics() {
   // existing redacted journal through React's provider on this isolated runner;
   // never serialize the provider, account, credentials or native configuration.
   return page.evaluate(() => {
-    const node = document.querySelector(".account-home");
+    const node = window.document.querySelector(".account-home");
     const key =
       node && Object.keys(node).find((k) => k.startsWith("__reactFiber$"));
     for (let fiber = key ? node[key] : null; fiber; fiber = fiber.return) {
