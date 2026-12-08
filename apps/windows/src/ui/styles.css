@@ -907,6 +907,7 @@ h1 {
   min-height: 0;
   gap: 14px;
   margin-top: 14px;
+  margin-bottom: 24px;
 }
 .home-actions {
   flex-shrink: 0;
@@ -1007,7 +1008,7 @@ h1 {
   width: min(100%, 640px);
 }
 .advanced-settings {
-  height: 100%;
+  height: auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -1082,9 +1083,6 @@ h1 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.5rem 1rem;
   align-content: start;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  scrollbar-gutter: stable;
   padding: 4px;
 }
 .method-checkbox {
@@ -1344,7 +1342,7 @@ input,
   min-height: 0;
   flex-direction: column;
   align-items: stretch;
-  margin: 20px 0 0;
+  margin: 16px 0 0;
   padding: 0;
   border: 0;
   border-radius: 0;
@@ -1508,6 +1506,14 @@ input,
   padding: 10px 14px;
   width: 100%;
 }
+.traffic-recommendations {
+  margin: 0 0 10px;
+  padding: 7px 10px;
+  border: 1px solid var(--color-purple-heart);
+  background: transparent;
+  color: var(--color-christalle);
+  font-size: 13px;
+}
 .traffic-mask-form {
   margin-top: 12px;
 }
@@ -1590,10 +1596,15 @@ input,
 }
 
 .subscription-page {
+  width: min(100%, 460px);
   height: 100%;
   min-height: 0;
   display: flex;
   flex-direction: column;
+}
+.routing-privacy-hint {
+  display: block;
+  margin-top: 6px;
 }
 .subscription-page > .settings-back {
   margin-bottom: 8px;
@@ -1602,7 +1613,7 @@ input,
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 20px;
+  margin-bottom: 14px;
 }
 .subscription-heading h1 {
   margin: 0;
@@ -1610,6 +1621,7 @@ input,
 .subscription-scroll {
   min-height: 0;
   overflow-y: auto;
+  scrollbar-width: thin;
   padding: 2px 4px 12px 0;
 }
 .billing-grid {
@@ -1770,10 +1782,10 @@ input,
   color: var(--color-persian-red);
 }
 .subscription-details > .billing-primary {
-  margin-top: 16px;
+  margin-top: 12px;
 }
 .subscription-details > .billing-danger {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 .billing-footnote {
   margin: 8px 0 0;
@@ -2792,23 +2804,75 @@ input,
   font-size: 12px;
   opacity: 0.8;
 }
-.subscription-details,
 .subscription-management {
   margin-top: 18px;
 }
+.subscription-details {
+  margin-top: 0;
+  padding: 16px;
+}
+.subscription-plan-heading {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+}
+.subscription-plan-heading > span {
+  color: var(--color-scorpion);
+  font-size: 12px;
+}
+.subscription-plan-heading h2 {
+  margin: 0;
+  font-size: 24px;
+}
+.subscription-access {
+  margin: 12px 0;
+  padding: 8px 12px;
+  background: rgb(95 34 217 / 6%);
+  border-radius: 10px;
+}
+.subscription-access p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.subscription-access p + p {
+  margin-top: 4px;
+  color: var(--color-scorpion);
+  font-size: 12px;
+}
 .subscription-facts {
   display: grid;
-  gap: 14px;
-  margin-bottom: 12px;
+  gap: 6px;
+  margin: 0 0 8px;
 }
 .subscription-facts > div {
   display: flex;
+  align-items: baseline;
   justify-content: space-between;
   gap: 20px;
-  padding-bottom: 12px;
+  padding-bottom: 6px;
   border-bottom: 1px solid rgb(91 91 91 / 20%);
 }
+.support-export {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin: 10px 0;
+}
+.support-export button {
+  margin: 0;
+  padding: 7px 12px;
+  border: 1px solid rgb(95 34 217 / 35%);
+  background: transparent;
+  color: var(--color-christalle);
+}
+.support-export span {
+  font-size: 12px;
+}
 .subscription-facts dt {
+  margin: 0;
   color: var(--color-scorpion);
   font-size: 13px;
 }
@@ -2925,4 +2989,139 @@ input,
 .faq-card .faq-answer,
 .faq-card .faq-answer button {
   text-transform: none;
+}
+
+/* Settings use the page scroll area, keeping every method reachable at small heights. */
+.advanced-settings .automatic-route {
+  flex-shrink: 0;
+  margin-bottom: 16px;
+}
+.automatic-route .route-switch {
+  position: relative;
+  cursor: pointer;
+  min-height: 32px;
+  gap: 12px;
+}
+.automatic-route .route-switch input {
+  position: absolute;
+  width: 44px;
+  height: 26px;
+  opacity: 0;
+}
+.switch-track {
+  pointer-events: none;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  border-radius: 16px;
+  background: #5b5b5b;
+  padding: 3px;
+  transition: background 120ms;
+}
+.switch-track::after {
+  content: "";
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  transition: transform 120ms;
+}
+.route-switch input:checked + .switch-track {
+  background: #5f22d9;
+}
+.route-switch input:checked + .switch-track::after {
+  transform: translateX(18px);
+}
+.route-switch input:focus-visible + .switch-track {
+  outline: 3px solid #ac73ff;
+  outline-offset: 3px;
+}
+.route-switch input:disabled + .switch-track {
+  opacity: 0.5;
+}
+.method-options .method-randomize {
+  width: auto;
+  padding: 0 10px;
+  gap: 6px;
+  border-radius: 10px;
+  opacity: 1;
+  font-size: 0.8rem;
+}
+.method-grid .method-checkbox {
+  border: 1px solid #9c9c9c;
+  border-radius: 12px;
+  padding: 12px;
+  min-height: 52px;
+}
+.method-grid .method-checkbox--selected {
+  background: #eee6fc;
+  border-color: #5f22d9;
+}
+.method-checkbox--all {
+  padding: 14px;
+  border: 1px solid #5f22d9;
+  border-radius: 12px;
+  background: #eee6fc;
+}
+.telegram-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 18px 0;
+  padding: 20px 22px;
+  border: 1px solid rgb(172 115 255 / 40%);
+  border-radius: 16px;
+  background:
+    radial-gradient(ellipse at top left, #5f22d966, transparent 70%),
+    var(--color-christalle);
+  color: var(--color-mercury);
+}
+.telegram-icon {
+  display: grid;
+  place-items: center;
+  flex: 0 0 52px;
+  height: 52px;
+  border: 1px solid rgb(172 115 255 / 40%);
+  border-radius: 16px;
+  background: rgb(172 115 255 / 10%);
+  color: var(--color-viking);
+}
+.telegram-icon svg {
+  width: 28px;
+  height: 28px;
+}
+.telegram-copy {
+  flex: 1;
+  min-width: 220px;
+}
+.telegram-card h2 {
+  font-size: 1.1rem;
+  margin: 0 0 8px;
+}
+.telegram-card p {
+  color: var(--color-mercury);
+  margin: 0 0 8px;
+}
+.telegram-card button {
+  background: transparent;
+  color: var(--color-mercury);
+  border: 1px solid var(--color-heliotrope);
+}
+.telegram-card button:hover {
+  background: rgb(172 115 255 / 20%);
+}
+.telegram-card [role="alert"] {
+  flex-basis: 100%;
+}
+.telegram-handle {
+  color: var(--color-viking);
+  font-size: 0.85rem;
+}
+@media (max-width: 650px) {
+  .method-grid {
+    grid-template-columns: 1fr;
+  }
 }

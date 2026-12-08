@@ -45,9 +45,14 @@ class ClientQuotaRepository:
         return record
 
     async def remaining_free_seconds(self, user_id: UUID, at: datetime) -> int:
-        start = at.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
         demo = await self._is_demo(user_id)
         reset = None if demo else await self._reset(user_id, at)
+        return await self._remaining_free_seconds(user_id, at, demo, reset)
+
+    async def _remaining_free_seconds(
+        self, user_id: UUID, at: datetime, demo: bool, reset: FreeQuotaResetRecord | None
+    ) -> int:
+        start = at.astimezone(UTC).replace(hour=0, minute=0, second=0, microsecond=0)
         remaining = (
             DEMO_SECONDS
             if demo
@@ -77,7 +82,9 @@ class ClientQuotaRepository:
 
     async def display(self, user_id: UUID, at: datetime) -> FreeQuotaSnapshot:
         """Account balance includes unused time already reserved by any active device."""
-        remaining = await self.remaining_free_seconds(user_id, at)
+        demo = await self._is_demo(user_id)
+        reset = None if demo else await self._reset(user_id, at)
+        remaining = await self._remaining_free_seconds(user_id, at, demo, reset)
         running = (
             await self.session.scalars(
                 select(ClientLeaseRecord).where(
@@ -94,7 +101,5 @@ class ClientQuotaRepository:
             max(0, int(((row.quota_reserved_until or row.expires_at) - at).total_seconds()))
             for row in live
         )
-        demo = await self._is_demo(user_id)
-        reset = None if demo else await self._reset(user_id, at)
         limit = DEMO_SECONDS if demo else reset.allowance_seconds if reset else 3600
         return FreeQuotaSnapshot(remaining, min(limit, usable), len(live), limit)

@@ -1,4 +1,5 @@
 import { t, useLanguage } from "../i18n";
+import { invoke } from "@tauri-apps/api/core";
 import {
   useEffect,
   useMemo,
@@ -9,6 +10,7 @@ import {
 } from "react";
 import { useApplication } from "../state/application";
 import { SupportError } from "../support/client";
+import { emptyDiagnosticSnapshot } from "../vpn/diagnostics";
 import {
   type SupportSubmission,
   type SupportReceipt,
@@ -37,9 +39,14 @@ export function SupportDialog({
     vpnConnection.current,
     vpnConnection.current,
   );
+  const journal = vpnConnection.diagnosticJournal;
+  const logs = useSyncExternalStore(
+    journal?.subscribe ?? (() => () => {}),
+    journal?.current ?? (() => emptyDiagnosticSnapshot),
+  );
   const diagnostics = useMemo(
-    () => supportDiagnostics(frontend, backend, active, vpn),
-    [frontend, backend, active, vpn],
+    () => supportDiagnostics(frontend, backend, active, vpn, logs),
+    [frontend, backend, active, vpn, logs],
   );
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
@@ -48,6 +55,8 @@ export function SupportDialog({
   const [includeDiagnostics, setIncludeDiagnostics] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportResult, setExportResult] = useState<string | null>(null);
   const [frozen, setFrozen] = useState(false);
   const [checkingFiles, setCheckingFiles] = useState(false);
   const [receipt, setReceipt] = useState<SupportReceipt | null>(null);
@@ -164,6 +173,23 @@ export function SupportDialog({
     } finally {
       inFlight.current = false;
       if (alive.current) setPending(false);
+    }
+  }
+
+  async function downloadDiagnostics() {
+    if (exporting) return;
+    setExporting(true);
+    setExportResult(null);
+    try {
+      const saved = await invoke<boolean>("save_support_diagnostics", {
+        diagnostics: frozen ? attempt.current?.diagnostics : diagnostics,
+      });
+      if (alive.current && saved) setExportResult("Диагностика сохранена");
+    } catch {
+      if (alive.current)
+        setExportResult("Не удалось сохранить файл. Попробуйте ещё раз.");
+    } finally {
+      if (alive.current) setExporting(false);
     }
   }
 
@@ -350,13 +376,28 @@ export function SupportDialog({
             {includeDiagnostics ? (
               <details>
                 <summary>{t("что будет приложено")}</summary>
-                <pre>
+                <p>
                   {t(
-                    JSON.stringify(
-                      frozen ? attempt.current?.diagnostics : diagnostics,
-                      null,
-                      2,
-                    ),
+                    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.",
+                  )}
+                </p>
+                <div className="support-export">
+                  <button
+                    type="button"
+                    disabled={exporting}
+                    onClick={() => void downloadDiagnostics()}
+                  >
+                    {t(exporting ? "Сохраняем…" : "Скачать всё")}
+                  </button>
+                  {exportResult ? (
+                    <span role="status">{t(exportResult)}</span>
+                  ) : null}
+                </div>
+                <pre>
+                  {JSON.stringify(
+                    frozen ? attempt.current?.diagnostics : diagnostics,
+                    null,
+                    2,
                   )}
                 </pre>
               </details>

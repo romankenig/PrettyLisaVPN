@@ -38,3 +38,8 @@ mod tests {
         assert!(document_url("terms", "../en").is_err());
     }
 }
+
+#[tauri::command]
+pub fn open_telegram_channel() -> Result<(), &'static str> {
+    super::payment_browser::open_browser("https://t.me/prettylisavpn")
+}

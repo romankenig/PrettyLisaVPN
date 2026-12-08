@@ -51,7 +51,7 @@ fs.writeFileSync(
     "Announcements and acknowledgements use --simulate-messages; real cross-device delivery is not tested.",
     "Primary PNGs capture the real native window, including the custom application title bar.",
     "Extra *-content.png files capture the fixed WebView canvas (only collections scroll).",
-    "This review uses synthetic adapters, never real VPN traffic. The shared executor invokes 14 timed failure fixtures; an explicit synthetic success scenario verifies method reset and reconnect.",
+    "This review uses synthetic adapters, never real VPN traffic. The shared executor caps sequential timed failure fixtures at ten seconds; an explicit synthetic success scenario verifies method reset and reconnect.",
     "No WireGuard service, keys or session API are used in this UI review; real tunnel acceptance is separate.",
     "This exe is a UI review build, not a production VPN distribution.",
     "It targets http://127.0.0.1:8000; run mock-ui-api.py to use the fixtures.",
@@ -485,7 +485,7 @@ async function main() {
     .getByRole("heading", { name: "куда подключиться", exact: true })
     .waitFor();
   await page
-    .getByRole("heading", { name: "Not connected", exact: true })
+    .getByRole("heading", { name: "Не подключено", exact: true })
     .waitFor();
   for (const item of await page
     .getByRole("navigation")
@@ -516,7 +516,7 @@ async function main() {
   if ((await page.locator(".account-summary").innerText()).includes("статус"))
     throw new Error("Account status must be removed");
   await screenshot("04-home");
-  const automaticRoute = page.getByRole("checkbox", {
+  const automaticRoute = page.getByRole("switch", {
     name: "Автоподбор маршрута",
   });
   if (await automaticRoute.count())
@@ -587,6 +587,11 @@ async function main() {
   await trafficDialog
     .getByRole("switch", { name: "Instagram", exact: true })
     .check();
+  // This scenario deliberately checks two logos followed by custom masks.
+  // Telegram is now present in the complete first-use defaults catalog.
+  await trafficDialog
+    .getByRole("switch", { name: "Telegram", exact: true })
+    .uncheck();
   const selectedNames = await trafficDialog
     .locator('[data-testid="traffic-group-selected"]')
     .getByRole("switch")
@@ -642,6 +647,15 @@ async function main() {
       .isChecked()
   )
     throw new Error("Traffic lists are not independent");
+  await trafficDialog
+    .getByRole("button", { name: "Рекомендуемые сервисы", exact: true })
+    .click();
+  const recommended = await trafficDialog
+    .getByRole("switch", { checked: true })
+    .count();
+  if (recommended !== 10)
+    throw new Error("Expected Android/Chrome's ten recommended exclusions");
+  await screenshot("04-traffic-recommended-exclusions");
   await trafficDialog
     .getByRole("switch", { name: "Instagram", exact: true })
     .check();
@@ -735,7 +749,7 @@ async function main() {
   await page.getByRole("link", { name: "главная", exact: true }).click();
   await page.getByRole("timer").filter({ hasText: "00:00" }).waitFor();
   await screenshot("04-home-free-exhausted");
-  await page.getByRole("button", { name: "CONNECT", exact: true }).click();
+  await page.getByRole("button", { name: "Подключить", exact: true }).click();
   await page.getByRole("heading", { name: "подписка", exact: true }).waitFor();
   await page.getByText(/Бесплатный час на сегодня закончился/).waitFor();
   await page.getByRole("button", { name: "купить", exact: true }).waitFor();
@@ -771,10 +785,10 @@ async function main() {
   if (!(await combo.textContent()).includes("Германия"))
     throw new Error("Country choice failed");
   await screenshot("04b-home-country");
-  await page.getByRole("button", { name: "CONNECT", exact: true }).click();
+  await page.getByRole("button", { name: "Подключить", exact: true }).click();
   await page.getByText("Пробую WireGuard…", { exact: true }).waitFor();
   await page
-    .getByText("Первое подключение может занять пару минут.", { exact: true })
+    .getByText("Подбираем рабочий способ подключения…", { exact: true })
     .waitFor();
   await screenshot("04b-home-trying-wireguard");
   await page
@@ -782,24 +796,27 @@ async function main() {
     .waitFor();
   await screenshot("04c-home-next-method");
   await page
-    .getByText(/Hysteria \/ Hysteria 2 не подключился. Все способы проверены/)
-    .waitFor({ timeout: 50_000 });
+    .getByText(
+      "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.",
+      { exact: true },
+    )
+    .waitFor({ timeout: 11_000 });
   if (
-    await page.getByRole("heading", { name: "Connected", exact: true }).count()
+    await page.getByRole("heading", { name: "Подключено", exact: true }).count()
   )
     throw new Error("Placeholders must never report Connected");
-  await screenshot("04d-home-all-methods-failed");
-  await page.getByRole("button", { name: "CONNECT", exact: true }).click();
+  await screenshot("04d-home-ten-second-deadline");
+  await page.getByRole("button", { name: "Подключить", exact: true }).click();
   await page.getByRole("button", { name: "Отменить", exact: true }).click();
   await page
-    .getByRole("heading", { name: "Not connected", exact: true })
+    .getByRole("heading", { name: "Не подключено", exact: true })
     .waitFor();
   await screenshot("04e-home-cancelled");
   await page.evaluate(() => {
     document.documentElement.dataset.vpnReviewConnect = "1";
     document.documentElement.dataset.vpnReviewAttempts = "";
   });
-  await page.getByRole("button", { name: "CONNECT", exact: true }).click();
+  await page.getByRole("button", { name: "Подключить", exact: true }).click();
   await page
     .getByRole("button", { name: "изменить способ подключения", exact: true })
     .waitFor();
@@ -840,9 +857,9 @@ async function main() {
       document.documentElement.dataset.vpnReviewAttempts ===
       "wireguard,amneziawg,wireguard,amneziawg",
   );
-  await page.getByRole("button", { name: "DISCONNECT", exact: true }).click();
+  await page.getByRole("button", { name: "Отключить", exact: true }).click();
   await page
-    .getByRole("heading", { name: "Not connected", exact: true })
+    .getByRole("heading", { name: "Не подключено", exact: true })
     .waitFor();
   if (
     await page
@@ -863,6 +880,17 @@ async function main() {
   await page.getByRole("link", { name: /расширенные настройки/i }).click();
   await page
     .getByRole("heading", { name: /^расширенные настройки$/i })
+    .waitFor();
+  if (
+    await page
+      .getByText(/Изменения применятся при следующем подключении/)
+      .count()
+  )
+    throw new Error("Obsolete advanced-settings copy remains");
+  await page
+    .getByText("При прямом подключении сайт видит ваш обычный IP.", {
+      exact: true,
+    })
     .waitFor();
   if (!(await automaticRoute.isChecked()))
     throw new Error("Automatic routing must default on");
@@ -1010,6 +1038,18 @@ async function main() {
     const action =
       scenario === "user-canceled" ? "купить" : "продлить подписку";
     await page.getByRole("button", { name: action, exact: true }).waitFor();
+    if (scenario === "active") {
+      const bounds = await page.locator(".subscription-page").boundingBox();
+      if (
+        !bounds ||
+        bounds.width > (await page.evaluate(() => globalThis.innerWidth)) * 0.6
+      )
+        throw new Error(
+          "Subscription card is still stretched across the window",
+        );
+    }
+    if (await page.locator(".current-plan-summary").count())
+      throw new Error("Paid subscription repeats the plan summary");
     await openWebsitePayment(action);
     if (
       await page
@@ -1027,7 +1067,11 @@ async function main() {
     )
       throw new Error("Canceled one-time contract still offers cancellation");
     await page.locator(".subscription-scroll").evaluate((node) => {
-      node.scrollTop = 0;
+      if (node.scrollHeight > node.clientHeight + 1)
+        throw new Error("Paid subscription must fit without scrolling");
+      const card = node.querySelector(".subscription-details");
+      if (!card || card.getBoundingClientRect().bottom > window.innerHeight)
+        throw new Error("Subscription actions must fit the native window");
     });
     await screenshot(`05c-subscription-${scenario}-website`);
   }
@@ -1278,6 +1322,9 @@ async function main() {
     .getByText(frontendVersion, { exact: true })
     .waitFor();
   await screenshot("08-about");
+  await page.locator(".telegram-card").scrollIntoViewIfNeeded();
+  await page.getByText("@prettylisavpn", { exact: true }).waitFor();
+  await screenshot("08-about-telegram");
   const about = page.locator(".about-page");
   if ((await about.locator(".eyebrow").count()) !== 0)
     throw new Error("About must not have an application eyebrow");
@@ -1357,13 +1404,51 @@ async function main() {
   await screenshot("08b-support-filled");
   await support.getByText("что будет приложено", { exact: true }).click();
   const technical = await support.locator("pre").innerText();
+  const diagnostics = JSON.parse(technical);
+  if (
+    diagnostics.schema_version !== 4 ||
+    diagnostics.platform !== "WINDOWS" ||
+    !Array.isArray(diagnostics.logs?.events) ||
+    diagnostics.logs.events.length > 100
+  )
+    throw new Error("Support must preview the bounded Windows v4 journal");
   if (
     !technical.includes('"frontend_version"') ||
     technical.includes('"accessToken"') ||
     technical.includes('"private_key"')
   )
     throw new Error("Support diagnostics must use a safe whitelist");
+  await support
+    .getByRole("button", { name: "Скачать всё", exact: true })
+    .waitFor();
   await screenshot("08c-support-diagnostics");
+  const exportPath = path.join(output, "exported-diagnostics.json");
+  await support
+    .getByRole("button", { name: "Скачать всё", exact: true })
+    .click();
+  const exported = spawnSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-File",
+      "scripts/ci/complete-support-export.ps1",
+      "-AppProcessId",
+      String(app.pid),
+      "-Destination",
+      exportPath,
+    ],
+    { encoding: "utf8", timeout: 20_000 },
+  );
+  if (exported.status !== 0)
+    throw new Error(
+      "Native diagnostics export failed: " + exported.stdout + exported.stderr,
+    );
+  const savedDiagnostics = JSON.parse(fs.readFileSync(exportPath, "utf8"));
+  if (JSON.stringify(savedDiagnostics) !== JSON.stringify(diagnostics)) {
+    // serde_json sorts object keys; compare structure rather than serialization order.
+    require("node:assert/strict").deepEqual(savedDiagnostics, diagnostics);
+  }
+  await support.getByText("Диагностика сохранена", { exact: true }).waitFor();
   await support.getByText("что будет приложено", { exact: true }).click();
   await support.getByRole("button", { name: "отправить", exact: true }).click();
   await support.getByRole("alert").waitFor();
@@ -1424,6 +1509,17 @@ async function main() {
       locale,
     );
     await screenshot("13-home-" + locale);
+    const localizedConnect = {
+      ru: "Подключить",
+      en: "Connect",
+      zh: "连接",
+      es: "Conectar",
+      de: "Verbinden",
+      fr: "Connecter",
+    };
+    await page
+      .getByRole("button", { name: localizedConnect[locale], exact: true })
+      .waitFor();
     if (
       locale !== "ru" &&
       (await page

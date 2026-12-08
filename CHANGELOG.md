@@ -6,6 +6,22 @@
 
 ## Unreleased
 
+### Windows 1.0.0 / backend 1.5.1 — production promotion
+
+- Windows limits setup to ten seconds, verifies HTTPS with a four-second budget
+  and confirms transient monitoring failures before disconnecting. Cleanup still
+  fences reconnects and late setup success is ignored.
+- Paid subscriptions fit the native window; account warnings are deferred during
+  tunnel setup. Support can save the complete displayed diagnostics JSON.
+- Includes tested Windows 0.35–0.37 device, localization, settings, Telegram and
+  diagnostics v4 changes. Backend accepts v4 while preserving older contracts.
+- Backend merges exact coverage intervals instead of retaining every five-second
+  observation; the weekly regression test covers 1.2 million samples. No schema,
+  speed calculation, traffic quota or entitlement changes.
+- Only Windows and backend are promoted; other clients, website and dashboard
+  sources are unchanged. [Acceptance and rollout](docs/windows-100-production.md),
+  [memory investigation](docs/backend-151-memory.md).
+
 ### Chrome 1.1.2 — test and production
 
 - Add Chrome-native manifest localization for the six existing UI languages,

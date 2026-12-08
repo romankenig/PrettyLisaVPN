@@ -1,6 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import type { HttpTransport } from "../native/http";
 import { createSessionAdapter, type SessionEngine } from "./sessionAdapter";
+import type { VpnDiagnosticJournal } from "./diagnostics";
+import { verifyNativeTunnel } from "./nativeProbe";
 import {
   getDeviceTrafficSelection,
   routingPolicy,
@@ -47,10 +49,11 @@ export const managedNative: SessionEngine<ManagedConfiguration> = {
     invoke("engine_start", { profile: { ...engine_profile, routing } }),
   stop: () => invoke("engine_stop"),
   isUp: () => invoke("engine_is_up"),
-  verify: (_, sessionId, accessToken) =>
-    invoke("engine_verify", { sessionId, accessToken }),
+  verify: (_, sessionId, accessToken, observe) =>
+    verifyNativeTunnel(sessionId, accessToken, observe),
 };
 export function createManagedAdapter(options: {
+  recovery?: { confirmed: boolean };
   baseUrl: string;
   transport: HttpTransport;
   bearer: () => Promise<string>;
@@ -59,6 +62,7 @@ export function createManagedAdapter(options: {
   id: string;
   name: string;
   native?: SessionEngine<ManagedConfiguration>;
+  journal?: VpnDiagnosticJournal;
 }) {
   const base = options.id.replace(/_relay$/, "") as keyof typeof managedMethods;
   if (!(base in managedMethods)) throw new Error("VPN_METHOD_UNSUPPORTED");

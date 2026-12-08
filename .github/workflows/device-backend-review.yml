@@ -63,6 +63,9 @@ jobs:
       - name: Install locked dependencies
         run: uv sync --frozen
 
+      - name: Validate Windows support v1 against the server contract
+        run: uv run pytest ../apps/windows/scripts/ci/test_windows_support_contract.py
+
       - name: Validate Alembic migrations
         run: |
           uv run alembic upgrade head

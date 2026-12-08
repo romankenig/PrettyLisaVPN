@@ -1,21 +1,17 @@
 //! WireGuard uses the installed PrettyLisaVPN service, just like the other methods.
 //! Private keys are generated here and never enter the renderer or disk.
 use base64::{engine::general_purpose::STANDARD, Engine};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use std::{
     net::{IpAddr, Ipv4Addr, SocketAddr, UdpSocket},
-    os::windows::process::CommandExt,
-    path::PathBuf,
-    process::{Command, Stdio},
     sync::Mutex,
-    time::Duration,
+    time::{Duration, Instant},
 };
 use tauri::{AppHandle, Manager};
 use tauri_plugin_http::reqwest::{redirect::Policy, Client};
 use zeroize::Zeroizing;
 const HOST: &str = env!("PRETTYLISA_API_HOST");
 const FAILED: &str = "WIREGUARD_UNAVAILABLE";
-const NO_WINDOW: u32 = 0x08000000;
 
 #[derive(Default)]
 pub struct WireGuardState {
@@ -31,29 +27,12 @@ pub struct Configuration {
     mtu: u16,
 }
 
-fn system(name: &str) -> PathBuf {
-    PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into()))
-        .join("System32")
-        .join(name)
-}
-fn command(program: PathBuf) -> Command {
-    let mut command = Command::new(program);
-    command.creation_flags(NO_WINDOW);
-    command
-}
 pub(super) fn route_preflight() -> Result<(), &'static str> {
     // Read-only verification after the explicit, VPN-only handoff.
-    let script = "$ErrorActionPreference='Stop'; $r=Get-NetRoute -AddressFamily IPv4; if($r | Where-Object {$_.DestinationPrefix -in @('0.0.0.0/1','128.0.0.0/1')}) {exit 17}; $v=Get-NetAdapter | Where-Object {$_.InterfaceDescription -match 'WireGuard|Wintun|TAP|VPN|Kaspersky'}; if($r | Where-Object {$_.DestinationPrefix -eq '0.0.0.0/0' -and $_.InterfaceIndex -in $v.ifIndex}) {exit 17}";
-    let status = command(system("WindowsPowerShell\\v1.0\\powershell.exe"))
-        .args(["-NoProfile", "-NonInteractive", "-Command", script])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .status()
-        .map_err(|_| FAILED)?;
-    match status.code() {
-        Some(0) => Ok(()),
-        Some(17) => Err("VPN_CONFLICT"),
-        _ => Err(FAILED),
+    if super::vpn_routes::inspect()?.conflict {
+        Err("VPN_CONFLICT")
+    } else {
+        Ok(())
     }
 }
 
@@ -73,7 +52,7 @@ fn generate_keypair() -> Result<(Zeroizing<String>, String), &'static str> {
 #[tauri::command]
 pub async fn wg_prepare(app: AppHandle) -> Result<String, &'static str> {
     tauri::async_runtime::spawn_blocking(move || {
-        route_preflight()?;
+        // Key generation changes no routes. engine_start checks conflicts immediately before start.
         if super::vpn_service::process_id()?.is_none() {
             return Err(super::vpn_service::ERROR);
         }
@@ -110,7 +89,7 @@ fn validate(config: &Configuration) -> Result<Ipv4Addr, &'static str> {
 fn resolve(address: Ipv4Addr) -> Result<Ipv4Addr, &'static str> {
     let socket = UdpSocket::bind((address, 0)).map_err(|_| "VPN_DNS_FAILED")?;
     socket
-        .set_read_timeout(Some(Duration::from_secs(8)))
+        .set_read_timeout(Some(Duration::from_secs(2)))
         .map_err(|_| FAILED)?;
     socket
         .connect((Ipv4Addr::new(1, 1, 1, 1), 53))
@@ -124,7 +103,16 @@ fn resolve(address: Ipv4Addr) -> Result<Ipv4Addr, &'static str> {
     query.extend([0, 0, 1, 0, 1]);
     socket.send(&query).map_err(|_| "VPN_DNS_FAILED")?;
     let mut bytes = [0u8; 4096];
-    let size = socket.recv(&mut bytes).map_err(|_| "VPN_DNS_FAILED")?;
+    let size = socket.recv(&mut bytes).map_err(|error| {
+        if matches!(
+            error.kind(),
+            std::io::ErrorKind::TimedOut | std::io::ErrorKind::WouldBlock
+        ) {
+            "VPN_DNS_TIMEOUT"
+        } else {
+            "VPN_DNS_FAILED"
+        }
+    })?;
     dns_answer(&bytes[..size], [id[0], id[1]])
 }
 fn skip_name(data: &[u8], cursor: &mut usize) -> Result<(), &'static str> {
@@ -216,21 +204,99 @@ pub async fn wg_stop(app: AppHandle) -> Result<(), &'static str> {
         .map_err(|_| FAILED)? = None;
     super::managed::engine_stop(app).await
 }
+#[derive(Serialize)]
+pub struct VerificationReport {
+    verified: bool,
+    events: Vec<ProbeEvent>,
+}
+#[derive(Serialize)]
+struct ProbeEvent {
+    stage: &'static str,
+    outcome: &'static str,
+    duration_ms: u64,
+    code: Option<&'static str>,
+    timeout_ms: Option<u32>,
+    http_status_class: Option<u16>,
+}
+impl VerificationReport {
+    fn finish_response(&mut self, body: &[u8], start: Instant, status_class: Option<u16>) {
+        let verified = serde_json::from_slice::<serde_json::Value>(body)
+            .ok()
+            .and_then(|value| value["verified"].as_bool());
+        let Some(verified) = verified else {
+            self.record(
+                "HTTPS",
+                start,
+                Some("VPN_PROBE_INVALID_RESPONSE"),
+                Some(4000),
+                status_class,
+            );
+            return;
+        };
+        self.record("HTTPS", start, None, Some(4000), status_class);
+        self.record(
+            "EGRESS",
+            Instant::now(),
+            if verified {
+                None
+            } else {
+                Some("VPN_EGRESS_MISMATCH")
+            },
+            None,
+            None,
+        );
+        self.verified = verified;
+    }
+    fn record(
+        &mut self,
+        stage: &'static str,
+        start: Instant,
+        code: Option<&'static str>,
+        timeout_ms: Option<u32>,
+        http_status_class: Option<u16>,
+    ) {
+        self.events.push(ProbeEvent {
+            stage,
+            outcome: if code.is_some() { "FAILURE" } else { "SUCCESS" },
+            duration_ms: start.elapsed().as_millis().min(604_800_000) as u64,
+            code,
+            timeout_ms,
+            http_status_class,
+        });
+    }
+}
 pub(super) async fn verify_tunnel(
     local: Ipv4Addr,
     identifier: uuid::Uuid,
     access_token: String,
     managed: bool,
-) -> Result<bool, &'static str> {
-    let resolved = tauri::async_runtime::spawn_blocking(move || resolve(local))
+) -> Result<VerificationReport, &'static str> {
+    let mut report = VerificationReport {
+        verified: false,
+        events: Vec::new(),
+    };
+    let dns_start = Instant::now();
+    let resolution = tauri::async_runtime::spawn_blocking(move || resolve(local))
         .await
-        .map_err(|_| FAILED)??;
+        .map_err(|_| FAILED)?;
+    let resolved = match resolution {
+        Ok(value) => {
+            report.record("DNS", dns_start, None, Some(2000), None);
+            value
+        }
+        Err(code) => {
+            report.record("DNS", dns_start, Some(code), Some(2000), None);
+            return Ok(report);
+        }
+    };
+    let http_start = Instant::now();
     let client = Client::builder()
         .local_address(IpAddr::V4(local))
         .resolve(HOST, SocketAddr::new(IpAddr::V4(resolved), 443))
         .no_proxy()
         .redirect(Policy::none())
-        .timeout(Duration::from_secs(15))
+        .connect_timeout(Duration::from_secs(3))
+        .timeout(Duration::from_secs(4))
         .build()
         .map_err(|_| FAILED)?;
     let token = Zeroizing::new(access_token);
@@ -239,30 +305,91 @@ pub(super) async fn verify_tunnel(
     } else {
         "wireguard/sessions"
     };
-    let mut response = client
+    let response = client
         .get(format!("https://{HOST}/vpn/{path}/{identifier}/probe"))
         .bearer_auth(token.as_str())
         .header("Cache-Control", "no-store")
         .send()
-        .await
-        .map_err(|_| "VPN_HTTPS_FAILED")?;
+        .await;
+    let mut response = match response {
+        Ok(value) => value,
+        Err(error) => {
+            let code = if error.is_timeout() {
+                "VPN_HTTPS_TIMEOUT"
+            } else {
+                "VPN_HTTPS_FAILED"
+            };
+            report.record("HTTPS", http_start, Some(code), Some(4000), None);
+            return Ok(report);
+        }
+    };
+    let status_class = Some(response.status().as_u16() / 100);
     if !response.status().is_success() {
-        return Err("VPN_HTTPS_FAILED");
+        report.record(
+            "HTTPS",
+            http_start,
+            Some("VPN_HTTP_REJECTED"),
+            Some(4000),
+            status_class,
+        );
+        return Ok(report);
     }
     let mut body = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|_| FAILED)? {
-        if body.len() + chunk.len() > 4096 {
-            return Err(FAILED);
+    loop {
+        match response.chunk().await {
+            Ok(Some(chunk)) if body.len() + chunk.len() <= 4096 => body.extend(chunk),
+            Ok(None) => break,
+            other => {
+                let code = match other {
+                    Err(error) if error.is_timeout() => "VPN_HTTPS_TIMEOUT",
+                    _ => "VPN_PROBE_INVALID_RESPONSE",
+                };
+                report.record("HTTPS", http_start, Some(code), Some(4000), status_class);
+                return Ok(report);
+            }
         }
-        body.extend(chunk);
     }
-    let result: serde_json::Value = serde_json::from_slice(&body).map_err(|_| FAILED)?;
-    Ok(result["verified"].as_bool() == Some(true))
+    report.finish_response(&body, http_start, status_class);
+    Ok(report)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn probe_report_distinguishes_invalid_body_and_egress_without_copying_body() {
+        for (body, expected, code) in [
+            (r#"{"verified":true,"private_key":"secret"}"#, true, None),
+            (
+                r#"{"verified":false,"url":"private-history"}"#,
+                false,
+                Some("VPN_EGRESS_MISMATCH"),
+            ),
+            (
+                r#"{"verified":"true","token":"secret"}"#,
+                false,
+                Some("VPN_PROBE_INVALID_RESPONSE"),
+            ),
+            (
+                "invalid secret body",
+                false,
+                Some("VPN_PROBE_INVALID_RESPONSE"),
+            ),
+        ] {
+            let mut report = VerificationReport {
+                verified: false,
+                events: Vec::new(),
+            };
+            report.finish_response(body.as_bytes(), Instant::now(), Some(2));
+            assert_eq!(report.verified, expected);
+            assert_eq!(report.events.last().unwrap().code, code);
+            assert_eq!(report.events[0].http_status_class, Some(2));
+            let json = serde_json::to_string(&report).unwrap();
+            for secret in ["private_key", "secret", "private-history", "token"] {
+                assert!(!json.contains(secret));
+            }
+        }
+    }
     #[test]
     fn native_keys_are_fresh_and_form_a_valid_x25519_pair() {
         let (private, public) = generate_keypair().unwrap();

@@ -8,7 +8,9 @@ mod payment_browser;
 mod public_documents;
 mod public_location;
 mod refresh_credentials;
+mod support_export;
 mod vpn_handoff;
+mod vpn_routes;
 mod vpn_service;
 mod window_frame;
 mod wireguard;
@@ -46,6 +48,7 @@ fn main() {
             message_browser::open_message_url,
             demo_identity::get_demo_device_key,
             public_documents::open_public_document,
+            public_documents::open_telegram_channel,
             public_location::get_public_location,
             public_location::get_vpn_location,
             public_location::get_direct_location,
@@ -55,6 +58,7 @@ fn main() {
             refresh_credentials::replace_refresh_credential,
             refresh_credentials::delete_refresh_credential,
             vpn_handoff::vpn_handoff,
+            support_export::save_support_diagnostics,
             wireguard::wg_prepare,
             wireguard::wg_start_routed,
             wireguard::wg_stop,

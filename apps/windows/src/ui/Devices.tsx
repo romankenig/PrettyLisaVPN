@@ -5,6 +5,8 @@ import { useApplication } from "../state/application";
 import { ActionConfirmation } from "./ActionConfirmation";
 import { useNavigate } from "react-router-dom";
 import { deviceLimited } from "../auth/session";
+import { readWithNetworkGrace } from "../api/readWithNetworkGrace";
+import { revokeWithRetry } from "../api/revokeWithRetry";
 
 type ListState =
   | { readonly phase: "loading" }
@@ -27,8 +29,11 @@ export function Devices() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const revokeInFlight = useRef(false);
+  const revokeController = useRef<AbortController | null>(null);
   const accessToken = activeSession?.accessToken;
   const sessionId = activeSession?.sessionId;
+
+  useEffect(() => () => revokeController.current?.abort(), [sessionId]);
 
   useEffect(() => {
     if (!accessToken) return;
@@ -46,7 +51,14 @@ export function Devices() {
         if (!controller.signal.aborted)
           session.updateProfile(accessToken, profile);
       }
-      return api.listDevices(accessToken, controller.signal);
+      return readWithNetworkGrace(
+        () =>
+          api.listDevices(
+            session.current()?.accessToken ?? accessToken,
+            controller.signal,
+          ),
+        controller.signal,
+      );
     })()
       .then((devices) => {
         if (!controller.signal.aborted)
@@ -77,6 +89,8 @@ export function Devices() {
       return;
     }
     revokeInFlight.current = true;
+    const controller = new AbortController();
+    revokeController.current = controller;
     setRevokingId(confirmation.id);
     setActionError(null);
     setNotice(null);
@@ -88,9 +102,16 @@ export function Devices() {
         await vpnConnection.disconnect(accessToken!);
       localCleanupConfirmed = true;
       if (session.current()?.sessionId !== activeSession?.sessionId) return;
-      const token = await session.bearer(api);
-      if (session.current()?.sessionId !== activeSession?.sessionId) return;
-      await api.revokeDevice(token, confirmation.id);
+      await revokeWithRetry(async () => {
+        controller.signal.throwIfAborted();
+        if (session.current()?.sessionId !== activeSession?.sessionId)
+          throw new DOMException("Session changed", "AbortError");
+        const token = await session.bearer(api);
+        controller.signal.throwIfAborted();
+        if (session.current()?.sessionId !== activeSession?.sessionId)
+          throw new DOMException("Session changed", "AbortError");
+        return api.revokeDevice(token, confirmation.id, controller.signal);
+      }, controller.signal);
       if (session.current()?.sessionId !== activeSession?.sessionId) return;
       if (confirmation.is_current) {
         await session.clear();
@@ -101,6 +122,7 @@ export function Devices() {
       setNotice(`Доступ устройства «${confirmation.device_name}» отозван.`);
       setListAttempt((value) => value + 1);
     } catch (error) {
+      if (controller.signal.aborted) return;
       const current = session.current();
       if (current && current.sessionId !== activeSession?.sessionId) return;
       if (isUnauthorized(error) && localCleanupConfirmed) {

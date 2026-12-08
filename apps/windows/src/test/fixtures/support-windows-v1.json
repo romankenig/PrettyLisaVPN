@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "collected_at": "2026-12-07T11:29:22.289Z",
+  "frontend_version": "0.36.1",
+  "backend_version": "1.4.1",
+  "platform": "WINDOWS",
+  "language": "ru",
+  "timezone": "Europe/Moscow",
+  "plan": null,
+  "auth_session_id": null,
+  "vpn": {
+    "phase": "FAILED",
+    "backend": "NONE",
+    "tunnel": "DOWN",
+    "session_id": null,
+    "failure_code": "CONNECTION_FAILED"
+  }
+}
