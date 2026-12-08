@@ -258,6 +258,16 @@ fn recover(connection: &mut Connection) -> Result<(), &'static str> {
 }
 fn stop(state: &ManagedState) -> Result<(), &'static str> {
     let mut guard = state.0.lock().map_err(|_| ERROR)?;
+    if guard.session.is_none() && !guard.cleanup_pending {
+        if super::vpn_service::process_id()?.is_none() {
+            return Ok(());
+        }
+        // Startup reconciliation authenticates the installed service and prepares
+        // its child while the UI is still RECONCILING. No profile is sent and no
+        // tunnel/routes are created. Keep this DOWN session for the next start,
+        // so unpacking and launching the engine do not consume its 10s budget.
+        guard.session = Some(launch()?);
+    }
     if let Some(mut session) = guard.session.take() {
         if matches!(exchange(&mut session, json!({"action":"stop"})), Ok(value) if value["status"] == "DOWN")
         {
@@ -279,14 +289,14 @@ fn stop(state: &ManagedState) -> Result<(), &'static str> {
 /// Fixed installed-client diagnostic used by installer acceptance tests.
 /// The caller cannot supply a command, path or profile via this entry point.
 pub fn service_check() -> Result<(), &'static str> {
-    let mut session = launch()?;
-    let result = exchange(&mut session, json!({"action":"status"}))?;
+    // Exercise the same cold reconciliation path as the installed GUI, including
+    // standard-user pipe authentication, stop confirmation and privileged DNS flush.
+    let state = ManagedState::default();
+    stop(&state)?;
+    let mut guard = state.0.lock().map_err(|_| ERROR)?;
+    let session = guard.session.as_mut().ok_or(super::vpn_service::ERROR)?;
+    let result = exchange(session, json!({"action":"status"}))?;
     if result["status"] == "DOWN" {
-        // Installer acceptance runs this as a standard user without UAC.
-        flush_dns(&mut session)?;
-        if exchange(&mut session, json!({"action":"stop"}))?["status"] != "DOWN" {
-            return Err("ENGINE_CLEANUP_REQUIRED");
-        }
         Ok(())
     } else {
         Err("ENGINE_CLEANUP_REQUIRED")
