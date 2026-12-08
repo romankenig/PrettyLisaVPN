@@ -10,6 +10,7 @@ mod public_location;
 mod refresh_credentials;
 mod support_export;
 mod vpn_handoff;
+mod vpn_routes;
 mod vpn_service;
 mod window_frame;
 mod wireguard;
