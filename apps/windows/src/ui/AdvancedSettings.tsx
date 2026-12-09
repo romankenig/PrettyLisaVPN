@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from "react";
+import { useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { t, useLanguage } from "../i18n";
 import { connectionMethods } from "../vpn/catalog";
@@ -18,14 +18,16 @@ export function AdvancedSettings({
     preference.current,
   );
   const active = selected ?? connectionMethods.map((method) => method.id);
-  const displayed = [...connectionMethods].sort((a, b) => {
-    const rank = (id: string) =>
-      active.includes(id)
-        ? active.indexOf(id)
-        : active.length +
-          connectionMethods.findIndex((method) => method.id === id);
-    return rank(a.id) - rank(b.id);
-  });
+  const arrange = () =>
+    [...connectionMethods].sort((a, b) => {
+      const rank = (id: string) =>
+        active.includes(id)
+          ? active.indexOf(id)
+          : active.length +
+            connectionMethods.findIndex((method) => method.id === id);
+      return rank(a.id) - rank(b.id);
+    });
+  const [displayed, setDisplayed] = useState(arrange);
   return (
     <section
       className="settings-page advanced-settings"
@@ -48,7 +50,24 @@ export function AdvancedSettings({
             className="method-randomize"
             title={t("Случайный набор и порядок способов")}
             aria-label={t("Случайный набор и порядок способов")}
-            onClick={() => preference.randomize()}
+            onClick={() => {
+              preference.randomize();
+              const next =
+                preference.current() ??
+                connectionMethods.map((method) => method.id);
+              setDisplayed(
+                [...connectionMethods].sort((a, b) => {
+                  const rank = (id: string) =>
+                    next.includes(id)
+                      ? next.indexOf(id)
+                      : next.length +
+                        connectionMethods.findIndex(
+                          (method) => method.id === id,
+                        );
+                  return rank(a.id) - rank(b.id);
+                }),
+              );
+            }}
           >
             <svg
               width="18"

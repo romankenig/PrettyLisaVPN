@@ -1,9 +1,10 @@
+import { createConnectionStatistics } from "../vpn/connectionStatistics";
 // Test-only adapters exercise the real executor without starting a VPN.
 import { createVpnConnectionManager } from "../vpn/connection";
 import { placeholderAdapters } from "./placeholders";
 import { createVpnDiagnosticJournal } from "../vpn/diagnostics";
 export const createReviewVpnConnection = () => {
-  const journal = createVpnDiagnosticJournal();
+  const journal = createVpnDiagnosticJournal(createConnectionStatistics());
   return createVpnConnectionManager(
     placeholderAdapters().map((adapter) => ({
       ...adapter,

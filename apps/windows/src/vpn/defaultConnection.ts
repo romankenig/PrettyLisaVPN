@@ -1,3 +1,4 @@
+import { createDeviceConnectionStatistics } from "./connectionStatistics";
 import { invoke } from "@tauri-apps/api/core";
 import { createVpnConnectionManager } from "./connection";
 import type { ApiClient } from "../api/client";
@@ -15,7 +16,9 @@ export function createDefaultVpnConnection(
   session: AuthenticationSession,
   api: ApiClient,
 ) {
-  const journal = createVpnDiagnosticJournal();
+  const journal = createVpnDiagnosticJournal(
+    createDeviceConnectionStatistics(baseUrl),
+  );
   const options = {
     recovery: { confirmed: false },
     journal,

@@ -140,6 +140,7 @@ async function connectionDiagnostics() {
             http_status_class: event.http_status_class,
           })),
           dropped_events: snapshot.dropped_events,
+          statistics: journal.statistics?.export(),
         };
       }
     }
@@ -268,7 +269,7 @@ async function main() {
         const start = Date.now();
         await page.locator(".connection-card > button").click();
         let started = false;
-        while (Date.now() - start < (demo ? 15_000 : 180000)) {
+        while (Date.now() - start < 180000) {
           if (await page.locator(".connection-attempt").count()) started = true;
           if (await page.locator(".connection-info").count()) {
             row.connected = true;
@@ -470,7 +471,12 @@ async function main() {
           r.tunnel_https &&
           r.cleanup &&
           r.sustained_seconds >= (demo ? 300 : 40) &&
-          (!demo || r.connect_seconds <= 11),
+          (!demo ||
+            (r.connect_seconds <= 180 &&
+              r.diagnostics.statistics?.samples.at(-1)?.outcome === "SUCCESS" &&
+              r.diagnostics.statistics.samples.at(-1).duration_ms <= 25_000 &&
+              r.diagnostics.statistics.samples.at(-1).policy ===
+                "per-method-25s-v1")),
       )
     )
       throw new Error("Real method matrix failed; inspect redacted proof");

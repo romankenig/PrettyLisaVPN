@@ -1130,7 +1130,9 @@ it("executes placeholders in the actual Home and cancels from its button", async
     expect(screen.getByRole("button", { name: "Подключить" })).toBeEnabled(),
   );
   fireEvent.click(screen.getByRole("button", { name: "Подключить" }));
-  expect(await screen.findByText("Пробую WireGuard…")).toBeVisible();
+  expect(
+    await screen.findByText("Пробуем способ 1 из 14: WireGuard…"),
+  ).toBeVisible();
   expect(
     screen.getByText("Подбираем рабочий способ подключения…"),
   ).toBeVisible();
@@ -1139,7 +1141,9 @@ it("executes placeholders in the actual Home and cancels from its button", async
   ).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "Отменить" }));
   await waitFor(() => expect(connection.current().phase).toBe("DISCONNECTED"));
-  expect(screen.queryByText("Пробую WireGuard…")).not.toBeInTheDocument();
+  expect(
+    screen.queryByText("Пробуем способ 1 из 14: WireGuard…"),
+  ).not.toBeInTheDocument();
   expect(
     screen.queryByText("Подбираем рабочий способ подключения…"),
   ).not.toBeInTheDocument();

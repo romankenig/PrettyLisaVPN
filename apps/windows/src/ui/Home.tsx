@@ -447,7 +447,7 @@ function unavailableMessage(
 
 function connectionUnavailableMessage(state: VpnConnectionState) {
   if (state.phase === "FAILED" && state.failure_code === "VPN_SETUP_TIMEOUT")
-    return "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.";
+    return "Не удалось установить VPN-соединение. Попробуйте снова.";
   if (state.phase === "FAILED" && state.failure_code === "CLEANUP_FAILED")
     return "Не удалось завершить предыдущую попытку. Нажмите «Завершить отключение», затем подключитесь снова.";
   if (
@@ -457,8 +457,11 @@ function connectionUnavailableMessage(state: VpnConnectionState) {
     return "Служба VPN недоступна. Запустите установщик PrettyLisaVPN повторно.";
   if (state.phase === "FAILED" && state.failure_code === "VPN_CONFLICT")
     return "Уже работает другой VPN. Отключите его перед подключением PrettyLisaVPN.";
-  if (state.phase === "FAILED" && state.failure_code === "METHODS_EXHAUSTED")
-    return `${state.attempt?.method ?? ""} не подключился. Все способы проверены; подключиться не удалось.`;
+  if (
+    state.phase === "FAILED" &&
+    (state.exhausted || state.failure_code === "METHODS_EXHAUSTED")
+  )
+    return "Не удалось подключиться выбранными способами. Попробуйте другую локацию или измените способы подключения.";
   if (state.phase === "FAILED" || state.phase === "DEGRADED")
     return `Доступ в Интернет через VPN не подтверждён (${state.failure_code ?? "UNKNOWN"}).`;
   return state.phase === "UNAVAILABLE" ? unavailableMessage(state.reason) : "";

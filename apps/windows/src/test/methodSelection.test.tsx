@@ -95,3 +95,34 @@ it("ignores a disabled successful method, snapshots choices and cleans up before
   await manager.connect("", { mode: "AUTO" });
   expect(calls).toEqual(["wireguard_relay", "stop-wireguard_relay"]);
 });
+
+it("keeps checkbox positions during toggles and selecting all", () => {
+  const preference = createMethodSelection();
+  render(
+    <MemoryRouter>
+      <AdvancedSettings preference={preference} />
+    </MemoryRouter>,
+  );
+  const order = () =>
+    screen
+      .getAllByRole("checkbox")
+      .map((item) => item.closest("label")!.textContent);
+  const initial = order();
+  for (const name of ["WireGuard", "WireGuard+", "WireGuard", "Все способы"]) {
+    fireEvent.click(screen.getByRole("checkbox", { name }));
+    expect(order()).toEqual(initial);
+  }
+  fireEvent.click(
+    screen.getByRole("button", { name: "Случайный набор и порядок способов" }),
+  );
+  const shuffled = order();
+  const enabled = screen
+    .getAllByRole("checkbox")
+    .find(
+      (item) =>
+        !item.hasAttribute("disabled") &&
+        item.closest("label")!.textContent !== "Все способы",
+    )!;
+  fireEvent.click(enabled);
+  expect(order()).toEqual(shuffled);
+});
