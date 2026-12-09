@@ -1,5 +1,6 @@
 """Read-only traffic projection and idempotent storage behind fleet authorization."""
 
+import asyncio
 from datetime import UTC, datetime, timedelta
 from statistics import median
 from typing import Any
@@ -145,6 +146,7 @@ class TrafficService:
             # Avoid an ORM object and an async/greenlet handoff for every five-second
             # observation. Keep bounded batches and the same globally ordered rollup.
             async for batch in rows.partitions():
+                await asyncio.sleep(0)
                 for node_id, start_at, end_at, complete, data in batch:
                     end_seconds = end_at.timestamp()
                     rollup.add(

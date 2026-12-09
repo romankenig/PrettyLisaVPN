@@ -1,6 +1,7 @@
-import { ConnectionStatistics } from "./ConnectionStatistics";
 import { t, useLanguage } from "../i18n";
-import { invoke } from "@tauri-apps/api/core";
+import type { ConnectionSample } from "../vpn/connectionStatistics";
+
+const noSamples: readonly ConnectionSample[] = [];
 import {
   useEffect,
   useMemo,
@@ -45,9 +46,13 @@ export function SupportDialog({
     journal?.subscribe ?? (() => () => {}),
     journal?.current ?? (() => emptyDiagnosticSnapshot),
   );
+  const samples = useSyncExternalStore(
+    journal?.statistics?.subscribe ?? (() => () => {}),
+    journal?.statistics?.current ?? (() => noSamples),
+  );
   const diagnostics = useMemo(
-    () => supportDiagnostics(frontend, backend, active, vpn, logs),
-    [frontend, backend, active, vpn, logs],
+    () => supportDiagnostics(frontend, backend, active, vpn, logs, samples),
+    [frontend, backend, active, vpn, logs, samples],
   );
   const [subject, setSubject] = useState("");
   const [description, setDescription] = useState("");
@@ -177,18 +182,22 @@ export function SupportDialog({
     }
   }
 
-  async function downloadDiagnostics() {
+  async function copyDiagnostics() {
     if (exporting) return;
     setExporting(true);
     setExportResult(null);
     try {
-      const saved = await invoke<boolean>("save_support_diagnostics", {
-        diagnostics: frozen ? attempt.current?.diagnostics : diagnostics,
-      });
-      if (alive.current && saved) setExportResult("Диагностика сохранена");
+      await navigator.clipboard.writeText(
+        JSON.stringify(
+          frozen ? attempt.current?.diagnostics : diagnostics,
+          null,
+          2,
+        ),
+      );
+      if (alive.current) setExportResult("Скопировано");
     } catch {
       if (alive.current)
-        setExportResult("Не удалось сохранить файл. Попробуйте ещё раз.");
+        setExportResult("Не удалось скопировать. Попробуйте ещё раз.");
     } finally {
       if (alive.current) setExporting(false);
     }
@@ -377,19 +386,23 @@ export function SupportDialog({
             {includeDiagnostics ? (
               <details>
                 <summary>{t("что будет приложено")}</summary>
-                <p>
-                  {t(
-                    "Последние 100 событий подключения и последний сбой. Без истории посещений, токенов и ключей. Журнал хранится в памяти до выхода из аккаунта или закрытия приложения.",
-                  )}
-                </p>
                 <div className="support-export">
                   <button
                     type="button"
                     disabled={exporting}
-                    onClick={() => void downloadDiagnostics()}
+                    onClick={() => void copyDiagnostics()}
                   >
-                    {t(exporting ? "Сохраняем…" : "Скачать всё")}
+                    {t(exporting ? "Копируем…" : "Скопировать всё")}
                   </button>
+                  {journal?.statistics ? (
+                    <button
+                      type="button"
+                      disabled={pending || frozen || samples.length === 0}
+                      onClick={() => journal.statistics?.clear()}
+                    >
+                      {t("Очистить статистику")}
+                    </button>
+                  ) : null}
                   {exportResult ? (
                     <span role="status">{t(exportResult)}</span>
                   ) : null}
@@ -404,9 +417,6 @@ export function SupportDialog({
               </details>
             ) : null}
           </div>
-          {journal?.statistics ? (
-            <ConnectionStatistics statistics={journal.statistics} />
-          ) : null}
           {!support ? (
             <p className="support-unavailable">
               {t("отправка пока недоступна")}
@@ -429,7 +439,6 @@ export function SupportDialog({
               )}
             </p>
           ) : null}
-          <p>{t("закрытие окна не отменяет уже принятое обращение")}</p>
           <footer className="support-actions">
             <button type="button" className="support-cancel" onClick={onClose}>
               {t("отмена")}

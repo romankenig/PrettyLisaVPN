@@ -9,7 +9,7 @@ from sqlalchemy import delete
 from test_fleet_integration import fleet_state  # noqa: F401
 from test_support import report
 from test_support_integration import submit, support_state  # noqa: F401
-from test_windows_support import windows_diagnostics
+from test_windows_support import connection_sample, windows_diagnostics
 
 from prettylisavpn.client_vpn.model import ClientLeaseRecord
 from prettylisavpn.support.model import SupportRequestRecord
@@ -54,6 +54,7 @@ async def test_windows_journal_ownership_idempotency_and_closed_session(support_
                 )
         data = report(diagnostics=windows_diagnostics())
         diagnostic = data["diagnostics"]
+        diagnostic["connection_statistics"] = [connection_sample()]
         diagnostic["vpn"]["session_id"] = str(identifiers[0])
         diagnostic["logs"]["events"][0]["session_id"] = str(identifiers[0])
         diagnostic["logs"]["events"][1]["session_id"] = str(identifiers[1])
@@ -66,6 +67,7 @@ async def test_windows_journal_ownership_idempotency_and_closed_session(support_
         async with postgres.session() as session:
             row = await session.get(SupportRequestRecord, (own.user.id, UUID(data["request_id"])))
             saved = row.payload["diagnostics"]
+            assert saved["connection_statistics"] == [connection_sample()]
             assert saved["vpn"]["session_id"] == str(identifiers[0])
             assert saved["logs"]["events"][0]["session_id"] == str(identifiers[0])
             assert saved["logs"]["events"][1]["session_id"] is None

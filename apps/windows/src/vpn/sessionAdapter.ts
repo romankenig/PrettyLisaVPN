@@ -64,10 +64,12 @@ export function createSessionAdapter<C>(
   let local = false;
   let heartbeat: ReturnType<typeof setTimeout> | undefined;
   let expiry: ReturnType<typeof setTimeout> | undefined;
+  let outage: ReturnType<typeof setTimeout> | undefined;
   let epoch = 0;
   let connected = false;
   let failure: string | null = null;
   let healthFailures = 0;
+  let lastVerifiedAt = 0;
   let trace: DiagnosticTrace | undefined;
   function beginTrace() {
     try {
@@ -186,6 +188,7 @@ export function createSessionAdapter<C>(
       fatal: true,
     });
     failure = code;
+    clearTimeout(outage);
     clearTimeout(heartbeat);
     clearTimeout(expiry);
     // During setup the adapter throws into the sequential fallback executor.
@@ -380,6 +383,8 @@ export function createSessionAdapter<C>(
           if (!healthy) throw new Error("VPN_EGRESS_MISMATCH");
         }
         healthFailures = 0;
+        lastVerifiedAt = performance.now();
+        clearTimeout(outage);
         keepAlive(run);
       } catch (error) {
         if (run !== epoch || failure) return;
@@ -390,6 +395,37 @@ export function createSessionAdapter<C>(
           typeof raw === "string" && /^[A-Z_]{1,64}$/.test(raw)
             ? raw
             : "VPN_CONNECTION_LOST";
+        // A 5xx from the API is not evidence that the tunnel stopped. Retain the
+        // last verified tunnel briefly, bounded by both this grace and the lease
+        // expiry timer. Revoked access and native DOWN still stop immediately.
+        if (
+          connected &&
+          local &&
+          ["VPN_SERVER_UNAVAILABLE", "VPN_NETWORK_ERROR"].includes(code)
+        ) {
+          if (performance.now() - lastVerifiedAt >= 120_000) {
+            lost(code);
+            return;
+          }
+          clearTimeout(outage);
+          outage = setTimeout(
+            () => {
+              if (run === epoch && !failure) lost(code);
+            },
+            Math.max(0, 120_000 - (performance.now() - lastVerifiedAt)),
+          );
+          const up = await measure(
+            "RUNTIME_STATUS",
+            () => native.isUp(),
+            undefined,
+            undefined,
+            "VPN_TUNNEL_DOWN",
+          ).catch(() => false);
+          if (run !== epoch || failure) return;
+          if (!up) lost("VPN_TUNNEL_DOWN");
+          else keepAlive(run);
+          return;
+        }
         if (isTerminalVpnFailure(code) || ++healthFailures >= 2) lost(code);
         else keepAlive(run);
       }
@@ -535,6 +571,7 @@ export function createSessionAdapter<C>(
         if (!verified) throw new Error("VPN_EGRESS_MISMATCH");
         check(signal);
         connected = true;
+        lastVerifiedAt = performance.now();
         record("CONNECTION", "SUCCESS");
         const session: ConnectedVpnSession = {
           sessionId: row.id,
@@ -573,6 +610,7 @@ export function createSessionAdapter<C>(
       epoch++;
       connected = false;
       failure = null;
+      clearTimeout(outage);
       clearTimeout(heartbeat);
       clearTimeout(expiry);
       // Also stop an install that succeeded while its caller was being cancelled.

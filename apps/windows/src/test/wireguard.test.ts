@@ -493,3 +493,61 @@ it("accepts a verified three second HTTPS probe within the per-method budget", a
   expect(manager.current().phase).toBe("CONNECTED");
   await manager.disconnect("");
 });
+
+it("survives an API heartbeat failure followed by a probe 5xx without combining failures", async () => {
+  const { adapter, native, transport, lost } = setup();
+  const connecting = adapter.connect(selection, new AbortController().signal);
+  await vi.advanceTimersByTimeAsync(2500);
+  await connecting;
+  const normal = transport.getMockImplementation()!;
+  let failed = false;
+  transport.mockImplementation(async (input, init) => {
+    if (!failed && String(input).endsWith("/heartbeat")) {
+      failed = true;
+      return Response.json({}, { status: 503 });
+    }
+    return normal(input, init);
+  });
+  vi.mocked(native.verify)
+    .mockRejectedValueOnce("VPN_SERVER_UNAVAILABLE")
+    .mockRejectedValueOnce("VPN_SERVER_UNAVAILABLE");
+  await vi.advanceTimersByTimeAsync(65_000);
+  expect(lost).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(lost).not.toHaveBeenCalled();
+  await adapter.disconnect();
+});
+it("bounds API outage grace and still detects a stopped tunnel immediately", async () => {
+  const { adapter, native, transport, lost } = setup();
+  const connecting = adapter.connect(selection, new AbortController().signal);
+  await vi.advanceTimersByTimeAsync(2500);
+  await connecting;
+  const normal = transport.getMockImplementation()!;
+  transport.mockImplementation((input, init) =>
+    String(input).endsWith("/heartbeat")
+      ? Promise.resolve(Response.json({}, { status: 503 }))
+      : normal(input, init),
+  );
+  await vi.advanceTimersByTimeAsync(90_000);
+  expect(lost).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(lost).toHaveBeenCalledExactlyOnceWith("VPN_SERVER_UNAVAILABLE");
+  expect(native.isUp).toHaveBeenCalled();
+  await adapter.disconnect();
+});
+it("stops a failed native tunnel even while the API is unavailable", async () => {
+  const { adapter, native, transport, lost } = setup();
+  const connecting = adapter.connect(selection, new AbortController().signal);
+  await vi.advanceTimersByTimeAsync(2500);
+  await connecting;
+  const normal = transport.getMockImplementation()!;
+  transport.mockImplementation((input, init) =>
+    String(input).endsWith("/heartbeat")
+      ? Promise.resolve(Response.json({}, { status: 503 }))
+      : normal(input, init),
+  );
+  vi.mocked(native.isUp).mockResolvedValue(false);
+  await vi.advanceTimersByTimeAsync(30_000);
+  expect(lost).toHaveBeenCalledExactlyOnceWith("VPN_TUNNEL_DOWN");
+  await adapter.disconnect();
+});
