@@ -48,3 +48,17 @@ all final CI statuses. Implementation alone does not establish deployment.
 Backend must reach the approved test/primary/standby targets before Windows
 1.0.2 is made available in those channels. Retain role-aware rollback and preserve
 all unrelated client catalog entries. Production HA roles must be rechecked.
+
+
+## Test-environment follow-up
+
+Initial eight-reader API smoke received HTTP 500. A separate read-only diagnostic
+identified SQL connection loss (SQLSTATE 08003); test HAProxy logs confirmed that
+old production API readiness timeouts mark the shared DB/cache target DOWN and
+close active sessions. The authority/HA guards remain unchanged.
+
+The follow-up separates the report DB pool entirely (one connection, no overflow,
+30-second driver deadline, existing 25-second SQL deadline and 60-second calculation
+budget). Remote reads fetch at most 10,000 rows per network batch, yielding CPU
+every 500 rows. DB interruptions return a stable 503 report code, never a raw
+exception. The repeated test and deployment evidence remains in the task PRs.
