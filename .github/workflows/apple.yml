@@ -172,6 +172,7 @@ jobs:
           name: apple-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             apps/apple/artifacts/*.zip
+            apps/apple/artifacts/*.pkg
             apps/apple/artifacts/*.tar.gz
             apps/apple/artifacts/*.json
             apps/apple/artifacts/*.png

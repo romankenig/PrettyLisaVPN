@@ -40,6 +40,60 @@ SIMULATOR_FILE = "PrettyLisaVPN-iOS-Simulator.zip"
 SIMULATOR_DOWNLOAD = "ios-simulator.zip"
 CHROME_INSTALLER_FILE = "PrettyLisaVPN-Chrome-Setup.exe"
 CHROME_INSTALLER_DOWNLOAD = "chrome-setup.exe"
+CONNECT_PACKAGES = {
+    "windows": ("chrome-connect-windows.exe", "nsis", b"MZ"),
+    "macos": ("chrome-connect-macos.pkg", "pkg", b"xar!"),
+    "linux_amd64_deb": ("chrome-connect-linux-amd64.deb", "deb", b"!<arch>\n"),
+    "linux_arm64_deb": ("chrome-connect-linux-arm64.deb", "deb", b"!<arch>\n"),
+    "linux_amd64_rpm": ("chrome-connect-linux-amd64.rpm", "rpm", b"\xed\xab\xee\xdb"),
+    "linux_arm64_rpm": ("chrome-connect-linux-arm64.rpm", "rpm", b"\xed\xab\xee\xdb"),
+}
+
+
+def connect_packages(directory: Path, identity: dict) -> tuple[dict, dict[str, bytes]]:
+    """Strict companion allowlist; every OS belongs to the exact verified Chrome run."""
+    metadata = identity.get("connect")
+    expected = set(CONNECT_PACKAGES)
+    production = identity.get("backend") == "https://api.prettylisavpn.com"
+    if production:
+        expected.remove("macos")  # Owner authorized only unsigned macOS test builds.
+    if not isinstance(metadata, dict) or set(metadata) != expected:
+        raise ValueError("Complete verified Connect installer set required")
+    result, payloads = {}, {}
+    for key in sorted(expected):
+        filename, kind, magic = CONNECT_PACKAGES[key]
+        item = metadata[key]
+        path = directory / filename
+        if (
+            not isinstance(item, dict)
+            or path.is_symlink()
+            or not path.is_file()
+            or not 0 < path.stat().st_size <= 256 * 1024 * 1024
+        ):
+            raise ValueError("Invalid Connect installer")
+        data = path.read_bytes()
+        if (
+            not data.startswith(magic)
+            or item.get("file") != filename
+            or item.get("package_kind") != kind
+            or item.get("sha256") != hashlib.sha256(data).hexdigest()
+            or item.get("bytes") != len(data)
+            or item.get("signing") != "unsigned"
+            or any(
+                str(item.get(k)) != str(identity.get(k))
+                for k in ("version", "backend", "source_sha", "run_id", "run_attempt")
+            )
+        ):
+            raise ValueError("Connect build identity mismatch")
+        result[key] = {
+            "url": "/downloads/" + filename,
+            "sha256": item["sha256"],
+            "bytes": len(data),
+            "signing": item["signing"],
+            "package_kind": kind,
+        }
+        payloads[filename] = data
+    return result, payloads
 
 
 def sources(directory: Path, platform: str, version: str, sha: str) -> dict[str, bytes]:
@@ -366,6 +420,9 @@ def validate(
         entry["installer_url"] = "/dashboard/downloads/" + CHROME_INSTALLER_DOWNLOAD
         entry["installer_sha256"] = installer_digest
         entry["installer_bytes"] = len(installer)
+    if platform == "chrome" and tuple(map(int, version.split("."))) >= (1, 2, 0):
+        entry["connect"], installers = connect_packages(directory, identity)
+        companions.update(installers)
     return entry, payload, companions
 
 
@@ -402,6 +459,7 @@ def publish(
                         "licenses_sha256",
                         "simulator_sha256",
                         "installer_sha256",
+                        "connect",
                     )
                 ):
                     raise ValueError("Conflicting immutable build")
@@ -437,6 +495,11 @@ def publish(
                 + DOWNLOADS[client]
             )
             (snapshot / DOWNLOADS[client]).symlink_to(target)
+            for key in item.get("connect", {}):
+                name = CONNECT_PACKAGES[key][0]
+                (snapshot / name).symlink_to(
+                    f"../../releases/{client}/{item['run_id']}-{item['run_attempt']}/{name}"
+                )
             for key, name in (
                 ("sources_sha256", f"{client}-sources.tar.gz"),
                 ("licenses_sha256", "windows-licenses.txt"),

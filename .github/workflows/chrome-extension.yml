@@ -51,6 +51,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
+      - run: python3 -m unittest discover -s scripts -p 'test_*.py'
       - run: pnpm build
         env:
           VITE_BACKEND_BASE_URL: ${{ github.ref == 'refs/heads/main' && 'https://api.prettylisavpn.com' || 'https://api.test.prettylisavpn.com' }}
@@ -72,8 +73,15 @@ jobs:
       - name: Build unified Windows installer
         run: |
           sudo apt-get update
-          sudo apt-get install -y nsis
+          sudo apt-get install -y nsis rpm
           python3 scripts/build-installer.py
+      - name: Build standalone Connect installers from the same commit
+        env:
+          CONNECT_BACKEND: ${{ github.ref == 'refs/heads/main' && 'https://api.prettylisavpn.com' || 'https://api.test.prettylisavpn.com' }}
+        run: |
+          python3 scripts/build-connect.py --platform windows --backend "$CONNECT_BACKEND"
+          python3 scripts/build-connect.py --platform linux --arch amd64 --backend "$CONNECT_BACKEND"
+          python3 scripts/build-connect.py --platform linux --arch arm64 --backend "$CONNECT_BACKEND"
       - name: Enforce native dependency licenses and package corresponding sources
         working-directory: apps/chrome-extension/native
         run: |
@@ -88,19 +96,11 @@ jobs:
           tar -czf ../dist/managed-source.tar.gz -C "$RUNNER_TEMP/chrome-native-source" .
       - run: pnpm exec playwright install --with-deps chromium
       - run: node scripts/review.mjs
+      - run: node scripts/setup-review.mjs
       - run: node scripts/identity-browser.mjs
       - run: node scripts/routing-browser.mjs
-      - name: Package installable extension directory
-        run: >-
-          python ../../infra/deployment/prepare_client_download.py --platform chrome
-          --directory dist --output client-download
-          --sha "${{ github.sha }}" --run "${{ github.run_id }}"
-          --attempt "${{ github.run_attempt }}" --event "${{ github.event_name }}"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: chrome-download-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
-          path: apps/chrome-extension/client-download/
-          if-no-files-found: error
+      - name: Install Linux Connect and verify automatic Store onboarding
+        run: node scripts/connect-review.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -133,6 +133,8 @@ jobs:
           path: apps/chrome-extension
       - run: ./scripts/installer-review.ps1
       - run: node scripts/native-browser.mjs
+      - run: pnpm exec playwright install chromium
+      - run: node scripts/connect-review.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -140,9 +142,111 @@ jobs:
           path: |
             apps/chrome-extension/review/native-browser.json
             apps/chrome-extension/review/installer-welcome.png
+            apps/chrome-extension/review/connect-*
+          if-no-files-found: error
+  macos-connect:
+    name: Universal macOS Connect test installer and real Chrome integration
+    needs: check
+    runs-on: macos-15
+    timeout-minutes: 35
+    defaults:
+      run:
+        working-directory: apps/chrome-extension
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.3'
+          cache-dependency-path: apps/chrome-extension/native/go.sum
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '12.3.4'
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: chrome-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/chrome-extension
+      - run: python3 ../../engines/managed/prepare_core.py
+      - name: Build unsigned universal test installer
+        env:
+          CONNECT_BACKEND: ${{ github.ref == 'refs/heads/main' && 'https://api.prettylisavpn.com' || 'https://api.test.prettylisavpn.com' }}
+        run: python3 scripts/build-connect.py --platform darwin --backend "$CONNECT_BACKEND"
+      - working-directory: apps/chrome-extension/native
+        run: go test -race -ldflags=-checklinkname=0 ./...
+      - run: pnpm exec playwright install chromium
+      - run: node scripts/connect-review.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chrome-connect-macos-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            apps/chrome-extension/dist/connect/chrome-connect-macos.pkg
+            apps/chrome-extension/dist/connect/macos-identity.json
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chrome-connect-macos-review-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/chrome-extension/review/connect-*
+          if-no-files-found: error
+  linux-arm-connect:
+    name: Install ARM64 Connect and verify real Chrome integration
+    needs: check
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/chrome-extension
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '12.3.4'
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: chrome-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/chrome-extension
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: node scripts/connect-review.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chrome-connect-linux-arm64-review-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/chrome-extension/review/connect-*
+          if-no-files-found: error
+  package:
+    name: Package only the complete verified Connect installer set
+    needs: [check, windows-native, macos-connect, linux-arm-connect]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v4
+        with:
+          name: chrome-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/chrome-extension
+      - uses: actions/download-artifact@v4
+        with:
+          name: chrome-connect-macos-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/chrome-extension/dist/connect
+      - name: Package exact checked source and run identities
+        run: >-
+          python3 infra/deployment/prepare_client_download.py --platform chrome
+          --directory apps/chrome-extension/dist --output client-download
+          --sha "${{ github.sha }}" --run "${{ github.run_id }}"
+          --attempt "${{ github.run_attempt }}" --event "${{ github.event_name }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chrome-download-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: client-download/
           if-no-files-found: error
   publish-client:
-    needs: [check, windows-native, publication-scope]
+    needs: [package, publication-scope]
     if: github.event_name == 'push' && needs.publication-scope.outputs.changed == 'true' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main')
     uses: ./.github/workflows/client-download-publish.yml
     with:

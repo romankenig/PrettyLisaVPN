@@ -17,6 +17,7 @@ let foregroundPending = 0;
 const native = new NativeBridge();
 const controller = new Controller({
   native,
+  componentRequired: true,
   foregroundPending: () => foregroundPending > 0,
   supportStore,
   appVersion: chrome.runtime.getManifest().version,
@@ -35,11 +36,7 @@ const controller = new Controller({
       color: value.phase === "CONNECTED" ? "#51d6ca" : "#c82b28",
     });
   },
-  installation: installationIdentity(
-    chrome.storage.local,
-    native,
-    /Windows/i.test(navigator.userAgent),
-  ),
+  installation: installationIdentity(chrome.storage.local, native, true),
   apply: applyProxy,
   clear: clearProxy,
   verify: verifyProxy,
@@ -163,8 +160,10 @@ chrome.alarms.onAlarm.addListener((alarm) => {
 chrome.runtime.onStartup.addListener(() => {
   background(() => controller.tick());
 });
-chrome.runtime.onInstalled.addListener(() => {
+chrome.runtime.onInstalled.addListener((details) => {
   background(() => controller.tick());
+  if (details.reason === "install")
+    void chrome.tabs.create({ url: chrome.runtime.getURL("popup.html") });
 });
 chrome.proxy.settings.onChange.addListener(() => {
   if (
@@ -230,7 +229,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
     void ready.then(() => respond({ ok: true, value: controller.snapshot() }));
     return true;
   }
-  if (!["snapshot", "refresh"].includes(data.type))
+  if (!["snapshot", "refresh", "checkComponent"].includes(data.type))
     controller.interruptAccountRefresh();
   if (
     data.type === "connect" &&
@@ -264,9 +263,12 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
       .catch((error) => respond({ ok: false, code: errorCode(error) }));
     return true;
   }
-  const foreground = !["snapshot", "connect", "resetMethods"].includes(
-    data.type,
-  );
+  const foreground = ![
+    "snapshot",
+    "connect",
+    "resetMethods",
+    "checkComponent",
+  ].includes(data.type);
   if (foreground) foregroundPending++;
   if (foreground) controller.interruptProbe();
   const text = (value: unknown, max: number) =>
@@ -279,6 +281,9 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
       ? ready.then(() => controller.snapshot())
       : enqueue(async () => {
           switch (data.type) {
+            case "checkComponent":
+              await controller.checkComponent();
+              break;
             case "setAutomaticMethod":
               await controller.setAutomaticMethod(data.enabled);
               break;

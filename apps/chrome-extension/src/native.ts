@@ -67,6 +67,7 @@ export class NativeBridge implements NativePort {
     this.reset();
   }
   private port?: chrome.runtime.Port;
+  private hostName = "com.prettylisavpn.chrome";
   private sequence = 0;
   private pending = new Map<
     number,
@@ -93,7 +94,7 @@ export class NativeBridge implements NativePort {
   ): Promise<Record<string, unknown>> {
     if (signal?.aborted) return Promise.reject(Error("CONNECTION_TIMEOUT"));
     if (!this.port) {
-      this.port = chrome.runtime.connectNative("com.prettylisavpn.chrome");
+      this.port = chrome.runtime.connectNative(this.hostName);
       const port = this.port;
       port.onDisconnect.addListener(() => {
         void chrome.runtime.lastError;
@@ -138,32 +139,49 @@ export class NativeBridge implements NativePort {
     }).finally(() => signal?.removeEventListener("abort", abort));
   }
   async available(signal?: AbortSignal) {
-    try {
-      const result = await this.request("hello", {}, signal);
-      return (
-        result.status === "OK" &&
-        [
-          "0.10.0",
-          "0.10.1",
-          "0.10.2",
-          "0.11.0",
-          "0.11.1",
-          "0.12.0",
-          "0.13.0",
-          "0.13.1",
-          "0.13.2",
-          "0.14.0",
-          "0.14.1",
-          "1.0.0",
-          "1.0.1",
-          "1.1.0",
-          "1.1.1",
-          "1.1.2",
-        ].includes(String(result.version))
-      );
-    } catch {
-      return false;
+    // A legacy per-user registration can shadow the app's newer system host.
+    // The app alias gives discovery an independent, explicitly allowed path.
+    for (const host of new Set([
+      this.hostName,
+      "com.prettylisavpn.connect",
+      "com.prettylisavpn.chrome",
+    ])) {
+      if (signal?.aborted) return false;
+      if (host !== this.hostName) {
+        this.reset();
+        this.hostName = host;
+      }
+      try {
+        const result = await this.request("hello", {}, signal);
+        if (
+          result.status === "OK" &&
+          [
+            "0.10.0",
+            "0.10.1",
+            "0.10.2",
+            "0.11.0",
+            "0.11.1",
+            "0.12.0",
+            "0.13.0",
+            "0.13.1",
+            "0.13.2",
+            "0.14.0",
+            "0.14.1",
+            "1.0.0",
+            "1.0.1",
+            "1.1.0",
+            "1.1.1",
+            "1.1.2",
+            "1.2.0",
+          ].includes(String(result.version))
+        )
+          return true;
+      } catch {
+        /* Try the other official registration; never an arbitrary host. */
+      }
+      this.reset();
     }
+    return false;
   }
   async identity(seed: string) {
     const result = await this.request("identity", { seed });

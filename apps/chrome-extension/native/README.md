@@ -1,4 +1,14 @@
-# PrettyLisaVPN Chrome Bridge 1.1.2
+# PrettyLisaVPN Connect 1.2.0
+
+Chrome Web Store users: the extension checks the component before sign-in.
+It reuses Windows 1.1.0 or macOS 0.9.0's shared component, or offers a standalone
+installer. Open the downloaded file, complete installation and return to Chrome;
+the extension continues automatically. No Developer mode or separate login.
+Windows uses a per-user EXE, Linux uses x64/ARM64 DEB/RPM, macOS a universal PKG.
+Mac builds remain unsigned tests until Developer ID signing/notarization.
+See `docs/chrome-connect-120.md` in the source for current release evidence.
+
+## Legacy unpacked developer installer
 
 The bridge uses lossless `bridge.tar.xz` compression. Windows 10/11's bundled
 `tar.exe` extracts it; the installer verifies SHA-256 and size before activation.

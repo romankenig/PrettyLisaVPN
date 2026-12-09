@@ -16,6 +16,9 @@ $archive = [IO.Compression.ZipFile]::OpenRead($WintunArchive)
 try {
     & python (Join-Path $engineSource 'prepare_core.py') --go $GoExecutable
     if ($LASTEXITCODE -ne 0) { throw 'Pinned core preparation failed' }
+    $connectBackend = if ($env:VITE_BACKEND_BASE_URL) { $env:VITE_BACKEND_BASE_URL } else { 'https://api.test.prettylisavpn.com' }
+    & python (Join-Path $repository 'apps/chrome-extension/scripts/build-connect.py') --platform windows --backend $connectBackend --go $GoExecutable --payload-only --output (Join-Path $output 'connect')
+    if ($LASTEXITCODE -ne 0) { throw 'Browser component build failed' }
     foreach ($entry in @(@('wintun/bin/amd64/wintun.dll', 'wintun.dll'), @('wintun/LICENSE.txt', 'Wintun-Prebuilt-License.txt'))) {
         $item = $archive.GetEntry($entry[0])
         if (!$item) { throw 'Missing pinned Wintun distribution entry' }
@@ -46,7 +49,7 @@ try {
         $sources = Join-Path $distribution 'source'
         New-Item -ItemType Directory -Force -Path $sources | Out-Null
         $sourceTar = Join-Path $distribution 'source.tar'
-        & git -C $repository archive --output $sourceTar HEAD engines/managed apps/windows
+        & git -C $repository archive --output $sourceTar HEAD engines/managed apps/windows apps/chrome-extension
         if ($LASTEXITCODE -ne 0) { throw 'Source archive failed' }
         & tar -xf $sourceTar -C $sources
         if ($LASTEXITCODE -ne 0) { throw 'Source extraction failed' }
@@ -56,6 +59,15 @@ try {
         $notices = Join-Path $distribution 'licenses'
         & go-licenses save ./cmd/pl-engine --save_path $notices
         if ($LASTEXITCODE -ne 0) { throw 'Dependency notices missing' }
+        Push-Location (Join-Path $repository 'apps/chrome-extension/native')
+        try {
+            & $GoExecutable mod vendor -o (Join-Path $sources 'apps/chrome-extension/native/vendor')
+            if ($LASTEXITCODE -ne 0) { throw 'Connect corresponding sources missing' }
+            & go-licenses check . --allowed_licenses=MIT,MPL-2.0,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC
+            if ($LASTEXITCODE -ne 0) { throw 'Connect license check failed' }
+            & go-licenses save . --save_path (Join-Path $notices 'connect')
+            if ($LASTEXITCODE -ne 0) { throw 'Connect dependency notices missing' }
+        } finally { Pop-Location }
         Copy-Item (Join-Path $output 'Wintun-Prebuilt-License.txt'), (Join-Path $output 'identity.json') $distribution
         & tar -czf (Join-Path $output 'managed-source.tar.gz') -C $distribution source licenses Wintun-Prebuilt-License.txt identity.json
         if ($LASTEXITCODE -ne 0) { throw 'Corresponding source package failed' }
