@@ -420,7 +420,17 @@
     "Диагностика сохранена": "Диагностика сохранена",
     "Не удалось сохранить файл. Попробуйте ещё раз.": "Не удалось сохранить файл. Попробуйте ещё раз.",
     "Завершаем отключение…": "Завершаем отключение…",
-    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения."
+    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.",
+    "Пробуем способ {0} из {1}: {2}…": "Пробуем способ {0} из {1}: {2}…",
+    "Завершаем предыдущую попытку…": "Завершаем предыдущую попытку…",
+    "Не удалось подключиться выбранными способами. Попробуйте другую локацию или измените способы подключения.": "Не удалось подключиться выбранными способами. Попробуйте другую локацию или измените способы подключения.",
+    "Статистика подключения": "Статистика подключения",
+    "Последние 200 попыток за 30 дней хранятся на этом компьютере между запусками. Только способы, длительности и результаты — без аккаунта, IP-адресов и сайтов. Автоматически не отправляются.": "Последние 200 попыток за 30 дней хранятся на этом компьютере между запусками. Только способы, длительности и результаты — без аккаунта, IP-адресов и сайтов. Автоматически не отправляются.",
+    "Сохранено попыток: {0}": "Сохранено попыток: {0}",
+    "Скачать статистику": "Скачать статистику",
+    "Очистить статистику": "Очистить статистику",
+    "Статистика сохранена": "Статистика сохранена",
+    "Статистика очищена": "Статистика очищена"
   },
   "en": {
     "Пробую {0}…": "Trying {0}…",
@@ -843,7 +853,17 @@
     "Диагностика сохранена": "Diagnostics saved",
     "Не удалось сохранить файл. Попробуйте ещё раз.": "Could not save the file. Please try again.",
     "Завершаем отключение…": "Finishing disconnection…",
-    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "Could not connect within 10 seconds. Try another location or connection method."
+    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "Could not connect within 10 seconds. Try another location or connection method.",
+    "Пробуем способ {0} из {1}: {2}…": "Trying method {0} of {1}: {2}…",
+    "Завершаем предыдущую попытку…": "Finishing the previous attempt…",
+    "Не удалось подключиться выбранными способами. Попробуйте другую локацию или измените способы подключения.": "Could not connect using the selected methods. Try another location or change connection methods.",
+    "Статистика подключения": "Connection statistics",
+    "Последние 200 попыток за 30 дней хранятся на этом компьютере между запусками. Только способы, длительности и результаты — без аккаунта, IP-адресов и сайтов. Автоматически не отправляются.": "The last 200 attempts from 30 days are kept on this computer between launches. Methods, durations and outcomes only — no account, IP addresses or websites. Never sent automatically.",
+    "Сохранено попыток: {0}": "Saved attempts: {0}",
+    "Скачать статистику": "Download statistics",
+    "Очистить статистику": "Clear statistics",
+    "Статистика сохранена": "Statistics saved",
+    "Статистика очищена": "Statistics cleared"
   },
   "zh": {
     "Пробую {0}…": "正在尝试 {0}…",
@@ -1266,7 +1286,17 @@
     "Диагностика сохранена": "诊断信息已保存",
     "Не удалось сохранить файл. Попробуйте ещё раз.": "无法保存文件，请重试。",
     "Завершаем отключение…": "正在完成断开连接…",
-    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "未能在10秒内连接。请尝试其他位置或连接方式。"
+    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "未能在10秒内连接。请尝试其他位置或连接方式。",
+    "Пробуем способ {0} из {1}: {2}…": "正在尝试第 {0}/{1} 种方式：{2}…",
+    "Завершаем предыдущую попытку…": "正在结束上一次尝试…",
+    "Не удалось подключиться выбранными способами. Попробуйте другую локацию или измените способы подключения.": "无法使用所选方式连接。请尝试其他位置或更改连接方式。",
+    "Статистика подключения": "连接统计",
+    "Последние 200 попыток за 30 дней хранятся на этом компьютере между запусками. Только способы, длительности и результаты — без аккаунта, IP-адресов и сайтов. Автоматически не отправляются.": "此电脑会在应用重启后保留近 30 天内的最近 200 次尝试。仅包含方式、耗时和结果，不含账户、IP 地址或网站。不会自动发送。",
+    "Сохранено попыток: {0}": "已保存的尝试：{0}",
+    "Скачать статистику": "下载统计",
+    "Очистить статистику": "清除统计",
+    "Статистика сохранена": "统计已保存",
+    "Статистика очищена": "统计已清除"
   },
   "es": {
     "Пробую {0}…": "Probando {0}…",
@@ -1689,7 +1719,17 @@
     "Диагностика сохранена": "Diagnóstico guardado",
     "Не удалось сохранить файл. Попробуйте ещё раз.": "No se pudo guardar el archivo. Inténtalo de nuevo.",
     "Завершаем отключение…": "Finalizando la desconexión…",
-    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "No se pudo conectar en 10 segundos. Prueba otra ubicación o método de conexión."
+    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "No se pudo conectar en 10 segundos. Prueba otra ubicación o método de conexión.",
+    "Пробуем способ {0} из {1}: {2}…": "Probando método {0} de {1}: {2}…",
+    "Завершаем предыдущую попытку…": "Finalizando el intento anterior…",
+    "Не удалось подключиться выбранными способами. Попробуйте другую локацию или измените способы подключения.": "No se pudo conectar con los métodos seleccionados. Prueba otra ubicación o cambia los métodos de conexión.",
+    "Статистика подключения": "Estadísticas de conexión",
+    "Последние 200 попыток за 30 дней хранятся на этом компьютере между запусками. Только способы, длительности и результаты — без аккаунта, IP-адресов и сайтов. Автоматически не отправляются.": "Los últimos 200 intentos de 30 días se guardan en este equipo entre inicios. Solo métodos, duraciones y resultados — sin cuenta, direcciones IP ni sitios. No se envían automáticamente.",
+    "Сохранено попыток: {0}": "Intentos guardados: {0}",
+    "Скачать статистику": "Descargar estadísticas",
+    "Очистить статистику": "Borrar estadísticas",
+    "Статистика сохранена": "Estadísticas guardadas",
+    "Статистика очищена": "Estadísticas borradas"
   },
   "de": {
     "Пробую {0}…": "Versuche {0}…",
@@ -2112,7 +2152,17 @@
     "Диагностика сохранена": "Diagnosedaten gespeichert",
     "Не удалось сохранить файл. Попробуйте ещё раз.": "Die Datei konnte nicht gespeichert werden. Bitte erneut versuchen.",
     "Завершаем отключение…": "Trennung wird abgeschlossen…",
-    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "Keine Verbindung innerhalb von 10 Sekunden. Versuchen Sie einen anderen Standort oder eine andere Verbindungsmethode."
+    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "Keine Verbindung innerhalb von 10 Sekunden. Versuchen Sie einen anderen Standort oder eine andere Verbindungsmethode.",
+    "Пробуем способ {0} из {1}: {2}…": "Verbindungsmethode {0} von {1}: {2}…",
+    "Завершаем предыдущую попытку…": "Vorherigen Versuch abschließen…",
+    "Не удалось подключиться выбранными способами. Попробуйте другую локацию или измените способы подключения.": "Mit den ausgewählten Methoden konnte keine Verbindung hergestellt werden. Versuchen Sie einen anderen Standort oder andere Verbindungsmethoden.",
+    "Статистика подключения": "Verbindungsstatistik",
+    "Последние 200 попыток за 30 дней хранятся на этом компьютере между запусками. Только способы, длительности и результаты — без аккаунта, IP-адресов и сайтов. Автоматически не отправляются.": "Die letzten 200 Versuche aus 30 Tagen bleiben auf diesem Computer zwischen App-Starts gespeichert. Nur Methoden, Dauer und Ergebnisse — keine Konten, IP-Adressen oder Websites. Kein automatischer Versand.",
+    "Сохранено попыток: {0}": "Gespeicherte Versuche: {0}",
+    "Скачать статистику": "Statistik herunterladen",
+    "Очистить статистику": "Statistik löschen",
+    "Статистика сохранена": "Statistik gespeichert",
+    "Статистика очищена": "Statistik gelöscht"
   },
   "fr": {
     "Пробую {0}…": "Essai de {0}…",
@@ -2535,6 +2585,16 @@
     "Диагностика сохранена": "Diagnostic enregistré",
     "Не удалось сохранить файл. Попробуйте ещё раз.": "Impossible d’enregistrer le fichier. Réessayez.",
     "Завершаем отключение…": "Finalisation de la déconnexion…",
-    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "Connexion impossible en 10 secondes. Essayez une autre localisation ou méthode de connexion."
+    "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.": "Connexion impossible en 10 secondes. Essayez une autre localisation ou méthode de connexion.",
+    "Пробуем способ {0} из {1}: {2}…": "Essai de la méthode {0} sur {1} : {2}…",
+    "Завершаем предыдущую попытку…": "Fin de la tentative précédente…",
+    "Не удалось подключиться выбранными способами. Попробуйте другую локацию или измените способы подключения.": "Impossible de se connecter avec les méthodes sélectionnées. Essayez un autre emplacement ou modifiez les méthodes de connexion.",
+    "Статистика подключения": "Statistiques de connexion",
+    "Последние 200 попыток за 30 дней хранятся на этом компьютере между запусками. Только способы, длительности и результаты — без аккаунта, IP-адресов и сайтов. Автоматически не отправляются.": "Les 200 dernières tentatives sur 30 jours restent sur cet ordinateur entre les lancements. Méthodes, durées et résultats uniquement — sans compte, adresses IP ni sites. Aucun envoi automatique.",
+    "Сохранено попыток: {0}": "Tentatives enregistrées : {0}",
+    "Скачать статистику": "Télécharger les statistiques",
+    "Очистить статистику": "Effacer les statistiques",
+    "Статистика сохранена": "Statistiques enregistrées",
+    "Статистика очищена": "Statistiques effacées"
   }
 }

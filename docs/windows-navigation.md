@@ -1632,3 +1632,17 @@ and network warnings. Leaving that transition triggers a fresh profile read.
 Paid subscription states fit the native window without scrolling; actions remain
 the same website payment transitions.
 See [Windows 1.0.0](windows-100.md).
+
+
+## Windows 1.0.1: retries and retained local statistics
+
+Тестовый контур и Продакшен. Home retains Connecting across the finite method pass;
+progress includes attempt index/total, and cleanup progress precedes the next method.
+Cancel keeps the existing safe disconnect boundary. About FAQ/support have equal
+card dimensions; advanced method checkbox positions remain fixed until shuffle.
+Support → «Статистика подключения» → «Скачать статистику» opens native Save As for
+anonymous device timing samples retained for 30 days/200 attempts. Cancel stays in
+the form; write errors allow retry. «Очистить статистику» removes the retained samples.
+This separate local export is not included in the support POST and is not automatically
+uploaded. No new route, auth guard or pending backend integration; backend 1.5.1.
+See [Windows 1.0.1](windows-101.md) for collection/retention and acceptance identities.

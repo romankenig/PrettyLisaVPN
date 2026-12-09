@@ -2005,7 +2005,7 @@ input,
   flex: 1;
   min-height: 0;
   grid-template-rows: minmax(0, 1fr);
-  align-items: start;
+  align-items: stretch;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
