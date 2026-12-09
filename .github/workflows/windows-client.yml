@@ -47,6 +47,8 @@ jobs:
           go-version: '1.27.3'
           cache-dependency-path: engines/managed/go.sum
       - name: Build current managed engine and verify signed Wintun
+        env:
+          VITE_BACKEND_BASE_URL: ${{ github.ref == 'refs/heads/main' && 'https://api.prettylisavpn.com' || 'https://api.test.prettylisavpn.com' }}
         run: ./scripts/build-managed-engine.ps1
       - uses: Swatinem/rust-cache@v2
         with:

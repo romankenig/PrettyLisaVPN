@@ -3,7 +3,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/../../.." && pwd)
 out="$root/apps/apple/artifacts"
 mkdir -p "$out/source"
-git -C "$root" archive HEAD apps/apple engines/managed | tar -x -C "$out/source"
+git -C "$root" archive HEAD apps/apple engines/managed apps/chrome-extension | tar -x -C "$out/source"
 if [[ -f "$root/apps/apple/Config/Local.xcconfig" ]]; then
   cp "$root/apps/apple/Config/Local.xcconfig" "$out/source/apps/apple/Config/Local.xcconfig"
 fi
@@ -13,6 +13,10 @@ go mod vendor -o "$out/source/engines/managed/vendor"
 go install github.com/google/go-licenses/v2@v2.0.1
 go-licenses check ./cmd/pl-apple --allowed_licenses=MIT,MPL-2.0,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC
 go-licenses save ./cmd/pl-apple --save_path="$out/licenses"
+cd "$root/apps/chrome-extension/native"
+go mod vendor -o "$out/source/apps/chrome-extension/native/vendor"
+go-licenses check . --allowed_licenses=MIT,MPL-2.0,Apache-2.0,BSD-2-Clause,BSD-3-Clause,ISC
+go-licenses save . --save_path="$out/licenses/connect"
 tar -czf "$out/corresponding-source-and-licenses.tar.gz" -C "$out" source licenses
 cd "$root/apps/apple"
 python3 scripts/check-release-size.py
@@ -37,3 +41,12 @@ identity = {'source_sha': subprocess.check_output(['git', 'rev-parse', 'HEAD'], 
             'signing': 'unsigned/ad-hoc; no Apple team or provisioning profiles'}
 Path('artifacts/build-identity.json').write_text(json.dumps(identity, indent=2) + '\n')
 PY
+# Installing the full Mac package also registers the shared Chrome component.
+# No sandbox entitlement is weakened and the app never writes outside its sandbox.
+connect_backend=$(python3 -c 'import json; print(json.load(open("artifacts/build-identity.json"))["backend"])')
+python3 ../chrome-extension/scripts/build-connect.py --platform darwin --backend "$connect_backend" \
+  --app DerivedData/Build/Products/Release/PrettyLisaVPN.app --output "$out/connect"
+cp "$out/connect/PrettyLisaVPN-macOS-with-Connect-unsigned.pkg" "$out/"
+# Keep the established archive/app contract and include the full installer for testers.
+cd "$out"
+zip -q PrettyLisaVPN-macOS-release-unsigned.zip PrettyLisaVPN-macOS-with-Connect-unsigned.pkg

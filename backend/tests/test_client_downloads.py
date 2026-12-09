@@ -277,5 +277,57 @@ class ClientDownloadsTests(unittest.TestCase):
         self.assertEqual((self.root / "current").readlink(), initial)
 
 
+class ConnectPackagesTests(unittest.TestCase):
+    def test_exact_run_complete_set_and_production_mac_gate(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            identity = {
+                "version": "1.2.0",
+                "backend": "https://api.test.prettylisavpn.com",
+                "source_sha": SHA,
+                "run_id": 123,
+                "run_attempt": 1,
+                "connect": {},
+            }
+            for key, (filename, kind, magic) in PUBLISHER.CONNECT_PACKAGES.items():
+                data = magic + b"test-only"
+                (directory / filename).write_bytes(data)
+                identity["connect"][key] = {
+                    **{
+                        k: identity[k]
+                        for k in ("version", "backend", "source_sha", "run_id", "run_attempt")
+                    },
+                    "file": filename,
+                    "package_kind": kind,
+                    "signing": "unsigned",
+                    "sha256": hashlib.sha256(data).hexdigest(),
+                    "bytes": len(data),
+                }
+            catalog, payloads = PUBLISHER.connect_packages(directory, identity)
+            self.assertEqual(len(payloads), 6)
+            self.assertEqual(catalog["macos"]["signing"], "unsigned")
+            item = identity["connect"]["windows"]
+            item["run_id"] = 122
+            with self.assertRaisesRegex(ValueError, "identity"):
+                PUBLISHER.connect_packages(directory, identity)
+            item["run_id"] = 123
+            item["file"] = "../escape.exe"
+            with self.assertRaisesRegex(ValueError, "identity"):
+                PUBLISHER.connect_packages(directory, identity)
+            item["file"] = PUBLISHER.CONNECT_PACKAGES["windows"][0]
+            identity["backend"] = "https://api.prettylisavpn.com"
+            with self.assertRaisesRegex(ValueError, "Complete"):
+                PUBLISHER.connect_packages(directory, identity)
+            del identity["connect"]["macos"]
+            for item in identity["connect"].values():
+                item["backend"] = identity["backend"]
+            catalog, payloads = PUBLISHER.connect_packages(directory, identity)
+            self.assertEqual(len(payloads), 5)
+            self.assertNotIn("macos", catalog)
+            (directory / PUBLISHER.CONNECT_PACKAGES["windows"][0]).write_bytes(b"MZmodified")
+            with self.assertRaisesRegex(ValueError, "identity"):
+                PUBLISHER.connect_packages(directory, identity)
+
+
 if __name__ == "__main__":
     unittest.main()

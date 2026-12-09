@@ -65,6 +65,45 @@ function fixture() {
   return { controller, io, calls, saved: () => saved };
 }
 describe("browser lease lifecycle", () => {
+  it("blocks OTP before component installation and discovers installation without resetting a session or settings", async () => {
+    const { controller, io } = fixture();
+    io.componentRequired = true;
+    controller.state.session = undefined;
+    controller.state.selectedMethods = ["vless", "wireguard"];
+    controller.state.error = "NATIVE_IDENTITY_UNAVAILABLE";
+    await expect(controller.requestOtp("fixture@example.com")).rejects.toThrow(
+      "COMPONENT_REQUIRED",
+    );
+    await expect(controller.demo()).rejects.toThrow("COMPONENT_REQUIRED");
+    expect(io.fetch).not.toHaveBeenCalled();
+    io.native = {
+      available: vi.fn(async () => true),
+      identity: vi.fn(async () => id),
+      keys: vi.fn(),
+      start: vi.fn(),
+      renew: vi.fn(),
+      stop: vi.fn(),
+      close: vi.fn(),
+    };
+    io.installation = vi.fn(async () => id);
+    await controller.checkComponent();
+    expect(controller.snapshot().nativeAvailable).toBe(true);
+    expect(controller.state.error).toBeNull();
+    expect(controller.state.selectedMethods).toEqual(["vless", "wireguard"]);
+    expect(io.installation).toHaveBeenCalledOnce();
+    expect(io.native.start).not.toHaveBeenCalled();
+    io.fetch = vi.fn(async () => Response.json({ status: "accepted" }));
+    await controller.requestOtp("fixture@example.com");
+    expect(controller.state.otpEmail).toBe("fixture@example.com");
+  });
+  it("does not replace a live native proxy during component discovery", async () => {
+    const { controller, io } = fixture();
+    controller.state.wanted = true;
+    io.installation = vi.fn();
+    await controller.checkComponent();
+    expect(io.installation).not.toHaveBeenCalled();
+    expect(io.clear).not.toHaveBeenCalled();
+  });
   it("does not register an account or DEMO device before durable identity is available", async () => {
     const { controller, io } = fixture();
     controller.state.session = undefined;
