@@ -9,11 +9,12 @@ use windows_sys::Win32::UI::Controls::Dialogs::{
 const FAILED: &str = "SUPPORT_EXPORT_FAILED";
 
 fn encode(value: &serde_json::Value) -> Result<Vec<u8>, &'static str> {
-    if value["schema_version"] != 4 || value["platform"] != "WINDOWS" {
+    let statistics = value["schema_version"] == 1 && value["kind"] == "connection_statistics";
+    if (value["schema_version"] != 4 && !statistics) || value["platform"] != "WINDOWS" {
         return Err(FAILED);
     }
     let bytes = serde_json::to_vec_pretty(value).map_err(|_| FAILED)?;
-    if bytes.len() > 262_144 {
+    if bytes.len() > if statistics { 2_097_152 } else { 262_144 } {
         return Err(FAILED);
     }
     Ok(bytes)
@@ -94,6 +95,11 @@ mod tests {
             serde_json::from_slice::<serde_json::Value>(&encode(&value).unwrap()).unwrap(),
             value
         );
+        assert!(encode(&serde_json::json!({"schema_version":1,"platform":"WINDOWS", "kind":"connection_statistics", "samples":[]})).is_ok());
+        assert!(encode(
+            &serde_json::json!({"schema_version":1,"platform":"WINDOWS", "kind":"other"})
+        )
+        .is_err());
         assert!(encode(&serde_json::json!({})).is_err());
         let mut oversized = value;
         oversized["label"] = "x".repeat(262_144).into();

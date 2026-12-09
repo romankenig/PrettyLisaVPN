@@ -1,3 +1,4 @@
+import { createConnectionStatistics } from "../vpn/connectionStatistics";
 import {
   act,
   fireEvent,
@@ -525,4 +526,34 @@ describe("support diagnostics and attachments", () => {
       "10 МБ",
     );
   });
+});
+
+it("exports persistent statistics separately without changing the support API payload", async () => {
+  const statistics = createConnectionStatistics();
+  const journal = createVpnDiagnosticJournal(statistics);
+  journal.setOwner("owner");
+  const trace = journal.begin("wireguard");
+  trace.record("CONNECTION", "STARTED");
+  trace.record("CONNECTION", "SUCCESS");
+  const sender = {
+    send: vi.fn().mockResolvedValue({ request_id: "stats-ticket" }),
+  };
+  setup(sender, journal);
+  openForm();
+  fillForm();
+  fireEvent.click(screen.getByText("Статистика подключения"));
+  vi.mocked(invoke).mockResolvedValue(true);
+  fireEvent.click(screen.getByRole("button", { name: "Скачать статистику" }));
+  await screen.findByText("Статистика сохранена");
+  expect(invoke).toHaveBeenCalledWith("save_support_diagnostics", {
+    diagnostics: expect.objectContaining({
+      kind: "connection_statistics",
+      samples: expect.any(Array),
+    }),
+  });
+  fireEvent.click(screen.getByRole("button", { name: "отправить" }));
+  await waitFor(() => expect(sender.send).toHaveBeenCalledOnce());
+  const sent = JSON.stringify(sender.send.mock.calls);
+  expect(sent).not.toContain("connection_statistics");
+  expect(sent).not.toContain("retention_days");
 });

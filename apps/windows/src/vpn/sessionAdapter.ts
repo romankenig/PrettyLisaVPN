@@ -1,3 +1,4 @@
+import { ATTEMPT_TIMEOUT_MS } from "./connectionPolicy";
 import type { HttpTransport } from "../native/http";
 import type { ConnectionAdapter } from "./protocol";
 import type { ConnectedVpnSession } from "./connection";
@@ -107,29 +108,45 @@ export function createSessionAdapter<C>(
     record(stage, "STARTED", { timeout_ms }, context);
     try {
       const value = await operation();
-      const cancelled = signal?.aborted || revision !== epoch;
+      const timedOut =
+        signal?.aborted &&
+        diagnosticCode(signal.reason) === "VPN_SETUP_TIMEOUT";
+      const cancelled = !timedOut && (signal?.aborted || revision !== epoch);
       const failed = negative && value === false;
       record(
         stage,
-        cancelled ? "CANCELLED" : failed ? "FAILURE" : "SUCCESS",
+        cancelled ? "CANCELLED" : timedOut || failed ? "FAILURE" : "SUCCESS",
         {
           duration_ms: performance.now() - start,
           timeout_ms,
-          code: cancelled ? "CANCELLED" : failed ? negative : undefined,
+          code: timedOut
+            ? "VPN_SETUP_TIMEOUT"
+            : cancelled
+              ? "CANCELLED"
+              : failed
+                ? negative
+                : undefined,
           consecutive_failures: failed ? healthFailures + 1 : healthFailures,
         },
         context,
       );
       return value;
     } catch (error) {
-      const cancelled = signal?.aborted || revision !== epoch;
+      const timedOut =
+        signal?.aborted &&
+        diagnosticCode(signal.reason) === "VPN_SETUP_TIMEOUT";
+      const cancelled = !timedOut && (signal?.aborted || revision !== epoch);
       record(
         stage,
         cancelled ? "CANCELLED" : "FAILURE",
         {
           duration_ms: performance.now() - start,
           timeout_ms,
-          code: cancelled ? "CANCELLED" : diagnosticCode(error),
+          code: timedOut
+            ? "VPN_SETUP_TIMEOUT"
+            : cancelled
+              ? "CANCELLED"
+              : diagnosticCode(error),
           consecutive_failures: healthFailures + 1,
         },
         context,
@@ -387,7 +404,7 @@ export function createSessionAdapter<C>(
     },
     async connect(selection, signal) {
       beginTrace();
-      record("CONNECTION", "STARTED");
+      record("CONNECTION", "STARTED", { timeout_ms: ATTEMPT_TIMEOUT_MS });
       try {
         connected = false;
         failure = null;
@@ -545,6 +562,7 @@ export function createSessionAdapter<C>(
               : signal.aborted
                 ? "CANCELLED"
                 : diagnosticCode(error),
+            timeout_ms: ATTEMPT_TIMEOUT_MS,
             fatal: !signal.aborted || timedOut,
           },
         );
