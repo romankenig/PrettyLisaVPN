@@ -154,7 +154,7 @@ def test_version_plan_is_activity_snapshot_and_legacy_is_unknown():
             "active-user-speed",
             None,
             "history",
-            "prettylisavpn.fleet.traffic_service.TrafficService",
+            "prettylisavpn.fleet.traffic_reports.TrafficService",
         ),
     ],
 )
