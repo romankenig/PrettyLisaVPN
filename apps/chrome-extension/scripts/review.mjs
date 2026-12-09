@@ -81,10 +81,11 @@ async function nativeFixture(worker) {
             () =>
               listener({
                 id: message.id,
-                status:
-                  message.action === "hello" || message.action === "identity"
-                    ? "OK"
-                    : "DOWN",
+                status: ["hello", "hello_v2", "identity"].includes(
+                  message.action,
+                )
+                  ? "OK"
+                  : "DOWN",
                 version: "1.2.0",
                 installation: message.seed,
               }),

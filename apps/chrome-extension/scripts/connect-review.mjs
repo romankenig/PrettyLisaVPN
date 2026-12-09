@@ -142,7 +142,7 @@ try {
             globalThis.clearTimeout(timer);
             reject(Error("hello disconnected"));
           });
-          port.postMessage({ id: 1, action: "hello" });
+          port.postMessage({ id: 1, action: "hello_v2" });
         }),
     );
     assert.equal(installedVersion, version);
