@@ -1,3 +1,4 @@
+import type { ConnectionStatistics } from "./connectionStatistics";
 import { connectionMethods } from "./catalog";
 
 export const diagnosticCodes = [
@@ -93,7 +94,7 @@ export function diagnosticCode(error: unknown): DiagnosticCode {
     ? (value as DiagnosticCode)
     : "UNKNOWN";
 }
-export function createVpnDiagnosticJournal() {
+export function createVpnDiagnosticJournal(statistics?: ConnectionStatistics) {
   let owner: string | null = null;
   let generation = 0;
   let snapshot = emptyDiagnosticSnapshot;
@@ -108,6 +109,7 @@ export function createVpnDiagnosticJournal() {
     }
   }
   return {
+    statistics,
     current: () => snapshot,
     subscribe(listener: () => void) {
       listeners.add(listener);
@@ -117,6 +119,7 @@ export function createVpnDiagnosticJournal() {
     },
     setOwner(value: string | null) {
       if (owner === value) return;
+      statistics?.interrupt();
       owner = value;
       generation++;
       snapshot = emptyDiagnosticSnapshot;
@@ -169,6 +172,11 @@ export function createVpnDiagnosticJournal() {
               : null,
             consecutive_failures: bounded(data.consecutive_failures ?? 0, 100),
           });
+          try {
+            statistics?.record(event);
+          } catch {
+            /* Optional diagnostics. */
+          }
           const all = [...snapshot.events, event];
           snapshot = Object.freeze({
             events: Object.freeze(all.slice(-100)),

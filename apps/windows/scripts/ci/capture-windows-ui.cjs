@@ -51,7 +51,7 @@ fs.writeFileSync(
     "Announcements and acknowledgements use --simulate-messages; real cross-device delivery is not tested.",
     "Primary PNGs capture the real native window, including the custom application title bar.",
     "Extra *-content.png files capture the fixed WebView canvas (only collections scroll).",
-    "This review uses synthetic adapters, never real VPN traffic. The shared executor caps sequential timed failure fixtures at ten seconds; an explicit synthetic success scenario verifies method reset and reconnect.",
+    "This review uses synthetic adapters, never real VPN traffic. The shared executor attempts every selected fixture once with per-method budgets; an explicit synthetic success scenario verifies method reset and reconnect.",
     "No WireGuard service, keys or session API are used in this UI review; real tunnel acceptance is separate.",
     "This exe is a UI review build, not a production VPN distribution.",
     "It targets http://127.0.0.1:8000; run mock-ui-api.py to use the fixtures.",
@@ -786,26 +786,28 @@ async function main() {
     throw new Error("Country choice failed");
   await screenshot("04b-home-country");
   await page.getByRole("button", { name: "Подключить", exact: true }).click();
-  await page.getByText("Пробую WireGuard…", { exact: true }).waitFor();
+  await page
+    .getByText("Пробуем способ 1 из 14: WireGuard…", { exact: true })
+    .waitFor();
   await page
     .getByText("Подбираем рабочий способ подключения…", { exact: true })
     .waitFor();
   await screenshot("04b-home-trying-wireguard");
   await page
-    .getByText("WireGuard не подключился, пробую AmneziaWG…", { exact: true })
+    .getByText("Пробуем способ 2 из 14: AmneziaWG…", { exact: true })
     .waitFor();
   await screenshot("04c-home-next-method");
   await page
     .getByText(
-      "Не удалось подключиться за 10 секунд. Попробуйте другую локацию или способ подключения.",
+      "Не удалось подключиться выбранными способами. Попробуйте другую локацию или измените способы подключения.",
       { exact: true },
     )
-    .waitFor({ timeout: 11_000 });
+    .waitFor({ timeout: 50_000 });
   if (
     await page.getByRole("heading", { name: "Подключено", exact: true }).count()
   )
     throw new Error("Placeholders must never report Connected");
-  await screenshot("04d-home-ten-second-deadline");
+  await screenshot("04d-home-methods-exhausted");
   await page.getByRole("button", { name: "Подключить", exact: true }).click();
   await page.getByRole("button", { name: "Отменить", exact: true }).click();
   await page
@@ -909,9 +911,18 @@ async function main() {
         globalThis.localStorage.getItem("prettylisavpn:traffic:v1") || "null",
       )?.automatic_route === true,
   );
+  const initialMethodOrder = await page
+    .locator(".method-grid label")
+    .allTextContents();
   await page
     .getByRole("checkbox", { name: "WireGuard", exact: true })
     .uncheck();
+  if (
+    JSON.stringify(
+      await page.locator(".method-grid label").allTextContents(),
+    ) !== JSON.stringify(initialMethodOrder)
+  )
+    throw Error("Checkbox selection reordered method cards");
   await screenshot("05a-advanced-methods");
   await page
     .getByRole("checkbox", { name: "Salamander+", exact: true })
@@ -1321,6 +1332,16 @@ async function main() {
     .filter({ has: page.locator("dt", { hasText: /^frontend$/ }) })
     .getByText(frontendVersion, { exact: true })
     .waitFor();
+  await page.locator(".about-sections").evaluate((node) => {
+    const cards = [...node.children].map((card) =>
+      card.getBoundingClientRect(),
+    );
+    if (
+      Math.abs(cards[0].height - cards[1].height) > 1 ||
+      Math.abs(cards[0].width - cards[1].width) > 1
+    )
+      throw Error("FAQ and support cards must have equal dimensions");
+  });
   await screenshot("08-about");
   await page.locator(".telegram-card").scrollIntoViewIfNeeded();
   await page.getByText("@prettylisavpn", { exact: true }).waitFor();
@@ -1450,6 +1471,50 @@ async function main() {
   }
   await support.getByText("Диагностика сохранена", { exact: true }).waitFor();
   await support.getByText("что будет приложено", { exact: true }).click();
+  await support.getByText("Статистика подключения", { exact: true }).click();
+  const statisticsDownload = support.getByRole("button", {
+    name: "Скачать статистику",
+    exact: true,
+  });
+  await statisticsDownload.scrollIntoViewIfNeeded();
+  if (await statisticsDownload.isDisabled())
+    throw Error("Synthetic setup samples were not collected");
+  await screenshot("08c-connection-statistics");
+  const statisticsPath = path.join(
+    output,
+    "exported-connection-statistics.json",
+  );
+  await statisticsDownload.click();
+  const statisticsExport = spawnSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-File",
+      "scripts/ci/complete-support-export.ps1",
+      "-AppProcessId",
+      String(app.pid),
+      "-Destination",
+      statisticsPath,
+    ],
+    { encoding: "utf8", timeout: 20_000 },
+  );
+  if (statisticsExport.status !== 0)
+    throw Error("Native statistics Save As failed");
+  const savedStatistics = JSON.parse(fs.readFileSync(statisticsPath, "utf8"));
+  if (
+    savedStatistics.kind !== "connection_statistics" ||
+    savedStatistics.samples.length === 0 ||
+    /session_id|attempt_id|accessToken|private_key/.test(
+      JSON.stringify(savedStatistics),
+    )
+  )
+    throw Error("Invalid statistics export or forbidden identifying fields");
+  await support
+    .getByRole("button", { name: "Очистить статистику", exact: true })
+    .click();
+  if (!(await statisticsDownload.isDisabled()))
+    throw Error("Statistics clear failed");
+  await support.getByText("Статистика подключения", { exact: true }).click();
   await support.getByRole("button", { name: "отправить", exact: true }).click();
   await support.getByRole("alert").waitFor();
   await screenshot("08d-support-network-retry");

@@ -1,3 +1,4 @@
+import { ConnectionStatistics } from "./ConnectionStatistics";
 import { t, useLanguage } from "../i18n";
 import { invoke } from "@tauri-apps/api/core";
 import {
@@ -403,6 +404,9 @@ export function SupportDialog({
               </details>
             ) : null}
           </div>
+          {journal?.statistics ? (
+            <ConnectionStatistics statistics={journal.statistics} />
+          ) : null}
           {!support ? (
             <p className="support-unavailable">
               {t("отправка пока недоступна")}

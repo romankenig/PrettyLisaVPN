@@ -8,12 +8,12 @@ import type { SessionEngine } from "../vpn/sessionAdapter";
 import { createVpnConnectionManager } from "../vpn/connection";
 
 afterEach(() => vi.useRealTimers());
-it("ends provisioning at the overall ten second deadline and revokes the grant", async () => {
+it("ends stalled provisioning at its stage deadline and revokes the grant", async () => {
   const { adapter, native, row } = setup("vless");
   row.status = "PROVISIONING";
   const manager = createVpnConnectionManager([adapter]);
   const connecting = manager.connect("", { mode: "AUTO" });
-  await vi.advanceTimersByTimeAsync(9999);
+  await vi.advanceTimersByTimeAsync(14999);
   expect(manager.current().phase).toBe("CONNECTING");
   await vi.advanceTimersByTimeAsync(1);
   await connecting;

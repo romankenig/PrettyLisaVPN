@@ -481,7 +481,7 @@ it("reuses confirmed recovery but never skips cleanup after an uncertain stop", 
   await adapter.disconnect();
   expect(recovery.confirmed).toBe(true);
 });
-it("accepts a verified three second HTTPS probe within the ten second overall budget", async () => {
+it("accepts a verified three second HTTPS probe within the per-method budget", async () => {
   const { adapter, native } = setup();
   vi.mocked(native.verify).mockImplementation(
     () => new Promise((resolve) => setTimeout(() => resolve(true), 3000)),
