@@ -36,6 +36,20 @@ afterEach(() => {
 });
 
 describe("native messaging boundary", () => {
+  it("reuses older hosts with the original handshake", async () => {
+    const { bridge, port, reply } = fixture();
+    port.postMessage.mockImplementation((message) =>
+      reply({
+        id: message.id,
+        status: message.action === "hello_v2" ? "INVALID_REQUEST" : "OK",
+        version: "1.1.2",
+      }),
+    );
+    expect(await bridge.available()).toBe(true);
+    expect(port.postMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ action: "hello" }),
+    );
+  });
   it.each(["0.13.2", "1.0.0", "1.0.1", "1.1.0", "1.1.1", "1.1.2", "1.2.0"])(
     "accepts compatible host %s",
     async (version) => {

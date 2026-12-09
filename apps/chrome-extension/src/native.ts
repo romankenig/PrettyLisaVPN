@@ -128,7 +128,7 @@ export class NativeBridge implements NativePort {
         reject,
         timer: setTimeout(
           () => this.reset(),
-          action === "hello" ? 3000 : 10000,
+          action === "hello" || action === "hello_v2" ? 3000 : 10000,
         ),
       });
       try {
@@ -152,7 +152,10 @@ export class NativeBridge implements NativePort {
         this.hostName = host;
       }
       try {
-        const result = await this.request("hello", {}, signal);
+        let result = await this.request("hello_v2", {}, signal);
+        // Earlier hosts reject unknown actions without closing the port.
+        if (result.status === "INVALID_REQUEST")
+          result = await this.request("hello", {}, signal);
         if (
           result.status === "OK" &&
           [

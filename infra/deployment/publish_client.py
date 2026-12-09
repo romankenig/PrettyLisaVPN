@@ -50,7 +50,9 @@ CONNECT_PACKAGES = {
 }
 
 
-def connect_packages(directory: Path, identity: dict) -> tuple[dict, dict[str, bytes]]:
+def connect_packages(
+    directory: Path, identity: dict[str, Any]
+) -> tuple[dict[str, Any], dict[str, bytes]]:
     """Strict companion allowlist; every OS belongs to the exact verified Chrome run."""
     metadata = identity.get("connect")
     expected = set(CONNECT_PACKAGES)

@@ -28,6 +28,10 @@ identity is required. Existing account/settings are preserved.
 `com.prettylisavpn.chrome` remains compatible. App alias `com.prettylisavpn.connect`
 allows discovery when an obsolete user registration shadows the system host.
 Both manifests restrict origins to the existing test, production and Store keys.
+The modern `hello_v2` handshake reports the actual component version. Legacy
+`hello` retains the 1.1.2 allowlist compatibility value plus an explicit
+`component_version`; updating the desktop app must not break Store 1.1.2 while
+Google reviews its extension update. New Chrome also accepts the older handshake.
 Windows full app uses HKLM; standalone Connect uses HKCU and fresh per-install directories
 so Chrome can stay open. macOS uses system Native Messaging registration and separate
 app/Connect package receipts; its app sandbox is unchanged. Linux DEB/RPM install
