@@ -17,7 +17,7 @@ from prettylisavpn.product_analytics.domain import PlanFilter
 
 
 class TrafficReports:
-    def __init__(self, timeout: float = 60, ttl: float = 30) -> None:
+    def __init__(self, timeout: float = 90, ttl: float = 30) -> None:
         self.timeout, self.ttl = timeout, ttl
         self.task: asyncio.Task[dict[str, Any]] | None = None
         self.key: object = None
