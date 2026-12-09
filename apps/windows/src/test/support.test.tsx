@@ -33,9 +33,15 @@ import {
 } from "./fakes";
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
+const copy = vi.fn();
+Object.defineProperty(navigator, "clipboard", {
+  value: { writeText: copy },
+  configurable: true,
+});
 
 beforeEach(() => {
   vi.mocked(invoke).mockReset().mockResolvedValue(undefined);
+  copy.mockReset().mockResolvedValue(undefined);
   HTMLDialogElement.prototype.showModal = function () {
     this.setAttribute("open", "");
   };
@@ -123,12 +129,9 @@ describe("about and support", () => {
     const first = sender.send.mock.calls[0][0];
     act(() => trace.record("HEARTBEAT", "SUCCESS"));
     expect(first.diagnostics.logs.events).toHaveLength(1);
-    vi.mocked(invoke).mockResolvedValueOnce(true);
-    fireEvent.click(screen.getByRole("button", { name: "Скачать всё" }));
-    await screen.findByText("Диагностика сохранена");
-    expect(invoke).toHaveBeenCalledWith("save_support_diagnostics", {
-      diagnostics: first.diagnostics,
-    });
+    fireEvent.click(screen.getByRole("button", { name: "Скопировать всё" }));
+    await screen.findByText("Скопировано");
+    expect(JSON.parse(copy.mock.calls[0][0])).toEqual(first.diagnostics);
     fireEvent.click(screen.getByRole("button", { name: "отправить" }));
     await screen.findByRole("status");
     expect(sender.send.mock.calls[1][0]).toBe(first);
@@ -139,28 +142,19 @@ describe("about and support", () => {
     const form = openForm();
     fireEvent.click(screen.getByText("что будет приложено"));
     const expected = JSON.parse(form.querySelector("pre")!.textContent!);
-    vi.mocked(invoke).mockResolvedValueOnce(false);
-    fireEvent.click(screen.getByRole("button", { name: "Скачать всё" }));
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Скачать всё" })).toBeEnabled(),
-    );
-    expect(invoke).toHaveBeenCalledWith("save_support_diagnostics", {
-      diagnostics: expected,
-    });
-    expect(screen.queryByText("Диагностика сохранена")).not.toBeInTheDocument();
-    vi.mocked(invoke).mockRejectedValueOnce(new Error("private path"));
-    fireEvent.click(screen.getByRole("button", { name: "Скачать всё" }));
-    await screen.findByText("Не удалось сохранить файл. Попробуйте ещё раз.");
-    expect(form).not.toHaveTextContent("private path");
-    vi.mocked(invoke).mockResolvedValueOnce(true);
-    fireEvent.click(screen.getByRole("button", { name: "Скачать всё" }));
-    await screen.findByText("Диагностика сохранена");
+    copy.mockRejectedValueOnce(new Error("private clipboard error"));
+    fireEvent.click(screen.getByRole("button", { name: "Скопировать всё" }));
+    await screen.findByText("Не удалось скопировать. Попробуйте ещё раз.");
+    expect(form).not.toHaveTextContent("private clipboard error");
+    fireEvent.click(screen.getByRole("button", { name: "Скопировать всё" }));
+    await screen.findByText("Скопировано");
+    expect(JSON.parse(copy.mock.calls[1][0])).toEqual(expected);
     expect(sender.send).not.toHaveBeenCalled();
     fireEvent.click(
       screen.getByRole("checkbox", { name: "приложить технические данные" }),
     );
     expect(
-      screen.queryByRole("button", { name: "Скачать всё" }),
+      screen.queryByRole("button", { name: "Скопировать всё" }),
     ).not.toBeInTheDocument();
   });
   it("opens only the fixed Telegram command and allows retry after browser failure", async () => {
@@ -528,7 +522,7 @@ describe("support diagnostics and attachments", () => {
   });
 });
 
-it("exports persistent statistics separately without changing the support API payload", async () => {
+it("includes statistics in the same preview, clipboard and submitted attachment", async () => {
   const statistics = createConnectionStatistics();
   const journal = createVpnDiagnosticJournal(statistics);
   journal.setOwner("owner");
@@ -539,21 +533,18 @@ it("exports persistent statistics separately without changing the support API pa
     send: vi.fn().mockResolvedValue({ request_id: "stats-ticket" }),
   };
   setup(sender, journal);
-  openForm();
+  const form = openForm();
   fillForm();
-  fireEvent.click(screen.getByText("Статистика подключения"));
-  vi.mocked(invoke).mockResolvedValue(true);
-  fireEvent.click(screen.getByRole("button", { name: "Скачать статистику" }));
-  await screen.findByText("Статистика сохранена");
-  expect(invoke).toHaveBeenCalledWith("save_support_diagnostics", {
-    diagnostics: expect.objectContaining({
-      kind: "connection_statistics",
-      samples: expect.any(Array),
-    }),
-  });
+  expect(form).not.toHaveTextContent("закрытие окна не отменяет");
+  expect(form).not.toHaveTextContent("Последние 100 событий");
+  expect(form).not.toHaveTextContent("Последние 200 попыток");
+  fireEvent.click(screen.getByText("что будет приложено"));
+  const shown = JSON.parse(form.querySelector("pre")!.textContent!);
+  expect(shown.connection_statistics).toHaveLength(1);
+  fireEvent.click(screen.getByRole("button", { name: "Скопировать всё" }));
+  await screen.findByText("Скопировано");
+  expect(JSON.parse(copy.mock.calls[0][0])).toEqual(shown);
   fireEvent.click(screen.getByRole("button", { name: "отправить" }));
   await waitFor(() => expect(sender.send).toHaveBeenCalledOnce());
-  const sent = JSON.stringify(sender.send.mock.calls);
-  expect(sent).not.toContain("connection_statistics");
-  expect(sent).not.toContain("retention_days");
+  expect(sender.send.mock.calls[0][0].diagnostics).toEqual(shown);
 });

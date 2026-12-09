@@ -786,15 +786,13 @@ async function main() {
     throw new Error("Country choice failed");
   await screenshot("04b-home-country");
   await page.getByRole("button", { name: "Подключить", exact: true }).click();
-  await page
-    .getByText("Пробуем способ 1 из 14: WireGuard…", { exact: true })
-    .waitFor();
+  await page.getByText("Пробую WireGuard…", { exact: true }).waitFor();
   await page
     .getByText("Подбираем рабочий способ подключения…", { exact: true })
     .waitFor();
   await screenshot("04b-home-trying-wireguard");
   await page
-    .getByText("Пробуем способ 2 из 14: AmneziaWG…", { exact: true })
+    .getByText("WireGuard не подключился, пробую AmneziaWG…", { exact: true })
     .waitFor();
   await screenshot("04c-home-next-method");
   await page
@@ -1439,82 +1437,48 @@ async function main() {
     technical.includes('"private_key"')
   )
     throw new Error("Support diagnostics must use a safe whitelist");
-  await support
-    .getByRole("button", { name: "Скачать всё", exact: true })
-    .waitFor();
   await screenshot("08c-support-diagnostics");
-  const exportPath = path.join(output, "exported-diagnostics.json");
-  await support
-    .getByRole("button", { name: "Скачать всё", exact: true })
-    .click();
-  const exported = spawnSync(
-    "powershell.exe",
-    [
-      "-NoProfile",
-      "-File",
-      "scripts/ci/complete-support-export.ps1",
-      "-AppProcessId",
-      String(app.pid),
-      "-Destination",
-      exportPath,
-    ],
-    { encoding: "utf8", timeout: 20_000 },
-  );
-  if (exported.status !== 0)
-    throw new Error(
-      "Native diagnostics export failed: " + exported.stdout + exported.stderr,
-    );
-  const savedDiagnostics = JSON.parse(fs.readFileSync(exportPath, "utf8"));
-  if (JSON.stringify(savedDiagnostics) !== JSON.stringify(diagnostics)) {
-    // serde_json sorts object keys; compare structure rather than serialization order.
-    require("node:assert/strict").deepEqual(savedDiagnostics, diagnostics);
-  }
-  await support.getByText("Диагностика сохранена", { exact: true }).waitFor();
-  await support.getByText("что будет приложено", { exact: true }).click();
-  await support.getByText("Статистика подключения", { exact: true }).click();
-  const statisticsDownload = support.getByRole("button", {
-    name: "Скачать статистику",
-    exact: true,
-  });
-  await statisticsDownload.scrollIntoViewIfNeeded();
-  if (await statisticsDownload.isDisabled())
-    throw Error("Synthetic setup samples were not collected");
-  await screenshot("08c-connection-statistics");
-  const statisticsPath = path.join(
-    output,
-    "exported-connection-statistics.json",
-  );
-  await statisticsDownload.click();
-  const statisticsExport = spawnSync(
-    "powershell.exe",
-    [
-      "-NoProfile",
-      "-File",
-      "scripts/ci/complete-support-export.ps1",
-      "-AppProcessId",
-      String(app.pid),
-      "-Destination",
-      statisticsPath,
-    ],
-    { encoding: "utf8", timeout: 20_000 },
-  );
-  if (statisticsExport.status !== 0)
-    throw Error("Native statistics Save As failed");
-  const savedStatistics = JSON.parse(fs.readFileSync(statisticsPath, "utf8"));
+  if (!diagnostics.connection_statistics?.length)
+    throw Error("Statistics must be part of the attached diagnostic preview");
   if (
-    savedStatistics.kind !== "connection_statistics" ||
-    savedStatistics.samples.length === 0 ||
     /session_id|attempt_id|accessToken|private_key/.test(
-      JSON.stringify(savedStatistics),
+      JSON.stringify(diagnostics.connection_statistics),
     )
   )
-    throw Error("Invalid statistics export or forbidden identifying fields");
+    throw Error("Identifying fields in connection statistics");
+  await support
+    .getByRole("button", { name: "Скопировать всё", exact: true })
+    .click();
+  await support.getByText("Скопировано", { exact: true }).waitFor();
+  const clipboard = spawnSync(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-STA",
+      "-Command",
+      "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8; Get-Clipboard -Raw",
+    ],
+    { encoding: "utf8", timeout: 10000 },
+  );
+  if (clipboard.status !== 0) throw Error("Clipboard verification failed");
+  require("node:assert/strict").deepEqual(
+    JSON.parse(clipboard.stdout),
+    diagnostics,
+  );
+  fs.writeFileSync(
+    path.join(output, "copied-diagnostics.json"),
+    clipboard.stdout,
+  );
   await support
     .getByRole("button", { name: "Очистить статистику", exact: true })
     .click();
-  if (!(await statisticsDownload.isDisabled()))
+  if (
+    !(await support
+      .getByRole("button", { name: "Очистить статистику", exact: true })
+      .isDisabled())
+  )
     throw Error("Statistics clear failed");
-  await support.getByText("Статистика подключения", { exact: true }).click();
+  await support.getByText("что будет приложено", { exact: true }).click();
   await support.getByRole("button", { name: "отправить", exact: true }).click();
   await support.getByRole("alert").waitFor();
   await screenshot("08d-support-network-retry");

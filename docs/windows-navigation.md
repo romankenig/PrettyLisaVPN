@@ -1646,3 +1646,19 @@ the form; write errors allow retry. «Очистить статистику» re
 This separate local export is not included in the support POST and is not automatically
 uploaded. No new route, auth guard or pending backend integration; backend 1.5.1.
 See [Windows 1.0.1](windows-101.md) for collection/retention and acceptance identities.
+
+
+## Windows 1.0.2: clipboard and attached timing samples
+
+Тестовый контур и Продакшен. Support → «что будет приложено» now contains one
+JSON preview with the v4 journal and optional `connection_statistics` samples.
+«Скопировать всё» writes that entire snapshot to the system clipboard, including
+an immutable uncertain-submission snapshot. Success/failure remains in the dialog;
+no Save As or external navigation. «Очистить статистику» stays in this disclosure,
+is disabled during submission/uncertainty, and removes only retained local samples.
+Unchecking technical data excludes both logs and statistics from the support POST.
+The closure notice, journal explanation and separate statistics section are removed.
+Backend 1.5.2 implements the attachment contract; deploy it before distributing
+Windows 1.0.2. Home progress names the current/previous method without a counter.
+Existing routes, OTP guards and payment handoffs remain unchanged.
+See [release handoff](windows-102.md).

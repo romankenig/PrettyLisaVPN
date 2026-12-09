@@ -328,7 +328,7 @@ pub(super) async fn verify_tunnel(
         report.record(
             "HTTPS",
             http_start,
-            Some("VPN_HTTP_REJECTED"),
+            Some(probe_http_error(response.status().as_u16())),
             Some(4000),
             status_class,
         );
@@ -353,9 +353,27 @@ pub(super) async fn verify_tunnel(
     Ok(report)
 }
 
+fn probe_http_error(status: u16) -> &'static str {
+    if (500..600).contains(&status) {
+        "VPN_SERVER_UNAVAILABLE"
+    } else {
+        "VPN_HTTP_REJECTED"
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn probe_server_errors_are_not_egress_rejections() {
+        for status in [500, 502, 503, 504] {
+            assert_eq!(super::probe_http_error(status), "VPN_SERVER_UNAVAILABLE");
+        }
+        for status in [301, 401, 403, 429] {
+            assert_eq!(super::probe_http_error(status), "VPN_HTTP_REJECTED");
+        }
+    }
+
     #[test]
     fn probe_report_distinguishes_invalid_body_and_egress_without_copying_body() {
         for (body, expected, code) in [

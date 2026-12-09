@@ -59,6 +59,9 @@ def bucket_status(items: list[Observation]) -> str:
 class FleetService:
     def __init__(self, postgres: Postgres, settings: Settings) -> None:
         self.postgres, self.settings = postgres, settings
+        from prettylisavpn.fleet.traffic_reports import TrafficReports
+
+        self.traffic_reports = TrafficReports()
 
     def require_owner(self) -> None:
         if self.settings.fleet_shared_nodes:
