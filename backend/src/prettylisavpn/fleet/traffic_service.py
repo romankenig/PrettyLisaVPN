@@ -141,13 +141,16 @@ class TrafficService:
                     TrafficIntervalRecord.end_at < datetime.fromtimestamp(end + 2 * MAX_GAP, UTC),
                 )
                 .order_by(TrafficIntervalRecord.end_at)
-                .execution_options(yield_per=500)
+                .execution_options(yield_per=10_000)
             )
             # Avoid an ORM object and an async/greenlet handoff for every five-second
             # observation. Keep bounded batches and the same globally ordered rollup.
             async for batch in rows.partitions():
-                await asyncio.sleep(0)
-                for node_id, start_at, end_at, complete, data in batch:
+                for index, (node_id, start_at, end_at, complete, data) in enumerate(batch):
+                    # Large network fetches avoid thousands of remote round trips;
+                    # small CPU slices keep readiness and VPN requests responsive.
+                    if index % 500 == 0:
+                        await asyncio.sleep(0)
                     end_seconds = end_at.timestamp()
                     rollup.add(
                         str(node_id),

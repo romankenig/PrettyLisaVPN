@@ -60,3 +60,40 @@ async def test_cache_is_not_shared_between_filters():
     assert await gate.get(("7d", "FREE"), first) == {"plan": "FREE"}
     assert await gate.get(("7d", "PREMIUM"), second) == {"plan": "PREMIUM"}
     assert second.await_count == 1
+
+
+async def test_report_uses_private_pool_and_closes_it(monkeypatch):
+    from unittest.mock import Mock
+
+    import prettylisavpn.fleet.traffic_reports as module
+    from prettylisavpn.config import Settings
+
+    pool = Mock(close=AsyncMock())
+    create = Mock(return_value=pool)
+    service = Mock(history=AsyncMock(return_value={"points": []}))
+    monkeypatch.setattr(module, "Postgres", create)
+    monkeypatch.setattr(module, "TrafficService", Mock(return_value=service))
+    settings = Settings(dependency_timeout_seconds=2, postgres_pool_size=5)
+    gate = TrafficReports()
+    assert await gate.history(settings, "7d", None) == {"points": []}
+    private = create.call_args.args[0]
+    assert private.postgres_pool_size == 1 and private.postgres_max_overflow == 0
+    assert private.dependency_timeout_seconds == 30
+    assert settings.dependency_timeout_seconds == 2 and settings.postgres_pool_size == 5
+    pool.close.assert_awaited_once()
+    service.history.assert_awaited_once_with("7d", None, plan=None)
+    await gate.history(settings, "7d", None)
+    create.assert_called_once()
+
+
+async def test_database_failure_is_safe_retryable_and_never_cached():
+    from sqlalchemy.exc import InterfaceError
+
+    gate = TrafficReports()
+    calculate = AsyncMock(
+        side_effect=[InterfaceError("private query", {}, Exception("private")), {"ok": True}]
+    )
+    with pytest.raises(FleetError, match="traffic_report_unavailable") as failure:
+        await gate.get("7d", calculate)
+    assert "private" not in str(failure.value)
+    assert await gate.get("7d", calculate) == {"ok": True}
