@@ -78,37 +78,88 @@ class Diagnostics(DiagnosticContext):
     platform: Literal["WINDOWS"]
 
 
+WindowsMethod = Literal[
+    "unknown",
+    "wireguard",
+    "wireguard_relay",
+    "amneziawg",
+    "amneziawg_relay",
+    "sstp",
+    "sstp_relay",
+    "softether",
+    "softether_relay",
+    "shadowsocks2022",
+    "shadowsocks2022_relay",
+    "vmess",
+    "vmess_relay",
+    "vless",
+    "vless_relay",
+    "vless_reality",
+    "vless_reality_relay",
+    "hysteria",
+    "hysteria_relay",
+    "hysteria2",
+    "hysteria2_relay",
+    "hysteria2_salamander",
+    "hysteria2_salamander_relay",
+]
+
+WindowsCode = (
+    Literal[
+        "UNKNOWN",
+        "CANCELLED",
+        "VPN_CONNECTION_LOST",
+        "VPN_TUNNEL_DOWN",
+        "VPN_DNS_FAILED",
+        "VPN_DNS_TIMEOUT",
+        "VPN_HTTPS_FAILED",
+        "VPN_HTTPS_TIMEOUT",
+        "VPN_HTTP_REJECTED",
+        "VPN_PROBE_INVALID_RESPONSE",
+        "VPN_EGRESS_MISMATCH",
+        "VPN_VERIFICATION_FAILED",
+        "VPN_NETWORK_ERROR",
+        "VPN_SERVER_UNAVAILABLE",
+        "VPN_SETUP_TIMEOUT",
+        "VPN_SETUP_FAILED",
+        "VPN_INVALID_RESPONSE",
+        "VPN_INVALID_CONFIGURATION",
+        "VPN_ACCESS_ENDED",
+        "VPN_SESSION_EXPIRED",
+        "VPN_HEARTBEAT_EXPIRED",
+        "VPN_CLEANUP_PENDING",
+        "CLEANUP_FAILED",
+        "ENGINE_UNAVAILABLE",
+        "ENGINE_TIMEOUT",
+        "ENGINE_INVALID_RESPONSE",
+        "ENGINE_START_FAILED",
+        "ENGINE_CLEANUP_FAILED",
+        "ENGINE_CLEANUP_REQUIRED",
+        "ENGINE_OWNER_MISMATCH",
+        "WIREGUARD_UNAVAILABLE",
+        "VPN_SERVICE_UNAVAILABLE",
+        "VPN_CONFLICT",
+        "VPN_DNS_CACHE_FAILED",
+        "AUTH_INVALID",
+        "DEVICE_REVOKED",
+        "ACCOUNT_UNAVAILABLE",
+        "FREE_QUOTA_EXHAUSTED",
+        "FREE_DAILY_LIMIT_REACHED",
+        "FREE_QUOTA_RESERVED",
+        "DEMO_QUOTA_EXHAUSTED",
+        "REGISTRATION_REQUIRED",
+    ]
+    | None
+)
+
+
 class WindowsEvent(StrictModel):
     at: datetime
     elapsed_ms: int = Field(ge=0, le=604_800_000)
     duration_ms: int = Field(ge=0, le=604_800_000)
     attempt_id: UUID
     session_id: UUID | None
-    method: Literal[
-        "unknown",
-        "wireguard",
-        "wireguard_relay",
-        "amneziawg",
-        "amneziawg_relay",
-        "sstp",
-        "sstp_relay",
-        "softether",
-        "softether_relay",
-        "shadowsocks2022",
-        "shadowsocks2022_relay",
-        "vmess",
-        "vmess_relay",
-        "vless",
-        "vless_relay",
-        "vless_reality",
-        "vless_reality_relay",
-        "hysteria",
-        "hysteria_relay",
-        "hysteria2",
-        "hysteria2_relay",
-        "hysteria2_salamander",
-        "hysteria2_salamander_relay",
-    ]
+    method: WindowsMethod
     stage: Literal[
         "CONNECTION",
         "PREPARE",
@@ -125,53 +176,7 @@ class WindowsEvent(StrictModel):
         "CLEANUP_REMOTE",
     ]
     outcome: Literal["STARTED", "SUCCESS", "FAILURE", "CANCELLED"]
-    code: (
-        Literal[
-            "UNKNOWN",
-            "CANCELLED",
-            "VPN_CONNECTION_LOST",
-            "VPN_TUNNEL_DOWN",
-            "VPN_DNS_FAILED",
-            "VPN_DNS_TIMEOUT",
-            "VPN_HTTPS_FAILED",
-            "VPN_HTTPS_TIMEOUT",
-            "VPN_HTTP_REJECTED",
-            "VPN_PROBE_INVALID_RESPONSE",
-            "VPN_EGRESS_MISMATCH",
-            "VPN_VERIFICATION_FAILED",
-            "VPN_NETWORK_ERROR",
-            "VPN_SERVER_UNAVAILABLE",
-            "VPN_SETUP_TIMEOUT",
-            "VPN_SETUP_FAILED",
-            "VPN_INVALID_RESPONSE",
-            "VPN_INVALID_CONFIGURATION",
-            "VPN_ACCESS_ENDED",
-            "VPN_SESSION_EXPIRED",
-            "VPN_HEARTBEAT_EXPIRED",
-            "VPN_CLEANUP_PENDING",
-            "CLEANUP_FAILED",
-            "ENGINE_UNAVAILABLE",
-            "ENGINE_TIMEOUT",
-            "ENGINE_INVALID_RESPONSE",
-            "ENGINE_START_FAILED",
-            "ENGINE_CLEANUP_FAILED",
-            "ENGINE_CLEANUP_REQUIRED",
-            "ENGINE_OWNER_MISMATCH",
-            "WIREGUARD_UNAVAILABLE",
-            "VPN_SERVICE_UNAVAILABLE",
-            "VPN_CONFLICT",
-            "VPN_DNS_CACHE_FAILED",
-            "AUTH_INVALID",
-            "DEVICE_REVOKED",
-            "ACCOUNT_UNAVAILABLE",
-            "FREE_QUOTA_EXHAUSTED",
-            "FREE_DAILY_LIMIT_REACHED",
-            "FREE_QUOTA_RESERVED",
-            "DEMO_QUOTA_EXHAUSTED",
-            "REGISTRATION_REQUIRED",
-        ]
-        | None
-    )
+    code: WindowsCode
     timeout_ms: int | None = Field(ge=0, le=120_000)
     http_status_class: int | None = Field(ge=1, le=5)
     consecutive_failures: int = Field(ge=0, le=100)
@@ -197,10 +202,34 @@ class WindowsLog(StrictModel):
         return self
 
 
+class ConnectionStage(StrictModel):
+    stage: Literal[
+        "PREPARE", "ADMISSION", "PROVISIONING", "RUNTIME_START", "VERIFY", "DNS", "HTTPS", "EGRESS"
+    ]
+    outcome: Literal["SUCCESS", "FAILURE", "CANCELLED", "TIMEOUT"]
+    duration_ms: int = Field(ge=0, le=604_800_000)
+    timeout_ms: int | None = Field(ge=0, le=120_000)
+    code: WindowsCode
+
+
+class ConnectionSample(StrictModel):
+    environment: Literal["testing", "production", "unknown"]
+    day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    version: str = Field(pattern=r"^\d{1,4}\.\d{1,4}\.\d{1,4}$")
+    policy: Literal["per-method-25s-v1"]
+    method: WindowsMethod
+    outcome: Literal["SUCCESS", "FAILURE", "CANCELLED", "TIMEOUT", "INTERRUPTED", "PENDING"]
+    duration_ms: int = Field(ge=0, le=604_800_000)
+    timeout_ms: Literal[25000]
+    stages: list[ConnectionStage] = Field(max_length=16)
+    dropped_stages: int = Field(ge=0, le=2_147_483_647)
+
+
 class WindowsDiagnostics(DiagnosticContext):
     schema_version: Literal[4]
     platform: Literal["WINDOWS"]
     logs: WindowsLog
+    connection_statistics: list[ConnectionSample] | None = Field(default=None, max_length=200)
 
 
 WindowsSupport = Annotated[Diagnostics | WindowsDiagnostics, Field(discriminator="schema_version")]

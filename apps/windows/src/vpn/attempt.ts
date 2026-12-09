@@ -8,8 +8,6 @@ export interface ConnectionAttempt {
 }
 export function attemptMessage(attempt: ConnectionAttempt): string {
   if (attempt.cleaning) return "Завершаем предыдущую попытку…";
-  if (attempt.index && attempt.total)
-    return `Пробуем способ ${attempt.index} из ${attempt.total}: ${attempt.method}…`;
   return attempt.previousMethod
     ? `${attempt.previousMethod} не подключился, пробую ${attempt.method}…`
     : `Пробую ${attempt.method}…`;

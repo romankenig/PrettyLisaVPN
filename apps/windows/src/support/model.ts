@@ -1,3 +1,4 @@
+import type { ConnectionSample } from "../vpn/connectionStatistics";
 import type { ActiveSession } from "../auth/session";
 import type { VpnConnectionState } from "../vpn/connection";
 import {
@@ -54,6 +55,7 @@ export function supportFailureCode(
 export interface SupportDiagnostics {
   readonly schema_version: 4;
   readonly logs: DiagnosticSnapshot;
+  readonly connection_statistics?: readonly ConnectionSample[];
   readonly collected_at: string;
   readonly frontend_version: string | null;
   readonly backend_version: string | null;
@@ -105,12 +107,14 @@ export function supportDiagnostics(
   session: ActiveSession | null,
   vpn: VpnConnectionState,
   logs: DiagnosticSnapshot = emptyDiagnosticSnapshot,
+  samples: readonly ConnectionSample[] = [],
 ): SupportDiagnostics {
   const version = (value: string) =>
     value === "…" || value === "недоступна" ? null : value;
   return {
     schema_version: 4,
     logs,
+    connection_statistics: samples,
     collected_at: new Date().toISOString(),
     frontend_version: version(frontend),
     backend_version: version(backend),

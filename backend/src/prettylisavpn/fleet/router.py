@@ -110,8 +110,12 @@ async def active_user_speed(
 ) -> dict[str, Any]:
     from prettylisavpn.fleet.traffic_service import TrafficService
 
-    return await TrafficService(service.postgres, service.settings).history(
-        period, node_ids, plan=plan
+    key = (period, None if node_ids is None else tuple(sorted(set(node_ids))), plan)
+    return await service.traffic_reports.get(
+        key,
+        lambda: TrafficService(service.postgres, service.settings).history(
+            period, node_ids, plan=plan
+        ),
     )
 
 

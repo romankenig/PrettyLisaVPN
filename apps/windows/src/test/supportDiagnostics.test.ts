@@ -21,7 +21,7 @@ it("serializes a lost connection into the shared backend-validated v4 fixture", 
     collected_at: fixture.collected_at,
     language: fixture.language,
     timezone: fixture.timezone,
-  }).toEqual(fixture);
+  }).toEqual({ ...fixture, connection_statistics: [] });
 });
 
 it.each([
