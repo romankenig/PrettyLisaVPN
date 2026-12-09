@@ -96,3 +96,70 @@ async def test_windows_journal_is_a_json_attachment_without_dumping_it_in_mail_b
     attachment = list(message.iter_attachments())[0]
     assert attachment.get_filename() == "diagnostics.json"
     assert json.loads(attachment.get_payload(decode=True)) == payload["diagnostics"]
+
+
+def connection_sample():
+    return {
+        "environment": "production",
+        "day": "2026-12-09",
+        "version": "1.0.2",
+        "policy": "per-method-25s-v1",
+        "method": "wireguard",
+        "outcome": "SUCCESS",
+        "duration_ms": 9214,
+        "timeout_ms": 25000,
+        "dropped_stages": 0,
+        "stages": [
+            {
+                "stage": "HTTPS",
+                "outcome": "SUCCESS",
+                "duration_ms": 2993,
+                "timeout_ms": 4000,
+                "code": None,
+            }
+        ]
+        * 16,
+    }
+
+
+def test_full_statistics_attachment_is_accepted_by_multipart_endpoint():
+    data = windows_diagnostics()
+    data["logs"]["events"] *= 50
+    data["connection_statistics"] = [connection_sample()] * 200
+    parsed = Report.model_validate(report(diagnostics=data))
+    assert len(parsed.model_dump_json()) > 262144
+    app = client_service()
+    with TestClient(app) as client:
+        service = AsyncMock()
+        service.auth.authenticate.return_value = AccessIdentity(uuid4(), uuid4(), uuid4())
+        service.upload_slots = asyncio.Semaphore(1)
+        service.accept.return_value = Receipt(request_id=parsed.request_id, status="ACCEPTED")
+        app.state.support = service
+        response = client.post(
+            "/support/requests",
+            headers={"Authorization": "Bearer synthetic"},
+            files={"report": (None, parsed.model_dump_json())},
+        )
+        assert response.status_code == 202
+        assert len(service.accept.call_args.args[1].diagnostics.connection_statistics) == 200
+
+
+@pytest.mark.parametrize("field", ["url", "token", "account_id", "session_id", "ip", "dns_query"])
+def test_statistics_reject_identifiers_and_free_text(field):
+    data = windows_diagnostics()
+    sample = connection_sample()
+    sample[field] = "sensitive"
+    data["connection_statistics"] = [sample]
+    with pytest.raises(ValidationError):
+        Report.model_validate(report(diagnostics=data))
+
+
+def test_statistics_limits_remain_bounded():
+    data = windows_diagnostics()
+    data["connection_statistics"] = [connection_sample()] * 201
+    with pytest.raises(ValidationError):
+        Report.model_validate(report(diagnostics=data))
+    data["connection_statistics"] = [connection_sample()]
+    data["connection_statistics"][0]["stages"] *= 2
+    with pytest.raises(ValidationError):
+        Report.model_validate(report(diagnostics=data))

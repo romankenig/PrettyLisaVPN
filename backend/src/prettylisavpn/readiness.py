@@ -19,18 +19,19 @@ class Readiness:
         self.valkey = valkey
         self.timeout = timeout
 
-    async def _check(self, dependency: Dependency) -> bool:
+    async def _check(self, dependency: Dependency, name: str) -> bool:
         try:
             async with asyncio.timeout(self.timeout):
                 await dependency.ping()
             return True
-        except Exception:
+        except Exception as error:
             # Never emit exception messages: drivers may include credentials or URLs.
-            logger.warning("dependency_check_failed")
+            reason = "timeout" if isinstance(error, TimeoutError) else "unavailable"
+            logger.warning("dependency_check_failed dependency=%s reason=%s", name, reason)
             return False
 
     async def check(self) -> dict[str, bool]:
         postgres, valkey = await asyncio.gather(
-            self._check(self.postgres), self._check(self.valkey)
+            self._check(self.postgres, "postgresql"), self._check(self.valkey, "valkey")
         )
         return {"postgresql": postgres, "valkey": valkey}

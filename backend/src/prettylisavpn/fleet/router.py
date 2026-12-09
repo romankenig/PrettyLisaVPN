@@ -108,11 +108,7 @@ async def active_user_speed(
     period: Literal["1h", "24h", "7d"] = "1h",
     node_ids: Annotated[list[UUID] | None, Query(max_length=100)] = None,
 ) -> dict[str, Any]:
-    from prettylisavpn.fleet.traffic_service import TrafficService
-
-    return await TrafficService(service.postgres, service.settings).history(
-        period, node_ids, plan=plan
-    )
+    return await service.traffic_reports.history(service.settings, period, node_ids, plan=plan)
 
 
 @router.get("/monitoring/services")
