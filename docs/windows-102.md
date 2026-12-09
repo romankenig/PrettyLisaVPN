@@ -23,7 +23,7 @@ readiness failure reasons cannot be reconstructed retroactively.
 
 Traffic history calculations share one process-owned task; identical filters
 join it, another filter receives traffic_report_busy without holding a DB slot.
-One successful result is cached for 30 seconds; each calculation has a 60-second
+One successful result is cached for 30 seconds; each calculation has a 90-second
 budget and transaction rollback on cancellation. CPU batches yield to other API
 work. No user browsing destinations or packet contents are read/logged.
 
@@ -48,3 +48,24 @@ all final CI statuses. Implementation alone does not establish deployment.
 Backend must reach the approved test/primary/standby targets before Windows
 1.0.2 is made available in those channels. Retain role-aware rollback and preserve
 all unrelated client catalog entries. Production HA roles must be rechecked.
+
+
+## Test-environment follow-up
+
+Initial eight-reader API smoke received HTTP 500. A separate read-only diagnostic
+identified SQL connection loss (SQLSTATE 08003); test HAProxy logs confirmed that
+old production API readiness timeouts mark the shared DB/cache target DOWN and
+close active sessions. The authority/HA guards remain unchanged.
+
+The follow-up separates the report DB pool entirely (one connection, no overflow,
+30-second driver deadline, existing 25-second SQL deadline and 90-second calculation
+budget). Remote reads fetch at most 10,000 rows per network batch, yielding CPU
+every 500 rows. DB interruptions return a stable 503 report code, never a raw
+exception. The repeated test and deployment evidence remains in the task PRs.
+
+Read-only real-volume preflight (candidate 06500217 over the initial test image)
+processed 1,192,687 intervals in 65.802 seconds with eight readers sharing one
+calculation, 87.82 MiB peak process RSS and 1.517-second maximum control DB ping.
+The report budget is therefore 90 seconds; this does not change VPN deadlines.
+The preflight used the existing direct read-only DB forward to isolate old primary
+API health flaps; it does not replace the subsequent deployed HTTP/load check.
