@@ -29,7 +29,7 @@ Production uses a local WebView storage key `prettylisavpn:connection-statistics
 Latest 200 method attempts, at most 30 UTC days (pruned on load/update/export),
 at most 16 completed stage observations per attempt. JSON is strictly projected
 on record AND restore; corruption/storage denial is nonfatal. Samples contain UTC
-day, client version, policy identifier, method, result, elapsed setup duration,
+day, testing/production/unknown environment, client version, policy identifier, method, result, elapsed setup duration,
 budget and stage duration/outcome/budget/machine code. No user/device/session IDs,
 IP addresses, browsing destinations, tokens, keys, configs or raw exceptions.
 The in-memory diagnostic attempt UUID only correlates events and is never persisted.
@@ -44,7 +44,7 @@ samples and fences unfinished traces. The existing support v4 POST/export remain
 unchanged, avoiding rejection by backend 1.5.1. Statistics are not an automatic
 fleet-wide analytics dataset; users must provide exports for combined analysis.
 
-Analysis: group by client version, policy and method; compare stage distributions
+Analysis: group by environment, client version, policy and method; compare stage distributions
 and all outcome counts. Successful-duration percentiles are conditional on success,
 not unconditional connection latency. Do not treat timeout/cancellation/interruption
 as completed latency samples or infer network bandwidth from setup timings. A new

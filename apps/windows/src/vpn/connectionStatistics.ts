@@ -26,7 +26,9 @@ interface StageSample {
   timeout_ms: number | null;
   code: string | null;
 }
+type Environment = "testing" | "production" | "unknown";
 export interface ConnectionSample {
+  environment: Environment;
   day: string;
   version: string;
   policy: string;
@@ -53,6 +55,7 @@ function restore(value: unknown): ConnectionSample | null {
     !Number.isFinite(Date.parse(row.day)) ||
     !/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(row.version ?? "") ||
     row.policy !== CONNECTION_POLICY ||
+    !["testing", "production", "unknown"].includes(row.environment) ||
     !connectionMethods.some((m) => m.id === row.method) ||
     ![
       "SUCCESS",
@@ -88,6 +91,7 @@ function restore(value: unknown): ConnectionSample | null {
     });
   }
   return {
+    environment: row.environment,
     day: row.day,
     version: row.version,
     policy: row.policy,
@@ -103,6 +107,7 @@ function restore(value: unknown): ConnectionSample | null {
 export function createConnectionStatistics(
   storage: StoragePort | null = null,
   now = Date.now,
+  environment: Environment = "unknown",
 ) {
   let samples: readonly ConnectionSample[] = [];
   const pending = new Map<string, ConnectionSample>();
@@ -201,6 +206,7 @@ export function createConnectionStatistics(
         )
           return;
         const row: ConnectionSample = {
+          environment,
           day: new Date(now()).toISOString().slice(0, 10),
           version,
           policy: CONNECTION_POLICY,
@@ -261,10 +267,20 @@ export type ConnectionStatistics = ReturnType<
   typeof createConnectionStatistics
 >;
 
-export function createDeviceConnectionStatistics() {
+export function createDeviceConnectionStatistics(baseUrl: string) {
+  const environment: Environment =
+    baseUrl === "https://api.prettylisavpn.com"
+      ? "production"
+      : baseUrl === "https://api.test.prettylisavpn.com"
+        ? "testing"
+        : "unknown";
   try {
-    return createConnectionStatistics(globalThis.localStorage);
+    return createConnectionStatistics(
+      globalThis.localStorage,
+      Date.now,
+      environment,
+    );
   } catch {
-    return createConnectionStatistics();
+    return createConnectionStatistics(null, Date.now, environment);
   }
 }

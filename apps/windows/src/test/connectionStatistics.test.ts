@@ -144,3 +144,20 @@ it("rejects malformed storage, strips unknown fields and cannot break VPN when s
   expect(failing.current()[0].outcome).toBe("SUCCESS");
   expect(statistics.current()[0].stages[0].code).toBe("UNKNOWN");
 });
+
+it("labels testing and production without retaining server addresses", () => {
+  for (const environment of ["testing", "production"] as const) {
+    const statistics = createConnectionStatistics(
+      storage(),
+      Date.now,
+      environment,
+    );
+    const journal = createVpnDiagnosticJournal(statistics);
+    journal.setOwner("owner");
+    const trace = journal.begin("wireguard");
+    trace.record("CONNECTION", "STARTED");
+    trace.record("CONNECTION", "SUCCESS");
+    expect(statistics.current()[0].environment).toBe(environment);
+    expect(JSON.stringify(statistics.export())).not.toMatch(/https:|api\./);
+  }
+});

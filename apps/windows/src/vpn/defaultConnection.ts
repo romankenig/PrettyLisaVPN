@@ -17,7 +17,7 @@ export function createDefaultVpnConnection(
   api: ApiClient,
 ) {
   const journal = createVpnDiagnosticJournal(
-    createDeviceConnectionStatistics(),
+    createDeviceConnectionStatistics(baseUrl),
   );
   const options = {
     recovery: { confirmed: false },
