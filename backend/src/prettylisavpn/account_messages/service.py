@@ -6,6 +6,7 @@ from uuid import UUID
 
 from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from prettylisavpn.account_messages.domain import (
     MAX_RESPONSE_BYTES,
@@ -137,35 +138,40 @@ class AccountMessagesService:
 
 
 class MessagePublicationService:
-    """Only called by the server-side CLI. There is no public write endpoint."""
+    """Shared transactional publisher for the trusted CLI and scoped operator API."""
 
     def __init__(self, postgres: Postgres) -> None:
         self.postgres = postgres
 
     async def publish(self, payload: Publication, publisher: str) -> PublicationReceipt:
+        async with self.postgres.session() as session, session.begin():
+            return await self.publish_in_session(session, payload, publisher)
+
+    async def publish_in_session(
+        self, session: AsyncSession, payload: Publication, publisher: str
+    ) -> PublicationReceipt:
         if not publisher.strip() or len(publisher) > 120:
             raise ValueError("Publisher identity is required")
-        async with self.postgres.session() as session, session.begin():
-            repository = MessageRepository(session)
-            message = await repository.lock_message(payload.id, create=True)
-            assert message is not None
-            existing = await repository.revision(payload.id, payload.revision)
-            if existing is not None:
-                if Publication.model_validate(existing.payload) != payload:
-                    raise PublicationConflictError("Published revisions are immutable")
-                # A retry must not reactivate a withdrawn message or replace a newer revision.
-                return PublicationReceipt(id=payload.id, revision=payload.revision)
-            if payload.revision != message.current_revision + 1:
-                raise PublicationConflictError("Revision must advance by one")
-            previous = await repository.revision(payload.id, message.current_revision)
-            floor = (
-                payload.revision
-                if payload.schema_version == 2 or payload.redisplay_after_ack or previous is None
-                else previous.acknowledgement_floor
-            )
-            await repository.store_revision(payload, floor, publisher)
-            message.current_revision = payload.revision
-            message.active = True
+        repository = MessageRepository(session)
+        message = await repository.lock_message(payload.id, create=True)
+        assert message is not None
+        existing = await repository.revision(payload.id, payload.revision)
+        if existing is not None:
+            if Publication.model_validate(existing.payload) != payload:
+                raise PublicationConflictError("Published revisions are immutable")
+            # A retry must not reactivate a withdrawn message or replace a newer revision.
+            return PublicationReceipt(id=payload.id, revision=payload.revision)
+        if payload.revision != message.current_revision + 1:
+            raise PublicationConflictError("Revision must advance by one")
+        previous = await repository.revision(payload.id, message.current_revision)
+        floor = (
+            payload.revision
+            if payload.schema_version == 2 or payload.redisplay_after_ack or previous is None
+            else previous.acknowledgement_floor
+        )
+        await repository.store_revision(payload, floor, publisher)
+        message.current_revision = payload.revision
+        message.active = True
         return PublicationReceipt(id=payload.id, revision=payload.revision)
 
     async def withdraw(self, message_id: UUID) -> None:

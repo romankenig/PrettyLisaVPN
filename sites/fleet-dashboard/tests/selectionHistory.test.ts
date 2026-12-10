@@ -52,7 +52,7 @@ test("colliding method colors stay distinct, reserve UNKNOWN gray and survive un
 });
 
 test("all report pages retain direct URLs and trailing slashes", () => {
-  assert.equal(reports.length, 6);
+  assert.equal(reports.length, 7);
   for (const report of reports) {
     assert.equal(reportPage(report.path), report.id);
     assert.equal(reportPage(report.path.replace(/\/$/, "") + "/"), report.id);

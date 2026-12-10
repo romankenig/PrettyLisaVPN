@@ -1,6 +1,8 @@
 """Install a built private dashboard on the main server; never prints credentials."""
 
 import argparse
+import hashlib
+import hmac
 import json
 import os
 import re
@@ -10,17 +12,33 @@ import tarfile
 from pathlib import Path
 
 
-def render(template: str, username: str, password_hash: str, monitor_token: str) -> str:
+def render(
+    template: str,
+    username: str,
+    password_hash: str,
+    monitor_token: str,
+    admin_token: str | None = None,
+) -> str:
     if not re.fullmatch(r"[a-z][a-z0-9_-]{0,31}", username):
         raise ValueError("Invalid dashboard username")
     if not re.fullmatch(r"\$2[aby]\$[0-9]{2}\$[./A-Za-z0-9]{53}", password_hash):
         raise ValueError("A bcrypt password hash is required")
     if not re.fullmatch(r"[A-Za-z0-9_-]{32,256}", monitor_token):
         raise ValueError("Invalid monitoring token")
+    if admin_token is not None and not re.fullmatch(r"[A-Za-z0-9_-]{32,256}", admin_token):
+        raise ValueError("Invalid administrator credential")
+    scoped = (
+        hmac.new(
+            admin_token.encode(), b"PrettyLisaVPN/message-campaigns/v1", hashlib.sha256
+        ).hexdigest()
+        if admin_token
+        else "disabled"
+    )
     return (
         template.replace("@@USERNAME@@", username)
         .replace("@@PASSWORD_HASH@@", password_hash)
         .replace("@@MONITOR_TOKEN@@", monitor_token)
+        .replace("@@CAMPAIGN_TOKEN@@", scoped)
     )
 
 
@@ -72,6 +90,7 @@ def main() -> None:
         login["username"],
         password_hash,
         fleet["FLEET_MONITOR_TOKEN"],
+        fleet["FLEET_ADMIN_TOKEN"],
     )
     pending = root / "monitoring.pending"
     pending.write_text(config)
@@ -89,9 +108,7 @@ def main() -> None:
         .strip()
     )
     validation = root / "validation"
-    validation.write_text(
-        ":8080 {\nimport /etc/caddy/dashboard/monitoring.pending\n}\n"
-    )
+    validation.write_text(":8080 {\nimport /etc/caddy/dashboard/monitoring.pending\n}\n")
     subprocess.run(
         [
             "docker",

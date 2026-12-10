@@ -23,6 +23,53 @@ def docker(*args: str, check: bool = True) -> subprocess.CompletedProcess[str]:
 
 
 class DashboardRouteTests(unittest.TestCase):
+    def test_campaign_proxy_is_private_and_uses_a_scoped_credential(self) -> None:
+        import hashlib
+        import hmac
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "site").mkdir()
+            (root / "site/index.html").write_text("PrettyLisaVPN dashboard fixture")
+            password = "isolated-campaign-fixture-password"
+            digest = docker("run", "--rm", "--network=none", IMAGE, "caddy", "hash-password", "--plaintext", password).stdout.strip()
+            admin = "a" * 48
+            expected = hmac.new(admin.encode(), b"PrettyLisaVPN/message-campaigns/v1", hashlib.sha256).hexdigest()
+            render = runpy.run_path(str(ROOT / "install.py"))["render"]
+            route = render((ROOT / "dashboard.caddy.template").read_text(), "admin", digest, "m" * 48, admin)
+            self.assertNotIn(admin, route)
+            # An isolated in-process Caddy upstream verifies the substituted credential.
+            route = route.replace("backend:8000", "127.0.0.1:8081")
+            upstream = ':8081 {\n @scoped header Authorization "Bearer ' + expected + '"\n handle @scoped {\n respond "scoped {http.request.method} {http.request.uri}"\n }\n respond "forbidden" 403\n}\n'
+            (root / "Caddyfile").write_text(":8080 {\n" + route + "\n}\n" + upstream)
+            name = "prettylisavpn-campaign-route-" + uuid4().hex[:12]
+            docker("run", "-d", "--name", name, "--network=none", "-v", f"{root}:/etc/caddy/dashboard:ro", IMAGE, "caddy", "run", "--config", "/etc/caddy/dashboard/Caddyfile", "--adapter", "caddyfile")
+            try:
+                def request(path, authenticated=True, post=False):
+                    args = ["exec", name, "wget", "-S", "-O", "-"]
+                    if authenticated:
+                        args += ["--header", "Authorization: Basic " + base64.b64encode(("admin:" + password).encode()).decode()]
+                    if post:
+                        args += ["--post-data", "{}", "--header", "Content-Type: application/json", "--header", "X-PrettyLisaVPN-Action: campaigns"]
+                    return docker(*args, "http://127.0.0.1:8080" + path, check=False)
+
+                endpoint = "/dashboard/api/message-campaigns"
+                for _ in range(40):
+                    if "401 Unauthorized" in request(endpoint, False).stderr:
+                        break
+                    time.sleep(0.1)
+                self.assertIn("401 Unauthorized", request(endpoint, False, True).stderr)
+                self.assertEqual(request(endpoint).stdout, "scoped GET /admin/message-campaigns")
+                self.assertEqual(request(endpoint, post=True).stdout, "scoped POST /admin/message-campaigns")
+                identity = str(uuid4())
+                self.assertEqual(request(endpoint + "/" + identity + "/publish", post=True).stdout, "scoped POST /admin/message-campaigns/" + identity + "/publish")
+                for page in ["/dashboard/messages", "/dashboard/messages/"]:
+                    self.assertIn("401 Unauthorized", request(page, False).stderr)
+                    self.assertEqual(request(page).stdout, "PrettyLisaVPN dashboard fixture")
+                self.assertIn("404 Not Found", request(endpoint + "/nodes", post=True).stderr)
+            finally:
+                docker("rm", "-f", name, check=False)
+
     def test_production_private_origins_accept_original_public_host_headers(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

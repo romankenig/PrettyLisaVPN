@@ -10,6 +10,19 @@ handle /dashboard/* {
             Referrer-Policy no-referrer
             Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'self'"
         }
+        @campaigns {
+            path_regexp campaigns ^/dashboard/api/message-campaigns(/[0-9a-fA-F-]{36}(/(publish|test|withdraw))?)?$
+            method GET POST PUT
+        }
+        handle @campaigns {
+            request_body {
+                max_size 1MB
+            }
+            uri replace /dashboard/api/message-campaigns /admin/message-campaigns
+            reverse_proxy backend:8000 {
+                header_up Authorization "Bearer @@CAMPAIGN_TOKEN@@"
+            }
+        }
         @availability {
             path /dashboard/api/availability
             method GET
@@ -80,7 +93,7 @@ handle /dashboard/* {
                 header_up Authorization "Bearer @@MONITOR_TOKEN@@"
             }
         }
-        @analytics_page path /dashboard/product-analytics /dashboard/product-analytics/ /dashboard/connection-methods /dashboard/connection-methods/ /dashboard/services /dashboard/services/ /dashboard/app-versions /dashboard/app-versions/ /dashboard/backend-availability /dashboard/backend-availability/
+        @analytics_page path /dashboard/messages /dashboard/messages/ /dashboard/product-analytics /dashboard/product-analytics/ /dashboard/connection-methods /dashboard/connection-methods/ /dashboard/services /dashboard/services/ /dashboard/app-versions /dashboard/app-versions/ /dashboard/backend-availability /dashboard/backend-availability/
         handle @analytics_page {
             rewrite * /index.html
             root * /etc/caddy/dashboard/site
