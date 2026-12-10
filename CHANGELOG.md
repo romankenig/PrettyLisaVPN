@@ -25,6 +25,15 @@
   pinned lego 5.10.0, private Caddy reload socket and leased Timeweb DNS controller
   using two observers and durable reconciliation. Existing servers are reused;
   no DNS cutover is implied by these source changes. See the dated live ledger.
+- Live transition ledger: direct A/B HTTPS accepted, common DNS moved off the
+  legacy front, and an observer-only fault caused an automatic provider update
+  to B in about 64 seconds. Authoritative propagation is slower than TTL 60;
+  this is not physical-node outage acceptance. Legacy rollback routes retained.
+  Latest isolated restore covers schema 0061 with a verified off-pair encrypted
+  copy. Infrastructure version unchanged.
+- Concurrent campaigns PR #211 already owns backend 1.6.0/dashboard 0.20.0.
+  The earlier source baseline above is historical. Combined dashboard 0.21.0
+  is awaiting owner confirmation and is not published; no extra backend bump.
 
 ### Рассылки — backend 1.6.0 / dashboard 0.20.0
 

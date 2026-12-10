@@ -1,4 +1,4 @@
-# A/B/C migration — preparation, not a deployment
+# A/B/C migration — implementation and transition evidence
 
 Тестовый контур и Продакшен. Owner request: 2026-12-10. This is a staged
 implementation and acceptance record. No cutover, DNS mutation, contract change,
@@ -36,6 +36,13 @@ PR #209 (Android 1.1.0); Chrome 1.3.0 → 1.4.0; iOS/macOS 0.9.0 → 0.10.0;
 dashboard 0.19.1 → 0.20.0. Backend 1.5.2 → 1.6.0 only if backend application
 changes are needed. Infrastructure has no independent SemVer; version unchanged.
 Website 1.0.13 remains unchanged unless separately agreed.
+
+Concurrent PR #211 was merged from develop at
+`d23e22626d5182c3c2a8eec6e5a14b691db7a93a`. It already owns backend 1.6.0
+and dashboard 0.20.0. Both its campaign UI and this task's availability UI are
+preserved. Owner confirmation for dashboard **0.21.0** is pending; do not
+publish the combined UI under the temporary 0.20.0 manifest. This task does not
+add a second backend bump. Infra/docs evidence updates remain version unchanged.
 
 **Owner decision after the price audit: keep the current Netcup tariff.**
 Do not order a replacement, extend the term, downgrade or cancel the contract.
@@ -466,3 +473,75 @@ checks skipped locally), strict typing/lint/format, OpenSSL rejection checks,
 systemd unit verification; the isolated real-etcd lease test also passed on B
 using a disposable loopback-only container. Full final-head CI and actual public
 fault drills remain separate evidence; the PR must state their current results.
+
+## Executed public transition — 2026-12-10, UTC
+
+The following is actual production evidence, distinct from the earlier preparation
+and historical observations. Source `1f51ad10105350bb542ccf9ac12d71d9a59b5754`
+contains the merged implementation; final source CI is recorded in PR #210.
+
+- Separate direct Caddy entries started on A at 18:48:44 and B at 18:59:51.
+  Trusted production DNS-01 certificates cover each direct API name and the
+  three common names. Independent renewal services completed successfully on
+  both nodes, with active twice-daily timers. The Caddy admin endpoint is a
+  container-local Unix socket. The public route uses guard-gated private A/B
+  origins and does not traverse C or the old front.
+- `api-a` and `api-b` resolve to A and B respectively, TTL 60. Forced-IP checks
+  verified trusted TLS, semantic readiness, apex/www content, anonymous 401 and
+  authenticated 200 for protected reports/downloads. All 13 existing download
+  artifacts matched their catalog SHA-256 on both entries. No new client was
+  released. Existing unsigned Apple labels and source/run/attempt were retained.
+- A concurrent campaign deployment changed production to
+  `1.6.0+gb8d718d80a40d97786fae7383d0460aee376dfe2`. Its live Caddy changes and
+  dashboard release directory
+  `b8d718d80a40d97786fae7383d0460aee376dfe2-48622174084-1` were preserved.
+  Dashboard index SHA-256 is
+  `b4affb8c7e7c40ea6be23248e1f2bf992584aeb5949a6675a4db0838549c2de4`;
+  `/build-identity.json` returns 404, so the directory is the observed build
+  coordinate, not an asserted identity endpoint. The combined availability UI
+  is not yet published. Protected JSON monitoring is running on A/B.
+- Current website 1.0.15 remains on the existing private origins, preserving
+  source `f580c7db7ca0964f80b563d4adf8d5ae6cb113e8`, run `48553930660`/1 and
+  its actual `preview/not-published` identity labels. The stale C archive did
+  not replace it.
+- Backup `20261210T190051Z-dc55f77b`, created 19:00:59, restored at 19:08:03:
+  schema `0061_message_campaigns`, 54 public tables, Valkey PING/4 keys, 15.47 s.
+  Disposable containers had no network or application/provider execution.
+  Encrypted files were hash-verified outside A/B on the owner workstation at
+  19:09:51. See `ab-c-restore-evidence.json`. Scheduled independent retention
+  remains unfinished.
+- Common apex/API TTL was lowered from 600 to 60 at 19:08:41 without changing
+  the old IP. After waiting the original TTL, the records switched to A at
+  **19:18:58**. All four authoritative servers agreed on A by **19:33:27**;
+  external recursive and ordinary HTTPS checks passed by 19:34:04. The observed
+  first authoritative convergence took about **14 minutes 29 seconds**, despite
+  TTL 60. `www` mirrors apex in Timeweb; no invented separate record was changed.
+  NS, mail records and unrelated subdomains were preserved.
+- A/B DNS controller timers were enabled, using one etcd lease and independent
+  front-host observations. C's unused controller credentials were removed after
+  its connection to the independent observer timed out; its timer stayed disabled.
+- A controlled **observer-only** drill began at **19:34:14**. A returned 503 only
+  for marked `/ready` probes from the two controllers and independent observer.
+  Normal user readiness remained 200. A's controller timer was stopped for the
+  drill, leaving B to decide. B recorded the switch at **19:35:17**, and provider
+  readback completed at **19:35:18**: both common records pointed to B. This is
+  about 64 seconds to provider confirmation, not DNS convergence or physical-node
+  recovery. A safety restore timer was prepared before injection. At **19:38:41**
+  the exact injected rule was removed from the latest configuration, preserving
+  parallel changes, and A's controller timer restarted. Both local and independent
+  observers then reported A/B healthy; there was no automatic return to A.
+  At 19:38:50 three authoritative servers advertised B, while ns3 still advertised
+  A. Both entries served healthy ordinary HTTPS during propagation. Later
+  convergence evidence belongs in the PR live ledger.
+
+No PostgreSQL role change, physical-node outage, real OTP/payment callback or
+released-client acceptance is implied by the DNS drill. Full A/B/C failure and
+partition tests remain separate gates. SMTP still requires the front relay;
+backend mail uses its existing private tunnel. The `TunnelSMTP` fallback in the
+monitoring incident sender is not a backend OTP failover implementation.
+
+The inventory now marks direct client-to-A/B routes active and legacy HTTP routes
+as compatibility paths; cross-node origins represent forwarding to whichever
+guard authorizes writes, not a proxy cycle. Common DNS selects an entry dynamically
+and must not be interpreted as a fixed PostgreSQL primary assignment. Keep old
+front/C routes, data and contracts until observation/cleanup is separately accepted.

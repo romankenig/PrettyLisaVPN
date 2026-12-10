@@ -19,9 +19,14 @@
         "etcd",
         "HA-guard",
         "Caddy",
-        "Backend (dynamic role)"
+        "Backend (dynamic role)",
+        "Public HTTPS entry (common DNS selects A or B)",
+        "DNS controller (etcd lease)",
+        "Independent monitoring/report"
       ],
-      "dns": [],
+      "dns": [
+        "api-a.prettylisavpn.com"
+      ],
       "cost": null,
       "cost_source": null,
       "cost_checked_at": null
@@ -44,16 +49,21 @@
         "etcd",
         "HA-guard",
         "Caddy",
-        "Backend (dynamic role)"
+        "Backend (dynamic role)",
+        "Public HTTPS entry (common DNS selects A or B)",
+        "DNS controller (etcd lease)",
+        "Independent monitoring/report"
       ],
-      "dns": [],
+      "dns": [
+        "api-b.prettylisavpn.com"
+      ],
       "cost": "16.11 EUR/month; VPS 1000 G12.5 iv 1M NUE; owner keeps tariff",
       "cost_source": "CCP Contract details, manually recorded",
       "cost_checked_at": "2026-12-10T14:05:00Z"
     },
     {
       "id": "edge",
-      "logical_name": "C / текущий edge",
+      "logical_name": "C / retained legacy edge",
       "public_ip": "130.0.234.51",
       "seller": "is*hosting",
       "region": "Ukraine",
@@ -64,8 +74,8 @@
       "lifecycle": "active",
       "services": [
         "etcd",
-        "Caddy (temporary HTTP dependency)",
-        "monitor aggregator"
+        "Caddy (legacy rollback route)",
+        "legacy monitor aggregator"
       ],
       "dns": [],
       "cost": "6.99 USD/month; pending invoice 6.64 USD; discount recurrence unconfirmed",
@@ -93,7 +103,7 @@
     },
     {
       "id": "front",
-      "logical_name": "Публичный вход / тест / SMTP",
+      "logical_name": "Legacy entry / test / SMTP / observer",
       "public_ip": "5.129.211.150",
       "seller": "Timeweb",
       "region": "RU / Moscow",
@@ -103,15 +113,13 @@
       "seller_checked_at": "2026-12-10T14:05:00Z",
       "lifecycle": "active",
       "services": [
-        "Production ingress",
+        "Legacy production ingress (rollback)",
         "test backend",
         "data tunnels",
-        "SMTP relay"
+        "SMTP relay",
+        "Independent DNS health observer"
       ],
       "dns": [
-        "api.prettylisavpn.com",
-        "prettylisavpn.com",
-        "www.prettylisavpn.com",
         "api.test.prettylisavpn.com"
       ],
       "cost": null,
@@ -194,49 +202,49 @@
       "from": "clients",
       "to": "front",
       "kind": "https",
-      "lifecycle": "active",
+      "lifecycle": "compatibility",
       "evidence": "configured"
     },
     {
       "from": "front",
       "to": "timeweb",
       "kind": "origin",
-      "lifecycle": "active",
+      "lifecycle": "compatibility",
       "evidence": "configured"
     },
     {
       "from": "front",
       "to": "netcup",
       "kind": "origin",
-      "lifecycle": "active",
+      "lifecycle": "compatibility",
       "evidence": "configured"
     },
     {
       "from": "timeweb",
       "to": "edge",
       "kind": "origin",
-      "lifecycle": "active",
+      "lifecycle": "compatibility",
       "evidence": "configured"
     },
     {
       "from": "netcup",
       "to": "edge",
       "kind": "origin",
-      "lifecycle": "active",
+      "lifecycle": "compatibility",
       "evidence": "configured"
     },
     {
       "from": "edge",
       "to": "timeweb",
       "kind": "origin",
-      "lifecycle": "active",
+      "lifecycle": "compatibility",
       "evidence": "configured"
     },
     {
       "from": "edge",
       "to": "netcup",
       "kind": "origin",
-      "lifecycle": "active",
+      "lifecycle": "compatibility",
       "evidence": "configured"
     },
     {
@@ -271,15 +279,15 @@
       "from": "clients",
       "to": "timeweb",
       "kind": "https",
-      "lifecycle": "prepared",
-      "evidence": "planned"
+      "lifecycle": "active",
+      "evidence": "observed"
     },
     {
       "from": "clients",
       "to": "netcup",
       "kind": "https",
-      "lifecycle": "prepared",
-      "evidence": "planned"
+      "lifecycle": "active",
+      "evidence": "observed"
     },
     {
       "from": "timeweb",
@@ -322,6 +330,20 @@
       "kind": "external",
       "lifecycle": "active",
       "evidence": "configured"
+    },
+    {
+      "from": "timeweb",
+      "to": "netcup",
+      "kind": "origin",
+      "lifecycle": "active",
+      "evidence": "observed"
+    },
+    {
+      "from": "netcup",
+      "to": "timeweb",
+      "kind": "origin",
+      "lifecycle": "active",
+      "evidence": "observed"
     }
   ]
 }
