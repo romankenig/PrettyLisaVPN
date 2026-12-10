@@ -13,6 +13,7 @@ espresso = "3.6.1"
 # Keep the Analytics SDK compatible with this project's Kotlin 2.1 compiler.
 firebase-bom = { module = "com.google.firebase:firebase-bom", version = "34.0.0" }
 firebase-analytics = { module = "com.google.firebase:firebase-analytics" }
+androidx-fragment = { module = "androidx.fragment:fragment", version = "1.8.8" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version = "1.10.2" }
 wireguard-tunnel = { module = "com.wireguard.android:tunnel", version = "1.0.20260102" }
 androidx-test-uiautomator = { module = "androidx.test.uiautomator:uiautomator", version = "2.3.0" }

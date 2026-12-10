@@ -13,6 +13,9 @@ GA4 property 569022551. Android stream: 16522189251. Firebase project:
 
 Firebase Analytics uses BoM 34.0.0 (Analytics 23.0.0, compatible with the existing
 Kotlin 2.1 compiler) and releaseImplementation only. Public client
+integration pins Fragment 1.8.8 to preserve existing Activity Result permission
+flows; Play Services otherwise introduces the obsolete Fragment 1.0 dependency.
+Public client
 configuration from the downloaded google-services.json is represented by Android
 resources in src/release/res/values/firebase.xml. This is the documented
 [resource-based setup](https://firebase.google.com/docs/projects/multiprojects),

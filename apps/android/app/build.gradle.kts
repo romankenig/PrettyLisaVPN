@@ -132,6 +132,8 @@ android {
 dependencies {
     releaseImplementation(platform(libs.firebase.bom))
     releaseImplementation(libs.firebase.analytics)
+    // Play Services' transitive Fragment 1.0 cannot support Activity Result APIs.
+    releaseImplementation(libs.androidx.fragment)
     implementation(files("libs/managed.aar"))
     implementation(libs.wireguard.tunnel)
     implementation(platform(libs.androidx.compose.bom))
