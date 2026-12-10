@@ -1,13 +1,19 @@
 # PrettyLisaVPN Chrome Extension
 
-Manifest V3 browser-only client, version **1.1.2**. The Windows client is the UI
+Manifest V3 browser-only client, version **1.2.0**. The Windows client is the UI
 reference: canonical logo, Rubik, purple surfaces, mint actions, sidebar Home /
 Settings / About, account, country, devices, billing overview and support screens.
 
-For Windows users, download the unified EXE. It installs the extension files and
-connection component, then guides adding the prepared directory in Chrome. No
-separate install.cmd is required. Windows sign-in and DEMO require this component
-to retain one device identity across reinstalls and the Store version. See [installer handoff](../../docs/chrome-110.md).
+Chrome Web Store users first see a component check. If PrettyLisaVPN Connect is
+already installed with the desktop app, the extension uses it. Otherwise it offers
+the matching Windows or Linux installer; macOS currently has unsigned test packages
+only. Open the installer, keep Chrome open, and return to the extension: it continues
+automatically. No developer mode or separate component sign-in is needed.
+All desktop platforms require the durable component identity before sign-in or DEMO.
+See [Connect installation and publication](../../docs/chrome-connect-120.md).
+
+The legacy unified Windows EXE remains available for unpacked builds. It installs
+the extension files and component, then guides adding the directory in Chrome.
 
 ## Build and install
 
@@ -37,7 +43,9 @@ extension's overrides. Other applications and system VPN settings are untouched.
 
 ## Security and operating boundaries
 
-- HTTPS forward proxy, never a system WireGuard tunnel or a native helper install.
+- Browser-only proxy: HTTPS plus all existing native connection methods through
+  Connect's authenticated loopback proxy. Connect never creates a system tunnel,
+  changes system routes or captures other applications' traffic.
 - Publicly trusted TLS with exact hostname or IP SAN verification; unique
   short-lived credentials per lease. Backend 0.34.1 can advertise enrolled public
   IP endpoints to capable clients when proxy DNS records are unavailable.

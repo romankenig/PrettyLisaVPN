@@ -34,6 +34,17 @@ function Run([string]$File, [string[]]$Arguments) {
     Check 'installer command completed' ($process.ExitCode -eq 0)
 }
 function Assert-Installed {
+    $bridgeFolder = Join-Path $directory 'connect'
+    foreach ($pair in @(@('com.prettylisavpn.chrome', 'native-host.json'), @('com.prettylisavpn.connect', 'app-native-host.json'))) {
+        $registration = Get-Item -LiteralPath ('HKLM:\Software\Google\Chrome\NativeMessagingHosts\' + $pair[0])
+        $manifestPath = Join-Path $bridgeFolder $pair[1]
+        Check 'full app registers shared browser component' ($registration.GetValue('') -eq $manifestPath)
+        $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+        Check 'Store origin allowed by full app component' ($manifest.allowed_origins -contains 'chrome-extension://amejodlldbgjokgmhabbecdmmmhnjchm/')
+        Check 'shared browser component executable exists' (Test-Path -LiteralPath (Join-Path $bridgeFolder $manifest.path))
+    }
+    $expectedBridge = Join-Path (Get-Location) 'src-tauri/engine/connect/windows-payload/PrettyLisaVPN-ChromeBridge.exe'
+    Check 'installed browser component matches this build' ((Get-FileHash -LiteralPath $expectedBridge).Hash -eq (Get-FileHash -LiteralPath (Join-Path $bridgeFolder 'PrettyLisaVPN-ChromeBridge.exe')).Hash)
     $service = Get-CimInstance Win32_Service -Filter "Name='PrettyLisaVPNService'"
     Check 'automatic LocalSystem service is running' ($service.State -eq 'Running' -and $service.StartName -eq 'LocalSystem' -and $service.StartMode -eq 'Auto')
     # Tauri 2.11 patches the first bundle marker for NSIS, then restores the raw

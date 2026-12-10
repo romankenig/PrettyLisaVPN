@@ -116,8 +116,12 @@ func TestFramingRejectsUnboundedUnknownAndTrailingData(t *testing.T) {
 		t.Fatal(err)
 	}
 	var r response
-	if json.Unmarshal(out.Bytes()[4:], &r) != nil || r.Status != "OK" || r.Version != version {
+	if json.Unmarshal(out.Bytes()[4:], &r) != nil || r.Status != "OK" || r.Version != "1.1.2" || r.ComponentVersion != version {
 		t.Fatal("hello failed")
+	}
+	modern := (&engine{}).handle(command{ID: 2, Action: "hello_v2"}, t.TempDir())
+	if modern.Version != version || modern.ComponentVersion != version || modern.Status != "OK" {
+		t.Fatal("modern component version handshake failed")
 	}
 }
 func TestLoopbackRequiresAuthenticationAndClosesOnEOF(t *testing.T) {

@@ -18,8 +18,11 @@ jobs:
     name: Publish verified client to branch environment
     # Scope a website/backend-only release to one immutable SHA, including reruns.
     # Quality/build jobs still run; only production installer publication is skipped.
+    # macOS Connect/full-app changes are test-only until Developer ID signing and
+    # notarization have been configured and verified (owner decision, 2026-12-09).
     if: >-
       github.event_name == 'push' &&
+      (inputs.platform != 'macos' || github.ref != 'refs/heads/main') &&
       (github.ref == 'refs/heads/develop' ||
        (github.ref == 'refs/heads/main' && vars.PRODUCTION_SKIP_CLIENTS_SHA != github.sha))
     runs-on: ubuntu-latest

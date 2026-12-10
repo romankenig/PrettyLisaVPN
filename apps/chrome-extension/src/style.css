@@ -10,6 +10,40 @@
   background: #5f22d9;
   font-synthesis: none;
 }
+.connection-setup ol {
+  padding-left: 22px;
+  line-height: 1.5;
+}
+.connection-setup {
+  font-size: 16px;
+  line-height: 1.5;
+}
+body.in-tab {
+  width: min(640px, 100vw);
+  height: 100vh;
+  margin: 0 auto;
+}
+.connection-setup p,
+.connection-setup .primary {
+  font-size: 16px;
+  line-height: 1.5;
+}
+.in-tab .shell {
+  height: 100vh;
+}
+.connection-setup li + li {
+  margin-top: 10px;
+}
+.setup-download {
+  display: block;
+  text-align: center;
+  text-decoration: none;
+  margin: 16px 0;
+}
+.setup-status {
+  color: #5b5b5b;
+  line-height: 1.5;
+}
 * {
   box-sizing: border-box;
 }

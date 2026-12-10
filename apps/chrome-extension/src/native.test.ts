@@ -36,7 +36,21 @@ afterEach(() => {
 });
 
 describe("native messaging boundary", () => {
-  it.each(["0.13.2", "1.0.0", "1.0.1", "1.1.0", "1.1.1", "1.1.2"])(
+  it("reuses older hosts with the original handshake", async () => {
+    const { bridge, port, reply } = fixture();
+    port.postMessage.mockImplementation((message) =>
+      reply({
+        id: message.id,
+        status: message.action === "hello_v2" ? "INVALID_REQUEST" : "OK",
+        version: "1.1.2",
+      }),
+    );
+    expect(await bridge.available()).toBe(true);
+    expect(port.postMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ action: "hello" }),
+    );
+  });
+  it.each(["0.13.2", "1.0.0", "1.0.1", "1.1.0", "1.1.1", "1.1.2", "1.2.0"])(
     "accepts compatible host %s",
     async (version) => {
       const { bridge, port, reply } = fixture();
@@ -54,7 +68,22 @@ describe("native messaging boundary", () => {
     await vi.advanceTimersByTimeAsync(10000);
     expect(await available).toBe(false);
     await keys;
-    expect(port.disconnect).toHaveBeenCalledOnce();
+    expect(port.disconnect).toHaveBeenCalledTimes(2);
+  });
+  it("uses the app component when a stale per-user host shadows its primary registration", async () => {
+    const { bridge, port, reply } = fixture();
+    vi.mocked(chrome.runtime.connectNative).mockImplementation((host) => {
+      if (host === "com.prettylisavpn.chrome")
+        throw Error("Missing legacy executable");
+      return port as unknown as chrome.runtime.Port;
+    });
+    port.postMessage.mockImplementation((message) =>
+      reply({ id: message.id, status: "OK", version: "1.2.0" }),
+    );
+    expect(await bridge.available()).toBe(true);
+    expect(chrome.runtime.connectNative).toHaveBeenLastCalledWith(
+      "com.prettylisavpn.connect",
+    );
   });
   it("rejects proxy responses that could send credentials to a non-loopback server", async () => {
     const { bridge, port, reply } = fixture();
