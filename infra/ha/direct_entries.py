@@ -23,7 +23,9 @@ NODES = {
 PUBLIC_ADDRESSES = {"timeweb": "72.56.83.148", "netcup": "62.83.149.83"}
 
 
-def prepare(source: dict[str, Any], node: str) -> dict[str, Any]:
+def prepare(
+    source: dict[str, Any], node: str, *, dns01_certificates: bool = False
+) -> dict[str, Any]:
     address, hostname = NODES[node]
     result = copy.deepcopy(source)
     servers = result["apps"]["http"]["servers"]
@@ -123,6 +125,50 @@ def prepare(source: dict[str, Any], node: str) -> dict[str, Any]:
             policy["subjects"].append("www.prettylisavpn.com")
     for server in servers.values():
         share_health_handlers(server)
+    if dns01_certificates:
+        # Each node renews its own certificate through DNS-01. Reload only over
+        # a container-local Unix socket; no public administrative listener.
+        result["admin"] = {"listen": "unix//run/caddy-admin.sock"}
+        public_server["automatic_https"] = {
+            "disable_certificates": True,
+            "disable_redirects": True,
+        }
+        result["apps"]["tls"] = {
+            "certificates": {
+                "load_files": [
+                    {
+                        "certificate": f"/etc/caddy/entry-tls/certificates/{hostname}.crt",
+                        "key": f"/etc/caddy/entry-tls/certificates/{hostname}.key",
+                    }
+                ]
+            }
+        }
+        servers["public_redirect"] = {
+            "listen": [f"{PUBLIC_ADDRESSES[node]}:80"],
+            "routes": [
+                {
+                    "match": [
+                        {
+                            "host": [
+                                hostname,
+                                "api.prettylisavpn.com",
+                                "prettylisavpn.com",
+                                "www.prettylisavpn.com",
+                            ]
+                        }
+                    ],
+                    "handle": [
+                        {
+                            "handler": "static_response",
+                            "status_code": 308,
+                            "headers": {
+                                "Location": ["https://{http.request.host}{http.request.uri}"]
+                            },
+                        }
+                    ],
+                }
+            ],
+        }
     validate(result)
     return result
 
@@ -148,10 +194,16 @@ def main() -> None:
     parser.add_argument("--accepted", type=Path, required=True)
     parser.add_argument("--node", choices=NODES, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--dns01-certificates", action="store_true")
     args = parser.parse_args()
     os.umask(0o077)
     payload = json.dumps(
-        prepare(json.loads(args.accepted.read_bytes()), args.node), indent=2
+        prepare(
+            json.loads(args.accepted.read_bytes()),
+            args.node,
+            dns01_certificates=args.dns01_certificates,
+        ),
+        indent=2,
     ).encode()
     # Never overwrite an accepted or already prepared configuration implicitly.
     with args.output.open("xb") as stream:

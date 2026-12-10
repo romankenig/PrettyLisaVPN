@@ -5,6 +5,17 @@ from direct_entries import prepare, validate
 
 
 class DirectEntryTests(unittest.TestCase):
+    def test_external_certificates_keep_admin_private_and_bind_redirect_to_public_ip(self):
+        result = prepare(self.fixture(), "netcup", dns01_certificates=True)
+        self.assertEqual(result["admin"], {"listen": "unix//run/caddy-admin.sock"})
+        servers = result["apps"]["http"]["servers"]
+        self.assertEqual(servers["public_redirect"]["listen"], ["62.83.149.83:80"])
+        self.assertTrue(servers["accepted"]["automatic_https"]["disable_certificates"])
+        self.assertEqual(servers["private_front"]["automatic_https"], {"disable": True})
+        cert = result["apps"]["tls"]["certificates"]["load_files"][0]
+        self.assertTrue(cert["certificate"].endswith("api-b.prettylisavpn.com.crt"))
+        self.assertNotIn("automation", result["apps"]["tls"])
+
     def fixture(self):
         return {
             "apps": {

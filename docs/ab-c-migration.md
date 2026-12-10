@@ -285,8 +285,9 @@ Freed space: **0 bytes**.
 | HTTP requests/probes | separate existing SQLite histories | hourly / seven days | unchanged history/incidents |
 | Product drills/restore/mail/payment queue | not implemented/accepted yet | no fabricated timestamp | missing-data panel |
 
-No new runtime or report has been deployed. Source/build SHAs and CI links will be
-recorded in the draft PR; they do not prove live acceptance or client publication.
+The initial preparation did not deploy a runtime or report. The later dated live
+ledger below supersedes that preparation status. Source/build SHAs and CI links
+in the draft PR do not by themselves prove live acceptance or client publication.
 
 ## Isolated restore evidence and publication preparation
 
@@ -319,7 +320,8 @@ origin on port 18093 currently uses a legacy static mount; its reviewed mount mu
 point to the paired website `current` release. Merely copying new files is not
 proof that the public route serves them. Common-domain ACME validation/renewal
 requires an approved strategy compatible with DNS failover; DNS-01 account
-access is not yet available. Do not cut over on the assumption that ordinary
+access was not available at initial preparation; the later ledger records the
+approved DNS-01 work. Do not cut over on the assumption that ordinary
 HTTP-01 automatically works independently on both nodes.
 
 Current local preparation checks: 102 infrastructure tests (2 opt-in Docker checks
@@ -353,3 +355,109 @@ distinguishes catalog selection from actual server billing. No resource was resi
 The separate api DNS endpoint confirmed record 92177763, A=5.129.211.150, TTL=600;
 www's separate endpoint returned 404 despite recursive resolution, so do not
 invent a provider-side www record to replace it.
+
+## Approved transition ledger — 2026-12-10
+
+Scope: **Тестовый контур и Продакшен**. Owner approved executing the transition,
+retaining the Netcup tariff and reusing existing servers for DNS health selection.
+Infrastructure **version unchanged**. This does not publish new client binaries,
+purchase services, cancel contracts or authorize deleting the rollback path.
+
+- Committed monitoring source `33ee33488c84a04c97013383dbcb07341217dacd`
+  was installed on A/B after its infrastructure checks passed. Both origin
+  collectors, paired observers and report timers are running, with fresh protected
+  reports. Online SQLite backups preserved request/probe history and timestamps.
+  Guard file digest remained unchanged; A ACTIVE / B STANDBY remained intact.
+  Rollback configuration archives on each node:
+  `/opt/prettylisavpn-ha/migration/ab-c-20261210T180040Z/monitor-before`.
+- Backup `20261210T170026Z-4e63adc9` (17:00:39 UTC) restored on B at
+  **17:56:39 UTC** in network-isolated disposable containers: schema
+  `0060_device_version_history`, 52 public tables, Valkey PING/0 keys, 14.89 s.
+  The encrypted files were copied and hash-verified on the owner's workstation
+  outside A/B. This is a verified point-in-time off-pair copy, not scheduled
+  independent retention. No application or external payment/mail call was run.
+- Dashboard/download assets from C were staged identically on A/B (154 files,
+  219,630,791 bytes; archive SHA-256
+  `56303a8830f8750a24addba67be07def334488d44807613c6bc5bd0542362ef7`).
+  Source download catalog identities remain intact; no client release was made.
+  The archive's website directory is **historical 1.0.7** and must not replace the
+  actually served website. Readback found the private website origins serving
+  **1.0.15**, source `f580c7db7ca0964f80b563d4adf8d5ae6cb113e8`, run
+  `48553930660`/1. This task preserves that route; repository version 1.0.13
+  described earlier is not proof of the current production website version.
+- DNS-01 staging issuance succeeded on A. The pinned official lego 5.10.0
+  Linux amd64 executable SHA-256 is
+  `a34ddb7e97ccbb8d5e422d5e88e147a9a2d3167545ff2b0f8202e9f53b202e41`.
+  Existing Timeweb account access is used privately. Temporary validation TXT
+  propagation took minutes (approximately 6–10 observed); this is not a measured
+  A-record failover time. Production issuance/entry acceptance remains separately
+  evidenced in the PR live ledger. Common A records were not changed at this step.
+- C also timed out to all three smtp.timeweb.ru IPv4 addresses on TCP 465/587.
+  The existing SMTP relay through 5.129.211.150 remains required. TCP/TLS probes
+  do not prove message delivery. No support ticket or email was sent.
+
+### DNS selection using existing infrastructure
+
+The owner selected existing infrastructure instead of a paid Route 53 service.
+Timeweb remains authoritative DNS. C and B can run `dns_controller.py`; an etcd
+lease permits one writer. The front host is an independent, read-only HTTPS
+observer through an SSH forced command. C is not an HTTP transit requirement
+in the target route. A C outage leaves B plus A with etcd majority; a lost front
+observer suspends DNS changes rather than fabricating health.
+
+Only apex record 95612935 and api record 92177763 may be changed, only between
+A/B's fixed public addresses. Direct api-a/api-b records and www must be prepared
+and verified separately. The controller refuses the legacy front IP, so it cannot
+perform the first cutover accidentally. Two fresh agreeing observers, followed by
+three consecutive current-entry failures with a healthy alternative, are required.
+Recovery of the preferred server alone does not trigger a return. A durable intent
+precedes provider writes; ambiguous/partial results are reconciled by readback.
+If the intended target becomes unhealthy, pending reconciliation waits for it;
+an operator must inspect mixed records before any compensating change.
+
+The provider has no multi-record transaction or fencing token. Local lease checks
+and a bounded service runtime reduce competing writes but cannot make the external
+API atomic. Provider propagation and resolver caches extend outage duration;
+TTL=60 is requested, not a guarantee of 60-second recovery. Measure real external
+answers before claiming any failover bound. No DNS controller timer is considered
+enabled merely because its unit exists in the repository.
+
+### Direct entry and renewal procedure
+
+1. Retain the old route, record live configuration hashes, and prepare accepted
+   dashboard/download assets. Keep the actual website origin, not C's stale copy.
+2. Run `direct_entries.py --dns01-certificates` on the accepted private Caddy JSON.
+   Keep output private: it contains the existing dashboard authentication hash.
+   Place it under `/opt/prettylisavpn-ha/public-entry/configuration/caddy.json`;
+   `assets` must resolve to the verified staged directory. The supplied
+   `direct-entry.compose.json` mounts configuration directories read-only and
+   keeps the reload socket container-local. It does not expose a TCP admin port.
+3. Install verified lego and `entry_tls.py` in the root-only `public-entry-tls`
+   directory. Keep Timeweb credentials in mode-0600 `provider.env`, with
+   `TIMEWEBCLOUD_AUTH_TOKEN`, propagation timeout 900 and poll interval 5.
+   Staging and production account/certificate storage are separate. After the
+   approved staging check, record node-specific `approval.json`, issue production
+   with `entry_tls.py --node timeweb|netcup --production`, then validate Caddy.
+   Hostnames, seven-day validity margin, key matching and trusted issuer chain
+   are checked before serving. Never serve staging certificates.
+4. Start the new entry only after validating its exact mounted configuration,
+   port ownership, privacy/authentication and trusted proxy settings. Verify each
+   public address with correct TLS/SNI, website identity, protected report and
+   download hashes; check callback routing without issuing a real payment.
+5. Install `prettylisavpn-entry-tls@<node>.timer` only after successful entry
+   acceptance. Renewal checks twice daily with jitter and reloads Caddy only
+   when the validated certificate changes. An unsuccessful renewal must be
+   investigated before expiry; a timer's existence is not renewal evidence.
+6. DNS controller configuration and token are root-only under
+   `/etc/prettylisavpn-dns-controller`. Its isolated etcd namespace is
+   `/prettylisavpn/operations/dns-entry/v1/`; Patroni keys are never changed.
+   Install a dedicated source-restricted, no-forwarding forced-command probe key
+   and pinned front host key. Verify dry-run observations before setting
+   `enabled: true`, manually accepting the initial DNS cutover and enabling timers.
+   Keep the private status file and pending intent for operational diagnosis.
+
+Local checks for these additions: 117 infrastructure tests (3 opt-in Docker
+checks skipped locally), strict typing/lint/format, OpenSSL rejection checks,
+systemd unit verification; the isolated real-etcd lease test also passed on B
+using a disposable loopback-only container. Full final-head CI and actual public
+fault drills remain separate evidence; the PR must state their current results.

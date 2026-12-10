@@ -1,0 +1,20 @@
+[Unit]
+Description=PrettyLisaVPN leased DNS entry health selection
+After=network-online.target docker.service
+Wants=network-online.target
+ConditionPathExists=/etc/prettylisavpn-dns-controller/config.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/prettylisavpn-ha/dns-controller/dns_controller.py --apply
+TimeoutStartSec=75
+TimeoutStopSec=5
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/prettylisavpn-ha/dns-controller
+StandardOutput=journal
+StandardError=journal

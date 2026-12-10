@@ -21,6 +21,10 @@
 - Infrastructure-only follow-up: history seeding verifies the production probe
   database metadata and accepts the actual cleaned origin-row format, preserving
   original timestamps and rejecting rehearsal history. Product versions unchanged.
+- Infrastructure-only transition: independent DNS-01 certificate renewal with
+  pinned lego 5.10.0, private Caddy reload socket and leased Timeweb DNS controller
+  using two observers and durable reconciliation. Existing servers are reused;
+  no DNS cutover is implied by these source changes. See the dated live ledger.
 
 ### Chrome Extension account messages — 1.3.0
 
