@@ -142,7 +142,7 @@ function home(lang) {
   <section class="help section wrap" id="help"><div class="section-heading"><h2 class="faq-title">${text(t.help.title)}</h2></div><div class="help-layout"><div class="questions">${t.help.questions.map(({ q, a, links }) => `<details><summary>${text(q)}<span aria-hidden="true">+</span></summary>${faqAnswer(lang, a, links)}</details>`).join("")}</div><aside class="support-card"><img src="/assets/lock.svg" width="36" height="48" alt=""><h3>${text(t.help.contactTitle)}</h3><p>${text(t.help.contactText)}</p><a class="button" href="${mail}">${text(t.help.contactButton)}</a><a class="support-email" href="${mail}">help@prettylisavpn.com</a></aside></div></section>`,
   );
 }
-const chromeStoreButton = { ru: "Установить из Chrome Web Store", en: "Install from Chrome Web Store", de: "Im Chrome Web Store installieren", fr: "Installer depuis le Chrome Web Store", es: "Instalar desde Chrome Web Store", zh: "从 Chrome 应用商店安装" };
+const chromeStoreButton = { ru: "установить из Chrome Web Store", en: "Install from Chrome Web Store", de: "Im Chrome Web Store installieren", fr: "Installer depuis le Chrome Web Store", es: "Instalar desde Chrome Web Store", zh: "从 Chrome 应用商店安装" };
 function download(lang, platform) {
   const t = locales[lang],
     d = t.download,
