@@ -1,4 +1,5 @@
 import { createRoot } from "react-dom/client";
+import MessageCampaigns from "./MessageCampaigns";
 import Dashboard from "./Dashboard";
 import ProductAnalytics from "./ProductAnalytics";
 import AvailabilityPage from "./AvailabilityPage";
@@ -7,4 +8,4 @@ import BackendAvailability from "./BackendAvailability";
 import { reportPage } from "./reportRoutes";
 import "./style.css";
 const page = reportPage(window.location.pathname);
-createRoot(document.getElementById("root")!).render(page === "backend" ? <BackendAvailability /> : page === "versions" ? <AppVersions /> : page === "product" ? <ProductAnalytics /> : page === "methods" || page === "services" ? <AvailabilityPage kind={page} /> : <Dashboard />);
+createRoot(document.getElementById("root")!).render(page === "messages" ? <MessageCampaigns /> : page === "backend" ? <BackendAvailability /> : page === "versions" ? <AppVersions /> : page === "product" ? <ProductAnalytics /> : page === "methods" || page === "services" ? <AvailabilityPage kind={page} /> : <Dashboard />);
