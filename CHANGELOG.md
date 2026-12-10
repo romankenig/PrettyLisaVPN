@@ -18,6 +18,9 @@
   Preparation does not constitute deployment, DNS change or client publication.
 - Netcup tariff retained by owner decision; no saving or contract cancellation.
   See [audit, limitations and handoff](docs/ab-c-migration.md).
+- Infrastructure-only follow-up: history seeding verifies the production probe
+  database metadata and accepts the actual cleaned origin-row format, preserving
+  original timestamps and rejecting rehearsal history. Product versions unchanged.
 
 ### Chrome Extension account messages — 1.3.0
 

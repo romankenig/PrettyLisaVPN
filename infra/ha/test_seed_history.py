@@ -19,9 +19,14 @@ class SeedHistoryTests(unittest.TestCase):
                     connection.execute("PRAGMA journal_mode=WAL")
                     connection.execute("CREATE TABLE retained (at TEXT, count INTEGER)")
                     connection.execute("INSERT INTO retained VALUES ('2026-12-10', 17)")
+                    if name == DATABASES[0]:
+                        connection.execute("CREATE TABLE metadata (name TEXT, value TEXT)")
+                        connection.execute(
+                            "INSERT INTO metadata VALUES ('deployment_phase', 'production')"
+                        )
                     connection.commit()
                 origins = {
-                    node: {"deployment_phase": "production", "observed_at": "old", "hours": []}
+                    node: {"id": node, "observed_at": "old", "hours": []}
                     for node in ("timeweb", "netcup")
                 }
                 (source / "origins.production.json").write_text(json.dumps(origins))
@@ -40,6 +45,13 @@ class SeedHistoryTests(unittest.TestCase):
                 with self.assertRaises(FileExistsError):
                     export(source, destination)
                 self.assertFalse((destination / "requests.production.sqlite").exists())
+                connections[0].execute(
+                    "UPDATE metadata SET value='rehearsal' WHERE name='deployment_phase'"
+                )
+                connections[0].commit()
+                with self.assertRaisesRegex(ValueError, "history_phase_mismatch"):
+                    export(source, source / "wrong-phase")
+                self.assertFalse((source / "wrong-phase").exists())
             finally:
                 for connection in connections:
                     connection.close()

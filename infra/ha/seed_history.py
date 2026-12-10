@@ -27,8 +27,24 @@ def export(source: Path, destination: Path) -> dict[str, Any]:
     origins = json.loads((source / "origins.production.json").read_bytes())
     if not isinstance(origins, dict) or set(origins) != {"timeweb", "netcup"}:
         raise ValueError("invalid_origin_history")
-    if any(row.get("deployment_phase") != "production" for row in origins.values()):
+    # validated_origin stores cleaned node rows, not their transport envelope.
+    # Production ownership therefore comes from the probe database metadata;
+    # never invent or rewrite a phase/timestamp inside historical node rows.
+    if any(
+        not isinstance(row, dict)
+        or row.get("id") != node
+        or row.get("deployment_phase", "production") != "production"
+        for node, row in origins.items()
+    ):
         raise ValueError("history_phase_mismatch")
+    with sqlite3.connect(
+        (source / DATABASES[0]).resolve().as_uri() + "?mode=ro", uri=True
+    ) as probes:
+        phase = probes.execute(
+            "SELECT value FROM metadata WHERE name='deployment_phase'"
+        ).fetchone()
+        if phase != ("production",):
+            raise ValueError("history_phase_mismatch")
     destination.mkdir(mode=0o700)  # Fail on existing destinations, including symlinks.
     proof: dict[str, Any] = {
         "exported_at": datetime.now(UTC).isoformat(),

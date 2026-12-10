@@ -7,6 +7,26 @@ version approval. Do not execute historical migration scripts against live data.
 
 ## Decisions and source baseline
 
+Owner follow-up on December 10 authorizes the described production transition.
+It does not authorize new paid services, contract changes, real payments, client
+release publication or data deletion. The owner asks to reuse existing servers
+for DNS failover instead of buying Route 53. Keep the Timeweb authoritative DNS
+zone; a self-operated health controller requires separate implementation and
+acceptance, and is not equivalent to provider-managed failover.
+
+Pre-cutover readback at about 17:56 UTC: A leader, B sync_standby, timeline 10,
+lag 0. Backup `20261210T170026Z-4e63adc9` (17:00:39 UTC) restored in isolation on
+B at 17:56:39 UTC: schema 0060_device_version_history, 52 tables, Valkey PING,
+14.89 seconds, no application started. Encrypted bytes were subsequently copied
+and hash-verified on the owner's workstation outside A/B.
+
+The first history export safely rejected a mismatched assumption: the current
+collector stores deployment phase in its transport envelope and probe SQLite
+metadata, not in cleaned node rows. The export now verifies the database phase,
+checks node identities and rejects any explicitly contradictory row phase. It
+does not rewrite historical timestamps or relabel rehearsal data as production.
+No monitoring installation or public DNS switch occurred before this correction.
+
 Source baseline: `ec12161428c9e79e0cb6de6c9c721c75c20a90e2` (develop).
 The original checkout has unrelated uncommitted material and is preserved.
 Work uses the separate `codex/ab-c-migration` worktree.
