@@ -23,3 +23,7 @@ adb shell am instrument -w -e class com.prettylisavpn.releasecheck.ReleaseRuntim
   | tee app/build/reports/release-runtime/result.txt
 grep -q 'OK (4 tests)' app/build/reports/release-runtime/result.txt
 ! grep -q 'FAILURES\|INSTRUMENTATION_FAILED\|Process crashed' app/build/reports/release-runtime/result.txt
+
+if [[ "${VERIFY_FIREBASE_ANALYTICS:-false}" == true ]]; then
+  bash scripts/verify-firebase-upload.sh
+fi

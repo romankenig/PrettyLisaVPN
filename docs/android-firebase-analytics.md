@@ -42,5 +42,10 @@ belong in the PR after the last push. Registration alone does not prove receipt
 of events. No Android device is currently attached locally. End-to-end receipt
 requires starting the matching signed 1.1.0 release and checking GA4 Realtime or
 Firebase DebugView; enable debug mode on a dedicated test device, then remove it.
+The opt-in Android workflow_dispatch input `firebase_analytics` launches the
+current optimized release on its disposable CI emulator, enables DebugView mode
+before launch (excluded from normal reports), and requires Google's HTTP 2xx
+upload acknowledgement. Only a fixed success receipt is retained, never raw logs.
+Ordinary push/PR checks do not enable collection or contact Analytics.
 Do not substitute a historical APK. Existing installed 1.0.4 cannot send Firebase
 events and needs an approved 1.1.0 publication/update. No backend follow-up.
