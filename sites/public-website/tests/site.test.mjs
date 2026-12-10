@@ -311,6 +311,10 @@ test("home has five sections including database-backed prices, no launch notice 
           assert.ok(!page.includes("chrome-sources.tar.gz"));
         } else
           assert.ok(page.includes(`/downloads/${platform.id}-sources.tar.gz`));
+      } else if (platform.storeUrl) {
+        assert.ok(page.includes(`href="${platform.storeUrl}?hl=${language}"`));
+        assert.doesNotMatch(page, /href="\/downloads\/|class="button" disabled|chrome:\/\/extensions/);
+        assert.match(page, /chrome-store-card/);
       } else {
         assert.ok(page.includes(escape(locales[language].platforms.soon)));
         assert.doesNotMatch(page, /href="\/downloads\//);
