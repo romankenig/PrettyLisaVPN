@@ -100,7 +100,7 @@
       "chrome": "chrome web store",
       "flathub": "flathub"
     },
-    "chromeText": "descarga el archivo. la extensión protege el tráfico de las pestañas normales del navegador.",
+    "chromeText": "instala PrettyLisaVPN desde Chrome Web Store. la extensión protege el tráfico de las pestañas normales del navegador.",
     "chromeSteps": [
       "extrae el zip en una carpeta permanente. no la muevas ni la elimines tras la instalación.",
       "abre chrome://extensions, activa el modo de desarrollador y pulsa «cargar descomprimida». selecciona la carpeta con manifest.json.",

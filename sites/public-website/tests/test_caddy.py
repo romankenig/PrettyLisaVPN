@@ -143,6 +143,9 @@ class PublicWebsiteTests(unittest.TestCase):
             "chrome-connect-linux-amd64.rpm",
             "chrome-connect-linux-arm64.rpm",
             "chrome-sources.tar.gz",
+            "windows.exe",
+            "windows-sources.tar.gz",
+            "windows-licenses.txt",
             "index.json",
         ):
             result = self.request("/downloads/" + name)
@@ -157,13 +160,8 @@ class PublicWebsiteTests(unittest.TestCase):
                 self.request("/downloads/" + name, "--post-data=private-marker").stderr,
             )
 
-    def test_windows_and_chrome_downloads_are_unavailable(self):
-        for name in (
-            "windows.exe",
-            "chrome-extension.zip",
-            "windows-sources.tar.gz",
-            "windows-licenses.txt",
-        ):
+    def test_chrome_download_is_unavailable(self):
+        for name in ("chrome-extension.zip",):
             self.assertIn("404 Not Found", self.request("/downloads/" + name).stderr)
 
     def test_production_sitemap_and_indexing_boundaries(self):
@@ -174,8 +172,8 @@ class PublicWebsiteTests(unittest.TestCase):
         self.assertNotIn("noindex", response.stderr)
         document = ET.fromstring(response.stdout)
         urls = [item.text for item in document.findall("{*}url/{*}loc")]
-        self.assertEqual(len(urls), 36)
-        self.assertEqual(len(set(urls)), 36)
+        self.assertEqual(len(urls), 42)
+        self.assertEqual(len(set(urls)), 42)
         paths = set()
         for url in urls:
             parts = urlsplit(url)

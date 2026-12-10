@@ -19,6 +19,19 @@
   Backend, Android и iOS: version unchanged.
 - Выпуск и доказательства проверок: [handoff](docs/chrome-connect-120.md).
 
+### Website 1.0.14 — Продакшен
+
+- Chrome Extension доступен через оформленную карточку Chrome Web Store
+  с локализованной кнопкой установки на шести языках. Файлы расширения
+  не публикуются для прямого скачивания. См. [handoff](docs/chrome-store-link.md).
+
+### Website 1.0.13 — Продакшен
+
+- Прямая загрузка production Windows 1.0.2 на всех шести языках, с исходниками,
+  лицензиями и метаданными проверенного установщика. Windows-страницы включены
+  в sitemap; dashboard остаётся закрытым. Версии клиентов и backend не меняются.
+  Проверки и публикация: [handoff](docs/windows-public-download.md).
+
 ### Windows 1.0.2 / Backend 1.5.2 — Тестовый контур и Продакшен
 
 - Windows различает HTTP 5xx API и отказ проверки VPN. Уже проверенный туннель
