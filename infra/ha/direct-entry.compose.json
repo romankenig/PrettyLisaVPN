@@ -16,6 +16,7 @@
         "./configuration:/etc/caddy/entry:ro",
         "/opt/prettylisavpn-ha/public-entry-tls/production:/etc/caddy/entry-tls:ro",
         "./assets/dashboard:/etc/caddy/dashboard:ro",
+        "/opt/prettylisavpn/dashboard-static:/etc/caddy/dashboard/static:ro",
         "/opt/prettylisavpn/secrets/dashboard/ha-monitoring:/etc/caddy/dashboard/ha-monitoring:ro",
         "./assets/dashboard/downloads:/srv/client-downloads:ro",
         "./assets/website:/srv/public-website:ro"

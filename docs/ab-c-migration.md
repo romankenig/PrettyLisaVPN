@@ -456,7 +456,10 @@ enabled merely because its unit exists in the repository.
    `enabled: true`, manually accepting the initial DNS cutover and enabling timers.
    Keep the private status file and pending intent for operational diagnosis.
 
-Local checks for these additions: 117 infrastructure tests (3 opt-in Docker
+Dashboard static paths use the paired publisher's parent mount and `current`
+pointer, so a later verified atomic publication does not require Caddy recreation.
+
+Local checks for these additions: 118 infrastructure tests (3 opt-in Docker
 checks skipped locally), strict typing/lint/format, OpenSSL rejection checks,
 systemd unit verification; the isolated real-etcd lease test also passed on B
 using a disposable loopback-only container. Full final-head CI and actual public

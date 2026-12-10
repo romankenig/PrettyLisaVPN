@@ -52,6 +52,10 @@ def prepare(
     def visit(value: Any) -> None:
         nonlocal matched
         if isinstance(value, dict):
+            if value.get("root") == "/etc/caddy/dashboard/site":
+                # Mount the publisher parent, so later atomic current-pointer
+                # swaps are visible without recreating the public entry.
+                value["root"] = "/etc/caddy/dashboard/static/current"
             hosts = value.get("host")
             if isinstance(hosts, list) and "api.prettylisavpn.com" in hosts:
                 if hostname not in hosts:
