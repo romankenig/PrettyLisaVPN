@@ -1,3 +1,4 @@
+import { createMessagesClient } from "./messages-client";
 import {
   isMethod,
   allMethods,
@@ -266,6 +267,7 @@ export class Controller {
       phase: this.state.uiDetached ? "DISCONNECTED" : this.state.phase,
       error: this.state.uiDetached ? null : this.state.error,
       signedIn: Boolean(this.state.session),
+      messageSession: this.state.session?.session_id,
       deviceLimitReached: this.deviceLimited,
       otpEmail: this.state.session ? null : (this.state.otpEmail ?? null),
       otpResendAt: this.state.otpResendAt ?? 0,
@@ -1391,6 +1393,44 @@ export class Controller {
     // to the next Connect; in-flight selection changes remain serialized.
     this.state.selectedMethods = selected;
     await this.persist();
+  }
+  private messageSession(expected: string) {
+    this.requireActiveDevice();
+    const session = this.state.session;
+    if (
+      !session ||
+      session.session_id !== expected ||
+      !this.state.account ||
+      this.state.account.plan === "DEMO"
+    )
+      throw Error("SIGN_IN_REQUIRED");
+    return session;
+  }
+  async messages(expected: string, locale: string) {
+    const session = this.messageSession(expected);
+    const result = await createMessagesClient(API, this.io.fetch).list(
+      session.access_token,
+      {
+        platform: "CHROME_EXTENSION",
+        app_version: this.io.appVersion!,
+        locale,
+        schema_version: 2,
+      },
+      new AbortController().signal,
+    );
+    this.messageSession(expected);
+    return result;
+  }
+  async acknowledgeMessage(expected: string, id: string, revision: number) {
+    const session = this.messageSession(expected);
+    if (!UUID.test(id) || !Number.isSafeInteger(revision) || revision < 1)
+      throw Error("INVALID_REQUEST");
+    await createMessagesClient(API, this.io.fetch).acknowledge(
+      session.access_token,
+      { id, revision },
+      new AbortController().signal,
+    );
+    this.messageSession(expected);
   }
   async billingPortal(language = "en", initialCountry: string | null = null) {
     this.requireActiveDevice();

@@ -39,6 +39,16 @@
 - Карточка Chrome Web Store центрирована под заголовком: увеличенные надписи
   справа от значка Chrome, кнопка снизу. Сокращено описание, убрана ссылка помощи.
   Версии клиентов и backend без изменений. См. [handoff](docs/chrome-store-link.md).
+### Chrome Extension account messages — 1.3.0
+
+- Add account-wide v2 messages: one-time acknowledgement, next-visit reminders,
+  and link-required notices, with safe HTTPS tabs and existing internal actions.
+- Localize service text in Russian, English, German, French, Spanish and Chinese;
+  display server-localized content without HTML or case transformation.
+- Keep tokens in the worker, exclude DEMO/pending devices, and retain visible
+  required notices through network failures; expiry/withdrawal removes them.
+- Backend and all other clients retain their versions. See
+  [compatibility and validation handoff](docs/chrome-account-messages.md).
 
 ### Chrome / Connect 1.2.0, Windows 1.1.0, macOS 0.9.0
 
