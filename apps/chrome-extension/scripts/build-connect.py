@@ -98,7 +98,7 @@ def main():
         "--platform", choices=("windows", "linux", "darwin"), required=True
     )
     parser.add_argument("--arch", choices=("amd64", "arm64"), default="amd64")
-    parser.add_argument("--backend", choices=BACKENDS, required=True)
+    parser.add_argument("--backend", required=True)
     parser.add_argument("--output", type=Path, default=ROOT / "dist/connect")
     parser.add_argument("--go", default="go")
     parser.add_argument("--makensis", default="makensis")
@@ -111,6 +111,16 @@ def main():
         "--payload-only", action="store_true", help="Prepare Windows full-app resources"
     )
     args = parser.parse_args()
+    fixture = (
+        args.payload_only
+        and args.platform == "windows"
+        and args.backend == "http://127.0.0.1:8000"
+        and os.environ.get("VITE_UI_REVIEW_VPN") == "1"
+    )
+    if args.backend not in BACKENDS and not fixture:
+        parser.error(
+            "A supported backend or the isolated Windows UI fixture is required"
+        )
     if args.payload_only or args.app:
         source_platform = "windows" if args.payload_only else "macos"
         sources_url = (
