@@ -9,6 +9,7 @@ export default function MessageCampaigns() {
   const [items, setItems] = useState<CampaignSummary[]>([]);
   const [offset, setOffset] = useState(0);
   const [more, setMore] = useState(false);
+  const [shared, setShared] = useState(false);
   const [selected, setSelected] = useState<Campaign | null>(null);
   const [publication, setPublication] = useState<Publication | null>(null);
   const [name, setName] = useState("");
@@ -24,15 +25,15 @@ export default function MessageCampaigns() {
   const locked = Boolean(selected?.published);
 
   async function refresh(page = offset) {
-    const data = await campaignRequest<{ items: CampaignSummary[]; has_more: boolean }>(`?offset=${page}`);
-    setItems(data.items); setMore(data.has_more); setRefreshed(new Date().toISOString());
+    const data = await campaignRequest<{ items: CampaignSummary[]; has_more: boolean; shared_control_plane: boolean }>(`?offset=${page}`);
+    setItems(data.items); setMore(data.has_more); setShared(data.shared_control_plane === true); setRefreshed(new Date().toISOString());
   }
   useEffect(() => {
     let active = true;
     const poll = async () => {
       try {
-        const data = await campaignRequest<{ items: CampaignSummary[]; has_more: boolean }>(`?offset=${offset}`);
-        if (active) { setItems(data.items); setMore(data.has_more); setRefreshed(new Date().toISOString()); }
+        const data = await campaignRequest<{ items: CampaignSummary[]; has_more: boolean; shared_control_plane: boolean }>(`?offset=${offset}`);
+        if (active) { setItems(data.items); setMore(data.has_more); setShared(data.shared_control_plane === true); setRefreshed(new Date().toISOString()); }
       } catch (reason) { if (active) setError(String(reason instanceof Error ? reason.message : reason)); }
     };
     void poll(); const timer = window.setInterval(poll, 60000);
@@ -63,7 +64,7 @@ export default function MessageCampaigns() {
   }
   async function action(kind: "test" | "publish" | "withdraw") {
     if (!selected || dirty) return;
-    if (kind === "publish" && !window.confirm(`Опубликовать «${name}»? ${publication?.user_ids ? `Указано аккаунтов: ${publication.user_ids.length}.` : "Аудитория: все подходящие зарегистрированные аккаунты."} Проверьте выбранные тарифы, платформы и версии.`)) return;
+    if (kind === "publish" && !window.confirm(`Опубликовать «${name}»? ${shared ? "Общая база: сообщение доступно тестовым и production-клиентам. " : ""}${publication?.user_ids ? `Указано аккаунтов: ${publication.user_ids.length}.` : "Аудитория: все подходящие зарегистрированные аккаунты."} Проверьте выбранные тарифы, платформы и версии.`)) return;
     if (kind === "withdraw" && !window.confirm("Отозвать рассылку и её тестовые сообщения? Новые выдачи прекратятся; уже выданное сообщение может оставаться до обновления приложения.")) return;
     await campaignRequest(`/${selected.id}/${kind}`, "POST", { version: selected.version, ...(kind === "test" ? { user_id: testUser.trim() } : {}) });
     await open(selected.id); await refresh();
@@ -73,6 +74,7 @@ export default function MessageCampaigns() {
   return <><header className="topbar"><a href="/dashboard/"><img src="/dashboard/logo.svg" alt="PrettyLisaVPN" width={236} height={54} /></a><div className="private">Управление сообщениями</div></header><main className="workspace product-analytics campaign-page">
     <ReportNavigation current="messages" /><div className="section-title"><h1>Рассылки</h1><button disabled={busy} onClick={() => create()}>Создать рассылку</button></div>
     <p>Сообщения в приложении для зарегистрированных аккаунтов. DEMO не участвует. Выдача API не доказывает показ, подтверждение закрытия не означает прочтение.</p>
+    {shared && <p className="notice">Общая база тестового и production API. Публикация из любого кабинета доступна всем подходящим клиентам обоих контуров. Для проверки используйте тестовую отправку на выбранный аккаунт.</p>}
     {error && <p className="notice" role="alert">{error}</p>}{notice && <p role="status" className="notice">{notice}</p>}
     <section className="panel campaign-list"><div className="section-title"><h2>Все рассылки</h2><button disabled={busy} onClick={() => void run(() => refresh())}>Обновить статистику</button></div>
       <p className="muted">Обновлено: {date(refreshed)} GMT+3 · автоматически раз в минуту. Статистика по уникальным аккаунтам, тесты исключены.</p>
