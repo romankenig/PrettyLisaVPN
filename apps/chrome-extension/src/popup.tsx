@@ -1,4 +1,5 @@
 import { NetworkLocation, useNetworkLocations } from "./NetworkLocation";
+import { ConnectionSetup } from "./ConnectionSetup";
 import { methods, allMethods } from "./methods";
 import { displayVersion } from "./version";
 import { remainingSeconds } from "./quota";
@@ -63,6 +64,11 @@ function App() {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
+  const checkComponent = useCallback(async () => {
+    const next = await send<Snapshot>("checkComponent");
+    setState(next);
+    if (next.nativeAvailable) setError(null);
+  }, []);
   const resendSeconds = Math.max(
     0,
     Math.ceil(((state?.otpResendAt ?? 0) - now) / 1000),
@@ -83,6 +89,9 @@ function App() {
     );
   }, []);
   useEffect(() => {
+    void chrome.tabs.getCurrent().then((tab) => {
+      document.body.classList.toggle("in-tab", Boolean(tab));
+    });
     void chrome.storage.local
       .get("language")
       .then((v) => setLanguage(languageCode(v.language)));
@@ -237,12 +246,14 @@ function App() {
           <img src="logo.svg" alt="PrettyLisaVPN" />
           <span>chrome extension</span>
         </header>
-        {shownError && shownError !== "VPN_CLEANUP_PENDING" && (
-          <div className="error" role="alert">
-            {t(shownError in labels ? (shownError as Label) : "genericError")}
-            <small>{shownError}</small>
-          </div>
-        )}
+        {shownError &&
+          shownError !== "VPN_CLEANUP_PENDING" &&
+          state?.nativeAvailable && (
+            <div className="error" role="alert">
+              {t(shownError in labels ? (shownError as Label) : "genericError")}
+              <small>{shownError}</small>
+            </div>
+          )}
         {limited && (
           <section className="error device-limit" role="alert">
             <strong>{t("deviceLimit")}</strong>
@@ -262,6 +273,16 @@ function App() {
           <p className="white" role="status">
             …
           </p>
+        ) : !state.nativeAvailable ? (
+          <ConnectionSetup
+            language={language}
+            check={checkComponent}
+            disconnect={
+              state.phase !== "DISCONNECTED" || state.cleanupPending
+                ? () => void action(() => send("disconnect"))
+                : undefined
+            }
+          />
         ) : !state.signedIn ? (
           <section className="card">
             <h1>{t("login")}</h1>

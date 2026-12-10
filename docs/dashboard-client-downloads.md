@@ -1,5 +1,10 @@
 # Dashboard downloads and GMT+3 — 2026-10-28
 
+Chrome 1.2.0 adds verified Connect companions and the catalog `clients.chrome.connect`
+field. Original ZIP/EXE URLs remain. OS packages share the extension's exact
+SHA/run/attempt/backend; missing or mixed sets fail publication. macOS remains
+test-only until notarization. See [Connect handoff](chrome-connect-120.md).
+
 Dashboard 0.18.1 separates [production and test downloads](shared-control-plane.md#dashboard-downloads)
 on the same private dashboard. Existing local/public publisher URLs and provenance
 are preserved; neither channel substitutes its files for the other.

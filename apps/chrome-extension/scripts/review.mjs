@@ -63,7 +63,45 @@ let supportPosts = 0;
 let supportGate;
 let loseSupportResponse = true;
 
+async function nativeFixture(worker) {
+  await worker.evaluate(() => {
+    // Deliberate lifecycle fixture, never a real data-plane connection claim.
+    chrome.runtime.connectNative = () => {
+      let listener;
+      return {
+        onMessage: {
+          addListener: (value) => {
+            listener = value;
+          },
+        },
+        onDisconnect: { addListener: () => {} },
+        disconnect: () => {},
+        postMessage: (message) => {
+          globalThis.setTimeout(
+            () =>
+              listener({
+                id: message.id,
+                status: ["hello", "hello_v2", "identity"].includes(
+                  message.action,
+                )
+                  ? "OK"
+                  : "DOWN",
+                version: "1.2.0",
+                installation: message.seed,
+              }),
+            0,
+          );
+        },
+      };
+    };
+  });
+}
+
 async function mockAPI() {
+  context.on("serviceworker", (worker) => {
+    void nativeFixture(worker);
+  });
+  for (const worker of context.serviceWorkers()) await nativeFixture(worker);
   context.on("page", (page) =>
     page.on("pageerror", (e) => errors.push(e.message)),
   );
@@ -321,6 +359,13 @@ try {
   );
   let page = await context.newPage();
   await page.goto(`chrome-extension://${extensionId}/popup.html`);
+  await page.locator('input[type="email"]').waitFor();
+  await page.evaluate(() =>
+    chrome.runtime.sendMessage({
+      type: "selectMethods",
+      methods: ["https_proxy"],
+    }),
+  );
   assert.equal(
     await page.evaluate(async () => {
       for (const weight of [400, 500, 600, 700]) {
@@ -484,6 +529,13 @@ try {
   await cdp.send("ServiceWorker.enable");
   await cdp.send("ServiceWorker.stopAllWorkers");
   await page.reload();
+  // Chromium can reuse Playwright's Worker object after restarting its JS
+  // context, without emitting another serviceworker event. Restore the native
+  // fixture explicitly; the component setup poll must recover without a reload.
+  await nativeFixture(
+    context.serviceWorkers()[0] ??
+      (await context.waitForEvent("serviceworker")),
+  );
   await page.getByText("гость", { exact: true }).waitFor();
   assert.equal(
     (
@@ -676,13 +728,7 @@ try {
   );
   await page.screenshot({ path: path.join(output, "all-browser-traffic.png") });
   await page.getByRole("button", { name: "главная", exact: true }).click();
-  // The context was restarted above. Isolate native discovery in this worker
-  // from a developer machine's real host; native installation has separate tests.
-  await context.serviceWorkers()[0].evaluate(() => {
-    chrome.runtime.connectNative = () => {
-      throw new Error("Native host unavailable in browser-only fixture");
-    };
-  });
+  await nativeFixture(context.serviceWorkers()[0]);
   await page.evaluate(() => chrome.runtime.sendMessage({ type: "disconnect" }));
   await page.evaluate(() =>
     chrome.storage.local.set({ nativeIdentity: false }),
@@ -969,12 +1015,13 @@ try {
   await page
     .getByRole("heading", { name: "расширенные настройки", exact: true })
     .waitFor();
-  // Missing host keeps native methods visible but unavailable, with recovery instructions.
+  // Every native method is selectable; the sole selected HTTPS method cannot
+  // be unchecked until another method is selected (never allow an empty list).
   assert.equal(
     await page
       .locator(".method-grid input[type=checkbox]:not(:disabled)")
       .count(),
-    1,
+    22,
   );
   assert.equal(
     await page
@@ -986,7 +1033,7 @@ try {
     await page
       .getByRole("checkbox", { name: "WireGuard", exact: true })
       .isDisabled(),
-    true,
+    false,
   );
   assert.equal(await page.locator(".method-help").count(), 0);
   const automatic = page.getByRole("switch", { name: "автоподбор способа" });

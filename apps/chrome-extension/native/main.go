@@ -25,7 +25,7 @@ import (
 	_ "github.com/xtls/xray-core/proxy/http"
 )
 
-var version = "1.1.2"
+var version = "1.2.0"
 
 const frameLimit = 128 * 1024
 
@@ -46,13 +46,14 @@ type proxy struct {
 	Password string `json:"password"`
 }
 type response struct {
-	ID           int    `json:"id"`
-	Status       string `json:"status"`
-	Version      string `json:"version,omitempty"`
-	Installation string `json:"installation,omitempty"`
-	PublicKey    string `json:"public_key,omitempty"`
-	PrivateKey   string `json:"private_key,omitempty"`
-	Proxy        *proxy `json:"proxy,omitempty"`
+	ID               int    `json:"id"`
+	Status           string `json:"status"`
+	Version          string `json:"version,omitempty"`
+	ComponentVersion string `json:"component_version,omitempty"`
+	Installation     string `json:"installation,omitempty"`
+	PublicKey        string `json:"public_key,omitempty"`
+	PrivateKey       string `json:"private_key,omitempty"`
+	Proxy            *proxy `json:"proxy,omitempty"`
 }
 type engine struct {
 	mu       sync.Mutex
@@ -216,9 +217,15 @@ func identity(root, seed string) (string, error) {
 func (e *engine) handle(c command, root string) response {
 	r := response{ID: c.ID, Status: "INVALID_REQUEST"}
 	switch c.Action {
-	case "hello":
+	case "hello", "hello_v2":
 		r.Status = "OK"
 		r.Version = version
+		r.ComponentVersion = version
+		// Store 1.1.2 has a fixed version allowlist. Preserve its handshake while
+		// reporting the actual component build explicitly and through hello_v2.
+		if c.Action == "hello" {
+			r.Version = "1.1.2"
+		}
 	case "identity":
 		if id, err := identity(root, c.Seed); err == nil {
 			r.Status = "OK"

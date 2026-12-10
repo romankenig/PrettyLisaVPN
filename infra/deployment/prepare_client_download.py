@@ -16,11 +16,13 @@ from pathlib import Path
 
 from publish_client import (
     CHROME_INSTALLER_FILE,
+    CONNECT_PACKAGES,
     FILES,
     PACKAGE_KINDS,
     SIMULATOR_FILE,
     SOURCES,
     archive_version,
+    connect_packages,
 )
 
 
@@ -45,6 +47,8 @@ def prepare(
     if platform == "chrome":
         with zipfile.ZipFile(binary, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for path in sorted(directory.rglob("*")):
+                if path.relative_to(directory).parts[0] == "connect":
+                    continue
                 if path.is_symlink():
                     raise ValueError("Unexpected symlink in extension")
                 if path.is_file() and path.name not in (
@@ -115,6 +119,30 @@ def prepare(
         identity["installer"] = {
             key: installer_identity[key] for key in ("sha256", "bytes", "package_kind")
         }
+    if platform == "chrome" and tuple(map(int, identity["version"].split("."))) >= (
+        1,
+        2,
+        0,
+    ):
+        identity["connect"] = {}
+        for key, (filename, _, _) in CONNECT_PACKAGES.items():
+            if key == "macos" and original["backend"] == "https://api.prettylisavpn.com":
+                continue
+            metadata_path = directory / "connect" / (key + "-identity.json")
+            if metadata_path.is_symlink() or (directory / "connect" / filename).is_symlink():
+                raise ValueError("Unexpected Connect artifact symlink")
+            item = json.loads(metadata_path.read_text())
+            for field in ("version", "backend", "source_sha", "run", "attempt"):
+                if str(item.get(field)) != str(original.get(field)):
+                    raise ValueError("Connect and extension builds differ")
+            # Use only our fixed allowlist, never a path taken from artifact metadata.
+            shutil.copyfile(directory / "connect" / filename, output / filename)
+            identity["connect"][key] = {
+                **item,
+                "run_id": item["run"],
+                "run_attempt": item["attempt"],
+            }
+        connect_packages(output, identity)
     (output / "build-identity.json").write_text(
         json.dumps(identity, indent=2) + "\n", encoding="utf-8"
     )

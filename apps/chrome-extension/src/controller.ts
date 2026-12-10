@@ -71,6 +71,7 @@ export interface PrivateState {
 }
 export interface Ports {
   native?: NativePort;
+  componentRequired?: boolean;
   foregroundPending?(): boolean;
   supportStore?: SupportStore;
   appVersion?: string;
@@ -161,6 +162,38 @@ export class Controller {
     this.probeAbort?.abort();
   }
   constructor(private readonly io: Ports) {}
+  // Serialized by the worker. Discovery must never replace a running proxy.
+  async checkComponent() {
+    if (this.state.wanted || this.state.lease || this.state.pending) return;
+    const available = (await this.io.native?.available()) ?? false;
+    let ready = false;
+    if (available) {
+      try {
+        await this.io.installation();
+        ready = true;
+      } catch {
+        // The setup screen offers repair before requesting an email code.
+      }
+    }
+    if (this.state.nativeAvailable !== ready) {
+      this.state.nativeAvailable = ready;
+      if (
+        ready &&
+        [
+          "NATIVE_UNAVAILABLE",
+          "NATIVE_IDENTITY_UNAVAILABLE",
+          "COMPONENT_REQUIRED",
+        ].includes(this.state.error ?? "")
+      )
+        this.state.error = null;
+      await this.persist();
+    }
+  }
+  private async requireComponent() {
+    if (!this.io.componentRequired) return;
+    await this.checkComponent();
+    if (!this.state.nativeAvailable) throw Error("COMPONENT_REQUIRED");
+  }
   async init() {
     this.state = { ...this.state, ...(await this.io.load()) };
     try {
@@ -183,6 +216,7 @@ export class Controller {
       try {
         await this.io.installation();
       } catch (error) {
+        this.state.nativeAvailable = false;
         this.state.error = errorCode(error);
       }
     }
@@ -453,6 +487,7 @@ export class Controller {
     await this.persist();
   }
   async requestOtp(email: string) {
+    await this.requireComponent();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254)
       throw new Error("INVALID_EMAIL");
     if (Date.now() < (this.state.otpResendAt ?? 0))
@@ -473,6 +508,7 @@ export class Controller {
     await this.persist();
   }
   async login(email: string, code: string) {
+    await this.requireComponent();
     if (!/^\d{6}$/.test(code)) throw new Error("INVALID_OTP");
     if (this.state.session) throw new Error("ALREADY_SIGNED_IN");
     this.state.diagnostics = [];
@@ -497,6 +533,7 @@ export class Controller {
     await this.refreshAccount();
   }
   async demo() {
+    await this.requireComponent();
     if (this.state.session) throw new Error("ALREADY_SIGNED_IN");
     this.state.diagnostics = [];
     // Profile-local identity, not a hardware fingerprint. Logout and browser

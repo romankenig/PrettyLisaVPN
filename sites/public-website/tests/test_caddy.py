@@ -37,6 +37,13 @@ class PublicWebsiteTests(unittest.TestCase):
             "windows.exe",
             "chrome-extension.zip",
             "android-sources.tar.gz",
+            "chrome-connect-windows.exe",
+            "chrome-connect-macos.pkg",
+            "chrome-connect-linux-amd64.deb",
+            "chrome-connect-linux-arm64.deb",
+            "chrome-connect-linux-amd64.rpm",
+            "chrome-connect-linux-arm64.rpm",
+            "chrome-sources.tar.gz",
             "windows-sources.tar.gz",
             "windows-licenses.txt",
             "index.json",
@@ -129,6 +136,13 @@ class PublicWebsiteTests(unittest.TestCase):
         for name in (
             "android.apk",
             "android-sources.tar.gz",
+            "chrome-connect-windows.exe",
+            "chrome-connect-macos.pkg",
+            "chrome-connect-linux-amd64.deb",
+            "chrome-connect-linux-arm64.deb",
+            "chrome-connect-linux-amd64.rpm",
+            "chrome-connect-linux-arm64.rpm",
+            "chrome-sources.tar.gz",
             "index.json",
         ):
             result = self.request("/downloads/" + name)
@@ -136,7 +150,7 @@ class PublicWebsiteTests(unittest.TestCase):
             self.assertEqual(result.stdout, "verified-client-fixture")
             self.assertIn("no-store", result.stderr)
             self.assertIn("noindex, nofollow", result.stderr)
-            if name.endswith((".apk", ".exe", ".tar.gz")):
+            if name.endswith((".apk", ".exe", ".tar.gz", ".pkg", ".deb", ".rpm")):
                 self.assertIn("Content-Disposition: attachment", result.stderr)
             self.assertIn(
                 "404 Not Found",

@@ -24,6 +24,11 @@
 !macroend
 
 !macro NSIS_HOOK_POSTINSTALL
+  ; One browser-only component is shared by the app and official Chrome identities.
+  ; It runs as the browser user; it is never part of the privileged VPN service.
+  SetRegView 64
+  WriteRegStr HKLM "Software\Google\Chrome\NativeMessagingHosts\com.prettylisavpn.chrome" "" "$INSTDIR\connect\native-host.json"
+  WriteRegStr HKLM "Software\Google\Chrome\NativeMessagingHosts\com.prettylisavpn.connect" "" "$INSTDIR\connect\app-native-host.json"
   CopyFiles /SILENT "$PLUGINSDIR\installer-service.ps1" "$INSTDIR\installer-service.ps1"
   nsExec::ExecToStack '"$INSTDIR\prettylisavpn-windows.exe" --install-service'
   Pop $0
@@ -52,7 +57,16 @@
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
+  SetRegView 64
+  ReadRegStr $0 HKLM "Software\Google\Chrome\NativeMessagingHosts\com.prettylisavpn.chrome" ""
+  ${If} $0 == "$INSTDIR\connect\native-host.json"
+    DeleteRegKey HKLM "Software\Google\Chrome\NativeMessagingHosts\com.prettylisavpn.chrome"
+  ${EndIf}
   Delete "$INSTDIR\installer-service.ps1"
+  ReadRegStr $0 HKLM "Software\Google\Chrome\NativeMessagingHosts\com.prettylisavpn.connect" ""
+  ${If} $0 == "$INSTDIR\connect\app-native-host.json"
+    DeleteRegKey HKLM "Software\Google\Chrome\NativeMessagingHosts\com.prettylisavpn.connect"
+  ${EndIf}
   Delete "$INSTDIR\install-status.txt"
   RMDir "$INSTDIR"
 !macroend
