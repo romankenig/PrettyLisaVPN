@@ -81,7 +81,6 @@ jobs:
         run: |
           python3 scripts/build-connect.py --platform windows --backend "$CONNECT_BACKEND"
           python3 scripts/build-connect.py --platform linux --arch amd64 --backend "$CONNECT_BACKEND"
-          python3 scripts/build-connect.py --platform linux --arch arm64 --backend "$CONNECT_BACKEND"
       - name: Enforce native dependency licenses and package corresponding sources
         working-directory: apps/chrome-extension/native
         run: |
@@ -204,6 +203,10 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
+      - uses: actions/setup-go@v6
+        with:
+          go-version: '1.27.3'
+          cache-dependency-path: apps/chrome-extension/native/go.sum
       - uses: pnpm/action-setup@v4
         with:
           version: '12.3.4'
@@ -213,7 +216,22 @@ jobs:
           name: chrome-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: apps/chrome-extension
       - run: pnpm exec playwright install --with-deps chromium
+      - name: Build ARM64 packages on their native architecture
+        env:
+          CONNECT_BACKEND: ${{ github.ref == 'refs/heads/main' && 'https://api.prettylisavpn.com' || 'https://api.test.prettylisavpn.com' }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y rpm
+          python3 ../../engines/managed/prepare_core.py
+          python3 scripts/build-connect.py --platform linux --arch arm64 --backend "$CONNECT_BACKEND"
       - run: node scripts/connect-review.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chrome-connect-linux-arm64-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            apps/chrome-extension/dist/connect/chrome-connect-linux-arm64.*
+            apps/chrome-extension/dist/connect/linux_arm64_*-identity.json
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -233,6 +251,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: chrome-connect-macos-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/chrome-extension/dist/connect
+      - uses: actions/download-artifact@v4
+        with:
+          name: chrome-connect-linux-arm64-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: apps/chrome-extension/dist/connect
       - name: Package exact checked source and run identities
         run: >-
