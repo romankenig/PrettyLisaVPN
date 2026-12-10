@@ -33,7 +33,7 @@ jobs:
           fi
   check:
     name: MV3 build, lifecycle tests and installed browser UI
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 35
     defaults:
       run:
