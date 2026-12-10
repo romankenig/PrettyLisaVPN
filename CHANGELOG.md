@@ -26,6 +26,15 @@
   using two observers and durable reconciliation. Existing servers are reused;
   no DNS cutover is implied by these source changes. See the dated live ledger.
 
+### Рассылки — backend 1.6.0 / dashboard 0.20.0
+
+- Тестовый контур и Продакшен: страница создания черновиков, выбора аудитории,
+  предпросмотра, тестовой отправки, публикации и отзыва сообщений в приложении.
+- Отдельные тестовые ID, защита от конкурентного редактирования и повторной
+  публикации после отзыва; уникальные выдачи API и подтверждения ONCE без
+  подмены показами/прочтениями. Клиенты без изменения версий.
+- Миграция 0061 и scoped операторский API. [Контракт и выкладка](docs/message-campaigns.md).
+
 ### Chrome Extension account messages — 1.3.0
 
 - Add account-wide v2 messages: one-time acknowledgement, next-visit reminders,

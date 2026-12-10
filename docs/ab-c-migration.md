@@ -399,10 +399,12 @@ purchase services, cancel contracts or authorize deleting the rollback path.
 ### DNS selection using existing infrastructure
 
 The owner selected existing infrastructure instead of a paid Route 53 service.
-Timeweb remains authoritative DNS. C and B can run `dns_controller.py`; an etcd
+Timeweb remains authoritative DNS. A and B can run `dns_controller.py`; an etcd
 lease permits one writer. The front host is an independent, read-only HTTPS
 observer through an SSH forced command. C is not an HTTP transit requirement
-in the target route. A C outage leaves B plus A with etcd majority; a lost front
+in the target route. C was considered as controller, but its TCP connection to
+the front observer timed out; the final controller placement is A/B. A C outage
+leaves B plus A with etcd majority; a lost front
 observer suspends DNS changes rather than fabricating health.
 
 Only apex record 95612935 and api record 92177763 may be changed, only between
@@ -459,7 +461,7 @@ enabled merely because its unit exists in the repository.
 Dashboard static paths use the paired publisher's parent mount and `current`
 pointer, so a later verified atomic publication does not require Caddy recreation.
 
-Local checks for these additions: 118 infrastructure tests (3 opt-in Docker
+Local checks for these additions: 119 infrastructure tests (3 opt-in Docker
 checks skipped locally), strict typing/lint/format, OpenSSL rejection checks,
 systemd unit verification; the isolated real-etcd lease test also passed on B
 using a disposable loopback-only container. Full final-head CI and actual public

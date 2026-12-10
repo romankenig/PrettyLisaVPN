@@ -56,9 +56,9 @@ def request_json(request: urllib.request.Request, context: ssl.SSLContext | None
 
 class Authority:
     def __init__(self, node: str) -> None:
-        if node not in {"edge", "netcup"}:
+        if node not in {"timeweb", "netcup"}:
             raise ValueError("unapproved_controller")
-        self.endpoint = "https://10.77.29." + ("3" if node == "edge" else "2") + ":2379"
+        self.endpoint = "https://10.77.29." + ("1" if node == "timeweb" else "2") + ":2379"
         tls = Path("/opt/prettylisavpn-ha/authority/tls")
         self.context = ssl.create_default_context(cafile=str(tls / "ca.crt"))
         self.context.load_cert_chain(str(tls / "node.crt"), str(tls / "node.key"))

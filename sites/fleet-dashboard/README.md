@@ -84,3 +84,10 @@ GitHub login and artifact retention do not affect downloads. See
 Service availability and selection histograms are available under selected-traffic mode.
 Product reports include DEMO shares, device platforms, session lengths and first silence.
 See [report definitions and rollout](../../docs/report-analytics.md).
+
+## Message campaigns
+
+`/dashboard/messages` adds operator authoring and delivery/ACK statistics.
+See [contract, scoped authorization and rollout](../../docs/message-campaigns.md).
+Read-only monitor credentials retain their original scope; campaign writes require
+the separately derived credential installed by the dashboard renderer.

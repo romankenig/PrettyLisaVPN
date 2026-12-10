@@ -61,6 +61,13 @@ def samples(at, a=False, b=True):
 
 
 class DNSControllerTests(unittest.TestCase):
+    def test_only_the_two_reachable_data_nodes_may_control_dns(self):
+        with patch("dns_controller.ssl.create_default_context"):
+            self.assertEqual(Authority("timeweb").endpoint, "https://10.77.29.1:2379")
+            self.assertEqual(Authority("netcup").endpoint, "https://10.77.29.2:2379")
+        with self.assertRaisesRegex(ValueError, "unapproved_controller"):
+            Authority("edge")
+
     def test_http_adapter_reads_json_and_never_follows_credential_redirect(self):
         visited = []
 

@@ -69,6 +69,7 @@ class MessageRevisionRecord(Base):
 class MessageReceiptRecord(Base):
     __tablename__ = "account_message_receipts"
     __table_args__ = (
+        Index("ix_message_receipts_message_revision", "message_id", "revision"),
         ForeignKeyConstraint(
             ["message_id", "revision"],
             ["account_message_revisions.message_id", "account_message_revisions.revision"],
@@ -85,3 +86,27 @@ class MessageReceiptRecord(Base):
         DateTime(timezone=True), server_default=func.now()
     )
     acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class MessageCampaignRecord(Base):
+    __tablename__ = "message_campaigns"
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(String(120))
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    published: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MessageCampaignTestRecord(Base):
+    __tablename__ = "message_campaign_tests"
+    message_id: Mapped[UUID] = mapped_column(
+        ForeignKey("account_messages.id", ondelete="CASCADE"), primary_key=True
+    )
+    campaign_id: Mapped[UUID] = mapped_column(
+        ForeignKey("message_campaigns.id", ondelete="CASCADE"), index=True
+    )
+    draft_version: Mapped[int] = mapped_column(Integer)
+    user_id: Mapped[UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
