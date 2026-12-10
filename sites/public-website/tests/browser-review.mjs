@@ -996,6 +996,15 @@ try {
         `https://chromewebstore.google.com/detail/prettylisavpn/amejodlldbgjokgmhabbecdmmmhnjchm?hl=${locale}`,
       );
       assert.equal(await page.locator(".chrome-store-card p").count(), 0);
+      assert.equal(await page.locator(".download-help").count(), 0);
+      const card = await page.locator(".chrome-store-card").boundingBox();
+      const heading = await page.locator(".download-heading").boundingBox();
+      const emblem = await page.locator(".store-emblem").boundingBox();
+      const titles = await page.locator(".store-titles").boundingBox();
+      const install = await page.locator(".chrome-store-card a.button").boundingBox();
+      assert.ok(Math.abs(card.x + card.width / 2 - heading.x - heading.width / 2) < 2);
+      assert.ok(titles.x >= emblem.x + emblem.width);
+      assert.ok(install.y >= Math.max(emblem.y + emblem.height, titles.y + titles.height));
       assert.equal(await page.locator(".setup li").count(), 0);
       assert.ok(
         await page.evaluate(

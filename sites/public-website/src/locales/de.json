@@ -100,7 +100,7 @@
       "chrome": "chrome web store",
       "flathub": "flathub"
     },
-    "chromeText": "installieren Sie PrettyLisaVPN aus dem Chrome Web Store. die Erweiterung schützt den Datenverkehr in normalen Browser-Tabs.",
+    "chromeText": "die Erweiterung schützt den Datenverkehr in Browser-Tabs.",
     "chromeSteps": [
       "entpacken sie das zip in einen dauerhaften ordner. verschieben oder löschen sie ihn nach der installation nicht.",
       "öffnen sie chrome://extensions, aktivieren sie den entwicklermodus und wählen sie „entpackte erweiterung laden“. wählen sie den ordner mit manifest.json.",

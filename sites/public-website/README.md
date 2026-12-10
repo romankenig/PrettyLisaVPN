@@ -1,4 +1,4 @@
-# PrettyLisaVPN website · 1.0.14
+# PrettyLisaVPN website · 1.0.15
 
 A compact Telegram invitation with visible `@prettylisavpn` appears before FAQ
 in all six languages.
