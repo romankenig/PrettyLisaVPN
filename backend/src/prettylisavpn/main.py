@@ -13,6 +13,8 @@ from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from prettylisavpn.account_messages.campaign_router import router as campaigns_router
+from prettylisavpn.account_messages.campaign_service import CampaignService
 from prettylisavpn.account_messages.router import router as messages_router
 from prettylisavpn.account_messages.service import AccountMessagesService
 from prettylisavpn.auth.events import DatabaseProductEventSink
@@ -252,6 +254,7 @@ def create_app(
                         app_activity=app.state.app_versions,
                     )
                 )
+                app.state.message_campaigns = CampaignService(cast(Postgres, pg))
                 app.state.account_messages = AccountMessagesService(
                     cast(Postgres, pg),
                     cast(AuthenticatedSessionHandler, app.state.authenticated_sessions),
@@ -375,6 +378,7 @@ def create_app(
     app.include_router(devices_router)
     app.include_router(locations_router)
     app.include_router(messages_router)
+    app.include_router(campaigns_router)
     app.include_router(support_router)
     app.include_router(support_public_router)
     app.include_router(billing_router)
