@@ -16,6 +16,35 @@ public class ReleaseRuntimeTest {
         return Class.forName("com.prettylisavpn.android." + name, true, target.getClassLoader());
     }
 
+    @Test public void firebaseProductionIdentityAndPrivacySurviveR8() throws Exception {
+        android.content.res.Resources resources = target.getResources();
+        assertEquals("1:678287763275:android:569e6cd7f888c69e34aace", resources.getString(
+            resources.getIdentifier("google_app_id", "string", target.getPackageName())));
+        assertEquals("prettylisavpn-website", resources.getString(
+            resources.getIdentifier("project_id", "string", target.getPackageName())));
+        android.os.Bundle metadata = target.getPackageManager().getApplicationInfo(
+            target.getPackageName(), android.content.pm.PackageManager.GET_META_DATA).metaData;
+        for (String key : new String[]{"firebase_analytics_collection_enabled",
+                "google_analytics_adid_collection_enabled",
+                "google_analytics_default_allow_ad_personalization_signals",
+                "google_analytics_automatic_screen_reporting_enabled",
+                "google_analytics_default_allow_ad_storage",
+                "google_analytics_default_allow_ad_user_data",
+                "google_analytics_default_allow_ad_personalization"}) {
+            assertTrue(key, metadata.containsKey(key));
+            assertFalse(key, metadata.getBoolean(key));
+        }
+        android.content.pm.PackageInfo info = target.getPackageManager().getPackageInfo(
+            target.getPackageName(), android.content.pm.PackageManager.GET_PERMISSIONS
+                | android.content.pm.PackageManager.GET_PROVIDERS);
+        for (String permission : info.requestedPermissions) {
+            assertFalse(permission, permission.contains("AD_ID") || permission.contains("ADServices")
+                || permission.contains("ADSERVICES"));
+        }
+        assertTrue(java.util.Arrays.stream(info.providers).anyMatch(provider ->
+            (target.getPackageName() + ".firebaseinitprovider").equals(provider.authority)));
+    }
+
     @Test public void productionIdentityAndPersistedModelsSurviveR8() throws Exception {
         assertEquals("com.prettylisavpn.android", target.getPackageName());
         assertEquals(0, target.getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE);
