@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "PrettyLisaVPN",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "__MSG_extensionDescription__",
   "minimum_chrome_version": "120",
   "permissions": [
@@ -23,7 +23,7 @@
   "icons": { "128": "icon.png" },
   "incognito": "not_allowed",
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://api.prettylisavpn.com https://prettylisavpn.com https://ipwho.is https://ipinfo.io; base-uri 'none'"
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://api-a.prettylisavpn.com https://api-b.prettylisavpn.com https://api.prettylisavpn.com https://prettylisavpn.com https://ipwho.is https://ipinfo.io; base-uri 'none'"
   },
   "default_locale": "en"
 }

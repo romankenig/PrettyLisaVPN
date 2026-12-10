@@ -37,7 +37,11 @@ export default defineConfig({
               ? "test"
               : "production"
           ];
-        manifest.content_security_policy.extension_pages = `script-src 'self'; object-src 'none'; connect-src ${backend} ${website} https://ipwho.is https://ipinfo.io; base-uri 'none'`;
+        const entries =
+          backend === "https://api.prettylisavpn.com"
+            ? "https://api-a.prettylisavpn.com https://api-b.prettylisavpn.com"
+            : "";
+        manifest.content_security_policy.extension_pages = `script-src 'self'; object-src 'none'; connect-src ${backend} ${entries} ${website} https://ipwho.is https://ipinfo.io; base-uri 'none'`;
         writeFileSync("dist/manifest.json", JSON.stringify(manifest, null, 2));
         writeFileSync(
           "dist/build-identity.json",

@@ -47,6 +47,7 @@ public struct Credentials: Codable, Sendable {
     public var tokens: Tokens
     public var accessUntil: Date
     public var rotationPending: Bool
+    public var rotationID: UUID?
     public init(tokens: Tokens, now: Date = Date()) {
         self.tokens = tokens
         accessUntil = now.addingTimeInterval(Double(min(tokens.access_token_expires_in, 86400) - 10))

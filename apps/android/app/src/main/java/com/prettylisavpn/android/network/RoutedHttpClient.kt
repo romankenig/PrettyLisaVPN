@@ -27,8 +27,11 @@ internal object HttpRoutes {
 
 /** Preserve each caller's auth, timeout and replay policy; replace only its route and pool. */
 internal class RoutedHttpClient(original: OkHttpClient) {
-    private val base = if (original.interceptors.any { it is com.prettylisavpn.android.diagnostics.HttpRequestTrace }) original
-        else original.newBuilder().addInterceptor(com.prettylisavpn.android.diagnostics.HttpRequestTrace()).build()
+    private val base = original.newBuilder().apply {
+        if (original.interceptors.none { it is ApiFailover }) addInterceptor(ApiFailover())
+        if (original.interceptors.none { it is com.prettylisavpn.android.diagnostics.HttpRequestTrace })
+            addInterceptor(com.prettylisavpn.android.diagnostics.HttpRequestTrace())
+    }.build()
     private var route: HttpRoute? = null
     private var client = base
 

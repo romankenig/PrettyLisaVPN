@@ -6,6 +6,19 @@
 
 ## Unreleased
 
+### A/B entry preparation and private infrastructure report
+
+- Windows 1.1.0 → 1.2.0, Android 1.0.4/code 79 → 1.2.0/code 81
+  (1.1.0/code 80 reserved by PR #209), Chrome 1.3.0 → 1.4.0,
+  iOS/macOS 0.9.0 → 0.10.0: fixed production API entries, sticky selection,
+  bounded failure cooldown and conservative replay of durable operations.
+- Dashboard 0.19.1 → 0.20.0: private inventory, physical identities,
+  timestamped observations, explicit stale/missing data and preserved HTTP history.
+- Backend 1.5.2 and website 1.0.13 unchanged. Infrastructure has no product bump.
+  Preparation does not constitute deployment, DNS change or client publication.
+- Netcup tariff retained by owner decision; no saving or contract cancellation.
+  See [audit, limitations and handoff](docs/ab-c-migration.md).
+
 ### Chrome Extension account messages — 1.3.0
 
 - Add account-wide v2 messages: one-time acknowledgement, next-visit reminders,

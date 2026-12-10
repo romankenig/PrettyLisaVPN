@@ -14,6 +14,7 @@ final class MemoryCredentials: CredentialStore, @unchecked Sendable {
 }
 actor AuthTransport: HTTPTransport {
     var refreshes = 0
+    var rotationIDs: [String] = []
     var forceTimeout = false
     var rejectBearer = false
     func timeout() { forceTimeout = true }
@@ -21,6 +22,8 @@ actor AuthTransport: HTTPTransport {
     func send(_ request: URLRequest) async throws -> (Data, Int) {
         if request.url!.path == "/auth/refresh" {
             refreshes += 1
+            let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! [String: String]
+            rotationIDs.append(body["rotation_id"] ?? "")
             try await Task.sleep(nanoseconds: 20_000_000)
             if forceTimeout { throw ClientError("TIMEOUT") }
             return (try WireJSON.encode(tokens(access: "fresh")), 200)
@@ -49,7 +52,7 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(try vault.read()?.tokens.access_token, "fresh")
         XCTAssertEqual(try vault.read()?.rotationPending, false)
     }
-    func testLostRefreshResponseNeverReplaysAfterRestart() async throws {
+    func testLostRefreshResponseReplaysSameOperationAfterRestart() async throws {
         var stored = Credentials(tokens: tokens()); stored.accessUntil = .distantPast
         let vault = MemoryCredentials(stored), transport = AuthTransport()
         await transport.timeout()
@@ -60,7 +63,10 @@ final class SessionTests: XCTestCase {
             catch let failure as ClientError { XCTAssertTrue(["TIMEOUT", "ROTATION_UNCERTAIN"].contains(failure.code)) }
         }
         let count = await transport.refreshes
-        XCTAssertEqual(count, 1)
+        XCTAssertEqual(count, 2)
+        let identities = await transport.rotationIDs
+        XCTAssertEqual(Set(identities).count, 1)
+        XCTAssertNotNil(UUID(uuidString: identities[0]))
         XCTAssertEqual(try vault.read()?.rotationPending, true)
     }
     func testExplicitUnauthorizedRefreshesAndRetriesOnce() async throws {

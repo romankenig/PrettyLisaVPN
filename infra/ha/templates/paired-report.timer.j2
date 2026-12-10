@@ -1,0 +1,10 @@
+[Unit]
+Description=PrettyLisaVPN periodic private report publication
+
+[Timer]
+OnBootSec=20
+OnUnitActiveSec=15
+Unit=prettylisavpn-ha-paired-report.service
+
+[Install]
+WantedBy=timers.target

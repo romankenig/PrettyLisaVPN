@@ -1189,6 +1189,8 @@ describe("proxy credential boundaries", () => {
     const value = proxySettings(proxy);
     expect(value.rules?.bypassList).toEqual([
       "<-loopback>",
+      "api-a.prettylisavpn.com",
+      "api-b.prettylisavpn.com",
       "api.prettylisavpn.com",
     ]);
     expect(JSON.stringify(value)).not.toContain("DIRECT");

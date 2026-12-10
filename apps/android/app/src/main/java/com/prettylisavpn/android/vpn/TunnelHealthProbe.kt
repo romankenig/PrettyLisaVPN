@@ -77,7 +77,7 @@ internal suspend fun checkTunnelNetwork(context: Context, network: Network?, exp
     val up = try { isUp() } catch (cancel: CancellationException) { throw cancel } catch (_: Exception) { false }
     if (network == null || !up) return healthWithUplink(TunnelHealth.UNREACHABLE, underlyingNetworkAvailable(context), underlyingNetworkAvailable(context, true))
     return withContext(Dispatchers.IO) {
-        val client = OkHttpClient.Builder().addInterceptor(com.prettylisavpn.android.diagnostics.HttpRequestTrace()).socketFactory(network.socketFactory).proxy(Proxy.NO_PROXY)
+        val client = OkHttpClient.Builder().addInterceptor(com.prettylisavpn.android.network.ApiFailover()).addInterceptor(com.prettylisavpn.android.diagnostics.HttpRequestTrace()).socketFactory(network.socketFactory).proxy(Proxy.NO_PROXY)
             .dns(object : Dns { override fun lookup(hostname: String) = network.getAllByName(hostname).toList() })
             .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
             .connectTimeout(4, TimeUnit.SECONDS).readTimeout(4, TimeUnit.SECONDS).callTimeout(6, TimeUnit.SECONDS).build()

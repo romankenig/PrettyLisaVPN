@@ -79,7 +79,10 @@ final class PacketTunnelProvider: NEPacketTunnelProvider {
     private func checkTunnelPath(generation: Int, attempt: Int) {
         guard !stopped, generation == self.generation, let payload else { return }
         // Provider's ordinary sockets bypass the VPN. This API explicitly verifies THROUGH the tunnel.
-        let host = payload.apiBase.host!
+        let canonical = payload.apiBase.host!
+        let hosts = canonical == "api.prettylisavpn.com"
+            ? ["api-a.prettylisavpn.com", "api-b.prettylisavpn.com", canonical] : [canonical]
+        let host = hosts[attempt % hosts.count]
         let connection = createTCPConnectionThroughTunnel(to: NWHostEndpoint(hostname: host, port: String(payload.apiBase.port ?? 443)),
                                                           enableTLS: true, tlsParameters: nil, delegate: nil)
         let request = Data("GET /health HTTP/1.1\r\nHost: \(host)\r\nConnection: close\r\n\r\n".utf8)

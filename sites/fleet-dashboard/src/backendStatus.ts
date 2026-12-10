@@ -1,3 +1,4 @@
+import { parseTopology, type Topology } from "./topology.ts";
 export const backendSources = ["probes", "requests"] as const;
 export type BackendSource = typeof backendSources[number];
 export const backendServices = ["api", "website"] as const;
@@ -19,6 +20,7 @@ export type BackendAvailability = {
   backup: { state: "OK" | "FAILED" | "UNKNOWN"; last_success_at: string | null };
   nodes: BackendNode[]; events: BackendEvent[];
   role_accounting_since: string | null;
+  topology?: Topology | null;
 };
 export const HOUR_MS = 3600000;
 export const emptyHttpCounts = (): HttpCounts => ({ ok: 0, failed: 0, rejected: 0, standby: 0, latency_sum_ms: 0, latency_max_ms: 0 });
@@ -92,7 +94,7 @@ export function parseBackendAvailability(value: unknown): BackendAvailability {
   });
   const last_success_at = optionalTimestamp(backup.last_success_at);
   if (last_success_at && Date.parse(last_success_at) > Date.parse(generated_at)) throw new Error("invalid_backend_availability");
-  return { schema_version: 1, deployment_phase: choice(root.deployment_phase ?? "unknown", ["rehearsal", "production", "unknown"]), generated_at, auto_failover: optionalBoolean(root.auto_failover), nodes, events,
+  return { topology: parseTopology(root.topology), schema_version: 1, deployment_phase: choice(root.deployment_phase ?? "unknown", ["rehearsal", "production", "unknown"]), generated_at, auto_failover: optionalBoolean(root.auto_failover), nodes, events,
     role_accounting_since: optionalTimestamp(root.role_accounting_since ?? null),
     backup: { state: choice(backup.state, ["OK", "FAILED", "UNKNOWN"]), last_success_at } };
 }

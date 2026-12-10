@@ -193,7 +193,7 @@ class WireGuardAdapter(private val context: Context, private val sessions: Sessi
 
     private suspend fun verify(network: Network, ready: WireGuardLease, config: WireGuardConfiguration): Boolean =
         sessions.request { token -> withContext(Dispatchers.IO) {
-            val client = OkHttpClient.Builder().addInterceptor(com.prettylisavpn.android.diagnostics.HttpRequestTrace()).socketFactory(network.socketFactory).proxy(Proxy.NO_PROXY)
+            val client = OkHttpClient.Builder().addInterceptor(com.prettylisavpn.android.network.ApiFailover()).addInterceptor(com.prettylisavpn.android.diagnostics.HttpRequestTrace()).socketFactory(network.socketFactory).proxy(Proxy.NO_PROXY)
                 .dns(object : okhttp3.Dns {
                     override fun lookup(hostname: String): List<java.net.InetAddress> {
                         stage = "DNS"

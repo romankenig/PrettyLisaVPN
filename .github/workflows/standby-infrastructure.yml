@@ -50,7 +50,7 @@ jobs:
           uv run --project backend mypy --strict --platform linux infra/ha/ingress_stage.py
           uv run --project backend mypy --strict --platform linux infra/ha/public_front.py
           uv run --project backend mypy --strict --platform linux infra/ha/backup_scope.py infra/ha/fleet_access.py
-          uv run --project backend mypy --strict --platform linux infra/ha/cache_transfer.py
+          uv run --project backend mypy --strict --platform linux infra/ha/cache_transfer.py infra/ha/topology.py infra/ha/direct_entries.py
       - name: Test integrity, restricted copies and inactive standby
         run: |
           python -m unittest discover -s infra/standby -p 'test_*.py' -v
