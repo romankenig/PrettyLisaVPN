@@ -529,6 +529,13 @@ try {
   await cdp.send("ServiceWorker.enable");
   await cdp.send("ServiceWorker.stopAllWorkers");
   await page.reload();
+  // Chromium can reuse Playwright's Worker object after restarting its JS
+  // context, without emitting another serviceworker event. Restore the native
+  // fixture explicitly; the component setup poll must recover without a reload.
+  await nativeFixture(
+    context.serviceWorkers()[0] ??
+      (await context.waitForEvent("serviceworker")),
+  );
   await page.getByText("гость", { exact: true }).waitFor();
   assert.equal(
     (
