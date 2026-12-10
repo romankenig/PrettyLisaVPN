@@ -8,6 +8,23 @@ export const languages = [
 ] as const;
 export type Language = (typeof languages)[number]["code"];
 export const labels = {
+  messageError: [
+    "Не удалось выполнить действие. Попробуйте ещё раз.",
+    "The action failed. Please try again.",
+    "Die Aktion ist fehlgeschlagen. Bitte erneut versuchen.",
+    "L’action a échoué. Veuillez réessayer.",
+    "No se pudo completar la acción. Inténtalo de nuevo.",
+    "操作失败，请重试。",
+  ],
+  messageRequired: [
+    "Откройте ссылку, чтобы закрыть сообщение. Сайт откроется в новой фоновой вкладке.",
+    "Open a link to close this message. The site opens in a new background tab.",
+    "Öffne einen Link, um diese Nachricht zu schließen. Die Website öffnet sich in einem neuen Hintergrund-Tab.",
+    "Ouvrez un lien pour fermer ce message. Le site s’ouvre dans un nouvel onglet en arrière-plan.",
+    "Abre un enlace para cerrar este mensaje. El sitio se abrirá en una nueva pestaña en segundo plano.",
+    "请打开一个链接后再关闭此消息。网站将在新的后台标签页中打开。",
+  ],
+  messageLater: ["Позже", "Later", "Später", "Plus tard", "Más tarde", "稍后"],
   setupTitle: [
     "Остался один шаг",
     "One more step",
