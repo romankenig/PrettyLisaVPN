@@ -29,6 +29,7 @@ test("search includes only public localized pages with self-canonical URLs", () 
     [
       "/",
       "/download/android/",
+      "/download/windows/",
       "/legal/terms/",
       "/legal/privacy/",
       "/legal/refunds/",
@@ -53,14 +54,14 @@ test("search includes only public localized pages with self-canonical URLs", () 
   const locations = [...sitemap().matchAll(/<loc>(.*?)<\/loc>/g)].map(
     (match) => match[1],
   );
-  assert.equal(new Set(locations).size, 36);
+  assert.equal(new Set(locations).size, 42);
   assert.deepEqual(
     locations.sort(),
     expected.map((route) => `https://prettylisavpn.com${route}`).sort(),
   );
   assert.doesNotMatch(
     sitemap(),
-    /account|404|windows|chrome|build-identity|lastmod|yandex_/,
+    /account|404|chrome|build-identity|lastmod|yandex_/,
   );
   assert.doesNotMatch(publicRobots, /^Disallow: \/$/m);
   assert.match(
@@ -310,12 +311,26 @@ test("home has five sections including database-backed prices, no launch notice 
           assert.ok(!page.includes("chrome-sources.tar.gz"));
         } else
           assert.ok(page.includes(`/downloads/${platform.id}-sources.tar.gz`));
+      } else if (platform.storeUrl) {
+        assert.ok(page.includes(`href="${platform.storeUrl}?hl=${language}"`));
+        assert.doesNotMatch(page, /href="\/downloads\/|class="button" disabled|chrome:\/\/extensions/);
+        assert.match(page, /chrome-store-card/);
       } else {
         assert.ok(page.includes(escape(locales[language].platforms.soon)));
         assert.doesNotMatch(page, /href="\/downloads\//);
         assert.match(page, /class="button" disabled/);
       }
     }
+  }
+});
+test("Windows direct installer and matching sources are available in all locales", () => {
+  for (const language of languages) {
+    const html = pages().get(routeFor(language, "/download/windows/"));
+    assert.match(html, /href="\/downloads\/windows.exe" download/);
+    assert.match(html, /href="\/downloads\/windows-sources.tar.gz" download/);
+    assert.match(html, /href="\/downloads\/windows-licenses.txt"/);
+    assert.match(html, /data-release="windows"/);
+    assert.doesNotMatch(html, /class="button" disabled|class="store-option"/);
   }
 });
 test("all links and anchors resolve; documents and language links preserve context", () => {

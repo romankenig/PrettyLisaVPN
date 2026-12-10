@@ -100,7 +100,7 @@
       "chrome": "chrome web store",
       "flathub": "flathub"
     },
-    "chromeText": "download the extension archive. it protects traffic in regular browser tabs.",
+    "chromeText": "install PrettyLisaVPN from the Chrome Web Store. the extension protects traffic in regular browser tabs.",
     "chromeSteps": [
       "extract the zip into a permanent folder. keep that folder in place after installation.",
       "open chrome://extensions, enable developer mode and choose “load unpacked”. select the folder containing manifest.json.",

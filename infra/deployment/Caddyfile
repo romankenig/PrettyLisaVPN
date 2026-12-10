@@ -15,7 +15,7 @@
 	@not_indexable {
 		not {
 			host prettylisavpn.com
-			path_regexp public_search ^/((en|de|fr|es|zh)/)?(download/android/|legal/(terms|privacy|refunds|payments)/)?$|^/(robots\.txt|sitemap\.xml)$
+			path_regexp public_search ^/((en|de|fr|es|zh)/)?(download/(android|windows)/|legal/(terms|privacy|refunds|payments)/)?$|^/(robots\.txt|sitemap\.xml)$
 		}
 	}
 	header @not_indexable X-Robots-Tag "noindex, nofollow"
@@ -92,7 +92,7 @@ Disallow: /
 	# Only verified publisher outputs are public. Never expose the dashboard directory.
 	@client_downloads {
 		method GET HEAD
-		path /downloads/android.apk /downloads/android-sources.tar.gz /downloads/index.json
+		path /downloads/android.apk /downloads/android-sources.tar.gz /downloads/windows.exe /downloads/windows-sources.tar.gz /downloads/windows-licenses.txt /downloads/index.json
 	}
 	handle @client_downloads {
 		uri strip_prefix /downloads
@@ -102,7 +102,7 @@ Disallow: /
 			X-Content-Type-Options "nosniff"
 			X-Robots-Tag "noindex, nofollow"
 		}
-		@binary path /downloads/android.apk /downloads/android-sources.tar.gz
+		@binary path /downloads/android.apk /downloads/android-sources.tar.gz /downloads/windows.exe /downloads/windows-sources.tar.gz
 		header @binary Content-Disposition "attachment"
 		file_server
 	}
