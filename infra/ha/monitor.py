@@ -26,6 +26,7 @@ from topology import (
     application_resources,
     attach,
     authority,
+    cache_observations,
     local_resources,
     observation,
     public_check,
@@ -177,6 +178,11 @@ def origin_sample(node: str, history: HttpHistory, now: float) -> dict[str, Any]
                     + str(postgres.get("state", "unknown")),
                     "local:Patroni",
                     now,
+                    "OK"
+                    if postgres.get("state") == "running"
+                    else "UNKNOWN"
+                    if postgres.get("state") is None
+                    else "FAILED",
                 ),
                 observation(
                     "sync_policy",
@@ -191,25 +197,7 @@ def origin_sample(node: str, history: HttpHistory, now: float) -> dict[str, Any]
         )
         credential = json.loads((ROOT.parent / "guard.json").read_text())
         cache = Runtime(credential["valkey_admin_password"], ADDRESSES[node]).info()
-        for field in (
-            "role",
-            "master_link_status",
-            "master_sync_in_progress",
-            "master_repl_offset",
-            "slave_repl_offset",
-            "used_memory",
-            "rdb_last_bgsave_status",
-            "aof_last_write_status",
-        ):
-            if field in cache:
-                result["operations"].append(
-                    observation(
-                        "valkey_" + field,
-                        cache[field],
-                        "local:Valkey INFO (async replication)",
-                        now,
-                    )
-                )
+        result["operations"].extend(cache_observations(cache, now))
     except (OSError, ValueError, RuntimeError, KeyError):
         pass
     return {"schema_version": 1, "generated_at": iso(now), "node": result}

@@ -302,8 +302,34 @@ requires an approved strategy compatible with DNS failover; DNS-01 account
 access is not yet available. Do not cut over on the assumption that ordinary
 HTTP-01 automatically works independently on both nodes.
 
-Current local preparation checks: 99 infrastructure tests (2 opt-in Docker checks
+Current local preparation checks: 102 infrastructure tests (2 opt-in Docker checks
 skipped locally), strict typing/lint, paired-publication and paired-monitoring
 Ansible syntax, Chrome's actual Chromium PAC/routing browser scenario. Native
 Windows UI CI passed for the preceding head; final-head evidence belongs in PR
 #210 and must be checked again after the last push.
+
+Additional preparation checks: Caddy 2.10.2 accepted both transformed live-source
+configs without deployment (A SHA-256 `272e0eec752a0eeff7fea16750a77a7c195de612c707934904f193a86aca4147`,
+B `f69825a7dc2e493623d9c24ad47c4a1e6176855efc0ed2441e0547367b8844b5`).
+Private origin health probes cannot succeed from the workstation; validation is
+syntax/provisioning evidence, not live entry acceptance. Terraform 1.17.3
+`init -backend=false` and `validate` passed with signed AWS provider 6.75.0;
+no account credentials, plan, apply or DNS change was used. actionlint 1.7.12
+passed all eight changed workflow definitions (shellcheck/pyflakes disabled).
+Dashboard build and 78 tests passed. Additional fixtures cover each etcd member
+loss, majority loss, Valkey disconnect/catching-up/write errors and TLS/DNS/API
+readiness failures. Runtime version and lag now expire with their observations.
+Full production fault drills and the uncollected payment/mail metrics remain gates.
+
+Timeweb read-only API matched server tariff IDs to the current catalog at about
+15:16 UTC: A preset 6811 `Cloud NL-50`, price field 3640, 2 CPU / 4096 MiB /
+50 GiB / bandwidth 1000; old backend preset 6821 `Cloud DE-30`, price 2660,
+1 CPU / 2048 MiB / 30 GiB / bandwidth 200; front preset 6869
+`Cloud MSK Ultra 30`, price 2800, 1 CPU / 2048 MiB / 30 GiB / bandwidth 1000.
+These are catalog fields, not verified account invoices; currency/period,
+IPv4, discounts and ancillary charges must be confirmed before a total is stated.
+The provider's [preset documentation](https://github.com/timeweb-cloud/terraform-provider-timeweb-cloud/blob/main/docs/data-sources/presets.md)
+distinguishes catalog selection from actual server billing. No resource was resized.
+The separate api DNS endpoint confirmed record 92177763, A=5.129.211.150, TTL=600;
+www's separate endpoint returned 404 despite recursive resolution, so do not
+invent a provider-side www record to replace it.

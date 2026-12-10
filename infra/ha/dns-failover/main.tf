@@ -46,13 +46,13 @@ resource "aws_route53_health_check" "entry" {
 }
 
 resource "aws_route53_record" "common" {
-  for_each       = local.records
-  zone_id        = var.zone_id
-  name           = each.value.name
-  type           = "A"
-  ttl            = 60
-  records        = [local.entries[each.value.entry].ip]
-  set_identifier = "PrettyLisaVPN-${each.value.entry}"
+  for_each        = local.records
+  zone_id         = var.zone_id
+  name            = each.value.name
+  type            = "A"
+  ttl             = 60
+  records         = [local.entries[each.value.entry].ip]
+  set_identifier  = "PrettyLisaVPN-${each.value.entry}"
   health_check_id = aws_route53_health_check.entry[each.value.entry].id
   weighted_routing_policy { weight = 1 }
 }

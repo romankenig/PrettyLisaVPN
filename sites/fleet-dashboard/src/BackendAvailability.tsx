@@ -1,5 +1,5 @@
 import Infrastructure from "./Infrastructure";
-import { observationState } from "./topology";
+import { quorumStatus } from "./topology";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Clock3, LockKeyhole, RefreshCw } from "lucide-react";
 import ReportNavigation from "./ReportNavigation";
@@ -26,7 +26,7 @@ function NodeHistory({ node, snapshot, source, service, now, unavailable }: { no
   const waiting = fresh && node.state === "STANDBY" && service === "api";
   const covered = history.filter(hour => hour.state !== "UNKNOWN").length;
   return <section className="panel history-panel ha-node" aria-label={`${node.name}: почасовая доступность`}>
-    <div className="section-title"><div><div className="eyebrow">{snapshot.deployment_phase === "rehearsal" ? "Тестовый HA-контур · " : ""}Наблюдаемый узел</div><h2>{node.name}</h2><p>Backend: {node.backend_version ?? "недоступна"} · Отставание реплики: {node.replication_lag_bytes === null ? "нет данных" : `${number(node.replication_lag_bytes)} байт`}</p></div><span className={`badge ${fresh && node.state === "ACTIVE" && node.ready ? "good" : "neutral"}`}>{fresh ? roles[node.state] : "Состояние не подтверждено"}</span></div>
+    <div className="section-title"><div><div className="eyebrow">{snapshot.deployment_phase === "rehearsal" ? "Тестовый HA-контур · " : ""}Наблюдаемый узел</div><h2>{node.name}</h2><p>Backend: {fresh ? node.backend_version ?? "недоступна" : "недоступна"} · Отставание реплики: {!fresh || node.replication_lag_bytes === null ? "нет свежих данных" : `${number(node.replication_lag_bytes)} байт`}</p></div><span className={`badge ${fresh && node.state === "ACTIVE" && node.ready ? "good" : "neutral"}`}>{fresh ? roles[node.state] : "Состояние не подтверждено"}</span></div>
     <div className="ha-summary"><strong>{waiting ? "В ожидании" : percent(summary)} <small>{waiting ? "API сейчас выключен" : "успешных запросов за период"}</small></strong><span>{covered} / 168 часов с наблюдениями</span><span>Ответ API /ready: {fresh && node.ready !== null ? node.ready ? "успешный" : "не получен" : "не подтверждён"}</span></div>
     {waiting && <p className="ha-current-state">Репликация PostgreSQL и Valkey: {node.replica_healthy === true ? "работает" : node.replica_healthy === false ? "есть проблема" : "нет подтверждения"}. Успешных HTTP-запросов за период: {percent(summary)}. Ожидание не считается успешным ответом.</p>}
     <Counts value={summary} />
@@ -62,8 +62,7 @@ export default function BackendAvailability() {
   const active = snapshot?.nodes.filter(node => node.state === "ACTIVE" && observationIsFresh(node.observed_at, now)) ?? [];
   const current = !!snapshot && !stale && !error;
   const standby = snapshot?.nodes.find(node => node.state === "STANDBY" && observationIsFresh(node.observed_at, now));
-  const majorities = snapshot?.topology?.nodes.flatMap(node => node.observations.filter(o => o.key === "etcd_majority" && observationState(o, now, !current) !== "UNKNOWN")) ?? [];
-  const quorum = majorities.length ? majorities.some(o => o.state === "FAILED") ? "Не подтверждено" : majorities.some(o => o.state === "DEGRADED") ? "Есть, без запаса" : "Подтверждено" : "Нет свежих данных";
+  const quorum = quorumStatus(snapshot?.topology, now, !current);
   const failover = snapshot?.events.filter(event => event.kind === "FAILOVER").sort((a,b) => b.at.localeCompare(a.at))[0];
   return <>
     <header className="topbar"><a href="/dashboard/"><img src="/dashboard/logo.svg" alt="PrettyLisaVPN" width={236} height={54} /></a><div className="private"><LockKeyhole size={14} />Приватный мониторинг</div></header>

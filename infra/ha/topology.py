@@ -214,6 +214,38 @@ def application_resources(now: float) -> list[dict[str, Any]]:
     return result
 
 
+def cache_observations(cache: dict[str, str], now: float) -> list[dict[str, Any]]:
+    result = []
+    for field in (
+        "role",
+        "master_link_status",
+        "master_sync_in_progress",
+        "master_repl_offset",
+        "slave_repl_offset",
+        "used_memory",
+        "rdb_last_bgsave_status",
+        "aof_last_write_status",
+    ):
+        if field not in cache:
+            continue
+        value = cache[field]
+        state = "OK"
+        if field == "master_link_status":
+            state = "OK" if value == "up" else "FAILED" if value == "down" else "UNKNOWN"
+        elif field == "master_sync_in_progress":
+            state = "OK" if value == "0" else "DEGRADED" if value == "1" else "UNKNOWN"
+        elif field in {"rdb_last_bgsave_status", "aof_last_write_status"}:
+            state = "OK" if value == "ok" else "FAILED" if value == "err" else "UNKNOWN"
+        elif field == "role" and value not in {"master", "slave"}:
+            state = "UNKNOWN"
+        result.append(
+            observation(
+                "valkey_" + field, value, "local:Valkey INFO (async replication)", now, state
+            )
+        )
+    return result
+
+
 def authority(now: float) -> list[dict[str, Any]]:
     endpoints = [f"https://10.77.29.{i}:2379" for i in (1, 2, 3)]
     result = subprocess.run(

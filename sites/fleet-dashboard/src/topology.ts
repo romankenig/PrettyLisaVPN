@@ -47,3 +47,10 @@ export function observationState(o: Observation, now: number, unavailable = fals
   const age = now - Date.parse(o.observed_at);
   return unavailable || !Number.isFinite(age) || age < 0 || age > o.ttl_seconds * 1000 ? "UNKNOWN" : o.state;
 }
+export function quorumStatus(topology: Topology | null | undefined, now: number, unavailable = false): string {
+  const states = topology?.nodes.flatMap(node => node.observations.filter(o => o.key === "etcd_majority").map(o => observationState(o, now, unavailable))) ?? [];
+  if (states.includes("FAILED")) return "Не подтверждено";
+  if (states.includes("DEGRADED")) return "Есть, без запаса";
+  if (states.includes("OK")) return "Подтверждено";
+  return "Нет свежих данных";
+}

@@ -1,4 +1,4 @@
-import type { BackendNode } from "./backendStatus";
+import { observationIsFresh, type BackendNode } from "./backendStatus";
 import { observationState, type Topology } from "./topology";
 import { date } from "./time";
 const lifecycle: Record<string, string> = { active: "Действует", prepared: "Подготовка", compatibility: "Совместимость", retired: "Выведен" };
@@ -27,7 +27,7 @@ export default function Infrastructure({ topology, nodes, now, unavailable }: { 
         <p>Сеть: {node.network_operator ?? "нет данных"} · {node.asn ?? "ASN не подтверждён"}</p>
         <p>Стоимость: {node.cost ?? "нет данных"} · {node.cost_source ?? "нет источника"} · {date(node.cost_checked_at)}</p>
         <p>DNS: {node.dns.join(", ") || "нет данных"}</p><p>Сервисы: {node.services.join(", ") || "нет данных"}</p>
-        {runtime && <p>Backend /version: {unavailable ? "недоступна" : runtime.backend_version ?? "недоступна"}. Образ и runtime-версия учитываются отдельно.</p>}
+        {runtime && <p>Backend /version: {!unavailable && observationIsFresh(runtime.observed_at, now) ? runtime.backend_version ?? "недоступна" : "недоступна"} · наблюдение {date(runtime.observed_at)}. Образ и runtime-версия учитываются отдельно.</p>}
         {!node.observations.length && <p>Текущие показатели не поступали.</p>}
         <dl>{node.observations.map((o, index) => <div key={`${o.key}-${index}`}><dt>{o.key} · {states[observationState(o, now, unavailable)]}</dt><dd>{o.value}<small>{o.source} · {date(o.observed_at)} · TTL {o.ttl_seconds} с</small></dd></div>)}</dl>
         <p>Остановленный API на подтверждённом резерве — штатное ожидание. Устаревший показатель не подтверждает текущую роль.</p>
