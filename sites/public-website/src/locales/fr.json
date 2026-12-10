@@ -100,7 +100,7 @@
       "chrome": "chrome web store",
       "flathub": "flathub"
     },
-    "chromeText": "installez PrettyLisaVPN depuis le Chrome Web Store. l’extension protège le trafic des onglets classiques du navigateur.",
+    "chromeText": "l’extension protège le trafic des onglets du navigateur.",
     "chromeSteps": [
       "décompressez le zip dans un dossier permanent. ne déplacez ni ne supprimez ce dossier après l’installation.",
       "ouvrez chrome://extensions, activez le mode développeur et choisissez « charger l’extension non empaquetée ». sélectionnez le dossier contenant manifest.json.",

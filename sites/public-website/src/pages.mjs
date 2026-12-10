@@ -142,7 +142,7 @@ function home(lang) {
   <section class="help section wrap" id="help"><div class="section-heading"><h2 class="faq-title">${text(t.help.title)}</h2></div><div class="help-layout"><div class="questions">${t.help.questions.map(({ q, a, links }) => `<details><summary>${text(q)}<span aria-hidden="true">+</span></summary>${faqAnswer(lang, a, links)}</details>`).join("")}</div><aside class="support-card"><img src="/assets/lock.svg" width="36" height="48" alt=""><h3>${text(t.help.contactTitle)}</h3><p>${text(t.help.contactText)}</p><a class="button" href="${mail}">${text(t.help.contactButton)}</a><a class="support-email" href="${mail}">help@prettylisavpn.com</a></aside></div></section>`,
   );
 }
-const chromeStoreButton = { ru: "Установить из Chrome Web Store", en: "Install from Chrome Web Store", de: "Im Chrome Web Store installieren", fr: "Installer depuis le Chrome Web Store", es: "Instalar desde Chrome Web Store", zh: "从 Chrome 应用商店安装" };
+const chromeStoreButton = { ru: "установить из Chrome Web Store", en: "Install from Chrome Web Store", de: "Im Chrome Web Store installieren", fr: "Installer depuis le Chrome Web Store", es: "Instalar desde Chrome Web Store", zh: "从 Chrome 应用商店安装" };
 function download(lang, platform) {
   const t = locales[lang],
     d = t.download,
@@ -152,7 +152,7 @@ function download(lang, platform) {
     platform.file && platform.id !== "chrome"
       ? `<div class="source-links"><a href="/downloads/${platform.id}-sources.tar.gz" download>${text(d.sources)}</a>${platform.id === "windows" ? `<a href="/downloads/windows-licenses.txt">${text(d.licenses)}</a>` : ""}</div>`
       : "";
-  const choices = platform.storeUrl ? `<div class="download-card chrome-store-card"><div class="store-emblem">${icon("chrome")}</div><span class="store-label">Chrome Web Store</span><h2 class="product-name">PrettyLisaVPN</h2><a class="button" href="${escape(platform.storeUrl)}?hl=${lang}">${text(chromeStoreButton[lang])}</a></div>` : `<div class="download-card"><h2>${text(d.direct)}</h2>${platform.file ? `<p>${text(d.requirements[platform.id])}</p><a class="button" href="/downloads/${platform.file}" download>${text(d.file)} <span aria-hidden="true">↓</span></a><div class="release-meta" data-release="${platform.id}" hidden><p><span>${text(d.latest)}</span> <strong data-version></strong> · <span data-size></span></p><details><summary>${text(d.checksum)}</summary><code data-checksum></code></details></div>${sources}` : `<button class="button" disabled>${text(t.platforms.soon)}</button>`}</div>`;
+  const choices = platform.storeUrl ? `<div class="download-card chrome-store-card"><div class="store-heading"><div class="store-emblem">${icon("chrome")}</div><div class="store-titles"><span class="store-label">Chrome Web Store</span><h2 class="product-name">PrettyLisaVPN</h2></div></div><a class="button" href="${escape(platform.storeUrl)}?hl=${lang}">${text(chromeStoreButton[lang])}</a></div>` : `<div class="download-card"><h2>${text(d.direct)}</h2>${platform.file ? `<p>${text(d.requirements[platform.id])}</p><a class="button" href="/downloads/${platform.file}" download>${text(d.file)} <span aria-hidden="true">↓</span></a><div class="release-meta" data-release="${platform.id}" hidden><p><span>${text(d.latest)}</span> <strong data-version></strong> · <span data-size></span></p><details><summary>${text(d.checksum)}</summary><code data-checksum></code></details></div>${sources}` : `<button class="button" disabled>${text(t.platforms.soon)}</button>`}</div>`;
   return shell(
     lang,
     route,
@@ -163,7 +163,7 @@ function download(lang, platform) {
             .filter((p) => p.file || p.storeUrl)
             .map((p) => platformCard(lang, p))
             .join("")}</div>`
-    }<p class="download-help"><a href="${routeFor(lang)}#help">${text(d.help)}</a></p></div>`,
+    }${platform.storeUrl ? "" : `<p class="download-help"><a href="${routeFor(lang)}#help">${text(d.help)}</a></p>`}</div>`,
   );
 }
 function legalDocument(lang, key) {
