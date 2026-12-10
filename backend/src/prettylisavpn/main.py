@@ -254,7 +254,9 @@ def create_app(
                         app_activity=app.state.app_versions,
                     )
                 )
-                app.state.message_campaigns = CampaignService(cast(Postgres, pg))
+                app.state.message_campaigns = CampaignService(
+                    cast(Postgres, pg), shared_control_plane=config.shared_control_plane
+                )
                 app.state.account_messages = AccountMessagesService(
                     cast(Postgres, pg),
                     cast(AuthenticatedSessionHandler, app.state.authenticated_sessions),

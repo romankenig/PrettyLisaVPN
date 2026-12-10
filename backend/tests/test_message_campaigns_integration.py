@@ -170,6 +170,9 @@ async def test_scheduled_repeat_has_no_ack_metric_and_cannot_deliver_early(state
     assert await messages(client, own) == []
     listing = await service.list(0)
     assert any(item["id"] == data.publication.id for item in listing["items"])
+    assert listing["shared_control_plane"] is False
+    shared = CampaignService(service.postgres, shared_control_plane=True)
+    assert (await shared.list(0))["shared_control_plane"] is True
 
 
 async def test_conflicting_creation_and_identity_change_do_not_overwrite_draft(state):

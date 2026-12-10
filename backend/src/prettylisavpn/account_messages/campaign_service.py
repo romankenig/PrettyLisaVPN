@@ -29,8 +29,9 @@ from prettylisavpn.users.model import UserRecord
 
 
 class CampaignService:
-    def __init__(self, postgres: Postgres) -> None:
+    def __init__(self, postgres: Postgres, *, shared_control_plane: bool = False) -> None:
         self.postgres = postgres
+        self.shared_control_plane = shared_control_plane
         self.publisher = MessagePublicationService(postgres)
 
     async def _lock(self, session: AsyncSession, identity: UUID) -> MessageCampaignRecord:
@@ -207,6 +208,7 @@ class CampaignService:
             return {
                 "items": [await self._view(session, row, detail=False) for row in rows[:50]],
                 "has_more": len(rows) > 50,
+                "shared_control_plane": self.shared_control_plane,
             }
 
     async def get(self, identity: UUID) -> dict[str, Any]:
