@@ -1638,4 +1638,3 @@ a:hover {
 .store-emblem svg { width: 40px; height: 40px; }
 .store-label { display: block; color: var(--purple); font-size: 14px; letter-spacing: .04em; text-transform: none; margin-bottom: 12px; }
 .chrome-store-card > .button { white-space: normal; text-align: center; }
-.chrome-store-card > .store-caption { margin: 20px 0 0; font-size: 14px; }
