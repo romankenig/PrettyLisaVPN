@@ -1,4 +1,5 @@
 import Infrastructure from "./Infrastructure";
+import { observationState } from "./topology";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Clock3, LockKeyhole, RefreshCw } from "lucide-react";
 import ReportNavigation from "./ReportNavigation";
@@ -60,6 +61,10 @@ export default function BackendAvailability() {
   const stale = snapshot !== null && !observationIsFresh(snapshot.generated_at, now);
   const active = snapshot?.nodes.filter(node => node.state === "ACTIVE" && observationIsFresh(node.observed_at, now)) ?? [];
   const current = !!snapshot && !stale && !error;
+  const standby = snapshot?.nodes.find(node => node.state === "STANDBY" && observationIsFresh(node.observed_at, now));
+  const majorities = snapshot?.topology?.nodes.flatMap(node => node.observations.filter(o => o.key === "etcd_majority" && observationState(o, now, !current) !== "UNKNOWN")) ?? [];
+  const quorum = majorities.length ? majorities.some(o => o.state === "FAILED") ? "Не подтверждено" : majorities.some(o => o.state === "DEGRADED") ? "Есть, без запаса" : "Подтверждено" : "Нет свежих данных";
+  const failover = snapshot?.events.filter(event => event.kind === "FAILOVER").sort((a,b) => b.at.localeCompare(a.at))[0];
   return <>
     <header className="topbar"><a href="/dashboard/"><img src="/dashboard/logo.svg" alt="PrettyLisaVPN" width={236} height={54} /></a><div className="private"><LockKeyhole size={14} />Приватный мониторинг</div></header>
     <main className="workspace ha-page"><ReportNavigation current="backend" />
@@ -73,6 +78,12 @@ export default function BackendAvailability() {
         <article className="metric"><span>Автопереключение</span><strong className="time">{current && snapshot.auto_failover !== null ? snapshot.auto_failover ? "Включено" : "Выключено" : "Нет данных"}</strong><p>Состояние механизма переключения</p></article>
         <article className="metric"><span>Последняя успешная копия</span><strong className="time">{date(snapshot?.backup.last_success_at ?? null)}</strong><p>{current ? snapshot.backup.state === "FAILED" ? "Последняя попытка завершилась ошибкой" : snapshot.backup.state === "OK" ? "Создание подтверждено; восстановление проверяется отдельно" : "Состояние не подтверждено" : "Состояние не подтверждено"}</p></article>
         <article className="metric"><span>Данные мониторинга</span><strong className="time">{date(snapshot?.generated_at ?? null)}</strong><p>Обновление каждые 30 секунд · {TIME_ZONE_LABEL}</p></article>
+      </section>
+      <section className="metrics ha-metrics" aria-label="Готовность и проверка инфраструктуры">
+        <article className="metric"><span>Готовность реплики</span><strong className="time">{current && standby ? standby.replica_healthy === true ? "Репликация работает" : standby.replica_healthy === false ? "Есть проблема" : "Нет данных" : "Нет свежих данных"}</strong><p>Не заменяет испытание принятия основной роли</p></article>
+        <article className="metric"><span>Большинство etcd</span><strong className="time">{quorum}</strong><p>По свежим проверкам узлов; отказ C не равен отказу API</p></article>
+        <article className="metric"><span>Последнее переключение</span><strong className="time">{date(failover?.at ?? null)}</strong><p>Наблюдаемое событие, а не подтверждение нового отказного испытания</p></article>
+        <article className="metric"><span>Приёмка продукта и restore</span><strong className="time">Нет данных</strong><p>HTTP 200 и успешная копия не подтверждают вход, VPN, оплату и восстановление</p></article>
       </section>
       {snapshot && <Infrastructure topology={snapshot.topology ?? null} nodes={snapshot.nodes} now={now} unavailable={!current} />}
       <div className="ha-filters"><label>Источник<select value={source} onChange={event => setSource(event.target.value as BackendSource)}><option value="probes">Проверочные HTTP-запросы</option><option value="requests">Запросы сайта и приложений</option></select></label><label>Сервис<select value={service} onChange={event => setService(event.target.value as BackendService)}><option value="api">API приложений</option><option value="website">Сайт</option></select></label></div>

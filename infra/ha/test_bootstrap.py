@@ -178,14 +178,14 @@ class BootstrapTests(unittest.TestCase):
         self.assertEqual(config.count("uri /active"), 2)
         self.assertIn("retries 0", config)
 
-    def test_production_api_is_wireguard_only_and_trusts_only_the_independent_edge(self) -> None:
+    def test_production_api_is_wireguard_only_and_trusts_fixed_ha_ingresses(self) -> None:
         value = self.environment.get_template("production-api.Caddyfile.j2").render(self.values)
         self.assertIn("http://:18092", value)
         self.assertIn("http://:18093", value)
         self.assertIn("http://:18094", value)
         self.assertEqual(value.count("bind 10.77.29.1"), 3)
         self.assertIn("bind 10.77.29.1", value)
-        self.assertIn("trusted_proxies static 10.77.29.3/32", value)
+        self.assertIn("trusted_proxies static 10.77.29.1/32 10.77.29.2/32 10.77.29.3/32", value)
         self.assertIn("trusted_proxies_strict", value)
         self.assertNotIn("0.0.0.0", value)
 

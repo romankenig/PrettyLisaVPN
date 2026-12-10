@@ -18,7 +18,7 @@ const storage = stateStorage(chrome.storage.local, chrome.storage.session);
 
 let foregroundPending = 0;
 const native = new NativeBridge();
-const apiFetch = createApiFailover(fetch, API, {
+const apiFetch = createApiFailover((input, init) => fetch(input, init), API, {
   read: async () => {
     const value = (await chrome.storage.local.get("apiOrigin")).apiOrigin;
     return typeof value === "string" ? value : null;

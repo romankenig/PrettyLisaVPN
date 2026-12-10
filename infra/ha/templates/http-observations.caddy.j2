@@ -5,10 +5,19 @@
 # by http_probe.py, so they must not inflate real-user request counters.
 (ha_http_observations) {
 	@ha_direct_observer {
-		remote_ip 10.77.29.3
+		remote_ip 10.77.29.1 10.77.29.2 10.77.29.3
 		not header X-Forwarded-For *
 	}
 	log_skip @ha_direct_observer
+	# Only our fixed public source addresses may mark these two probe paths.
+	# The public entry must discard caller-supplied forwarding identities.
+	@ha_public_observer {
+		client_ip 72.56.83.148 62.83.149.83
+		header X-PrettyLisaVPN-Observer topology-v1
+		path / /ready
+		method GET
+	}
+	log_skip @ha_public_observer
 	log {
 		output file {{ ha_http_log_directory | default('/var/log/prettylisavpn-ha') }}/http-{args[0]}.jsonl {
 			mode 0600

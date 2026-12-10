@@ -48,7 +48,7 @@ export function createApiFailover(
   now: () => number = Date.now,
 ): Transport {
   const allowed = apiOrigins(canonical);
-  if (allowed.length < 2) return send;
+  if (allowed.length < 2) return (input, init) => send(input, init);
   let selected = allowed[0];
   let readyUntil = 0;
   const failures = new Map<string, { count: number; until: number }>();
@@ -136,9 +136,6 @@ export function createApiFailover(
           await accepted(origin);
           return;
         }
-        // Authentication/rate limits are definitive, including on readiness.
-        if ([401, 403, 429].includes(response.status))
-          throw new Error("API_ENTRY_REJECTED");
       } catch (error) {
         if (error instanceof Error && error.message === "API_ENTRY_REJECTED")
           throw error;

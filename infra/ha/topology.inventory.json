@@ -53,7 +53,7 @@
     },
     {
       "id": "edge",
-      "logical_name": "C / current edge",
+      "logical_name": "C / текущий edge",
       "public_ip": "130.0.234.51",
       "seller": "is*hosting",
       "region": "Ukraine",
@@ -74,7 +74,7 @@
     },
     {
       "id": "legacy",
-      "logical_name": "Retired Backend / VPN candidate",
+      "logical_name": "Старый Backend / кандидат VPN",
       "public_ip": "95.140.152.42",
       "seller": "Timeweb",
       "region": "DE / Frankfurt",
@@ -93,7 +93,7 @@
     },
     {
       "id": "front",
-      "logical_name": "Public entry / test / SMTP",
+      "logical_name": "Публичный вход / тест / SMTP",
       "public_ip": "5.129.211.150",
       "seller": "Timeweb",
       "region": "RU / Moscow",
@@ -120,7 +120,7 @@
     },
     {
       "id": "clients",
-      "logical_name": "Applications and browser",
+      "logical_name": "Приложения и браузер",
       "public_ip": null,
       "seller": null,
       "region": null,
@@ -137,7 +137,7 @@
     },
     {
       "id": "fleet",
-      "logical_name": "VPN fleet",
+      "logical_name": "VPN-флот",
       "public_ip": null,
       "seller": null,
       "region": null,
@@ -156,7 +156,7 @@
     },
     {
       "id": "internet",
-      "logical_name": "Internet",
+      "logical_name": "Интернет",
       "public_ip": null,
       "seller": null,
       "region": null,
@@ -173,7 +173,7 @@
     },
     {
       "id": "external",
-      "logical_name": "SMTP / Platega / off-pair backups",
+      "logical_name": "SMTP / Platega / внешние копии",
       "public_ip": null,
       "seller": null,
       "region": null,

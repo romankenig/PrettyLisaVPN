@@ -455,6 +455,16 @@ def edge_loop(
             if inventory_path is not None:
                 try:
                     topology_origins = dict(origins)
+                    topology_origins["edge"] = {
+                        "operations": [
+                            {**o, "source": origin + ":" + o["source"]}
+                            for origin, value in origins.items()
+                            for o in value.get("operations", [])
+                            if isinstance(o, dict)
+                            and o.get("key") == "etcd_10.77.29.3:2379"
+                            and isinstance(o.get("source"), str)
+                        ]
+                    }
                     checks = list(
                         executor.map(
                             lambda check, at=published_at: public_check(check, at), PUBLIC_CHECKS

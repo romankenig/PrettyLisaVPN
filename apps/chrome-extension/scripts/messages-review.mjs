@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
 const extension = path.resolve("dist");
-const { backend } = JSON.parse(
+const { backend, version } = JSON.parse(
   await readFile("dist/build-identity.json", "utf8"),
 );
 const profile = await mkdtemp(path.join(tmpdir(), "pl-messages-"));
@@ -73,7 +73,7 @@ try {
     else if (p === "/messages") {
       reads++;
       assert.equal(url.searchParams.get("platform"), "CHROME_EXTENSION");
-      assert.equal(url.searchParams.get("app_version"), "1.3.0");
+      assert.equal(url.searchParams.get("app_version"), version);
       assert.equal(route.request().headers().authorization, "Bearer fixture");
       if (listFailure) return route.fulfill({ status: 503, json: {} });
       const locale = url.searchParams.get("locale");

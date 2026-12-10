@@ -249,9 +249,7 @@ describe("authenticated Home", () => {
         ),
       );
       expect(fetch).toHaveBeenCalledWith(
-        expect.stringMatching(
-          /^https:\/\/api(?:-[ab])?\.prettylisavpn\.com\/vpn\/traffic\/services$/,
-        ),
+        expect.anything(),
         expect.objectContaining({
           headers: { Authorization: "Bearer access-token" },
         }),

@@ -291,7 +291,11 @@ def public_check(check: tuple[str, str, str], now: float) -> list[dict[str, Any]
         assert connection.sock is not None
         peer = connection.sock.getpeername()[0]
         certificate = connection.sock.getpeercert() or {}
-        connection.request("GET", path, headers={"Cache-Control": "no-store"})
+        connection.request(
+            "GET",
+            path,
+            headers={"Cache-Control": "no-store", "X-PrettyLisaVPN-Observer": "topology-v1"},
+        )
         response = connection.getresponse()
         body = response.read(8192).decode("utf-8", errors="replace")
         good = response.status == 200 and expected in body

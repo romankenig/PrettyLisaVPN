@@ -202,8 +202,10 @@ evidence about the configured service.
    Pair copies alone do not satisfy this gate. Do not contact live payment providers
    during restore acceptance.
 3. Prepare verified site/dashboard/download files on A/B with original identities.
-   Check every stable URL and hash at both destinations. Paired CI publication still
-   needs implementation; do not cut over before it.
+   Check every stable URL and hash at both destinations. `paired-publication.yml`
+   stages and validates both copies before per-node atomic publication, reusing
+   the verified publishers. CI activation and acceptance remain pending; do not
+   cut over before them. A second-node failure is explicit, not distributed atomicity.
 4. Install staged authenticated public configs and independent monitoring. Seed
    history separately without adding duplicate snapshots. Validate with pinned Caddy,
    forced SNI and client-IP spoofing checks.

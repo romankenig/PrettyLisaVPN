@@ -14,6 +14,39 @@ const ready = () =>
     dependencies: { postgresql: true, valkey: true },
   });
 describe("fixed API entry failover", () => {
+  it("does not bind the caller as the native fetch receiver in isolated builds", async () => {
+    const receivers: unknown[] = [];
+    const send = async function (this: unknown) {
+      receivers.push(this);
+      return ready();
+    };
+    const client = {
+      fetch: createApiFailover(send, "https://api.test.prettylisavpn.com", {
+        read: async () => null,
+        write: async () => {},
+      }),
+    };
+    await client.fetch("https://api.test.prettylisavpn.com/health");
+    expect(receivers).toEqual([undefined]);
+  });
+  it.each([401, 403, 429])(
+    "stops readiness selection on an empty HTTP %s",
+    async (status) => {
+      const urls: string[] = [];
+      const send = createApiFailover(
+        async (input) => {
+          urls.push(String(input));
+          return new Response(null, { status });
+        },
+        canonical,
+        { read: async () => null, write: async () => {} },
+      );
+      await expect(
+        send(canonical + "/auth/request-otp", { method: "POST", body: "{}" }),
+      ).rejects.toThrow("API_ENTRY_REJECTED");
+      expect(urls).toEqual([a + "/ready"]);
+    },
+  );
   it("keeps test isolated and rejects injected persisted origins", async () => {
     expect(apiOrigins("https://api.test.prettylisavpn.com")).toHaveLength(1);
     const urls: string[] = [];

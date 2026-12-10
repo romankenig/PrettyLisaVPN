@@ -50,7 +50,7 @@ jobs:
           uv run --project backend mypy --strict --platform linux infra/ha/ingress_stage.py
           uv run --project backend mypy --strict --platform linux infra/ha/public_front.py
           uv run --project backend mypy --strict --platform linux infra/ha/backup_scope.py infra/ha/fleet_access.py
-          uv run --project backend mypy --strict --platform linux infra/ha/cache_transfer.py infra/ha/topology.py infra/ha/direct_entries.py
+          uv run --project backend mypy --strict --platform linux infra/ha/cache_transfer.py infra/ha/topology.py infra/ha/direct_entries.py infra/ha/paired_publish.py
       - name: Test integrity, restricted copies and inactive standby
         run: |
           python -m unittest discover -s infra/standby -p 'test_*.py' -v
@@ -81,4 +81,5 @@ jobs:
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/mail-egress.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/test-data.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/public-front.yml --syntax-check
+          uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/paired-publication.yml --syntax-check
           systemd-analyze verify infra/standby/*.service infra/standby/*.timer

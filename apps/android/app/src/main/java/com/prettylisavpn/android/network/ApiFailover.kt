@@ -1,6 +1,7 @@
 package com.prettylisavpn.android.network
 
 import android.content.Context
+import androidx.core.content.edit
 import com.google.gson.JsonParser
 import okhttp3.Interceptor
 import okhttp3.Request
@@ -20,7 +21,7 @@ internal object ApiEntries {
     @Synchronized fun initialize(context: Context) {
         val prefs = context.getSharedPreferences("api-entry", Context.MODE_PRIVATE)
         prefs.getString("host", null)?.takeIf { it in hosts }?.let { selected = it }
-        save = { prefs.edit().putString("host", it).apply() }
+        save = { host -> prefs.edit { putString("host", host) } }
     }
     @Synchronized fun candidates(now: Long = System.nanoTime()): List<String> =
         (listOf(selected) + hosts.filter { it != selected }).filter { (failures[it]?.second ?: 0L) <= now }

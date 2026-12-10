@@ -4,6 +4,7 @@ import { date } from "./time";
 const lifecycle: Record<string, string> = { active: "Действует", prepared: "Подготовка", compatibility: "Совместимость", retired: "Выведен" };
 const states: Record<string, string> = { OK: "Подтверждено", DEGRADED: "Есть проблема", FAILED: "Ошибка", UNKNOWN: "Нет свежих данных", STOPPED: "Остановлен", MAINTENANCE: "Обслуживание" };
 const evidence: Record<string, string> = { observed: "Наблюдалась", configured: "Настроена", planned: "Планируется" };
+const roles: Record<string, string> = { ACTIVE: "Основной API", STANDBY: "API ожидаемо остановлен", DATA_PRIMARY: "Основной БД, API не готов", UNKNOWN: "Роль не подтверждена" };
 const kinds: Record<string, string> = { https: "Клиентский HTTPS", origin: "Внутренний API", replication: "Репликация данных", authority: "Согласование ролей", fleet: "Управление VPN", vpn: "Пользовательский VPN-трафик", external: "Внешний сервис" };
 const missing = [
   ["Приёмка продукта", "OTP, VPN, поддержка и платежи: нет свежего комплексного испытания. /ready не заменяет приёмку."],
@@ -20,7 +21,7 @@ export default function Infrastructure({ topology, nodes, now, unavailable }: { 
       const runtime = nodes.find(n => n.id === node.id);
       const guard = node.observations.find(o => o.key === "guard");
       const active = guard && observationState(guard, now, unavailable) === "OK" && guard.value === "ACTIVE";
-      return <details key={node.id} className={`ha-inventory-node ${active ? "ha-active" : ""}`}><summary><strong>{node.logical_name}</strong><span>{lifecycle[node.lifecycle]}</span><small>{node.public_ip ?? (node.dns.join(", ") || "Группа сервисов")}</small><small>{guard ? `${observationState(guard, now, unavailable) === "UNKNOWN" ? "Роль не подтверждена" : guard.value} · ${date(guard.observed_at)}` : "Роль: нет свежих данных"}</small></summary>
+      return <details key={node.id} className={`ha-inventory-node ${active ? "ha-active" : ""}`}><summary><strong>{node.logical_name}</strong><span>{lifecycle[node.lifecycle]}</span><small>{node.public_ip ?? (node.dns.join(", ") || "Группа сервисов")}</small><small>{guard ? `${observationState(guard, now, unavailable) === "UNKNOWN" ? "Роль не подтверждена" : roles[guard.value] ?? guard.value} · ${date(guard.observed_at)}` : "Роль: нет свежих данных"}</small></summary>
         <p>{node.seller ?? "Продавец не подтверждён"} · {node.region ?? "Размещение не подтверждено"}</p>
         <p>Продавец: {node.seller_source ?? "нет источника"} · {date(node.seller_checked_at)}</p>
         <p>Сеть: {node.network_operator ?? "нет данных"} · {node.asn ?? "ASN не подтверждён"}</p>
