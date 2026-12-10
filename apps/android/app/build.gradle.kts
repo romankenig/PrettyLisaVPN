@@ -50,8 +50,8 @@ android {
         applicationId = "com.prettylisavpn.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 79
-        versionName = "1.0.4"
+        versionCode = 80
+        versionName = "1.1.0"
         testInstrumentationRunner = "com.prettylisavpn.android.AcceptanceRunner"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "WEBSITE_BASE_URL", "\"$websiteBaseUrl\"")
@@ -130,6 +130,8 @@ android {
 }
 
 dependencies {
+    releaseImplementation(platform(libs.firebase.bom))
+    releaseImplementation(libs.firebase.analytics)
     implementation(files("libs/managed.aar"))
     implementation(libs.wireguard.tunnel)
     implementation(platform(libs.androidx.compose.bom))

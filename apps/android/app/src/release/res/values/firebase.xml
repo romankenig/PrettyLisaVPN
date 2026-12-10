@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Public Firebase client configuration downloaded from the registered Android app. -->
+<resources>
+    <string name="google_app_id" translatable="false">1:678287763275:android:569e6cd7f888c69e34aace</string>
+    <string name="project_id" translatable="false">prettylisavpn-website</string>
+    <string name="google_api_key" translatable="false">AIzaSyAeR_5TpBMZ_4qpF3bFKQvJhZSU37buY0c</string>
+    <string name="gcm_defaultSenderId" translatable="false">678287763275</string>
+</resources>

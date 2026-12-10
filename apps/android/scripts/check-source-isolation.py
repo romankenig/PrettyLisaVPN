@@ -12,6 +12,8 @@ for variant in ("debug", "release"):
             dex = b"".join(apk.read(name) for name in apk.namelist() if name.endswith(".dex"))
             assert (b"Lcom/prettylisavpn/android/data/FixtureSource;" in dex) == (variant == "debug")
             assert (b"Lcom/prettylisavpn/android/auth/LegacyDemoIdentityProvider;" in dex) == (variant == "debug")
+            # Firebase's provider is kept by the manifest; no analytics SDK in debug APKs.
+            assert (b"Lcom/google/firebase/provider/FirebaseInitProvider;" in dex) == (variant == "release")
             assert b"Lcom/wireguard/android/backend/GoBackend;" in dex
             assert (b"Lcom/prettylisavpn/android/vpn/placeholders/" in dex) == (variant == "debug")
             for required in (b"Lcom/prettylisavpn/engine/EngineService;", b"Lcom/prettylisavpn/enginecore/mobile/Mobile;"):

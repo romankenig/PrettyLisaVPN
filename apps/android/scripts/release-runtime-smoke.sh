@@ -21,5 +21,5 @@ mkdir -p app/build/reports/release-runtime
 adb shell am instrument -w -e class com.prettylisavpn.releasecheck.ReleaseRuntimeTest \
   com.prettylisavpn.releasecheck/androidx.test.runner.AndroidJUnitRunner \
   | tee app/build/reports/release-runtime/result.txt
-grep -q 'OK (3 tests)' app/build/reports/release-runtime/result.txt
+grep -q 'OK (4 tests)' app/build/reports/release-runtime/result.txt
 ! grep -q 'FAILURES\|INSTRUMENTATION_FAILED\|Process crashed' app/build/reports/release-runtime/result.txt
