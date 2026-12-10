@@ -27,6 +27,8 @@ class DNSAuthorityIntegrationTests(unittest.TestCase):
     def test_only_lease_owner_writes_and_intent_survives_owner_loss(self):
         name = "pl-dns-acceptance-" + uuid4().hex
         client_port, peer_port = free_port(), free_port()
+        while peer_port == client_port:
+            peer_port = free_port()
         client = f"http://127.0.0.1:{client_port}"
         peer = f"http://127.0.0.1:{peer_port}"
         subprocess.run(
@@ -84,14 +86,22 @@ class DNSAuthorityIntegrationTests(unittest.TestCase):
                 return value
 
             first, second = authority(), authority()
-            for _attempt in range(50):
+            deadline = time.monotonic() + 30
+            while time.monotonic() < deadline:
                 try:
                     first.post("kv/range", {"key": "dGVzdA=="})
                     break
                 except OSError:
-                    time.sleep(0.1)
+                    time.sleep(0.2)
             else:
-                self.fail("isolated_etcd_did_not_start")
+                logs = subprocess.run(
+                    ["docker", "logs", "--tail", "20", name],
+                    capture_output=True,
+                    text=True,
+                    timeout=10,
+                    check=False,
+                )
+                self.fail("isolated_etcd_did_not_start: " + logs.stderr[-2000:])
             self.assertTrue(first.acquire())
             first.save({"current": "A", "intent": "B"})
             self.assertFalse(second.acquire())
