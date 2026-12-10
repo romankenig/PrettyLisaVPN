@@ -1632,3 +1632,9 @@ a:hover {
 .portal .portal-return-app:hover { background: #2c016d; color: #fff; }
 
 .button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; pointer-events: none; }
+
+.chrome-store-card { grid-column: 1 / -1; width: 100%; max-width: 720px; padding: clamp(28px, 5vw, 56px); border: 1px solid #ac73ff; background: linear-gradient(135deg, #fff 30%, #f2eaff); box-shadow: 0 16px 48px #2c016d12; }
+.store-emblem { display: grid; place-items: center; width: 72px; height: 72px; margin-bottom: 24px; border-radius: 20px; background: #fff; color: var(--purple); box-shadow: 0 8px 24px #2c016d14; }
+.store-emblem svg { width: 40px; height: 40px; }
+.store-label { display: block; color: var(--purple); font-size: 14px; letter-spacing: .04em; text-transform: none; margin-bottom: 12px; }
+.chrome-store-card > .button { white-space: normal; text-align: center; }

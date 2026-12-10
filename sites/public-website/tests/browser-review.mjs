@@ -966,7 +966,7 @@ try {
     .waitFor();
   assert.equal(renewalCalls, 1);
   assert.equal(authenticated, false);
-  // Public Chrome downloads share the publisher's verified metadata, across locales.
+  // Chrome uses the owner-approved store listing, never a publisher file URL.
   await page.route("**/downloads/index.json", (route) =>
     route.fulfill({
       json: {
@@ -990,7 +990,12 @@ try {
       );
       assert.equal(await page.locator("[data-release]").count(), 0);
       assert.equal(await page.locator("a[download]").count(), 0);
-      assert.equal(await page.locator(".download-card button:disabled").count(), 1);
+      assert.equal(await page.locator(".download-card button:disabled").count(), 0);
+      assert.equal(
+        await page.locator(".chrome-store-card a.button").getAttribute("href"),
+        `https://chromewebstore.google.com/detail/prettylisavpn/amejodlldbgjokgmhabbecdmmmhnjchm?hl=${locale}`,
+      );
+      assert.equal(await page.locator(".chrome-store-card p").count(), 0);
       assert.equal(await page.locator(".setup li").count(), 0);
       assert.ok(
         await page.evaluate(
