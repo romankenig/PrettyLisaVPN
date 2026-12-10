@@ -6,10 +6,12 @@ import FoundationNetworking
 
 private actor EntryTransport: HTTPTransport {
     var hosts: [String] = []
+    var requests: [URLRequest] = []
     let status: Int
     init(status: Int = 200) { self.status = status }
     func send(_ request: URLRequest) async throws -> (Data, Int) {
         hosts.append(request.url!.host!)
+        requests.append(request)
         if status != 200 { return (Data(#"{"error":{"code":"BUSINESS_ERROR"}}"#.utf8), status) }
         if request.url!.host == "api-a.prettylisavpn.com" { throw ClientError("TIMEOUT") }
         return (Data("{}".utf8), 200)
@@ -42,5 +44,22 @@ final class APIFailoverTests: XCTestCase {
         XCTAssertFalse(APIFailoverTransport.replayable(request))
         request.httpBody = Data(#"{"rotation_id":"718c0460-6418-4e51-9566-dca8f6cc4bbc"}"#.utf8)
         XCTAssertTrue(APIFailoverTransport.replayable(request))
+    }
+    func testAmbiguousBillingResponseRetainsBodyAndAuthorization() async throws {
+        UserDefaults.standard.removeObject(forKey: "PrettyLisaVPN.apiOrigin")
+        defer { UserDefaults.standard.removeObject(forKey: "PrettyLisaVPN.apiOrigin") }
+        let upstream = EntryTransport(), transport = APIFailoverTransport(upstream: upstream)
+        var request = URLRequest(url: URL(string: "https://api.prettylisavpn.com/billing/operations")!)
+        request.httpMethod = "POST"
+        request.httpBody = Data(#"{"request_id":"718c0460-6418-4e51-9566-dca8f6cc4bbc"}"#.utf8)
+        request.setValue("Bearer fixture", forHTTPHeaderField: "Authorization")
+        _ = try await transport.send(request)
+        let sent = await upstream.requests
+        XCTAssertEqual(sent.map { $0.url!.host! }, ["api-a.prettylisavpn.com", "api-b.prettylisavpn.com"])
+        for item in sent {
+            XCTAssertEqual(item.httpBody, request.httpBody)
+            XCTAssertEqual(item.httpMethod, "POST")
+            XCTAssertEqual(item.value(forHTTPHeaderField: "Authorization"), "Bearer fixture")
+        }
     }
 }
