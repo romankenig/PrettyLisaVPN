@@ -23,6 +23,22 @@ ROOTS = {
 }
 
 
+def verify_client(
+    root: Path, directory: Path, platform: str, sha: str, run: int, attempt: int
+) -> None:
+    publisher = importlib.import_module("publish_client")
+    entry, payload, companions = publisher.validate(directory, platform, sha, run, attempt, BACKEND)
+    current = (root / "current").resolve(strict=True)
+    catalog = json.loads((current / "index.json").read_text())
+    if catalog.get("clients", {}).get(platform) != entry:
+        raise ValueError("published_client_identity_mismatch")
+    expected = {publisher.DOWNLOADS[platform]: payload, **companions}
+    for name, content in expected.items():
+        with (current / name).open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").digest() != hashlib.sha256(content).digest():
+                raise ValueError("published_client_bytes_mismatch")
+
+
 def manifest(
     directory: Path, sha: str, run: int, attempt: int, kind: str, platform: str
 ) -> dict[str, Any]:
@@ -105,6 +121,8 @@ def main() -> None:
                 )
         if result == "superseded":
             raise ValueError("publication_superseded_check_pair")
+        if args.kind == "client":
+            verify_client(root, args.directory, args.platform, args.sha, args.run, args.attempt)
         if (
             args.kind != "client"
             and manifest(

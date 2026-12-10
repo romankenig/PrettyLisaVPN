@@ -1,0 +1,60 @@
+name: Publish accepted assets to A and B
+description: Validate identical immutable artifacts on both entries before promotion
+inputs:
+  directory:
+    required: true
+    description: Artifact directory within the checkout
+  kind:
+    required: true
+    description: website, dashboard or client
+  platform:
+    default: android
+    description: Client platform; unused for static assets
+  private-key:
+    required: true
+    description: Approved production pair publisher identity
+  known-hosts:
+    required: true
+    description: Independently verified SSH host identities for both entries
+runs:
+  using: composite
+  steps:
+    - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d
+      with:
+        version: '0.12.9'
+    - name: Validate and publish the accepted pair
+      shell: bash
+      env:
+        PAIR_KEY: ${{ inputs.private-key }}
+        PAIR_HOST_KEYS: ${{ inputs.known-hosts }}
+        PAIR_DIRECTORY: ${{ inputs.directory }}
+        PAIR_KIND: ${{ inputs.kind }}
+        PAIR_PLATFORM: ${{ inputs.platform }}
+        PAIR_ENABLED: ${{ vars.PRODUCTION_PAIRED_PUBLICATION }}
+      run: |
+        set -Eeuo pipefail
+        test "$GITHUB_EVENT_NAME" = push
+        test "$GITHUB_REF" = refs/heads/main
+        test "$PAIR_ENABLED" = true
+        test -n "$PAIR_KEY" && test -n "$PAIR_HOST_KEYS"
+        umask 077
+        pair_dir="$(mktemp -d "$RUNNER_TEMP/paired-publish.XXXXXX")"
+        export PAIR_TEMP="$pair_dir"
+        trap 'rm -f "$pair_dir/key" "$pair_dir/known_hosts"' EXIT
+        python3 - <<'PY'
+        import json, os
+        from pathlib import Path
+        root = Path(os.environ['PAIR_TEMP'])
+        workspace = Path(os.environ['GITHUB_WORKSPACE']).resolve()
+        source = (workspace / os.environ['PAIR_DIRECTORY']).resolve()
+        if not source.is_relative_to(workspace) or not source.is_dir():
+            raise SystemExit('invalid_artifact_directory')
+        (root / 'key').write_text(os.environ['PAIR_KEY'])
+        (root / 'known_hosts').write_text(os.environ['PAIR_HOST_KEYS'])
+        ssh = '-o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=' + str(root / 'known_hosts')
+        hosts = {name: {'ansible_host': ip, 'ansible_user': 'root', 'ansible_ssh_private_key_file': str(root / 'key'), 'ansible_ssh_common_args': ssh} for name, ip in [('ha-primary', '72.56.83.148'), ('ha-replica', '62.83.149.83')]}
+        (root / 'inventory.json').write_text(json.dumps({'ha_data': {'hosts': hosts}}))
+        values = {'ha_publication_approved': True, 'artifact_kind': os.environ['PAIR_KIND'], 'artifact_platform': os.environ['PAIR_PLATFORM'], 'artifact_directory': str(source), 'artifact_sha': os.environ['GITHUB_SHA'], 'artifact_run': os.environ['GITHUB_RUN_ID'], 'artifact_attempt': os.environ['GITHUB_RUN_ATTEMPT'], 'artifact_backend': 'https://api.prettylisavpn.com'}
+        (root / 'vars.json').write_text(json.dumps(values))
+        PY
+        uv run --frozen --project backend ansible-playbook -i "$pair_dir/inventory.json" infra/ha/paired-publication.yml --extra-vars "@$pair_dir/vars.json"

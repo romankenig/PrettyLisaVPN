@@ -46,6 +46,7 @@ jobs:
           name: ${{ inputs.artifact }}
           path: client-download
       - name: Validate build and publish over SSH
+        if: github.ref != 'refs/heads/main' || vars.PRODUCTION_PAIRED_PUBLICATION != 'true'
         env:
           DEV_SSH_PRIVATE_KEY: ${{ secrets.DEV_SSH_PRIVATE_KEY }}
           DEV_SSH_KNOWN_HOSTS: ${{ secrets.DEV_SSH_KNOWN_HOSTS }}
@@ -74,3 +75,12 @@ jobs:
           ssh "${common[@]}" -p "$DEV_VPS_PORT" "$remote" "install -d -m 700 '$incoming'"
           scp "${common[@]}" -P "$DEV_VPS_PORT" client-download/* infra/deployment/publish_client.py infra/deployment/publish_client_container.sh "$remote:$incoming/"
           ssh "${common[@]}" -p "$DEV_VPS_PORT" "$remote" "bash '$incoming/publish_client_container.sh' '$PLATFORM' '$incoming' '$SOURCE_SHA' '$GITHUB_RUN_ID' '$GITHUB_RUN_ATTEMPT' '$EXPECTED_BACKEND'"
+      - name: Publish accepted production client to both entries
+        if: github.ref == 'refs/heads/main' && vars.PRODUCTION_PAIRED_PUBLICATION == 'true'
+        uses: ./.github/actions/publish-pair
+        with:
+          directory: client-download
+          kind: client
+          platform: ${{ inputs.platform }}
+          private-key: ${{ secrets.HA_PUBLISH_SSH_PRIVATE_KEY }}
+          known-hosts: ${{ secrets.HA_PUBLISH_KNOWN_HOSTS }}

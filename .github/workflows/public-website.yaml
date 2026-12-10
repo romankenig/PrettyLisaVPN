@@ -2,6 +2,9 @@ name: Public website preview
 on:
   push:
     paths:
+      - '.github/actions/publish-pair/**'
+      - 'infra/ha/paired_publish.py'
+      - 'infra/ha/paired-publication.yml'
       - "sites/public-website/**"
       - ".github/workflows/public-website.yaml"
       - "apps/windows/src/assets/lock.svg"
@@ -14,6 +17,9 @@ on:
       - "infra/deployment/publish_website.py"
   pull_request:
     paths:
+      - '.github/actions/publish-pair/**'
+      - 'infra/ha/paired_publish.py'
+      - 'infra/ha/paired-publication.yml'
       - "sites/public-website/**"
       - ".github/workflows/public-website.yaml"
       - "apps/windows/src/assets/lock.svg"
@@ -89,6 +95,7 @@ jobs:
           name: PrettyLisaVPN-website-preview-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: website-build
       - name: Wait for compatible backend and publish static files
+        if: github.ref != 'refs/heads/main' || vars.PRODUCTION_PAIRED_PUBLICATION != 'true'
         env:
           DEV_VPS_HOST: ${{ secrets.DEV_VPS_HOST }}
           DEV_VPS_PORT: ${{ secrets.DEV_VPS_PORT }}
@@ -128,3 +135,14 @@ jobs:
             --entrypoint python "$image" /incoming/publish_website.py \
             --source /incoming/website-build --sha "$2" --run "$3" --attempt "$4"
           REMOTE
+      - name: Wait for production API before paired publication
+        if: github.ref == 'refs/heads/main' && vars.PRODUCTION_PAIRED_PUBLICATION == 'true'
+        run: python3 infra/deployment/wait_backend.py --url https://api.prettylisavpn.com --environment production
+      - name: Publish accepted website to both entries
+        if: github.ref == 'refs/heads/main' && vars.PRODUCTION_PAIRED_PUBLICATION == 'true'
+        uses: ./.github/actions/publish-pair
+        with:
+          directory: website-build
+          kind: website
+          private-key: ${{ secrets.HA_PUBLISH_SSH_PRIVATE_KEY }}
+          known-hosts: ${{ secrets.HA_PUBLISH_KNOWN_HOSTS }}

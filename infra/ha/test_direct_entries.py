@@ -69,6 +69,10 @@ class DirectEntryTests(unittest.TestCase):
         ]:
             result = prepare(source, node)
             server = result["apps"]["http"]["servers"]["accepted"]
+            self.assertEqual(
+                server["listen"],
+                [f"{ {'timeweb': '72.56.83.148', 'netcup': '62.83.149.83'}[node] }:443"],
+            )
             self.assertIn(host, server["routes"][0]["match"][0]["host"])
             self.assertEqual(
                 server["routes"][0]["handle"][0],
@@ -89,3 +93,24 @@ class DirectEntryTests(unittest.TestCase):
                 validate({"handler": "reverse_proxy", "upstreams": [{"dial": dial}]})
         with self.assertRaises(ValueError):
             validate({"handler": "reverse_proxy", "load_balancing": {"try_duration": 100}})
+
+    def test_www_uses_accepted_website_without_rewriting_callback(self):
+        source = self.fixture()
+        routes = source["apps"]["http"]["servers"]["accepted"]["routes"]
+        routes.append(
+            {
+                "match": [{"host": ["prettylisavpn.com"]}],
+                "handle": [{"handler": "subroute", "routes": [copy.deepcopy(routes[1])]}],
+            }
+        )
+        result = prepare(source, "timeweb")["apps"]["http"]["servers"]["accepted"]
+        self.assertEqual(
+            result["routes"][-1]["match"][0]["host"], ["prettylisavpn.com", "www.prettylisavpn.com"]
+        )
+        callback = result["routes"][-1]["handle"][0]["routes"][0]
+        self.assertEqual(callback["match"], routes[1]["match"])
+        self.assertEqual(callback["handle"], result["routes"][1]["handle"])
+        proxy = result["named_routes"][callback["handle"][0]["name"]]["handle"][0]
+        self.assertEqual(proxy["handler"], "reverse_proxy")
+        self.assertEqual(proxy["load_balancing"]["try_duration"], 0)
+        self.assertNotIn("rewrite", proxy)

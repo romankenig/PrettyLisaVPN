@@ -54,7 +54,7 @@ At 13:55 UTC A reported backup `20261210T130007Z-277f4896`, created 13:00:15 UTC
 B reported that exact backup verified at 13:52:40 UTC. A's offsite status refers
 to the historical B-created backup dated 2026-11-30; a fresh verification time
 does not make the backup's contents new. These copies are inside A/B. Independent
-storage outside the pair and current restore evidence remain acceptance gates.
+storage outside the pair remains an acceptance gate. The later isolated restore below verifies a newer pair copy.
 
 ## Financial evidence, no contract action
 
@@ -81,11 +81,14 @@ payment fees have not been established. No tariff or billing setting was changed
 
 ## Current dependencies and intended order
 
-Timeweb's read-only DNS API confirms apex and api A records point at
-5.129.211.150 with TTL 600. A's resolver also returns that IP; C resolves www
-there. The desktop resolver returned a synthetic 198.18/15 address and is not
+Timeweb's read-only apex DNS API confirms its A record points at
+5.129.211.150 with TTL 600. Subdomains use separate provider endpoints. A's
+resolver returns that IP for api; C resolves api and www there. The desktop resolver returned a synthetic 198.18/15 address and is not
 authoritative evidence. api-a/api-b did not resolve on A at the observation.
-AAAA, authoritative www, DNS health-check service and its cost still need verification.
+C's recursive resolver reported no AAAA for apex/api/www, no apex CAA or DS,
+and MX mx1/mx2.timeweb.ru (priority 10), with four Timeweb nameservers.
+A direct query to ns1.timeweb.ru timed out; this is not authoritative verification.
+Managed DNS health checks remain unconfirmed for the current provider.
 
 Configured production route remains public front → either A/B relay → C's
 private listener → active A/B origin. A/B SMTP tunnel services still depend on
@@ -101,7 +104,9 @@ Rollback restores ingress/configuration to the old route toward the **current**
 authoritative database. Never restart retired writers or restore stale data over
 accepted writes. C's etcd identity/membership stays unchanged. After acceptance,
 remove C's HTTP role; it must not become the only monitoring/backup host.
-95.140.152.42 remains a pending VPN candidate until dependency clearance,
+Production website CI still explicitly targets 95.140.152.42. Fleet inventory
+currently leaves timeweb-de-001 available; reserve/recheck it before enrollment.
+No Free/Premium group was assigned. The host remains a pending VPN candidate until dependency clearance,
 retention agreement, provider policy verification, naming/group selection,
 clean provisioning permission and full enrollment acceptance.
 
@@ -155,9 +160,11 @@ Collectors cover guard, resources, container state/image, Patroni, Valkey and mT
 etcd health. Public checks use normal TLS/SNI, fixed hosts and no mutations. These
 are node-vantage checks, not an independently hosted external monitor. Missing
 payment, restore, SMTP queue, peak-load and config-comparison evidence is labeled.
-Paired observer/report systemd templates and local snapshot consumption prepare
-independent A/B collection. Installation, history seeding and protected publication
-on both entries are still pending.
+Paired observer/report units, the gated `paired-monitoring.yml` installer and
+local snapshot consumption prepare independent A/B collection. `seed_history.py`
+exports live SQLite using its backup API, including committed WAL data, and
+retains original observation timestamps. It never replaces A/B request history.
+Installation, history transfer and protected publication remain pending.
 
 Local checks: 93 infrastructure unittests (two Docker opt-in skips), ruff and strict
 mypy; dashboard build and 77 tests; Chrome lint/build and 228 tests. Windows initial
@@ -260,3 +267,43 @@ Freed space: **0 bytes**.
 
 No new runtime or report has been deployed. Source/build SHAs and CI links will be
 recorded in the draft PR; they do not prove live acceptance or client publication.
+
+## Isolated restore evidence and publication preparation
+
+At **2026-12-10 15:02:20 UTC**, the encrypted A backup
+`20261210T140046Z-828c0067` (created 14:00:53 UTC) was verified and restored
+on B in disposable containers with `--network none`, no published ports,
+read-only image roots and bounded CPU/memory. PostgreSQL restored schema
+`0060_device_version_history` and 52 public tables; Valkey loaded the snapshot
+and answered PING (0 keys). Elapsed: 14.95 seconds. No application, workers,
+mail or payment provider was started/contacted. The ephemeral age key was removed.
+[Machine-readable evidence](ab-c-restore-evidence.json) records exact image digests.
+This verifies this backup's restoration, **not** independent off-pair retention.
+Subsequent Patroni/guard readback still showed A ACTIVE, B STANDBY,
+timeline 10, sync_standby streaming with lag 0.
+
+Client, website and dashboard CI now include an optional paired publisher.
+It stays disabled until `PRODUCTION_PAIRED_PUBLICATION=true` is explicitly
+approved and configured with `HA_PUBLISH_SSH_PRIVATE_KEY` and independently
+verified `HA_PUBLISH_KNOWN_HOSTS`. No variable/secret has been activated by this
+change. The existing macOS production publication restriction is preserved.
+Both nodes validate the same source SHA/run/attempt and bytes before promotion;
+client catalog and published binary/source/installer digests are checked afterward.
+The playbook fails on partial publication and preserves prior assets for repair.
+
+Before activation, align accepted Caddy mounts with these publisher destinations:
+`/opt/prettylisavpn/public-website`, `/opt/prettylisavpn/dashboard-static/current`,
+`/opt/prettylisavpn/secrets/dashboard/downloads`, and the protected
+`/opt/prettylisavpn/secrets/dashboard/ha-monitoring` directory. The private website
+origin on port 18093 currently uses a legacy static mount; its reviewed mount must
+point to the paired website `current` release. Merely copying new files is not
+proof that the public route serves them. Common-domain ACME validation/renewal
+requires an approved strategy compatible with DNS failover; DNS-01 account
+access is not yet available. Do not cut over on the assumption that ordinary
+HTTP-01 automatically works independently on both nodes.
+
+Current local preparation checks: 99 infrastructure tests (2 opt-in Docker checks
+skipped locally), strict typing/lint, paired-publication and paired-monitoring
+Ansible syntax, Chrome's actual Chromium PAC/routing browser scenario. Native
+Windows UI CI passed for the preceding head; final-head evidence belongs in PR
+#210 and must be checked again after the last push.

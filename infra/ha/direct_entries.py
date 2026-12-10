@@ -6,7 +6,12 @@ entry. No retry budget is allowed at this proxy layer, including callback POSTs.
 
 from __future__ import annotations
 
+import argparse
 import copy
+import hashlib
+import json
+import os
+from pathlib import Path
 from typing import Any
 
 from public_front import share_health_handlers
@@ -15,6 +20,7 @@ NODES = {
     "timeweb": ("10.77.29.1", "api-a.prettylisavpn.com"),
     "netcup": ("10.77.29.2", "api-b.prettylisavpn.com"),
 }
+PUBLIC_ADDRESSES = {"timeweb": "72.56.83.148", "netcup": "62.83.149.83"}
 
 
 def prepare(source: dict[str, Any], node: str) -> dict[str, Any]:
@@ -25,6 +31,15 @@ def prepare(source: dict[str, Any], node: str) -> dict[str, Any]:
     if len(public) != 1:
         raise ValueError("one_accepted_https_server_required")
     public_server = public[0]
+    # Existing private/test listeners already own WireGuard :443. Never bind a
+    # wildcard public listener over them, nor implicitly expose IPv6.
+    public_server["listen"] = [f"{PUBLIC_ADDRESSES[node]}:443"]
+    # Keep www on the same accepted website routes. Nested canonical/robots
+    # matchers are preserved; callbacks remain unredirected on the apex.
+    for route in public_server.get("routes", []):
+        for matcher in route.get("match", []):
+            if matcher.get("host") == ["prettylisavpn.com"]:
+                matcher["host"].append("www.prettylisavpn.com")
     # Public requests cannot assert a trusted proxy identity. Backend trusts only
     # the WireGuard origin and Caddy's freshly constructed forwarding headers.
     for key in ("trusted_proxies", "trusted_proxies_strict", "client_ip_headers"):
@@ -101,6 +116,11 @@ def prepare(source: dict[str, Any], node: str) -> dict[str, Any]:
             and hostname not in policy["subjects"]
         ):
             policy["subjects"].append(hostname)
+        if (
+            "prettylisavpn.com" in policy.get("subjects", [])
+            and "www.prettylisavpn.com" not in policy["subjects"]
+        ):
+            policy["subjects"].append("www.prettylisavpn.com")
     for server in servers.values():
         share_health_handlers(server)
     validate(result)
@@ -121,3 +141,27 @@ def validate(value: Any) -> None:
     elif isinstance(value, list):
         for child in value:
             validate(child)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--accepted", type=Path, required=True)
+    parser.add_argument("--node", choices=NODES, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    os.umask(0o077)
+    payload = json.dumps(
+        prepare(json.loads(args.accepted.read_bytes()), args.node), indent=2
+    ).encode()
+    # Never overwrite an accepted or already prepared configuration implicitly.
+    with args.output.open("xb") as stream:
+        stream.write(payload)
+    print(
+        json.dumps(
+            {"node": args.node, "sha256": hashlib.sha256(payload).hexdigest(), "deployed": False}
+        )
+    )
+
+
+if __name__ == "__main__":
+    main()

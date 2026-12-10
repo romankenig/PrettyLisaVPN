@@ -1,4 +1,4 @@
-# PrettyLisaVPN monitoring dashboard — 0.19.1
+# PrettyLisaVPN monitoring dashboard — 0.20.0
 
 Chrome downloads now offer the verified unified EXE with ZIP fallback, independently
 for test and production; see [Chrome 1.1.0](../../docs/chrome-110.md).

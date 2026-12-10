@@ -2,9 +2,9 @@ name: Apple clients
 
 on:
   push:
-    paths: ['apps/apple/**', 'engines/managed/**', '.github/workflows/apple.yml', '.github/workflows/client-download-publish.yml', 'infra/deployment/prepare_client_download.py', 'infra/deployment/publish_client.py', 'infra/deployment/publish_client_container.sh']
+    paths: ['.github/actions/publish-pair/**', 'infra/ha/paired_publish.py', 'infra/ha/paired-publication.yml', 'apps/apple/**', 'engines/managed/**', '.github/workflows/apple.yml', '.github/workflows/client-download-publish.yml', 'infra/deployment/prepare_client_download.py', 'infra/deployment/publish_client.py', 'infra/deployment/publish_client_container.sh']
   pull_request:
-    paths: ['apps/apple/**', 'engines/managed/**', '.github/workflows/apple.yml', '.github/workflows/client-download-publish.yml', 'infra/deployment/prepare_client_download.py', 'infra/deployment/publish_client.py', 'infra/deployment/publish_client_container.sh']
+    paths: ['.github/actions/publish-pair/**', 'infra/ha/paired_publish.py', 'infra/ha/paired-publication.yml', 'apps/apple/**', 'engines/managed/**', '.github/workflows/apple.yml', '.github/workflows/client-download-publish.yml', 'infra/deployment/prepare_client_download.py', 'infra/deployment/publish_client.py', 'infra/deployment/publish_client_container.sh']
   workflow_dispatch:
 
 permissions:
