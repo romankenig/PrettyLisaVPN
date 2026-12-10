@@ -11,7 +11,8 @@ GA4 property 569022551. Android stream: 16522189251. Firebase project:
 
 ## Integration and scope
 
-Firebase Analytics uses BoM 35.2.0 and releaseImplementation only. Public client
+Firebase Analytics uses BoM 34.0.0 (Analytics 23.0.0, compatible with the existing
+Kotlin 2.1 compiler) and releaseImplementation only. Public client
 configuration from the downloaded google-services.json is represented by Android
 resources in src/release/res/values/firebase.xml. This is the documented
 [resource-based setup](https://firebase.google.com/docs/projects/multiprojects),
