@@ -193,6 +193,7 @@
     "documents": "documents"
   },
   "legal": {
+    "privacyUpdated": "Version du 11 décembre 2026",
     "updated": "Version du 8 novembre 2026",
     "terms": [
       {
@@ -295,7 +296,8 @@
           "2.3. Les interactions avec le Service ne sont pas l’historique de navigation. Le Service ne collecte ni ne journalise les ressources visitées, adresses de pages, destinations du trafic, requêtes DNS ou contenus des paquets. Les données techniques de connexion et d’utilisation du compte ne sont pas un journal de navigation.",
           "2.4. L’accès invité sans inscription ne nécessite pas d’email. Un identifiant technique d’appareil haché et une fiche invité servent au suivi du quota. Une adresse IP hachée est traitée temporairement, pendant une heure maximum, pour prévenir les abus. Ces informations ne servent pas à suivre les ressources visitées. Sous Windows, l’accès invité utilise une empreinte de l’identifiant d’installation Windows, propre à PrettyLisaVPN. Le MachineGuid original ne quitte pas l’application. Le serveur conserve une empreinte avec clé secrète pour le quota quotidien ; réinstaller PrettyLisaVPN ne le réinitialise pas. Réinstaller ou cloner Windows peut modifier ou dupliquer l’identifiant. Il ne s’agit pas d’une attestation matérielle.",
           "2.5. Le site n’utilise pas de traceurs publicitaires. Le portail de paiement utilise un cookie HttpOnly sécurisé pendant deux heures maximum et un enregistrement local d’opération en cours pour en restaurer l’état, sans coordonnées bancaires. La langue dépend de l’adresse de la page ; les polices et images proviennent de l’infrastructure du Service.",
-          "2.6. L’extension Chrome utilise l’autorisation d’accès à tous les sites pour traiter les demandes d’authentification du proxy HTTPS. Elle ne collecte ni historique de navigation, ni requêtes DNS, ni contenu des pages. Pendant la connexion, elle restreint WebRTC et désactive le préchargement réseau pour empêcher le contournement du proxy. À la déconnexion, elle retire ses réglages afin que le navigateur rétablisse les paramètres utilisateur ou les règles applicables."
+          "2.6. L’extension Chrome utilise l’autorisation d’accès à tous les sites pour traiter les demandes d’authentification du proxy HTTPS. Elle ne collecte ni historique de navigation, ni requêtes DNS, ni contenu des pages. Pendant la connexion, elle restreint WebRTC et désactive le préchargement réseau pour empêcher le contournement du proxy. À la déconnexion, elle retire ses réglages afin que le navigateur rétablisse les paramètres utilisateur ou les règles applicables.",
+          "2.7. À l’ouverture de l’application Android PrettyLisaVPN, Google Analytics for Firebase collecte des statistiques d’utilisation, notamment la première ouverture après l’installation, l’ouverture après une mise à jour, le début d’une session et la durée d’interaction. Google reçoit ces événements et un identifiant technique de l’instance de l’application. PrettyLisaVPN ne transmet pas à Firebase les adresses e-mail, les identifiants de compte, les données de session VPN, l’historique de navigation, les requêtes DNS ni le contenu du trafic. Les fonctionnalités publicitaires et la collecte de l’identifiant publicitaire sont désactivées."
         ]
       },
       {
@@ -310,7 +312,8 @@
         "paragraphs": [
           "4.1. L’Administration ne transmet les informations que :\nsi la loi l’exige ;\nsi cela est nécessaire à ses obligations envers l’Utilisateur, par exemple paiement, hébergement et emails de service, sur un fondement légal ;\nsi l’Utilisateur y a consenti.",
           "4.2. Lorsque le paiement est disponible, email, montant et identifiant technique sont transmis au prestataire de paiement pour traiter et rapprocher le paiement. PrettyLisaVPN reçoit le statut et la période d’accès ; les données complètes de carte, CVC et mots de passe bancaires sont traités par le prestataire sans être stockés dans le Service.",
-          "4.3. Seules les informations nécessaires sont transmises. L’accès des destinataires est limité par leur mission et les exigences de confidentialité. Les serveurs étrangers et transferts internationaux sont soumis à la loi applicable ; choisir un pays VPN ne choisit pas le pays de stockage du compte. Les informations sur les destinataires et le traitement peuvent être demandées à help@prettylisavpn.com."
+          "4.3. Seules les informations nécessaires sont transmises. L’accès des destinataires est limité par leur mission et les exigences de confidentialité. Les serveurs étrangers et transferts internationaux sont soumis à la loi applicable ; choisir un pays VPN ne choisit pas le pays de stockage du compte. Les informations sur les destinataires et le traitement peuvent être demandées à help@prettylisavpn.com.",
+          "4.4. Google traite les données d’utilisation de l’application Android pour fournir le service d’analyse décrit au point 2.7."
         ]
       },
       {

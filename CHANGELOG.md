@@ -6,6 +6,13 @@
 
 ## Unreleased
 
+### Website 1.0.16 — политика конфиденциальности
+
+- На шести языках описаны аналитика Android через Google Analytics for Firebase,
+  её назначение, получатель данных и отличие от данных VPN. Версии клиентов и
+  backend, настройки аналитики и условия остальных документов не меняются.
+- См. [границы изменений и проверку](docs/website-android-analytics-privacy.md).
+
 ### Campaign chart and metric explanations — backend 1.6.1 / dashboard 0.22.0
 
 - Add accessible explanations for «Показы», «Подтверждено» and their ratio; shows remain unique account API deliveries, not measured screen renders or reading.
