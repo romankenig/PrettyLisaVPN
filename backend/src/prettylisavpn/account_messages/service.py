@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from prettylisavpn.account_messages.campaign_audience import capture_before_delivery
 from prettylisavpn.account_messages.domain import (
     MAX_RESPONSE_BYTES,
     MessageContext,
@@ -99,6 +100,7 @@ class AccountMessagesService:
                         if len(result.messages) == 10:
                             break
                 for message in result.messages:
+                    await capture_before_delivery(session, message.id, now)
                     # Offering a revision authorizes its later ACK; this is NOT a read flag.
                     await repository.delivered(identity.user_id, message.id, message.revision)
         except (SQLAlchemyError, ValidationError):

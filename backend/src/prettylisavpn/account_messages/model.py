@@ -91,11 +91,27 @@ class MessageReceiptRecord(Base):
 
 class MessageCampaignRecord(Base):
     __tablename__ = "message_campaigns"
+    __table_args__ = (
+        CheckConstraint(
+            "(audience_count IS NULL AND audience_captured_at IS NULL) OR "
+            "(audience_count IS NOT NULL AND audience_count >= 0 "
+            "AND audience_captured_at IS NOT NULL)",
+            name="ck_campaign_audience",
+        ),
+        Index(
+            "ix_campaign_audience_due",
+            "audience_due_at",
+            postgresql_where=text("audience_due_at IS NOT NULL"),
+        ),
+    )
     id: Mapped[UUID] = mapped_column(primary_key=True)
     name: Mapped[str] = mapped_column(String(120))
     version: Mapped[int] = mapped_column(Integer, default=1)
     payload: Mapped[dict[str, Any]] = mapped_column(JSONB)
     published: Mapped[bool] = mapped_column(Boolean, default=False)
+    audience_count: Mapped[int | None] = mapped_column(Integer)
+    audience_captured_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    audience_due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

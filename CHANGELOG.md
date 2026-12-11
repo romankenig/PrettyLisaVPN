@@ -6,6 +6,14 @@
 
 ## Unreleased
 
+### Campaign launch audience — backend 1.6.4 / dashboard 0.22.3
+
+- Persist a one-time count of eligible registered accounts at campaign launch; migration 0063 leaves historical campaigns unknown.
+- Show «Аудитория» with a definition in the campaign list and a horizontal dashed reference on the cumulative chart. Count unique accounts using effective plans and last-known versions of active devices; exclude DEMO and unknown versions.
+- Scheduled launches are captured by the existing periodic worker or before first delivery, with actual capture time exposed. Delivery targeting remains dynamic; subsequent shows can exceed the launch reference.
+- Owner approved PATCH versions and test/production scope; see docs/campaign-audience-handoff.md.
+
+
 ### Hourly campaign chart — backend 1.6.3 / dashboard 0.22.2
 
 - Тестовый контур и Продакшен: почасовые накопительные точки от запуска кампании, включая последний неполный час; линейная интерполяция и видимые маркеры вместо ступеней. Подсказка отличает интерполяцию от времени отдельных событий.

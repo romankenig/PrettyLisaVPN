@@ -8,6 +8,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from prettylisavpn.account_messages.campaign_audience import capture_audience
 from prettylisavpn.account_messages.campaign_domain import (
     CampaignError,
     CampaignInput,
@@ -109,6 +110,8 @@ class CampaignService:
             await self.publisher.publish_in_session(session, publication, "dashboard")
             row.published = True
             row.updated_at = datetime.now(UTC)
+            row.audience_due_at = max(row.updated_at, publication.starts_at or row.updated_at)
+            await capture_audience(session, row, row.updated_at)
             await self._withdraw_tests(session, identity)
 
     async def test(self, identity: UUID, version: int, user_id: UUID) -> UUID:
@@ -197,6 +200,8 @@ class CampaignService:
             "delivered": counts[0],
             "acknowledged": counts[1] if publication.dismissal_mode == "ONCE" else None,
             "acted": counts[2],
+            "audience_count": row.audience_count,
+            "audience_captured_at": row.audience_captured_at,
             **({"publication": row.payload} if detail else {}),
         }
 
