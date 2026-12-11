@@ -23,7 +23,7 @@
   "icons": { "128": "icon.png" },
   "incognito": "not_allowed",
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://api.prettylisavpn.com https://prettylisavpn.com https://ipwho.is https://ipinfo.io; base-uri 'none'"
+    "extension_pages": "script-src 'self'; object-src 'none'; connect-src https://api-a.prettylisavpn.com https://api-b.prettylisavpn.com https://api.prettylisavpn.com https://prettylisavpn.com https://ipwho.is https://ipinfo.io; base-uri 'none'"
   },
   "default_locale": "en"
 }

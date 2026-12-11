@@ -18,8 +18,20 @@ const methodCode = await transformWithEsbuild(
 const methodURL =
   "data:text/javascript;base64," +
   Buffer.from(methodCode.code).toString("base64");
+const routingCode = await transformWithEsbuild(
+  await readFile("../../packages/client-routing/apiFailover.ts", "utf8"),
+  "apiFailover.ts",
+  { target: "es2022" },
+);
+const routingURL =
+  "data:text/javascript;base64," +
+  Buffer.from(routingCode.code).toString("base64");
 const { code } = await transformWithEsbuild(
   (await readFile("src/model.ts", "utf8"))
+    .replace(
+      'import { apiOrigins } from "../../../packages/client-routing/apiFailover";',
+      `import { apiOrigins } from "${routingURL}";`,
+    )
     .replace(
       'import { isMethod, type Method } from "./methods";',
       `import { isMethod } from "${methodURL}";`,

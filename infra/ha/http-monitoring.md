@@ -172,3 +172,10 @@ setting outside the production edge. To render the production edge unit, use
 `ha_auto_failover=enabled`; omit the last option for origins.
 Real site/API observations, whole-host failover and SMTP-accepted incident
 notifications are recorded in [operations-evidence.md](operations-evidence.md).
+# Paired observation preparation
+
+See [A/B/C handoff](../../docs/ab-c-migration.md) for optional topology observations,
+local snapshot publication and paired systemd templates. They are not deployed.
+The existing `/dashboard/backend-availability` route and authentication remain.
+Seed existing histories independently before enabling A/B observers; never add
+the same snapshot twice. Missing or expired observations remain unknown.

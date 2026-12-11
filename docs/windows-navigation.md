@@ -1703,6 +1703,14 @@ Backend 1.5.2 implements the attachment contract; deploy it before distributing
 Windows 1.0.2. Home progress names the current/previous method without a counter.
 Existing routes, OTP guards and payment handoffs remain unchanged.
 See [release handoff](windows-102.md).
+# A/B API transport preparation
+
+The A/B merge adds fixed API entry selection beneath existing screens and routes.
+Windows stays at 1.1.1 by the owner's December 11 no-version-change instruction.
+No new screen, navigation destination or auth-guard bypass is introduced. Test
+builds keep their testing API. Production DNS/TLS and live acceptance are pending;
+see [A/B/C handoff](ab-c-migration.md). An ambiguous OTP is not replayed. Existing
+pending billing/VPN operations retain their original identity.
 
 
 ## Chrome Extension 1.3.1: installation entry

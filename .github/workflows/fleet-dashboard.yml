@@ -1,9 +1,9 @@
 name: Fleet dashboard
 on:
   push:
-    paths: ["sites/fleet-dashboard/**", "infra/ha/templates/http-observations.caddy.j2", ".github/workflows/fleet-dashboard.yml"]
+    paths: ['.github/actions/publish-pair/**', 'infra/ha/paired_publish.py', 'infra/ha/paired-publication.yml', "sites/fleet-dashboard/**", "infra/ha/templates/http-observations.caddy.j2", ".github/workflows/fleet-dashboard.yml"]
   pull_request:
-    paths: ["sites/fleet-dashboard/**", "infra/ha/templates/http-observations.caddy.j2", ".github/workflows/fleet-dashboard.yml"]
+    paths: ['.github/actions/publish-pair/**', 'infra/ha/paired_publish.py', 'infra/ha/paired-publication.yml', "sites/fleet-dashboard/**", "infra/ha/templates/http-observations.caddy.j2", ".github/workflows/fleet-dashboard.yml"]
 permissions:
   contents: read
 jobs:
@@ -29,3 +29,21 @@ jobs:
           name: fleet-dashboard-${{ github.sha }}
           path: sites/fleet-dashboard/dist/
           retention-days: 14
+  publish-pair:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.PRODUCTION_PAIRED_PUBLICATION == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: fleet-dashboard-${{ github.sha }}
+          path: dashboard-build
+      - uses: ./.github/actions/publish-pair
+        with:
+          directory: dashboard-build
+          kind: dashboard
+          private-key: ${{ secrets.HA_PUBLISH_SSH_PRIVATE_KEY }}
+          known-hosts: ${{ secrets.HA_PUBLISH_KNOWN_HOSTS }}

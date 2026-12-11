@@ -1,0 +1,70 @@
+---
+# Invoke only for a verified accepted artifact and an approved environment release.
+# No DNS, application restart, pruning or contract changes occur here.
+- name: Stage and validate the identical accepted artifact on both public entries
+  hosts: ha_data
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    pair_stage: '/opt/prettylisavpn/incoming/paired-{{ artifact_kind }}-{{ artifact_platform | default("static") }}-{{ artifact_run }}-{{ artifact_attempt }}'
+  tasks:
+    - name: Require explicit release authorization and complete coordinates
+      ansible.builtin.assert:
+        that:
+          - ha_publication_approved | default(false) | bool
+          - groups['ha_data'] | length == 2
+          - artifact_kind in ['client', 'website', 'dashboard']
+          - artifact_sha is match('^[a-f0-9]{40}$')
+          - artifact_run | string is match('^[1-9][0-9]*$')
+          - artifact_attempt | string is match('^[1-9][0-9]*$')
+          - artifact_backend == 'https://api.prettylisavpn.com'
+    - name: Create immutable incoming location
+      ansible.builtin.file:
+        path: '{{ pair_stage }}/artifact'
+        state: directory
+        mode: '0700'
+    - name: Copy accepted artifact without using another build or run
+      ansible.builtin.copy:
+        src: '{{ artifact_directory }}/'
+        dest: '{{ pair_stage }}/artifact/'
+        mode: preserve
+    - name: Copy existing verified publishers and the paired validation entrypoint
+      ansible.builtin.copy:
+        src: '{{ item }}'
+        dest: '{{ pair_stage }}/{{ item | basename }}'
+        mode: '0600'
+      loop:
+        - ../deployment/publish_client.py
+        - ../deployment/publish_website.py
+        - paired_publish.py
+    - name: Validate on both entries before either pointer may move
+      ansible.builtin.command:
+        argv: [python3, '{{ pair_stage }}/paired_publish.py', validate, '--kind', '{{ artifact_kind }}', '--directory', '{{ pair_stage }}/artifact', '--sha', '{{ artifact_sha }}', '--run', '{{ artifact_run | string }}', '--attempt', '{{ artifact_attempt | string }}', '--platform', '{{ artifact_platform | default("android") }}']
+      changed_when: false
+      register: paired_validation
+    - name: Require identical validated bytes before either entry is published
+      ansible.builtin.assert:
+        that:
+          - hostvars[groups['ha_data'][0]].paired_validation.stdout | from_json == hostvars[groups['ha_data'][1]].paired_validation.stdout | from_json
+
+- name: Publish independently and retain previous immutable assets for rollback
+  hosts: ha_data
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  vars:
+    pair_stage: '/opt/prettylisavpn/incoming/paired-{{ artifact_kind }}-{{ artifact_platform | default("static") }}-{{ artifact_run }}-{{ artifact_attempt }}'
+  tasks:
+    - name: Require authorization even when starting at this play
+      ansible.builtin.assert:
+        that: ha_publication_approved | default(false) | bool
+    - name: Revalidate and publish with the existing atomic local publisher
+      ansible.builtin.command:
+        argv: [python3, '{{ pair_stage }}/paired_publish.py', publish, '--kind', '{{ artifact_kind }}', '--directory', '{{ pair_stage }}/artifact', '--sha', '{{ artifact_sha }}', '--run', '{{ artifact_run | string }}', '--attempt', '{{ artifact_attempt | string }}', '--platform', '{{ artifact_platform | default("android") }}']
+      register: paired_publication
+      changed_when: '"published" in paired_publication.stdout'
+    - name: Verify identical published artifact identity and file digests
+      ansible.builtin.assert:
+        that:
+          - hostvars[groups['ha_data'][0]].paired_publication.stdout | from_json == hostvars[groups['ha_data'][1]].paired_publication.stdout | from_json

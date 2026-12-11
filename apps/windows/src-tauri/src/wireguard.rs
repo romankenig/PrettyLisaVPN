@@ -86,7 +86,7 @@ fn validate(config: &Configuration) -> Result<Ipv4Addr, &'static str> {
 }
 
 // Fixed health hostname, random transaction, bound source: no OS resolver/cache or fallback route.
-fn resolve(address: Ipv4Addr) -> Result<Ipv4Addr, &'static str> {
+fn resolve(address: Ipv4Addr, host: &'static str) -> Result<Ipv4Addr, &'static str> {
     let socket = UdpSocket::bind((address, 0)).map_err(|_| "VPN_DNS_FAILED")?;
     socket
         .set_read_timeout(Some(Duration::from_secs(2)))
@@ -96,7 +96,7 @@ fn resolve(address: Ipv4Addr) -> Result<Ipv4Addr, &'static str> {
         .map_err(|_| "VPN_DNS_FAILED")?;
     let id = uuid::Uuid::new_v4().as_bytes()[..2].to_vec();
     let mut query = vec![id[0], id[1], 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
-    for label in HOST.split('.') {
+    for label in host.split('.') {
         query.push(label.len() as u8);
         query.extend(label.bytes());
     }
@@ -271,12 +271,48 @@ pub(super) async fn verify_tunnel(
     access_token: String,
     managed: bool,
 ) -> Result<VerificationReport, &'static str> {
+    let hosts: &[&str] = if HOST == "api.prettylisavpn.com" {
+        &["api-a.prettylisavpn.com", "api-b.prettylisavpn.com", HOST]
+    } else {
+        &[HOST]
+    };
+    let token = Zeroizing::new(access_token);
+    let mut combined = VerificationReport {
+        verified: false,
+        events: Vec::new(),
+    };
+    for &host in hosts {
+        let report = verify_entry(local, identifier, token.as_str(), managed, host).await?;
+        let transport_failure = report.events.last().is_some_and(|event| {
+            matches!(
+                event.code,
+                Some(
+                    "VPN_DNS_FAILED" | "VPN_DNS_TIMEOUT" | "VPN_HTTPS_FAILED" | "VPN_HTTPS_TIMEOUT"
+                )
+            )
+        });
+        combined.verified = report.verified;
+        combined.events.extend(report.events);
+        if combined.verified || !transport_failure {
+            break;
+        }
+    }
+    Ok(combined)
+}
+
+async fn verify_entry(
+    local: Ipv4Addr,
+    identifier: uuid::Uuid,
+    access_token: &str,
+    managed: bool,
+    host: &'static str,
+) -> Result<VerificationReport, &'static str> {
     let mut report = VerificationReport {
         verified: false,
         events: Vec::new(),
     };
     let dns_start = Instant::now();
-    let resolution = tauri::async_runtime::spawn_blocking(move || resolve(local))
+    let resolution = tauri::async_runtime::spawn_blocking(move || resolve(local, host))
         .await
         .map_err(|_| FAILED)?;
     let resolved = match resolution {
@@ -292,22 +328,22 @@ pub(super) async fn verify_tunnel(
     let http_start = Instant::now();
     let client = Client::builder()
         .local_address(IpAddr::V4(local))
-        .resolve(HOST, SocketAddr::new(IpAddr::V4(resolved), 443))
+        .resolve(host, SocketAddr::new(IpAddr::V4(resolved), 443))
         .no_proxy()
         .redirect(Policy::none())
         .connect_timeout(Duration::from_secs(3))
         .timeout(Duration::from_secs(4))
         .build()
         .map_err(|_| FAILED)?;
-    let token = Zeroizing::new(access_token);
+    let token = access_token;
     let path = if managed {
         "sessions"
     } else {
         "wireguard/sessions"
     };
     let response = client
-        .get(format!("https://{HOST}/vpn/{path}/{identifier}/probe"))
-        .bearer_auth(token.as_str())
+        .get(format!("https://{host}/vpn/{path}/{identifier}/probe"))
+        .bearer_auth(token)
         .header("Cache-Control", "no-store")
         .send()
         .await;

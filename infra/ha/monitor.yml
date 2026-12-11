@@ -26,7 +26,7 @@
         src: '{{ item }}'
         dest: '/opt/prettylisavpn-ha/bin/{{ item }}'
         mode: '0600'
-      loop: [http_history.py, http_probe.py, monitor.py, incidents.py, node_guard.py]
+      loop: [http_history.py, http_probe.py, monitor.py, incidents.py, node_guard.py, topology.py]
       notify: Restart independent monitoring
     - name: Install background monitor
       ansible.builtin.template:

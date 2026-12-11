@@ -239,6 +239,7 @@ object LiveSessionFactory {
     private var source: LiveSessionSource? = null
     @Synchronized fun create(context: Context): ScreenSource = source ?: run {
         val app = context.applicationContext
+        com.prettylisavpn.android.network.ApiEntries.initialize(app)
         val diagnostics = com.prettylisavpn.android.diagnostics.AppDiagnostics.get(app)
         val http = HttpAuthApi("${BuildConfig.API_BASE_URL}/", diagnostics = diagnostics::append, elapsedMillis = android.os.SystemClock::elapsedRealtime)
         val sessions = SessionCoordinator(http, KeystoreVault(app), "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(255),

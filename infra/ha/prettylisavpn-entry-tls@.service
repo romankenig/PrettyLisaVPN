@@ -1,0 +1,18 @@
+[Unit]
+Description=PrettyLisaVPN independent DNS-01 certificate renewal (%i)
+After=network-online.target docker.service
+Wants=network-online.target
+ConditionPathExists=/opt/prettylisavpn-ha/public-entry-tls/approval.json
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/prettylisavpn-ha/public-entry-tls/entry_tls.py --node %i --production --reload
+TimeoutStartSec=3700
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/opt/prettylisavpn-ha/public-entry-tls
+StandardOutput=journal
+StandardError=journal

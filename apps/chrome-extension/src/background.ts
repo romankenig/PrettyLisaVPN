@@ -11,11 +11,22 @@ import { stateStorage } from "./storage";
 import { supportStore } from "./supportStorage";
 import type { SupportInput } from "./support";
 import type { TrafficSelection } from "../../../packages/client-routing/traffic";
+import { createApiFailover } from "../../../packages/client-routing/apiFailover";
+import { API } from "./model";
 
 const storage = stateStorage(chrome.storage.local, chrome.storage.session);
 
 let foregroundPending = 0;
 const native = new NativeBridge();
+const apiFetch = createApiFailover((input, init) => fetch(input, init), API, {
+  read: async () => {
+    const value = (await chrome.storage.local.get("apiOrigin")).apiOrigin;
+    return typeof value === "string" ? value : null;
+  },
+  write: async (origin) => {
+    await chrome.storage.local.set({ apiOrigin: origin });
+  },
+});
 const controller = new Controller({
   native,
   componentRequired: true,
@@ -41,7 +52,7 @@ const controller = new Controller({
   apply: applyProxy,
   clear: clearProxy,
   verify: verifyProxy,
-  fetch: (...args) => fetch(...args),
+  fetch: apiFetch,
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 });
 const ready = (async () => {

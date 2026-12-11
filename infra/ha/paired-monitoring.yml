@@ -1,0 +1,93 @@
+---
+# Approved installation only. Does not change DNS, data policy or public routes.
+- name: Install independent A and B observation while retaining origin history
+  hosts: ha_data
+  become: true
+  gather_facts: true
+  any_errors_fatal: true
+  vars:
+    ha_node_id: "{{ {'ha-primary': 'timeweb', 'ha-replica': 'netcup'}[inventory_hostname] }}"
+    ha_monitor_phase: production
+    ha_monitor_transport: wireguard
+    monitor_root: /opt/prettylisavpn-ha/monitoring
+  tasks:
+    - name: Require approved scope, verified history and explicit automation setting
+      ansible.builtin.assert:
+        that:
+          - ha_monitoring_approved | default(false) | bool
+          - groups['ha_data'] | length == 2
+          - ha_auto_failover in ['enabled', 'disabled']
+          - ha_history_seed_directory is defined
+          - "ansible_host == {'ha-primary': '72.56.83.148', 'ha-replica': '62.83.149.83'}[inventory_hostname]"
+          - ansible_host in ansible_facts['all_ipv4_addresses']
+    - name: Verify live production marker without changing it
+      ansible.builtin.command:
+        argv: [python3, -c, "from pathlib import Path; p=Path('/opt/prettylisavpn-ha'); assert (p/'PRODUCTION_DATA').is_file() and not (p/'REHEARSAL_ONLY').exists()"]
+      changed_when: false
+    - name: Create private observation directories
+      ansible.builtin.file:
+        path: '{{ item }}'
+        state: directory
+        mode: '0700'
+      loop:
+        - /opt/prettylisavpn-ha/bin
+        - '{{ monitor_root }}'
+        - /opt/prettylisavpn/secrets/dashboard/ha-monitoring
+    - name: Validate controller seed digests before transferring history
+      ansible.builtin.command:
+        argv:
+          - python3
+          - -c
+          - "import hashlib,json,sys; from pathlib import Path; p=Path(sys.argv[1]); m=json.loads((p/'seed-manifest.json').read_bytes()); assert m['deployment_phase']=='production'; assert set(m['files'])=={'probes.production.sqlite','incidents.sqlite','origins.production.json'}; assert all(hashlib.sha256((p/n).read_bytes()).hexdigest()==h for n,h in m['files'].items())"
+          - '{{ ha_history_seed_directory }}'
+      delegate_to: localhost
+      become: false
+      changed_when: false
+      run_once: true
+    - name: Seed only missing observer history, never replace local observations
+      ansible.builtin.copy:
+        src: '{{ ha_history_seed_directory }}/{{ item }}'
+        dest: '{{ monitor_root }}/{{ item }}'
+        force: false
+        mode: '0600'
+      loop: [probes.production.sqlite, incidents.sqlite, origins.production.json, seed-manifest.json]
+    - name: Install observation code and inventory
+      ansible.builtin.copy:
+        src: '{{ item }}'
+        dest: '/opt/prettylisavpn-ha/bin/{{ item }}'
+        mode: '0600'
+      loop: [http_history.py, http_probe.py, monitor.py, incidents.py, node_guard.py, topology.py, pull_snapshot.py]
+      notify: Restart collectors
+    - name: Install reviewed inventory without inventing runtime observations
+      ansible.builtin.copy:
+        src: topology.inventory.json
+        dest: '{{ monitor_root }}/inventory.json'
+        mode: '0600'
+      notify: Restart collectors
+    - name: Install origin collector without observer-only automation argument
+      ansible.builtin.template:
+        src: templates/paired-origin.service.j2
+        dest: /etc/systemd/system/prettylisavpn-ha-monitor.service
+        mode: '0644'
+      notify: Restart collectors
+    - name: Install independent observer and report publication definitions
+      ansible.builtin.template:
+        src: 'templates/{{ item }}.j2'
+        dest: '/etc/systemd/system/prettylisavpn-ha-{{ item }}'
+        mode: '0644'
+      loop: [paired-observer.service, paired-report.service, paired-report.timer]
+      notify: Restart collectors
+    - name: Enable independent collection and protected file publication
+      ansible.builtin.systemd_service:
+        name: '{{ item }}'
+        enabled: true
+        state: started
+        daemon_reload: true
+      loop: [prettylisavpn-ha-monitor.service, prettylisavpn-ha-paired-observer.service, prettylisavpn-ha-paired-report.timer]
+  handlers:
+    - name: Restart collectors
+      ansible.builtin.systemd_service:
+        name: '{{ item }}'
+        state: restarted
+        daemon_reload: true
+      loop: [prettylisavpn-ha-monitor.service, prettylisavpn-ha-paired-observer.service, prettylisavpn-ha-paired-report.timer]

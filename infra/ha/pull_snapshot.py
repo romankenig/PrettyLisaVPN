@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import subprocess
@@ -35,7 +36,14 @@ def validate(raw: bytes) -> dict[str, Any]:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--local-snapshot", type=Path)
+    args = parser.parse_args()
     os.umask(0o077)
+    if args.local_snapshot:
+        value = validate(args.local_snapshot.read_bytes())
+        publish(value)
+        return
     result = subprocess.run(
         [
             "ssh",
@@ -60,6 +68,10 @@ def main() -> None:
     if result.returncode:
         raise SystemExit("monitor_snapshot_unavailable")
     value = validate(result.stdout)
+    publish(value)
+
+
+def publish(value: dict[str, Any]) -> None:
     OUTPUT.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     temporary = OUTPUT.with_suffix(".next")
     with temporary.open("w") as stream:

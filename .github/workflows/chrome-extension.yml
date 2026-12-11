@@ -2,9 +2,9 @@ name: Chrome extension
 on:
   workflow_dispatch:
   push:
-    paths: ["packages/client-routing/**", "apps/chrome-extension/**", ".github/workflows/chrome-extension.yml", ".github/workflows/client-download-publish.yml", "infra/deployment/prepare_client_download.py", "infra/deployment/publish_client.py", "infra/deployment/publish_client_container.sh"]
+    paths: ['.github/actions/publish-pair/**', 'infra/ha/paired_publish.py', 'infra/ha/paired-publication.yml', "packages/client-routing/**", "apps/chrome-extension/**", ".github/workflows/chrome-extension.yml", ".github/workflows/client-download-publish.yml", "infra/deployment/prepare_client_download.py", "infra/deployment/publish_client.py", "infra/deployment/publish_client_container.sh"]
   pull_request:
-    paths: ["packages/client-routing/**", "apps/chrome-extension/**", ".github/workflows/chrome-extension.yml", ".github/workflows/client-download-publish.yml", "infra/deployment/prepare_client_download.py", "infra/deployment/publish_client.py", "infra/deployment/publish_client_container.sh"]
+    paths: ['.github/actions/publish-pair/**', 'infra/ha/paired_publish.py', 'infra/ha/paired-publication.yml', "packages/client-routing/**", "apps/chrome-extension/**", ".github/workflows/chrome-extension.yml", ".github/workflows/client-download-publish.yml", "infra/deployment/prepare_client_download.py", "infra/deployment/publish_client.py", "infra/deployment/publish_client_container.sh"]
 permissions:
   contents: read
 concurrency:
@@ -24,7 +24,7 @@ jobs:
         env:
           BASE_SHA: ${{ github.event.before }}
         run: |
-          if git diff --quiet "$BASE_SHA" "$GITHUB_SHA" -- packages/client-routing apps/chrome-extension infra/deployment/prepare_client_download.py infra/deployment/publish_client.py infra/deployment/publish_client_container.sh .github/workflows/client-download-publish.yml; then
+          if git diff --quiet "$BASE_SHA" "$GITHUB_SHA" -- .github/actions/publish-pair infra/ha/paired_publish.py infra/ha/paired-publication.yml packages/client-routing apps/chrome-extension infra/deployment/prepare_client_download.py infra/deployment/publish_client.py infra/deployment/publish_client_container.sh .github/workflows/client-download-publish.yml; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             result=$?

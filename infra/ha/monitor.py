@@ -10,6 +10,7 @@ import http.server
 import json
 import math
 import os
+import subprocess
 import threading
 import time
 import urllib.request
@@ -20,6 +21,16 @@ from http_history import HISTORY_HOURS, HOUR, HttpHistory, empty_counts, iso, wr
 from http_probe import ADDRESSES, HOSTS, probe
 from incidents import Incidents, backup_summary, epoch
 from node_guard import Runtime
+from topology import (
+    PUBLIC_CHECKS,
+    application_resources,
+    attach,
+    authority,
+    cache_observations,
+    local_resources,
+    observation,
+    public_check,
+)
 
 ROOT = Path("/opt/prettylisavpn-ha/monitoring")
 
@@ -145,6 +156,50 @@ def origin_sample(node: str, history: HttpHistory, now: float) -> dict[str, Any]
             )
         except (OSError, ValueError):
             result[field] = {}
+    result["operations"] = [
+        observation(
+            "guard", str(state), "local:HA-guard", now, "UNKNOWN" if state == "UNKNOWN" else "OK"
+        )
+    ]
+    for collect in (local_resources, application_resources, authority):
+        try:
+            result["operations"].extend(collect(now))
+        except (OSError, ValueError, KeyError, subprocess.SubprocessError):
+            pass  # Missing observations stay missing, never become healthy defaults.
+    try:
+        postgres = read_json(f"http://{ADDRESSES[node]}:8008/patroni")
+        policy = read_json(f"http://{ADDRESSES[node]}:8008/config")
+        result["operations"].extend(
+            [
+                observation(
+                    "postgres",
+                    str(postgres.get("role", "unknown"))
+                    + " / "
+                    + str(postgres.get("state", "unknown")),
+                    "local:Patroni",
+                    now,
+                    "OK"
+                    if postgres.get("state") == "running"
+                    else "UNKNOWN"
+                    if postgres.get("state") is None
+                    else "FAILED",
+                ),
+                observation(
+                    "sync_policy",
+                    "sync="
+                    + str(policy.get("synchronous_mode"))
+                    + "; strict="
+                    + str(policy.get("synchronous_mode_strict")),
+                    "local:Patroni config",
+                    now,
+                ),
+            ]
+        )
+        credential = json.loads((ROOT.parent / "guard.json").read_text())
+        cache = Runtime(credential["valkey_admin_password"], ADDRESSES[node]).info()
+        result["operations"].extend(cache_observations(cache, now))
+    except (OSError, ValueError, RuntimeError, KeyError):
+        pass
     return {"schema_version": 1, "generated_at": iso(now), "node": result}
 
 
@@ -219,6 +274,7 @@ def validated_origin(
         "hours": cleaned,
         "backup_local": backup_fields(row.get("backup_local")),
         "backup_offsite": backup_fields(row.get("backup_offsite")),
+        "operations": row.get("operations", []),
     }
 
 
@@ -342,6 +398,7 @@ def edge_loop(
     phase: str = "rehearsal",
     transport: str = "https",
     auto_failover: bool | None = None,
+    inventory_path: Path | None = None,
 ) -> None:
     history = HttpHistory(history_path("probes", phase), phase)
     incidents = Incidents(ROOT / "incidents.sqlite")
@@ -383,13 +440,40 @@ def edge_loop(
             snapshot = merge(history.snapshot(published_at), origins, auto_failover=auto_failover)
             snapshot["backup"] = backup_summary(origins, published_at, snapshot["deployment_phase"])
             snapshot["events"] = incidents.update(snapshot, published_at)
+            if inventory_path is not None:
+                try:
+                    topology_origins = dict(origins)
+                    topology_origins["edge"] = {
+                        "operations": [
+                            {**o, "source": origin + ":" + o["source"]}
+                            for origin, value in origins.items()
+                            for o in value.get("operations", [])
+                            if isinstance(o, dict)
+                            and o.get("key") == "etcd_10.77.29.3:2379"
+                            and isinstance(o.get("source"), str)
+                        ]
+                    }
+                    checks = list(
+                        executor.map(
+                            lambda check, at=published_at: public_check(check, at), PUBLIC_CHECKS
+                        )
+                    )
+                    topology_origins["external"] = {
+                        "operations": [o for rows in checks for o in rows]
+                    }
+                    snapshot["topology"] = attach(
+                        json.loads(inventory_path.read_text()), topology_origins
+                    )
+                except (OSError, ValueError, TypeError):
+                    pass
             write_snapshot(ROOT / "availability.json", snapshot)
             time.sleep(10)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--node", choices=[*ADDRESSES, "edge"], required=True)
+    parser.add_argument("--node", choices=[*ADDRESSES, "edge", "observer"], required=True)
+    parser.add_argument("--inventory", type=Path)
     parser.add_argument("--phase", choices=("rehearsal", "production"), default="rehearsal")
     parser.add_argument("--transport", choices=("https", "wireguard"), default="https")
     parser.add_argument("--auto-failover", choices=("enabled", "disabled"))
@@ -399,11 +483,13 @@ def main() -> None:
     validate_phase(args.phase)
     if args.phase == "production" and args.transport != "wireguard":
         raise ValueError("production_requires_wireguard_origins")
-    if args.auto_failover is not None and (args.node != "edge" or args.phase != "production"):
+    if args.auto_failover is not None and (
+        args.node not in {"edge", "observer"} or args.phase != "production"
+    ):
         raise ValueError("automation_setting_requires_production_edge")
-    if args.node == "edge":
+    if args.node in {"edge", "observer"}:
         automation = None if args.auto_failover is None else args.auto_failover == "enabled"
-        edge_loop(args.phase, args.transport, automation)
+        edge_loop(args.phase, args.transport, automation, args.inventory)
     else:
         origin_loop(args.node, args.phase)
 

@@ -6,6 +6,42 @@
 
 ## Unreleased
 
+### A/B entry preparation and private infrastructure report
+
+- December 11 merge reconciliation: owner explicitly requested no version changes.
+  Current develop versions are retained: Windows/Android 1.1.1 (Android code 81),
+  Chrome 1.3.2, iOS/macOS 0.9.1, dashboard 0.22.1, backend 1.6.2 and website 1.0.16.
+  This supersedes the planned bumps below; previous deployment evidence remains
+  historical. Preserve target-button confirmations and the verified A/B client
+  publisher from the intervening merged PRs. No production promotion is implied.
+
+- Windows 1.1.0 → 1.2.0, Android 1.0.4/code 79 → 1.2.0/code 81
+  (1.1.0/code 80 reserved by PR #209), Chrome 1.3.0 → 1.4.0,
+  iOS/macOS 0.9.0 → 0.10.0: fixed production API entries, sticky selection,
+  bounded failure cooldown and conservative replay of durable operations.
+- Dashboard 0.19.1 → 0.20.0: private inventory, physical identities,
+  timestamped observations, explicit stale/missing data and preserved HTTP history.
+- Backend 1.5.2 and website 1.0.13 unchanged. Infrastructure has no product bump.
+  Preparation does not constitute deployment, DNS change or client publication.
+- Netcup tariff retained by owner decision; no saving or contract cancellation.
+  See [audit, limitations and handoff](docs/ab-c-migration.md).
+- Infrastructure-only follow-up: history seeding verifies the production probe
+  database metadata and accepts the actual cleaned origin-row format, preserving
+  original timestamps and rejecting rehearsal history. Product versions unchanged.
+- Infrastructure-only transition: independent DNS-01 certificate renewal with
+  pinned lego 5.10.0, private Caddy reload socket and leased Timeweb DNS controller
+  using two observers and durable reconciliation. Existing servers are reused;
+  no DNS cutover is implied by these source changes. See the dated live ledger.
+- Live transition ledger: direct A/B HTTPS accepted, common DNS moved off the
+  legacy front, and an observer-only fault caused an automatic provider update
+  to B in about 64 seconds. Authoritative propagation is slower than TTL 60;
+  this is not physical-node outage acceptance. Legacy rollback routes retained.
+  Latest isolated restore covers schema 0061 with a verified off-pair encrypted
+  copy. Infrastructure version unchanged.
+- Concurrent campaigns PR #211 already owns backend 1.6.0/dashboard 0.20.0.
+  The earlier source baseline above is historical. Combined dashboard 0.21.0
+  was approved on December 11; the manifest and lockfile now match. Publication
+  is recorded separately from this source change; no extra backend bump.
 ### Target-button confirmations — backend 1.6.2 / dashboard 0.22.1
 
 - «Подтверждено» and its cumulative chart now count unique accounts activating a target button; dismiss/close/Escape/Back never count. Applies to all campaign modes. Historical closure ACKs are not backfilled.

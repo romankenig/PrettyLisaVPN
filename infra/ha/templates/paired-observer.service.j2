@@ -1,0 +1,20 @@
+[Unit]
+Description=PrettyLisaVPN independent local A/B observation
+After=docker.service wg-quick@wg-ha.service
+Requires=wg-quick@wg-ha.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/python3 /opt/prettylisavpn-ha/bin/monitor.py --node observer --phase production --transport wireguard --auto-failover {{ ha_auto_failover }} --inventory /opt/prettylisavpn-ha/monitoring/inventory.json
+Restart=always
+RestartSec=5
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/opt/prettylisavpn-ha/monitoring
+ProtectHome=true
+PrivateTmp=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

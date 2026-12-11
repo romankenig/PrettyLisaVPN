@@ -249,7 +249,7 @@ describe("authenticated Home", () => {
         ),
       );
       expect(fetch).toHaveBeenCalledWith(
-        expect.any(URL),
+        expect.anything(),
         expect.objectContaining({
           headers: { Authorization: "Bearer access-token" },
         }),

@@ -1,0 +1,349 @@
+{
+  "schema_version": 1,
+  "nodes": [
+    {
+      "id": "timeweb",
+      "logical_name": "A",
+      "public_ip": "72.56.83.148",
+      "seller": "Timeweb",
+      "region": "NL / Amsterdam",
+      "network_operator": null,
+      "asn": null,
+      "seller_source": "Timeweb API server 9713565",
+      "seller_checked_at": "2026-12-10T14:05:00Z",
+      "lifecycle": "active",
+      "services": [
+        "Patroni",
+        "PostgreSQL",
+        "Valkey",
+        "etcd",
+        "HA-guard",
+        "Caddy",
+        "Backend (dynamic role)",
+        "Public HTTPS entry (common DNS selects A or B)",
+        "DNS controller (etcd lease)",
+        "Independent monitoring/report"
+      ],
+      "dns": [
+        "api-a.prettylisavpn.com"
+      ],
+      "cost": null,
+      "cost_source": null,
+      "cost_checked_at": null
+    },
+    {
+      "id": "netcup",
+      "logical_name": "B",
+      "public_ip": "62.83.149.83",
+      "seller": "Netcup",
+      "region": "DE / Nurnberg",
+      "network_operator": null,
+      "asn": null,
+      "seller_source": "CCP Contract details, manually recorded",
+      "seller_checked_at": "2026-12-10T14:05:00Z",
+      "lifecycle": "active",
+      "services": [
+        "Patroni",
+        "PostgreSQL",
+        "Valkey",
+        "etcd",
+        "HA-guard",
+        "Caddy",
+        "Backend (dynamic role)",
+        "Public HTTPS entry (common DNS selects A or B)",
+        "DNS controller (etcd lease)",
+        "Independent monitoring/report"
+      ],
+      "dns": [
+        "api-b.prettylisavpn.com"
+      ],
+      "cost": "16.11 EUR/month; VPS 1000 G12.5 iv 1M NUE; owner keeps tariff",
+      "cost_source": "CCP Contract details, manually recorded",
+      "cost_checked_at": "2026-12-10T14:05:00Z"
+    },
+    {
+      "id": "edge",
+      "logical_name": "C / retained legacy edge",
+      "public_ip": "130.0.234.51",
+      "seller": "is*hosting",
+      "region": "Ukraine",
+      "network_operator": null,
+      "asn": null,
+      "seller_source": "Provider service 487691, manually recorded",
+      "seller_checked_at": "2026-12-10T14:05:00Z",
+      "lifecycle": "active",
+      "services": [
+        "etcd",
+        "Caddy (legacy rollback route)",
+        "legacy monitor aggregator"
+      ],
+      "dns": [],
+      "cost": "6.99 USD/month; pending invoice 6.64 USD; discount recurrence unconfirmed",
+      "cost_source": "Provider service 487691, manually recorded",
+      "cost_checked_at": "2026-12-10T14:05:00Z"
+    },
+    {
+      "id": "legacy",
+      "logical_name": "Старый Backend / кандидат VPN",
+      "public_ip": "95.140.152.42",
+      "seller": "Timeweb",
+      "region": "DE / Frankfurt",
+      "network_operator": null,
+      "asn": null,
+      "seller_source": "Timeweb API server 9014079",
+      "seller_checked_at": "2026-12-10T14:05:00Z",
+      "lifecycle": "compatibility",
+      "services": [
+        "Caddy; old data must not be reactivated"
+      ],
+      "dns": [],
+      "cost": null,
+      "cost_source": null,
+      "cost_checked_at": null
+    },
+    {
+      "id": "front",
+      "logical_name": "Legacy entry / test / SMTP / observer",
+      "public_ip": "5.129.211.150",
+      "seller": "Timeweb",
+      "region": "RU / Moscow",
+      "network_operator": null,
+      "asn": null,
+      "seller_source": "Timeweb API server 9643511",
+      "seller_checked_at": "2026-12-10T14:05:00Z",
+      "lifecycle": "active",
+      "services": [
+        "Legacy production ingress (rollback)",
+        "test backend",
+        "data tunnels",
+        "SMTP relay",
+        "Independent DNS health observer"
+      ],
+      "dns": [
+        "api.test.prettylisavpn.com"
+      ],
+      "cost": null,
+      "cost_source": null,
+      "cost_checked_at": null
+    },
+    {
+      "id": "clients",
+      "logical_name": "Приложения и браузер",
+      "public_ip": null,
+      "seller": null,
+      "region": null,
+      "network_operator": null,
+      "asn": null,
+      "seller_source": null,
+      "seller_checked_at": null,
+      "lifecycle": "active",
+      "services": [],
+      "dns": [],
+      "cost": null,
+      "cost_source": null,
+      "cost_checked_at": null
+    },
+    {
+      "id": "fleet",
+      "logical_name": "VPN-флот",
+      "public_ip": null,
+      "seller": null,
+      "region": null,
+      "network_operator": null,
+      "asn": null,
+      "seller_source": null,
+      "seller_checked_at": null,
+      "lifecycle": "active",
+      "services": [
+        "VPN data plane"
+      ],
+      "dns": [],
+      "cost": null,
+      "cost_source": null,
+      "cost_checked_at": null
+    },
+    {
+      "id": "internet",
+      "logical_name": "Интернет",
+      "public_ip": null,
+      "seller": null,
+      "region": null,
+      "network_operator": null,
+      "asn": null,
+      "seller_source": null,
+      "seller_checked_at": null,
+      "lifecycle": "active",
+      "services": [],
+      "dns": [],
+      "cost": null,
+      "cost_source": null,
+      "cost_checked_at": null
+    },
+    {
+      "id": "external",
+      "logical_name": "SMTP / Platega / внешние копии",
+      "public_ip": null,
+      "seller": null,
+      "region": null,
+      "network_operator": null,
+      "asn": null,
+      "seller_source": null,
+      "seller_checked_at": null,
+      "lifecycle": "active",
+      "services": [],
+      "dns": [],
+      "cost": null,
+      "cost_source": null,
+      "cost_checked_at": null
+    }
+  ],
+  "links": [
+    {
+      "from": "clients",
+      "to": "front",
+      "kind": "https",
+      "lifecycle": "compatibility",
+      "evidence": "configured"
+    },
+    {
+      "from": "front",
+      "to": "timeweb",
+      "kind": "origin",
+      "lifecycle": "compatibility",
+      "evidence": "configured"
+    },
+    {
+      "from": "front",
+      "to": "netcup",
+      "kind": "origin",
+      "lifecycle": "compatibility",
+      "evidence": "configured"
+    },
+    {
+      "from": "timeweb",
+      "to": "edge",
+      "kind": "origin",
+      "lifecycle": "compatibility",
+      "evidence": "configured"
+    },
+    {
+      "from": "netcup",
+      "to": "edge",
+      "kind": "origin",
+      "lifecycle": "compatibility",
+      "evidence": "configured"
+    },
+    {
+      "from": "edge",
+      "to": "timeweb",
+      "kind": "origin",
+      "lifecycle": "compatibility",
+      "evidence": "configured"
+    },
+    {
+      "from": "edge",
+      "to": "netcup",
+      "kind": "origin",
+      "lifecycle": "compatibility",
+      "evidence": "configured"
+    },
+    {
+      "from": "timeweb",
+      "to": "netcup",
+      "kind": "replication",
+      "lifecycle": "active",
+      "evidence": "configured"
+    },
+    {
+      "from": "timeweb",
+      "to": "netcup",
+      "kind": "authority",
+      "lifecycle": "active",
+      "evidence": "configured"
+    },
+    {
+      "from": "timeweb",
+      "to": "edge",
+      "kind": "authority",
+      "lifecycle": "active",
+      "evidence": "configured"
+    },
+    {
+      "from": "netcup",
+      "to": "edge",
+      "kind": "authority",
+      "lifecycle": "active",
+      "evidence": "configured"
+    },
+    {
+      "from": "clients",
+      "to": "timeweb",
+      "kind": "https",
+      "lifecycle": "active",
+      "evidence": "observed"
+    },
+    {
+      "from": "clients",
+      "to": "netcup",
+      "kind": "https",
+      "lifecycle": "active",
+      "evidence": "observed"
+    },
+    {
+      "from": "timeweb",
+      "to": "fleet",
+      "kind": "fleet",
+      "lifecycle": "active",
+      "evidence": "configured"
+    },
+    {
+      "from": "netcup",
+      "to": "fleet",
+      "kind": "fleet",
+      "lifecycle": "active",
+      "evidence": "configured"
+    },
+    {
+      "from": "clients",
+      "to": "fleet",
+      "kind": "vpn",
+      "lifecycle": "active",
+      "evidence": "configured"
+    },
+    {
+      "from": "fleet",
+      "to": "internet",
+      "kind": "vpn",
+      "lifecycle": "active",
+      "evidence": "configured"
+    },
+    {
+      "from": "timeweb",
+      "to": "front",
+      "kind": "external",
+      "lifecycle": "active",
+      "evidence": "configured"
+    },
+    {
+      "from": "netcup",
+      "to": "front",
+      "kind": "external",
+      "lifecycle": "active",
+      "evidence": "configured"
+    },
+    {
+      "from": "timeweb",
+      "to": "netcup",
+      "kind": "origin",
+      "lifecycle": "active",
+      "evidence": "observed"
+    },
+    {
+      "from": "netcup",
+      "to": "timeweb",
+      "kind": "origin",
+      "lifecycle": "active",
+      "evidence": "observed"
+    }
+  ]
+}

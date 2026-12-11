@@ -1,11 +1,13 @@
 import { isMethod, type Method } from "./methods";
 import { target } from "./deployment";
+import { apiOrigins } from "../../../packages/client-routing/apiFailover";
 import type {
   RoutingPolicy,
   TrafficSelection,
 } from "../../../packages/client-routing/traffic";
 export const API = target.api;
 export const PROBE = target.website;
+const controlHosts = apiOrigins(API).map((origin) => new URL(origin).hostname);
 export const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export interface Account {
@@ -184,7 +186,7 @@ export function proxySettings(
     const data = `function FindProxyForURL(url, host) {
       host = host.toLowerCase().replace(/\\.$/, "");
       if (host === "ipwho.is" || host === "ipinfo.io") return "DIRECT";
-      if (host === ${JSON.stringify(new URL(API).hostname)}) return "DIRECT";
+      if (${JSON.stringify(controlHosts)}.indexOf(host) >= 0) return "DIRECT";
       if (host === ${JSON.stringify(new URL(PROBE).hostname)} || host === "ifconfig.me" || dnsDomainIs(host, ".ifconfig.me")) return ${JSON.stringify(encrypted)};
       var domains = ${JSON.stringify(routing.domains)};
       var networks = ${JSON.stringify(routing.ipv4_cidrs ?? [])};
@@ -210,7 +212,7 @@ export function proxySettings(
     mode: "fixed_servers",
     rules: {
       singleProxy: { scheme: proxy.scheme, host: proxy.host, port: proxy.port },
-      bypassList: ["<-loopback>", new URL(API).hostname],
+      bypassList: ["<-loopback>", ...controlHosts],
     },
   };
 }
@@ -236,7 +238,7 @@ export function controlsProxy(
     actual?.scheme === proxy.scheme &&
     actual.host === proxy.host &&
     actual.port === proxy.port &&
-    value.rules?.bypassList?.join() === `<-loopback>,${new URL(API).hostname}`
+    value.rules?.bypassList?.join() === ["<-loopback>", ...controlHosts].join()
   );
 }
 export function proxyAuth(

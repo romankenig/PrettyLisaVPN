@@ -42,7 +42,9 @@ public struct API: Sendable {
     public init(base: URL, transport: any HTTPTransport = SecureHTTPTransport()) throws {
         guard base.scheme == "https", base.host != nil, base.user == nil, base.password == nil,
               base.query == nil, base.fragment == nil else { throw ClientError("INVALID_API_URL") }
-        self.base = base; self.transport = transport
+        self.base = base
+        self.transport = base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) == "https://api.prettylisavpn.com"
+            ? APIFailoverTransport(upstream: transport) : transport
     }
     public func data(_ path: String, method: String = "GET", body: Data? = nil, token: String? = nil,
                      headers: [String: String] = [:], query: [URLQueryItem] = []) async throws -> Data {
