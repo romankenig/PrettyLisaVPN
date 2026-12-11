@@ -22,12 +22,16 @@ export default function CampaignTimeline({ data }: { data: CampaignTimelineData 
         <text x="64" y="16">Аккаунты</text>
         <path d={chart.delivered} className="campaign-chart-delivered" />
         {chart.acknowledged && <path d={chart.acknowledged} className="campaign-chart-acknowledged" />}
+        {data.points.map(item => <g key={item.at}>
+          <circle cx={chart.x(item.at)} cy={chart.y(item.delivered)} r="3" className="campaign-chart-delivered"><title>{date(item.at)} · Показы: {item.delivered}</title></circle>
+          {item.acted != null && <circle cx={chart.x(item.at)} cy={chart.y(item.acted)} r="3" className="campaign-chart-acknowledged"><title>{date(item.at)} · Подтверждено: {item.acted}</title></circle>}
+        </g>)}
         <line x1={chart.x(point.at)} x2={chart.x(point.at)} y1="30" y2="230" className="campaign-chart-cursor" />
       </svg>
       <label>Момент времени<input type="range" min={0} max={data.points.length - 1} value={index} onChange={event => setPosition(Number(event.target.value))} aria-valuetext={`${date(point.at)}: показы ${point.delivered}, подтверждено ${point.acted ?? "нет данных"}`} /></label>
       <p aria-live="polite">{date(point.at)} GMT+3 · Показы: <strong>{point.delivered}</strong> · Подтверждено: <strong>{point.acted ?? "Нет данных"}</strong></p>
       <details><summary>Данные графика в таблице</summary><div className="campaign-table"><table><thead><tr><th>Время, GMT+3</th><th>Показы</th><th>Подтверждено</th></tr></thead><tbody>{data.points.map(item => <tr key={item.at}><td>{date(item.at)}</td><td>{item.delivered}</td><td>{item.acted ?? "Нет данных"}</td></tr>)}</tbody></table></div></details>
     </>}
-    <p className="muted">Обновлено: {date(data.generated_at)} GMT+3. До 101 точки; каждая показывает итог к указанному времени. Будущие значения не прогнозируются. Новые целевые нажатия учитываются только до завершения или отзыва кампании.</p>
+    <p className="muted">Обновлено: {date(data.generated_at)} GMT+3. Точки каждый час от запуска и на конец наблюдения показывают накопленный итог. Между точками — линейная интерполяция; точное время отдельных событий она не показывает. Будущие значения не прогнозируются. Новые целевые нажатия учитываются только до завершения или отзыва кампании.</p>
   </section>;
 }
