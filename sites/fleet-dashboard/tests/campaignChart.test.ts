@@ -32,3 +32,11 @@ test("zero and scheduled data remain finite, time labels cover short and long pe
   assert.equal(elapsedLabel(3600000), "1 ч");
   assert.equal(elapsedLabel(86400000), "1 дн");
 });
+
+test("launch audience sets the scale without clipping actual deliveries", () => {
+  assert.equal(campaignChart(data, 100).maximum, 100);
+  assert.equal(campaignChart(data, 100).y(100), 30);
+  assert.equal(campaignChart(data, 0).maximum, 10);
+  assert.equal(campaignChart(data, null).maximum, 10);
+  assert.equal(campaignChart(data, 3).maximum, 10);
+});
