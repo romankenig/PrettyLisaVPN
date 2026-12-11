@@ -27,7 +27,7 @@ const context = await chromium.launchPersistentContext(
   {
     channel: "chromium",
     headless: true,
-    viewport: { width: 1280, height: 800 },
+    viewport: { width: 480, height: 600 },
     args: [
       `--disable-extensions-except=${extension}`,
       `--load-extension=${extension}`,
@@ -80,6 +80,12 @@ try {
     await page.locator(".setup-download").first().waitFor();
     assert.equal(await page.locator('input[type="email"]').count(), 0);
     assert.equal(await page.locator(".error").count(), 0);
+    const retry = page.locator(".connection-setup button.secondary").last();
+    const bounds = await retry.boundingBox();
+    assert.ok(
+      bounds && bounds.y + bounds.height <= 600,
+      `${language}: retry visible without scrolling`,
+    );
     await page.screenshot({ path: `review/setup-${language}.png` });
   }
   await page.setViewportSize({ width: 480, height: 600 });

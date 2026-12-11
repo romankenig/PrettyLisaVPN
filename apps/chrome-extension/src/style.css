@@ -11,8 +11,16 @@
   font-synthesis: none;
 }
 .connection-setup ol {
-  padding-left: 22px;
+  padding-left: 24px;
+  margin: 20px 0;
   line-height: 1.5;
+}
+.connection-setup li {
+  padding-left: 4px;
+}
+.connection-setup li::marker {
+  color: #5f22d9;
+  font-weight: 600;
 }
 .connection-setup {
   font-size: 16px;
