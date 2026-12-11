@@ -128,6 +128,28 @@ class WebsitePublicationTests(unittest.TestCase):
                 publication.pair(self.source, Path("key"), Path("known"))
             self.assertEqual(run.call_count, 1)
 
+    def test_http_checks_public_hashes_and_private_host_metadata(self):
+        expected = {"_headers": "unused", "index.html": hashlib.sha256(b"page").hexdigest()}
+        with (
+            patch.object(publication.http.client, "HTTPSConnection") as connection,
+            patch.object(publication.ssl, "create_default_context"),
+            patch.object(publication.socket, "create_connection"),
+        ):
+            response = connection.return_value.getresponse.return_value
+            response.read.return_value = b"page"
+            response.configure_mock(status=404)
+            publication.verify("72.56.83.148", {"_headers": "unused"})
+            response.status = 200
+            with self.assertRaises(ValueError):
+                publication.verify("72.56.83.148", {"_headers": "unused"})
+            publication.verify("72.56.83.148", {"index.html": expected["index.html"]})
+            connection.return_value.request.assert_called_with(
+                "GET", "/", headers={"Cache-Control": "no-cache"}
+            )
+            response.read.return_value = b"wrong page"
+            with self.assertRaises(ValueError):
+                publication.verify("72.56.83.148", {"index.html": expected["index.html"]})
+
 
 if __name__ == "__main__":
     unittest.main()
