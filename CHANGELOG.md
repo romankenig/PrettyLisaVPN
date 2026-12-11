@@ -14,6 +14,13 @@
 - Preserve the already deployed A/B infrastructure report and build identity from `f158e159`; owner approved combined dashboard 0.22.0 after detecting the independent 0.21.0 publication.
 - Backend PATCH 1.6.0 → 1.6.1 explicitly selected by the owner; dashboard MINOR 0.21.0 → 0.22.0. Additive existing detail API only; schema and all clients unchanged. See docs/message-campaigns.md.
 
+### Публикация клиентов на A/B — version unchanged
+
+- Production-публикация направлена в реально обслуживаемые каталоги обоих HA-узлов.
+- Оба узла проверяют файлы до переключения; CI сверяет HTTPS-каталоги, бинарники
+  и исходники на каждом адресе. Ошибка второго узла не считается успехом.
+- Тестовая выдача проверяется через оба входа; production Android принимает только
+  подписанный Release, а не Debug из main. [Настройка и ограничения](docs/client-publication-ab.md).
 
 ### Рассылки — backend 1.6.0 / dashboard 0.20.0
 
