@@ -6,6 +6,16 @@
 
 ## Unreleased
 
+### Chrome Extension 1.3.1 — компактная установка
+
+- После установки открывается обычный popup расширения; если Chrome не разрешает
+  открытие, браузер остаётся без новых вкладок. Обновление не открывает интерфейс.
+- Инструкция установки компонента сокращена до трёх шагов, кнопки «Скачать» и
+  «Проверить ещё раз» помещаются в компактном окне. Обновлены шесть локализаций.
+- Сохранены сообщения аккаунта из 1.3.0 и совместимость с прежними Connect.
+  Тестовый контур и Продакшен; остальные компоненты — version unchanged.
+  См. [handoff](docs/chrome-131.md).
+
 ### Campaign chart and metric explanations — backend 1.6.1 / dashboard 0.22.0
 
 - Add accessible explanations for «Показы», «Подтверждено» and their ratio; shows remain unique account API deliveries, not measured screen renders or reading.

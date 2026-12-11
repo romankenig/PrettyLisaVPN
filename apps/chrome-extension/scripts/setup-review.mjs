@@ -27,7 +27,7 @@ const context = await chromium.launchPersistentContext(
   {
     channel: "chromium",
     headless: true,
-    viewport: { width: 1280, height: 800 },
+    viewport: { width: 480, height: 600 },
     args: [
       `--disable-extensions-except=${extension}`,
       `--load-extension=${extension}`,
@@ -64,6 +64,15 @@ try {
     (await context.waitForEvent("serviceworker"));
   const id = new URL(worker.url()).host;
   const page = await context.newPage();
+  // This compact acceptance matches the Windows setup requested by the owner.
+  // Keep it deterministic on Linux CI, where the real UI offers two packages.
+  await page.addInitScript(() => {
+    chrome.runtime.getPlatformInfo = async () => ({
+      os: "win",
+      arch: "x86-64",
+      nacl_arch: "x86-64",
+    });
+  });
   await page.goto(`chrome-extension://${id}/popup.html`);
   await page.locator(".connection-setup").waitFor();
   await mkdir("review", { recursive: true });
@@ -80,6 +89,12 @@ try {
     await page.locator(".setup-download").first().waitFor();
     assert.equal(await page.locator('input[type="email"]').count(), 0);
     assert.equal(await page.locator(".error").count(), 0);
+    const retry = page.locator(".connection-setup button.secondary").last();
+    const bounds = await retry.boundingBox();
+    assert.ok(
+      bounds && bounds.y + bounds.height <= 600,
+      `${language}: retry visible without scrolling`,
+    );
     await page.screenshot({ path: `review/setup-${language}.png` });
   }
   await page.setViewportSize({ width: 480, height: 600 });

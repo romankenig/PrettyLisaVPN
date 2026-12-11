@@ -98,9 +98,6 @@ export function ConnectionSetup({
         );
       })}
       {packages?.length === 0 && <p>{t("setupUnsupported")}</p>}
-      <p className="setup-status" role="status">
-        {t("setupWaiting")}
-      </p>
       <button
         className="secondary"
         disabled={checking}
