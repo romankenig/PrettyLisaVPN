@@ -28,6 +28,6 @@ export default function CampaignTimeline({ data }: { data: CampaignTimelineData 
       <p aria-live="polite">{date(point.at)} GMT+3 · Показы: <strong>{point.delivered}</strong> · Подтверждено: <strong>{point.acted ?? "Нет данных"}</strong></p>
       <details><summary>Данные графика в таблице</summary><div className="campaign-table"><table><thead><tr><th>Время, GMT+3</th><th>Показы</th><th>Подтверждено</th></tr></thead><tbody>{data.points.map(item => <tr key={item.at}><td>{date(item.at)}</td><td>{item.delivered}</td><td>{item.acted ?? "Нет данных"}</td></tr>)}</tbody></table></div></details>
     </>}
-    <p className="muted">Обновлено: {date(data.generated_at)} GMT+3. До 101 точки; каждая показывает итог к указанному времени. Будущие значения не прогнозируются. Подтверждения после даты завершения не входят в график, но входят в общий счётчик.</p>
+    <p className="muted">Обновлено: {date(data.generated_at)} GMT+3. До 101 точки; каждая показывает итог к указанному времени. Будущие значения не прогнозируются. Новые целевые нажатия учитываются только до завершения или отзыва кампании.</p>
   </section>;
 }
