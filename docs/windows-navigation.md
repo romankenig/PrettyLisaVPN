@@ -1703,3 +1703,10 @@ not open the UI. The setup screen has three short steps, Download and Check agai
 existing automatic component detection resumes authentication. Account messages
 remain implemented through the existing GET/ACK integration, with no pending
 backend work. Windows routes are unchanged. See [handoff](chrome-131.md).
+## Dashboard 0.22.0: campaign history
+
+Тестовый контур и Продакшен. В существующем `/dashboard/messages` нажатие названия
+рассылки открывает её редактор и накопительный график. Подсказки `?` раскрываются
+в заголовках таблицы; ползунок и таблица дают значения графика по времени.
+Это реализованный web UI с backend 1.6.1 detail API; Windows UI/маршруты и версия
+клиента не меняются. Отдельное клиентское событие показа не реализовано.

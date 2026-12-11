@@ -1,3 +1,5 @@
+import Infrastructure from "./Infrastructure";
+import { quorumStatus } from "./topology";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Clock3, LockKeyhole, RefreshCw } from "lucide-react";
 import ReportNavigation from "./ReportNavigation";
@@ -24,7 +26,7 @@ function NodeHistory({ node, snapshot, source, service, now, unavailable }: { no
   const waiting = fresh && node.state === "STANDBY" && service === "api";
   const covered = history.filter(hour => hour.state !== "UNKNOWN").length;
   return <section className="panel history-panel ha-node" aria-label={`${node.name}: почасовая доступность`}>
-    <div className="section-title"><div><div className="eyebrow">{snapshot.deployment_phase === "rehearsal" ? "Тестовый HA-контур · " : ""}{node.preferred_role === "PRIMARY" ? "Приоритетный узел" : "Резервный узел"}</div><h2>{node.name}</h2><p>Backend: {node.backend_version ?? "недоступна"} · Отставание реплики: {node.replication_lag_bytes === null ? "нет данных" : `${number(node.replication_lag_bytes)} байт`}</p></div><span className={`badge ${fresh && node.state === "ACTIVE" && node.ready ? "good" : "neutral"}`}>{fresh ? roles[node.state] : "Состояние не подтверждено"}</span></div>
+    <div className="section-title"><div><div className="eyebrow">{snapshot.deployment_phase === "rehearsal" ? "Тестовый HA-контур · " : ""}Наблюдаемый узел</div><h2>{node.name}</h2><p>Backend: {fresh ? node.backend_version ?? "недоступна" : "недоступна"} · Отставание реплики: {!fresh || node.replication_lag_bytes === null ? "нет свежих данных" : `${number(node.replication_lag_bytes)} байт`}</p></div><span className={`badge ${fresh && node.state === "ACTIVE" && node.ready ? "good" : "neutral"}`}>{fresh ? roles[node.state] : "Состояние не подтверждено"}</span></div>
     <div className="ha-summary"><strong>{waiting ? "В ожидании" : percent(summary)} <small>{waiting ? "API сейчас выключен" : "успешных запросов за период"}</small></strong><span>{covered} / 168 часов с наблюдениями</span><span>Ответ API /ready: {fresh && node.ready !== null ? node.ready ? "успешный" : "не получен" : "не подтверждён"}</span></div>
     {waiting && <p className="ha-current-state">Репликация PostgreSQL и Valkey: {node.replica_healthy === true ? "работает" : node.replica_healthy === false ? "есть проблема" : "нет подтверждения"}. Успешных HTTP-запросов за период: {percent(summary)}. Ожидание не считается успешным ответом.</p>}
     <Counts value={summary} />
@@ -59,6 +61,9 @@ export default function BackendAvailability() {
   const stale = snapshot !== null && !observationIsFresh(snapshot.generated_at, now);
   const active = snapshot?.nodes.filter(node => node.state === "ACTIVE" && observationIsFresh(node.observed_at, now)) ?? [];
   const current = !!snapshot && !stale && !error;
+  const standby = snapshot?.nodes.find(node => node.state === "STANDBY" && observationIsFresh(node.observed_at, now));
+  const quorum = quorumStatus(snapshot?.topology, now, !current);
+  const failover = snapshot?.events.filter(event => event.kind === "FAILOVER").sort((a,b) => b.at.localeCompare(a.at))[0];
   return <>
     <header className="topbar"><a href="/dashboard/"><img src="/dashboard/logo.svg" alt="PrettyLisaVPN" width={236} height={54} /></a><div className="private"><LockKeyhole size={14} />Приватный мониторинг</div></header>
     <main className="workspace ha-page"><ReportNavigation current="backend" />
@@ -73,6 +78,13 @@ export default function BackendAvailability() {
         <article className="metric"><span>Последняя успешная копия</span><strong className="time">{date(snapshot?.backup.last_success_at ?? null)}</strong><p>{current ? snapshot.backup.state === "FAILED" ? "Последняя попытка завершилась ошибкой" : snapshot.backup.state === "OK" ? "Создание подтверждено; восстановление проверяется отдельно" : "Состояние не подтверждено" : "Состояние не подтверждено"}</p></article>
         <article className="metric"><span>Данные мониторинга</span><strong className="time">{date(snapshot?.generated_at ?? null)}</strong><p>Обновление каждые 30 секунд · {TIME_ZONE_LABEL}</p></article>
       </section>
+      <section className="metrics ha-metrics" aria-label="Готовность и проверка инфраструктуры">
+        <article className="metric"><span>Готовность реплики</span><strong className="time">{current && standby ? standby.replica_healthy === true ? "Репликация работает" : standby.replica_healthy === false ? "Есть проблема" : "Нет данных" : "Нет свежих данных"}</strong><p>Не заменяет испытание принятия основной роли</p></article>
+        <article className="metric"><span>Большинство etcd</span><strong className="time">{quorum}</strong><p>По свежим проверкам узлов; отказ C не равен отказу API</p></article>
+        <article className="metric"><span>Последнее переключение</span><strong className="time">{date(failover?.at ?? null)}</strong><p>Наблюдаемое событие, а не подтверждение нового отказного испытания</p></article>
+        <article className="metric"><span>Приёмка продукта и restore</span><strong className="time">Нет данных</strong><p>HTTP 200 и успешная копия не подтверждают вход, VPN, оплату и восстановление</p></article>
+      </section>
+      {snapshot && <Infrastructure topology={snapshot.topology ?? null} nodes={snapshot.nodes} now={now} unavailable={!current} />}
       <div className="ha-filters"><label>Источник<select value={source} onChange={event => setSource(event.target.value as BackendSource)}><option value="probes">Проверочные HTTP-запросы</option><option value="requests">Запросы сайта и приложений</option></select></label><label>Сервис<select value={service} onChange={event => setService(event.target.value as BackendService)}><option value="api">API приложений</option><option value="website">Сайт</option></select></label></div>
       <p className="ha-explanation">{source === "probes" ? "Отдельные проверки HTTP-ответа и ожидаемого содержимого. Пинг сервера не считается проверкой приложения." : "Фактические запросы, обработанные каждым узлом. Отказы 4xx показаны отдельно и не включены в процент успешных ответов."} Процент относится к наблюдавшимся запросам, а не ко всему времени работы.</p>
       <details className="ha-filter-help"><summary>Как читать фильтры и показатели</summary><p><b>Проверочные HTTP-запросы</b> — регулярные запросы независимого наблюдателя. Для API проверяется /ready и доступ к PostgreSQL/Valkey; для сайта — HTTP 200 и содержимое страницы. Это не полная проверка входа, оплаты или VPN.</p><p><b>Запросы сайта и приложений</b> — фактические запросы, дошедшие до узла. Недошедший запрос не появится в его журнале, поэтому этот источник нужно читать вместе с проверочными запросами.</p><p><b>API приложений</b> и <b>Сайт</b> показываются отдельно: работа сайта не доказывает работу API или VPN. Процент — доля успешных запросов, а не процент времени. Ответы 4xx и подтверждённое ожидание API исключаются из расчёта.</p></details>

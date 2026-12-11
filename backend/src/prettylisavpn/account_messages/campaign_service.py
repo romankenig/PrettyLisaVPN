@@ -14,12 +14,14 @@ from prettylisavpn.account_messages.campaign_domain import (
     CampaignUpdate,
     campaign_status,
 )
+from prettylisavpn.account_messages.campaign_timeline import campaign_timeline
 from prettylisavpn.account_messages.domain import Publication
 from prettylisavpn.account_messages.model import (
     MessageCampaignRecord,
     MessageCampaignTestRecord,
     MessageReceiptRecord,
     MessageRecord,
+    MessageRevisionRecord,
 )
 from prettylisavpn.account_messages.service import MessagePublicationService
 from prettylisavpn.connections import Postgres
@@ -225,6 +227,19 @@ class CampaignService:
                     .limit(50)
                 )
             )
+            result["timeline"] = None
+            revision = await session.get(MessageRevisionRecord, (identity, 1))
+            if revision is not None:
+                publication = Publication.model_validate(row.payload)
+                start = max(revision.published_at, publication.starts_at or revision.published_at)
+                result["timeline"] = await campaign_timeline(
+                    session,
+                    identity,
+                    start,
+                    publication.expires_at,
+                    datetime.now(UTC),
+                    publication.dismissal_mode == "ONCE",
+                )
             result["tests"] = [
                 {
                     "message_id": test.message_id,
