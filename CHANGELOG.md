@@ -6,6 +6,13 @@
 
 ## Unreleased
 
+### Campaign chart and metric explanations — backend 1.6.1 / dashboard 0.22.0
+
+- Add accessible explanations for «Показы», «Подтверждено» and their ratio; shows remain unique account API deliveries, not measured screen renders or reading.
+- Campaign details include two cumulative time series from actual publication/start through expiry (or now for open-ended campaigns), bounded to 101 samples. No future extrapolation; tests and other message IDs excluded; repeated modes have no ACK series.
+- Dashboard charts refresh without overwriting unsaved edits, support a keyboard time selector and tabular values. Late confirmations remain in lifetime totals but are excluded past the chart end.
+- Preserve the already deployed A/B infrastructure report and build identity from `f158e159`; owner approved combined dashboard 0.22.0 after detecting the independent 0.21.0 publication.
+- Backend PATCH 1.6.0 → 1.6.1 explicitly selected by the owner; dashboard MINOR 0.21.0 → 0.22.0. Additive existing detail API only; schema and all clients unchanged. See docs/message-campaigns.md.
 ### Website 1.0.16 — политика конфиденциальности
 
 - На шести языках описаны аналитика Android через Google Analytics for Firebase,
