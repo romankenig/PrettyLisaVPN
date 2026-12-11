@@ -192,7 +192,15 @@ def verify(node: str, expected: dict[str, str]) -> None:
             route = name[:-10] if name.endswith("index.html") else name
             connection.request("GET", "/" + quote(route), headers={"Cache-Control": "no-cache"})
             response = connection.getresponse()
-            if response.status != 200 or hashlib.sha256(response.read()).hexdigest() != checksum:
+            body = response.read()
+            # Static-host configuration is part of the verified archive, but
+            # Caddy deliberately does not expose it as a public website route.
+            valid = (
+                response.status == 404
+                if name == "_headers"
+                else (response.status == 200 and hashlib.sha256(body).hexdigest() == checksum)
+            )
+            if not valid:
                 raise ValueError("served_website_mismatch: " + node + "/" + name)
         finally:
             connection.close()
