@@ -1695,7 +1695,7 @@ Existing routes, OTP guards and payment handoffs remain unchanged.
 See [release handoff](windows-102.md).
 
 
-## Dashboard 0.21.0: campaign history
+## Dashboard 0.22.0: campaign history
 
 Тестовый контур и Продакшен. В существующем `/dashboard/messages` нажатие названия
 рассылки открывает её редактор и накопительный график. Подсказки `?` раскрываются
