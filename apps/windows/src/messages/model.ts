@@ -30,6 +30,12 @@ export interface MessageContext {
   readonly schema_version: 1 | 2;
 }
 export interface MessagesClient {
+  act?(
+    token: string,
+    message: Pick<AccountMessage, "id" | "revision">,
+    kind: "LINK" | "PRIMARY",
+    signal: AbortSignal,
+  ): Promise<void>;
   list(
     token: string,
     context: MessageContext,

@@ -174,9 +174,11 @@ class CampaignService:
         receipts = MessageReceiptRecord
         counts = (
             await session.execute(
-                select(func.count(receipts.user_id), func.count(receipts.acknowledged_at)).where(
-                    receipts.message_id == row.id, receipts.revision == 1
-                )
+                select(
+                    func.count(receipts.user_id),
+                    func.count(receipts.acknowledged_at),
+                    func.count(receipts.acted_at),
+                ).where(receipts.message_id == row.id, receipts.revision == 1)
             )
         ).one()
         return {
@@ -194,6 +196,7 @@ class CampaignService:
             "dismissal_mode": publication.dismissal_mode,
             "delivered": counts[0],
             "acknowledged": counts[1] if publication.dismissal_mode == "ONCE" else None,
+            "acted": counts[2],
             **({"publication": row.payload} if detail else {}),
         }
 

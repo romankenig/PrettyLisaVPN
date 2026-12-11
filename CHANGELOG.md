@@ -6,6 +6,23 @@
 
 ## Unreleased
 
+### Target-button confirmations — backend 1.6.2 / dashboard 0.22.1
+
+- «Подтверждено» and its cumulative chart now count unique accounts activating a target button; dismiss/close/Escape/Back never count. Applies to all campaign modes. Historical closure ACKs are not backfilled.
+- Add authenticated, idempotent target events and nullable receipt timestamp (migration 0062); retain legacy closure ACK and delivery behavior. Old clients remain compatible but do not supply target events.
+- Windows/Android 1.1.1, iOS/macOS 0.9.1 and Chrome 1.3.2 send target events separately from dismissal; external links report after browser handoff. Reporting failure does not block navigation.
+- Owner explicitly chose PATCH increments for every affected component. Test and both production hosts are in scope; source/CI/deployment evidence remains separate. See [handoff](docs/message-target-actions.md).
+
+### Chrome Extension 1.3.1 — компактная установка
+
+- После установки открывается обычный popup расширения; если Chrome не разрешает
+  открытие, браузер остаётся без новых вкладок. Обновление не открывает интерфейс.
+- Инструкция установки компонента сокращена до трёх шагов, кнопки «Скачать» и
+  «Проверить ещё раз» помещаются в компактном окне. Обновлены шесть локализаций.
+- Сохранены сообщения аккаунта из 1.3.0 и совместимость с прежними Connect.
+  Тестовый контур и Продакшен; остальные компоненты — version unchanged.
+  См. [handoff](docs/chrome-131.md).
+
 ### Website 1.0.16 — политика конфиденциальности
 
 - На шести языках описаны аналитика Android через Google Analytics for Firebase,

@@ -188,7 +188,7 @@ internal fun FeatureApp(model: ScreenModel) {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(message.body); OperationError(state.error)
                         BrandActionButton(tr(R.string.ui_view_details), {
-                            model.perform(Command.Acknowledge(message.id, message.revision)) {
+                            model.perform(Command.Acknowledge(message.id, message.revision, target = message.destination != null)) {
                                 if (dialog == "message") { dialog = ""; message.destination?.takeIf { it in setOf("SUBSCRIPTION", "SETTINGS", "ABOUT") }?.let(::go) }
                             }
                         }, Modifier.testTag("message-action"), loading = state.busy)

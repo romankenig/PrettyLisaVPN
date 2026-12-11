@@ -29,13 +29,13 @@ struct AccountMessagePopup: View {
                                 // before changing application focus can suspend the sheet.
                                 let accepted = NSWorkspace.shared.open(url)
                                 linkError = !accepted
-                                if accepted { model.messageVisit.linkOpened(message) }
+                                if accepted { model.messageLinkOpened(message) }
                                 #else
                                 let visitID = model.messageVisit.id
                                 openURL(url) { accepted in
                                     Task { @MainActor in
                                         linkError = !accepted
-                                        if accepted && model.messageVisit.id == visitID { model.messageVisit.linkOpened(message) }
+                                        if accepted && model.messageVisit.id == visitID { model.messageLinkOpened(message) }
                                     }
                                 }
                                 #endif
