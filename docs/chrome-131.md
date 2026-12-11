@@ -25,3 +25,14 @@ artifacts and actual channel publication after merge. Local screenshots are from
 this task's compiled source, not a historical installer or published binary.
 Stable dashboard/public URLs and original build identities must be verified after
 both channel publications; see [A/B publication](client-publication-ab.md).
+
+## Approved publication compatibility
+
+Owner approved Chrome 1.3.1 on production backend 1.6.0 on 2026-12-11 after
+PR #217 explicitly paused backend 1.6.1 activation. The backend diff changes
+operator campaign timeline aggregation, not client GET/ACK/auth/VPN contracts.
+The publisher accepts either the source backend 1.6.1 or exactly 1.6.0 only
+for production Chrome 1.3.1 with source backend 1.6.1. All readiness, dependency,
+application identity and full runtime SHA checks remain mandatory. Other clients,
+versions and testing keep the exact source-version gate. Product versions unchanged;
+no backend activation, migration, client API change or publisher provenance bypass.
