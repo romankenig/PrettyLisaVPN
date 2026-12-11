@@ -33,7 +33,8 @@
   copy. Infrastructure version unchanged.
 - Concurrent campaigns PR #211 already owns backend 1.6.0/dashboard 0.20.0.
   The earlier source baseline above is historical. Combined dashboard 0.21.0
-  is awaiting owner confirmation and is not published; no extra backend bump.
+  was approved on December 11; the manifest and lockfile now match. Publication
+  is recorded separately from this source change; no extra backend bump.
 
 ### Рассылки — backend 1.6.0 / dashboard 0.20.0
 

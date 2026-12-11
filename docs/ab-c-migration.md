@@ -40,8 +40,8 @@ Website 1.0.13 remains unchanged unless separately agreed.
 Concurrent PR #211 was merged from develop at
 `d23e22626d5182c3c2a8eec6e5a14b691db7a93a`. It already owns backend 1.6.0
 and dashboard 0.20.0. Both its campaign UI and this task's availability UI are
-preserved. Owner confirmation for dashboard **0.21.0** is pending; do not
-publish the combined UI under the temporary 0.20.0 manifest. This task does not
+preserved. On December 11 the owner confirmed dashboard **0.21.0**. The
+combined UI now uses 0.21.0; publication still requires verified build evidence. This task does not
 add a second backend bump. Infra/docs evidence updates remain version unchanged.
 
 **Owner decision after the price audit: keep the current Netcup tariff.**
