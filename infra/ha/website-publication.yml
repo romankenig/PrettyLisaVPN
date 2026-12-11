@@ -14,7 +14,7 @@
           - "website_publication_public_key is match('^ssh-ed25519 [A-Za-z0-9+/=]+(?: .*)?$')"
     - name: Check imported website exists
       ansible.builtin.stat:
-        path: /opt/prettylisavpn-ha/public-entry/assets/website/current/build-identity.json
+        path: /opt/prettylisavpn-ha/origin/website/build-identity.json
       register: website_identity
     - name: Require existing served website
       ansible.builtin.assert:
@@ -33,6 +33,17 @@
         owner: root
         group: root
         mode: '0600'
+    - name: Install one-time private origin bootstrap
+      ansible.builtin.copy:
+        src: website_origin_bootstrap.py
+        dest: /opt/prettylisavpn/website-publication/website_origin_bootstrap.py
+        owner: root
+        group: root
+        mode: '0600'
+    - name: Preserve current bytes and prepare atomic aliases without restarting Caddy
+      ansible.builtin.command:
+        argv: [python3, /opt/prettylisavpn/website-publication/website_origin_bootstrap.py]
+      changed_when: false
     - name: Restrict dedicated key to static publication protocol
       ansible.builtin.lineinfile:
         path: /root/.ssh/authorized_keys

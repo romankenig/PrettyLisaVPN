@@ -14,6 +14,8 @@ on:
       - "infra/deployment/publish_website.py"
       - "infra/ha/website_publication.py"
       - "infra/ha/test_website_publication.py"
+      - "infra/ha/website_origin_bootstrap.py"
+      - "infra/ha/website-publication.yml"
   pull_request:
     paths:
       - "sites/public-website/**"
@@ -28,6 +30,8 @@ on:
       - "infra/deployment/publish_website.py"
       - "infra/ha/website_publication.py"
       - "infra/ha/test_website_publication.py"
+      - "infra/ha/website_origin_bootstrap.py"
+      - "infra/ha/website-publication.yml"
   workflow_dispatch:
 permissions:
   contents: read
