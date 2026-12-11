@@ -293,3 +293,148 @@ async def test_existing_detail_http_serializes_timeline_as_utc(state):
     timeline = response.json()["timeline"]
     assert datetime.fromisoformat(timeline["starts_at"]).utcoffset() == timedelta(0)
     assert timeline["points"] == []
+
+
+async def observe_version(service, own, version="1.0.0"):
+    from prettylisavpn.devices.model import DeviceRecord
+    from prettylisavpn.product_analytics.version_history import record_version_history
+
+    async with service.postgres.session() as session, session.begin():
+        device = await session.get(DeviceRecord, own.devices[0].id)
+        await record_version_history(session, device, version, datetime.now(UTC))
+
+
+async def test_audience_snapshot_is_fixed_under_concurrent_publish_and_changes(state):
+    service, create, own, other, client = state
+    await observe_version(service, own)
+    await observe_version(service, other)
+    data = await create()
+    identity = data.publication.id
+    await asyncio.gather(service.publish(identity, 1), service.publish(identity, 1))
+    before = await service.get(identity)
+    assert before["audience_count"] == 1  # other account excluded by selected IDs
+    assert before["audience_captured_at"] is not None
+    await observe_version(service, own, "0.1.0")
+    await service.publish(identity, 1)
+    await service.withdraw(identity, 1)
+    after = await service.get(identity)
+    assert after["audience_count"] == 1
+    assert after["audience_captured_at"] == before["audience_captured_at"]
+    listed = (await service.list(0))["items"]
+    assert next(row for row in listed if row["id"] == identity)["audience_count"] == 1
+
+
+async def test_audience_zero_is_distinct_from_draft_and_legacy_unknown(state):
+    from prettylisavpn.account_messages.campaign_audience import capture_due_audiences
+
+    service, create, own, other, client = state
+    data = await create()
+    identity = data.publication.id
+    assert (await service.get(identity))["audience_count"] is None
+    await service.publish(identity, 1)
+    assert (await service.get(identity))["audience_count"] == 0  # no known app version
+    async with service.postgres.session() as session, session.begin():
+        row = await session.get(MessageCampaignRecord, identity)
+        row.audience_count = row.audience_captured_at = None  # pre-migration publication
+    await observe_version(service, own)
+    await capture_due_audiences(service.postgres)
+    await messages(client, own)
+    assert (await service.get(identity))["audience_count"] is None
+
+
+@pytest.mark.parametrize("via_worker", [True, False])
+async def test_scheduled_audience_captured_once_when_due(state, via_worker):
+    from prettylisavpn.account_messages.campaign_audience import capture_due_audiences
+
+    service, create, own, other, client = state
+    data = await create(
+        starts_at=datetime.now(UTC) + timedelta(hours=1),
+        expires_at=datetime.now(UTC) + timedelta(days=1),
+    )
+    identity = data.publication.id
+    await service.publish(identity, 1)
+    await capture_due_audiences(service.postgres)
+    assert (await service.get(identity))["audience_count"] is None
+    await observe_version(service, own)
+    async with service.postgres.session() as session, session.begin():
+        row = await session.get(MessageCampaignRecord, identity)
+        row.audience_due_at = datetime.now(UTC) - timedelta(seconds=1)
+        revision = await session.get(MessageRevisionRecord, (identity, 1))
+        revision.starts_at = None  # advance delivery clock without real sleeping
+    if via_worker:
+        await asyncio.gather(
+            capture_due_audiences(service.postgres), capture_due_audiences(service.postgres)
+        )
+    else:
+        await messages(client, own)
+    before = await service.get(identity)
+    assert before["audience_count"] == 1
+    await observe_version(service, own, "0.1.0")
+    await capture_due_audiences(service.postgres)
+    assert (await service.get(identity))["audience_captured_at"] == before["audience_captured_at"]
+
+
+async def test_withdrawn_scheduled_campaign_never_captures(state):
+    from prettylisavpn.account_messages.campaign_audience import capture_due_audiences
+
+    service, create, own, other, client = state
+    data = await create(
+        starts_at=datetime.now(UTC) + timedelta(hours=1),
+        expires_at=datetime.now(UTC) + timedelta(days=1),
+    )
+    identity = data.publication.id
+    await service.publish(identity, 1)
+    await service.withdraw(identity, 1)
+    async with service.postgres.session() as session, session.begin():
+        row = await session.get(MessageCampaignRecord, identity)
+        row.audience_due_at = datetime.now(UTC) - timedelta(seconds=1)
+    await capture_due_audiences(service.postgres)
+    assert (await service.get(identity))["audience_count"] is None
+
+
+async def test_audience_deduplicates_devices_and_respects_status_and_paid_deadline(state):
+    from prettylisavpn.account_messages.campaign_audience import audience_count
+    from prettylisavpn.devices.domain import DevicePlatform, DeviceStatus
+    from prettylisavpn.devices.model import DeviceRecord
+    from prettylisavpn.devices.repository import DeviceRepository
+    from prettylisavpn.devices.service import DeviceService
+    from prettylisavpn.product_analytics.version_history import record_version_history
+    from prettylisavpn.subscriptions.domain import SubscriptionPlan, SubscriptionStatus
+    from prettylisavpn.subscriptions.model import SubscriptionRecord
+    from prettylisavpn.users.domain import UserStatus
+
+    service, create, own, other, client = state
+    await observe_version(service, own)
+    data = await create()
+    async with service.postgres.session() as session, session.begin():
+        second = await DeviceService(DeviceRepository(session)).register(
+            own.user.id, uuid4(), DevicePlatform.WINDOWS, "Second"
+        )
+        device = await session.get(DeviceRecord, second.id)
+        now = datetime.now(UTC)
+        await record_version_history(session, device, "1.0.0", now)
+        assert await audience_count(session, data.publication, now) == 1
+        first = await session.get(DeviceRecord, own.devices[0].id)
+        first.status = DeviceStatus.REVOKED
+        first.revoked_at = now
+        assert await audience_count(session, data.publication, now) == 1
+        device.status = DeviceStatus.REVOKED
+        device.revoked_at = now
+        assert await audience_count(session, data.publication, now) == 0
+        device.status = DeviceStatus.ACTIVE
+        device.revoked_at = None
+        user = await session.get(UserRecord, own.user.id)
+        original_status = user.status
+        user.status = next(status for status in UserStatus if status != UserStatus.ACTIVE)
+        assert await audience_count(session, data.publication, now) == 0
+        user.status = original_status
+        subscription = await session.scalar(
+            select(SubscriptionRecord).where(SubscriptionRecord.user_id == own.user.id)
+        )
+        subscription.plan = SubscriptionPlan.PREMIUM
+        subscription.status = SubscriptionStatus.CANCELED
+        subscription.current_period_start = now - timedelta(days=1)
+        subscription.current_period_end = now + timedelta(seconds=1)
+        paid = data.publication.model_copy(update={"plans": [SubscriptionPlan.PREMIUM]})
+        assert await audience_count(session, paid, now) == 1
+        assert await audience_count(session, paid, now + timedelta(seconds=1)) == 0

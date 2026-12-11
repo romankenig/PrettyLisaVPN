@@ -4,6 +4,7 @@ import asyncio
 import logging
 import signal
 
+from prettylisavpn.account_messages.campaign_audience import capture_due_audiences
 from prettylisavpn.config import Settings
 from prettylisavpn.connections import Postgres
 from prettylisavpn.logging import configure_logging
@@ -14,6 +15,10 @@ logger = logging.getLogger(__name__)
 
 async def run(service: ProductAnalyticsService, stop: asyncio.Event) -> None:
     while not stop.is_set():
+        try:
+            await capture_due_audiences(service.postgres)
+        except Exception:
+            logger.error("campaign_audience_capture_failed")
         try:
             if await service.refresh():
                 logger.info("product_analytics_updated")

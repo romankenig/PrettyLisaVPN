@@ -1728,3 +1728,8 @@ backend work. Windows routes are unchanged. See [handoff](chrome-131.md).
 в заголовках таблицы; ползунок и таблица дают значения графика по времени.
 Это реализованный web UI с backend 1.6.1 detail API; Windows UI/маршруты и версия
 клиента не меняются. Отдельное клиентское событие показа не реализовано.
+
+
+## Dashboard 0.22.3: launch audience
+
+The existing campaign report adds «Аудитория» and its expandable definition. Selecting a campaign also shows the fixed launch audience as a dashed horizontal chart reference, with the actual snapshot timestamp. No new route or client navigation is introduced; backend 1.6.4 supplies the nullable snapshot fields. See [audience handoff](campaign-audience-handoff.md).
