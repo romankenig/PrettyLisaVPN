@@ -7,6 +7,23 @@ version approval. Do not execute historical migration scripts against live data.
 
 ## Decisions and source baseline
 
+### December 11 merge reconciliation
+
+The owner explicitly authorized merging open PRs **without version changes**.
+The reconciliation with develop `3cd547dbece30295be4101f019c5e45601b407c8`
+therefore retains Windows/Android 1.1.1 (Android code 81), Chrome 1.3.2,
+iOS/macOS 0.9.1, dashboard 0.22.1, backend 1.6.2 and website 1.0.16.
+These values supersede this task's earlier version targets below.
+The target-button confirmation changes, campaign charts and the verified paired
+client publisher from PR #214 are retained. The generic paired publisher remains
+available for static assets; clients keep their newer dedicated publication flow.
+All source/CI evidence below predates this merge reconciliation. Its exact HEAD,
+workflow runs and final merge result are recorded in PR #210 after verification.
+Merging to develop includes its existing automatic testing deployment/publication;
+it does not authorize a separate production release, DNS drill or cleanup.
+
+### Historical preparation decisions
+
 Owner follow-up on December 10 authorizes the described production transition.
 It does not authorize new paid services, contract changes, real payments, client
 release publication or data deletion. The owner asks to reuse existing servers

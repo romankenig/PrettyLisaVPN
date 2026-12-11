@@ -30,6 +30,41 @@ const context = {
   schema_version: 2 as const,
 };
 describe("message contract", () => {
+  it("reports target actions independently of closure receipts without URLs", async () => {
+    const transport = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id, revision: 1, acted: true })),
+      )
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ id, revision: 1, acknowledged: true })),
+      );
+    const client = createMessagesClient(
+      "https://api.example.invalid",
+      transport,
+    );
+    await client.act!(
+      "token",
+      { id, revision: 1 },
+      "LINK",
+      new AbortController().signal,
+    );
+    expect(JSON.parse(transport.mock.calls[0][1]!.body as string)).toEqual({
+      revision: 1,
+      kind: "LINK",
+    });
+    expect(transport.mock.calls[0][0]).toBe(
+      `https://api.example.invalid/messages/${id}/actions`,
+    );
+    await expect(
+      client.act!(
+        "token",
+        { id, revision: 1 },
+        "PRIMARY",
+        new AbortController().signal,
+      ),
+    ).rejects.toThrow("INVALID_RESPONSE");
+  });
   it("parses all modes and legacy; handles unknown content safely", () => {
     for (const mode of ["ONCE", "NEXT_VISIT", "REQUIRE_LINK"]) {
       const row = {

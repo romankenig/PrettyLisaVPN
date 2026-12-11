@@ -122,6 +122,13 @@ export function AccountMessages({
     setPending(true);
     setError(false);
     try {
+      if (action)
+        await send("targetMessage", {
+          session,
+          id: message.id,
+          revision: message.revision,
+          target: "PRIMARY",
+        }).catch(() => {});
       await send("ackMessage", {
         session,
         id: message.id,
@@ -176,7 +183,12 @@ export function AccountMessages({
             disabled={pending}
             onClick={() => {
               setError(false);
-              void send("openMessageLink", { session, url: link.url })
+              void send("openMessageLink", {
+                session,
+                id: message.id,
+                revision: message.revision,
+                url: link.url,
+              })
                 .then(() => {
                   if (alive.current)
                     setOpened((keys) => new Set(keys).add(key));

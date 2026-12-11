@@ -75,3 +75,21 @@
 .campaign-page .campaign-preview, .campaign-page .campaign-preview h2, .campaign-page .campaign-preview p { color: #e4e4e4; }
 .campaign-page .campaign-preview .muted { color: #e4e4e4; opacity: .85; }
 .campaign-editor, .campaign-list { padding: 1.5rem; margin-top: 1.25rem; }
+
+.campaign-hint { display: inline-block; margin-left: 8px; font-weight: normal; vertical-align: middle; }
+.campaign-hint summary { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border: 1px solid currentColor; border-radius: 50%; cursor: pointer; }
+.campaign-hint p { max-width: 320px; min-width: 180px; white-space: normal; line-height: 1.5; }
+.campaign-hint summary:focus-visible { outline: 3px solid #ac73ff; outline-offset: 3px; }
+.campaign-timeline svg { width: 100%; height: auto; }
+.campaign-timeline svg text { fill: currentColor; font-size: 13px; }
+.campaign-chart-grid { stroke: currentColor; opacity: .15; }
+.campaign-chart-delivered { stroke: #51d6ca; stroke-width: 3; fill: none; }
+.campaign-chart-acknowledged { stroke: #ac73ff; stroke-width: 3; stroke-dasharray: 7 4; fill: none; }
+.campaign-chart-cursor { stroke: currentColor; opacity: .4; stroke-dasharray: 3 3; }
+.campaign-chart-legend { display: flex; gap: 24px; flex-wrap: wrap; }
+.campaign-delivered { color: #17655c; }
+.campaign-acknowledged { color: #5f22d9; }
+.campaign-timeline input[type=range] { width: 100%; }
+
+.campaign-chart-panel { padding: 24px; margin-bottom: 24px; }
+.campaign-chart-panel h2 { margin-bottom: 20px; }

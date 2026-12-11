@@ -50,6 +50,8 @@ beforeEach(async () => {
   controller.state.phase = "DISCONNECTED";
   proxyError = event();
   vi.stubGlobal("chrome", {
+    action: { openPopup: vi.fn(async () => {}) },
+    tabs: { create: vi.fn() },
     storage: {
       local: { setAccessLevel: async () => {} },
       session: { setAccessLevel: async () => {} },
@@ -76,6 +78,35 @@ beforeEach(async () => {
   );
 });
 afterEach(() => vi.unstubAllGlobals());
+
+describe("Installation popup", () => {
+  const installed = (reason: chrome.runtime.OnInstalledReason) => {
+    const listener = vi.mocked(chrome.runtime.onInstalled.addListener).mock
+      .calls[0][0];
+    listener({ reason });
+  };
+  it("opens the toolbar popup on first install without creating a tab", async () => {
+    installed("install" as chrome.runtime.OnInstalledReason);
+    await flush();
+    expect(chrome.action.openPopup).toHaveBeenCalledOnce();
+    expect(chrome.tabs.create).not.toHaveBeenCalled();
+  });
+  it("quietly leaves the browser alone when popup opening is denied", async () => {
+    vi.mocked(chrome.action.openPopup).mockRejectedValueOnce(
+      Error("No active window"),
+    );
+    installed("install" as chrome.runtime.OnInstalledReason);
+    await flush();
+    expect(chrome.tabs.create).not.toHaveBeenCalled();
+    expect(controller.fail).not.toHaveBeenCalled();
+  });
+  it("does not open anything on update", async () => {
+    installed("update" as chrome.runtime.OnInstalledReason);
+    await flush();
+    expect(chrome.action.openPopup).not.toHaveBeenCalled();
+    expect(chrome.tabs.create).not.toHaveBeenCalled();
+  });
+});
 
 describe("Chrome proxy-error events", () => {
   it("serves an account action without waiting for a stalled refresh or disconnecting VPN", async () => {

@@ -37,6 +37,7 @@ let reads = 0,
   acknowledgements = 0,
   limited = false,
   demo = false;
+const targets = [];
 const errors = [];
 context.on("page", (page) =>
   page.on("pageerror", (error) => errors.push(error.message)),
@@ -114,6 +115,13 @@ try {
                 },
               ],
       };
+    } else if (p.endsWith("/actions")) {
+      const event = route.request().postDataJSON();
+      assert.deepEqual(Object.keys(event).sort(), ["kind", "revision"]);
+      assert.equal(event.revision, revision);
+      assert.ok(["LINK", "PRIMARY"].includes(event.kind));
+      targets.push(event.kind);
+      value = { id, revision, acted: true };
     } else if (p.endsWith("/acknowledgements")) {
       acknowledgements++;
       assert.equal(mode, "ONCE");
@@ -148,7 +156,7 @@ try {
                 )
                   ? "OK"
                   : "DOWN",
-                version: "1.3.0",
+                version: "1.3.1",
                 installation: message.seed,
               }),
             0,
@@ -195,6 +203,7 @@ try {
   await dialog.getByRole("button", { name: "Close fixture" }).click();
   await expect(dialog).toBeHidden();
   assert.equal(acknowledgements, 0);
+  assert.deepEqual(targets, ["LINK"]);
   await page.reload();
   await expect(
     dialog.getByRole("button", { name: "Close fixture" }),
@@ -227,6 +236,7 @@ try {
   await dialog.getByRole("button", { name: "Settings fixture" }).click();
   await expect(dialog).toBeHidden();
   assert.equal(ack, true);
+  assert.deepEqual(targets, ["LINK", "PRIMARY", "PRIMARY"]);
   await page.reload();
   await expect(page.locator("header")).toBeVisible();
   await page.waitForTimeout(700);

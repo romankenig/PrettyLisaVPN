@@ -51,7 +51,7 @@ android {
         minSdk = 26
         targetSdk = 36
         versionCode = 81
-        versionName = "1.2.0"
+        versionName = "1.1.1"
         testInstrumentationRunner = "com.prettylisavpn.android.AcceptanceRunner"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "WEBSITE_BASE_URL", "\"$websiteBaseUrl\"")
@@ -130,6 +130,10 @@ android {
 }
 
 dependencies {
+    releaseImplementation(platform(libs.firebase.bom))
+    releaseImplementation(libs.firebase.analytics)
+    // Play Services' transitive Fragment 1.0 cannot support Activity Result APIs.
+    releaseImplementation(libs.androidx.fragment)
     implementation(files("libs/managed.aar"))
     implementation(libs.wireguard.tunnel)
     implementation(platform(libs.androidx.compose.bom))

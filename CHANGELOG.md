@@ -8,6 +8,13 @@
 
 ### A/B entry preparation and private infrastructure report
 
+- December 11 merge reconciliation: owner explicitly requested no version changes.
+  Current develop versions are retained: Windows/Android 1.1.1 (Android code 81),
+  Chrome 1.3.2, iOS/macOS 0.9.1, dashboard 0.22.1, backend 1.6.2 and website 1.0.16.
+  This supersedes the planned bumps below; previous deployment evidence remains
+  historical. Preserve target-button confirmations and the verified A/B client
+  publisher from the intervening merged PRs. No production promotion is implied.
+
 - Windows 1.1.0 → 1.2.0, Android 1.0.4/code 79 → 1.2.0/code 81
   (1.1.0/code 80 reserved by PR #209), Chrome 1.3.0 → 1.4.0,
   iOS/macOS 0.9.0 → 0.10.0: fixed production API entries, sticky selection,
@@ -35,6 +42,53 @@
   The earlier source baseline above is historical. Combined dashboard 0.21.0
   was approved on December 11; the manifest and lockfile now match. Publication
   is recorded separately from this source change; no extra backend bump.
+### Target-button confirmations — backend 1.6.2 / dashboard 0.22.1
+
+- «Подтверждено» and its cumulative chart now count unique accounts activating a target button; dismiss/close/Escape/Back never count. Applies to all campaign modes. Historical closure ACKs are not backfilled.
+- Add authenticated, idempotent target events and nullable receipt timestamp (migration 0062); retain legacy closure ACK and delivery behavior. Old clients remain compatible but do not supply target events.
+- Windows/Android 1.1.1, iOS/macOS 0.9.1 and Chrome 1.3.2 send target events separately from dismissal; external links report after browser handoff. Reporting failure does not block navigation.
+- Owner explicitly chose PATCH increments for every affected component. Test and both production hosts are in scope; source/CI/deployment evidence remains separate. See [handoff](docs/message-target-actions.md).
+
+### Chrome Extension 1.3.1 — компактная установка
+
+- После установки открывается обычный popup расширения; если Chrome не разрешает
+  открытие, браузер остаётся без новых вкладок. Обновление не открывает интерфейс.
+- Инструкция установки компонента сокращена до трёх шагов, кнопки «Скачать» и
+  «Проверить ещё раз» помещаются в компактном окне. Обновлены шесть локализаций.
+- Сохранены сообщения аккаунта из 1.3.0 и совместимость с прежними Connect.
+  Тестовый контур и Продакшен; остальные компоненты — version unchanged.
+  См. [handoff](docs/chrome-131.md).
+
+### Campaign chart and metric explanations — backend 1.6.1 / dashboard 0.22.0
+
+- Add accessible explanations for «Показы», «Подтверждено» and their ratio; shows remain unique account API deliveries, not measured screen renders or reading.
+- Campaign details include two cumulative time series from actual publication/start through expiry (or now for open-ended campaigns), bounded to 101 samples. No future extrapolation; tests and other message IDs excluded; repeated modes have no ACK series.
+- Dashboard charts refresh without overwriting unsaved edits, support a keyboard time selector and tabular values. Late confirmations remain in lifetime totals but are excluded past the chart end.
+- Preserve the already deployed A/B infrastructure report and build identity from `f158e159`; owner approved combined dashboard 0.22.0 after detecting the independent 0.21.0 publication.
+- Backend PATCH 1.6.0 → 1.6.1 explicitly selected by the owner; dashboard MINOR 0.21.0 → 0.22.0. Additive existing detail API only; schema and all clients unchanged. See docs/message-campaigns.md.
+### Website 1.0.16 — политика конфиденциальности
+
+- На шести языках описаны аналитика Android через Google Analytics for Firebase,
+  её назначение, получатель данных и отличие от данных VPN. Версии клиентов и
+  backend, настройки аналитики и условия остальных документов не меняются.
+- См. [границы изменений и проверку](docs/website-android-analytics-privacy.md).
+
+### Android 1.1.0 — синхронизация тестового контура
+
+- Тестовый контур: Android 1.0.4/code79 → 1.1.0/code80, перенос точных
+  Android-исходников production 1.1.0, включая Firebase-адаптер и проверки Release.
+- Debug сохраняет тестовый API, пакет .dev и отключённую аналитику. VPN-движок
+  между ветками уже совпадает; production APK не переименовывается и не подменяется.
+- Публикация в тестовый кабинет после успешного develop push проверяет фактические
+  файлы через A/B. [Handoff](docs/android-test-parity-110.md).
+
+### Публикация клиентов на A/B — version unchanged
+
+- Production-публикация направлена в реально обслуживаемые каталоги обоих HA-узлов.
+- Оба узла проверяют файлы до переключения; CI сверяет HTTPS-каталоги, бинарники
+  и исходники на каждом адресе. Ошибка второго узла не считается успехом.
+- Тестовая выдача проверяется через оба входа; production Android принимает только
+  подписанный Release, а не Debug из main. [Настройка и ограничения](docs/client-publication-ab.md).
 
 ### Рассылки — backend 1.6.0 / dashboard 0.20.0
 

@@ -10,6 +10,7 @@ on:
       - 'infra/standby/**'
       - 'infra/data-rehearsal/**'
       - 'infra/ha/**'
+      - '.github/workflows/client-download-publish.yml'
       - 'docs/self-managed-data-rehearsal.md'
       - 'docs/production-standby.md'
       - '.github/workflows/standby-infrastructure.yml'
@@ -21,6 +22,7 @@ on:
       - 'infra/standby/**'
       - 'infra/data-rehearsal/**'
       - 'infra/ha/**'
+      - '.github/workflows/client-download-publish.yml'
       - 'docs/self-managed-data-rehearsal.md'
       - 'docs/production-standby.md'
       - '.github/workflows/standby-infrastructure.yml'
@@ -58,6 +60,8 @@ jobs:
           uv run --project backend mypy --strict --platform linux infra/ha/backup_scope.py infra/ha/fleet_access.py
           uv run --project backend mypy --strict --platform linux infra/ha/cache_transfer.py infra/ha/topology.py infra/ha/direct_entries.py infra/ha/paired_publish.py infra/ha/seed_history.py
           uv run --project backend mypy --strict --platform linux infra/ha/dns_controller.py infra/ha/entry_tls.py
+      - name: Type check paired client publication
+        run: uv run --project backend mypy --strict --platform linux infra/ha/client_publication.py
       - name: Test integrity, restricted copies and inactive standby
         run: |
           python -m unittest discover -s infra/standby -p 'test_*.py' -v
@@ -94,5 +98,6 @@ jobs:
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/public-front.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/paired-publication.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/paired-monitoring.yml --syntax-check
+          uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/client-publication.yml --syntax-check
           systemd-analyze verify infra/standby/*.service infra/standby/*.timer
           systemd-analyze verify infra/ha/prettylisavpn-entry-tls@.service infra/ha/prettylisavpn-entry-tls@.timer infra/ha/prettylisavpn-dns-controller.service infra/ha/prettylisavpn-dns-controller.timer

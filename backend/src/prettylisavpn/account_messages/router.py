@@ -14,12 +14,15 @@ from prettylisavpn.account_messages.domain import (
     MessageContext,
     MessagesResponse,
     Receipt,
+    TargetAction,
+    TargetActionReceipt,
 )
 from prettylisavpn.account_messages.service import (
     AccountMessagesService,
     MessageAcknowledgementNotAllowedError,
     MessageNotFoundError,
     MessagesUnavailableError,
+    MessageTargetActionNotAllowedError,
 )
 from prettylisavpn.auth.router import bearer_token
 from prettylisavpn.auth.service import BlockedUserError
@@ -51,6 +54,8 @@ class PrivateRoute(APIRoute):
                 response = error_response("MESSAGE_NOT_FOUND", 404)
             except MessageAcknowledgementNotAllowedError:
                 response = error_response("MESSAGE_ACK_NOT_ALLOWED", 409)
+            except MessageTargetActionNotAllowedError:
+                response = error_response("MESSAGE_TARGET_ACTION_NOT_ALLOWED", 409)
             response.headers["Cache-Control"] = "no-store"
             response.headers["Vary"] = "Authorization"
             return response
@@ -90,4 +95,18 @@ async def acknowledge(
         return error_response("authentication_required", 401)
     service = cast(AccountMessagesService, request.app.state.account_messages)
     result = await service.acknowledge(token, message_id, body.revision)
+    return JSONResponse(result.model_dump(mode="json"))
+
+
+@router.post("/{message_id}/actions", response_model=TargetActionReceipt)
+async def target_action(
+    message_id: UUID,
+    body: TargetAction,
+    request: Request,
+    token: Annotated[str | None, Depends(bearer_token)],
+) -> Response:
+    if token is None:
+        return error_response("authentication_required", 401)
+    service = cast(AccountMessagesService, request.app.state.account_messages)
+    result = await service.record_target_action(token, message_id, body)
     return JSONResponse(result.model_dump(mode="json"))

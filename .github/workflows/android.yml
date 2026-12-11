@@ -25,6 +25,10 @@ on:
       - 'infra/deployment/publish_client_container.sh'
   workflow_dispatch:
     inputs:
+      firebase_analytics:
+        description: Verify Firebase upload from the current release in Analytics debug mode
+        type: boolean
+        default: false
       live_wireguard:
         description: One real WireGuard attempt using an expiring disposable account
         type: boolean
@@ -250,6 +254,8 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
       - name: Exercise optimized release Gson and native bindings
+        env:
+          VERIFY_FIREBASE_ANALYTICS: ${{ github.event_name == 'workflow_dispatch' && inputs.firebase_analytics }}
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 35

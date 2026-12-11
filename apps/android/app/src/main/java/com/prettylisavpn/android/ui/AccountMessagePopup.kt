@@ -60,7 +60,7 @@ internal fun AccountMessagePopup(model: ScreenModel, blocked: Boolean, navigate:
     fun later() { if (canClose && !state.busy) { model.messageVisit.defer(message); model.clearError() } }
     fun acknowledge(destination: String? = null) {
         if (message.dismissalMode !in listOf(MessageDismissalMode.ONCE, MessageDismissalMode.LEGACY) || !MessageVisit.fresh(message, Instant.now()) || state.busy) return
-        model.perform(Command.Acknowledge(message.id, message.revision)) {
+        model.perform(Command.Acknowledge(message.id, message.revision, target = destination != null)) {
             model.messageVisit.acknowledged(message)
             if (destination != null && MessageVisit.fresh(message, Instant.now())) navigate(destination)
         }
@@ -80,6 +80,7 @@ internal fun AccountMessagePopup(model: ScreenModel, blocked: Boolean, navigate:
                             require(validMessageUrl(link.url))
                             context.startActivity(Intent(Intent.ACTION_VIEW, link.url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
                             model.messageVisit.linkOpened(message)
+                            model.messageTarget(message.id, message.revision)
                         }.isFailure
                     }, modifier = Modifier.testTag("message-link-$index")) { Text(link.label) }
                 }

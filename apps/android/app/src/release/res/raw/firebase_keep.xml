@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- FirebaseOptions reads these public configuration values by resource name. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@string/google_app_id,@string/project_id,@string/google_api_key,@string/gcm_defaultSenderId" />

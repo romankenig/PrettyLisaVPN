@@ -28,6 +28,8 @@ class AccountPort(private val auth: AccountAuth) : AccountApi {
     var device = Device(DEVICE,"Other phone",false,"2026-10-20T00:00:00Z",null)
     var messages = listOf(AccountMessage(MESSAGE,3,"Message","Body","SUBSCRIPTION"))
     var ackError = false
+    val targets = mutableListOf<String>()
+    override suspend fun targetAction(token: String, id: String, revision: Int, kind: String) { targets += kind }
     var listError = false
     var supportError = false
     var lookupError = false
@@ -135,6 +137,20 @@ class AccountIntegrationTest {
         val s=source();s.read(Area.SESSION);s.read(Area.MESSAGES);port.ackError=true
         failure { s.execute(Command.Acknowledge(MESSAGE,3)) };assertEquals(1,s.initial.messages.size)
         port.ackError=false;assertTrue(s.execute(Command.Acknowledge(MESSAGE,3)).messages.isEmpty())
+    }
+    @Test fun closeDoesNotCountAsTarget()=runBlocking {
+        val s=source();s.read(Area.SESSION);s.read(Area.MESSAGES)
+        s.execute(Command.Acknowledge(MESSAGE,3));assertTrue(port.targets.isEmpty())
+    }
+    @Test fun primaryActionCountsSeparatelyFromDismissal()=runBlocking {
+        val s=source();s.read(Area.SESSION);s.read(Area.MESSAGES)
+        s.execute(Command.Acknowledge(MESSAGE,3,target=true));assertEquals(listOf("PRIMARY"),port.targets)
+    }
+    @Test fun repeatedLinkTargetDoesNotRemoveMessage()=runBlocking {
+        port.messages=listOf(port.messages.single().copy(destination=null,dismissalMode=MessageDismissalMode.NEXT_VISIT,links=listOf(MessageLink("Details","https://example.com"))))
+        val s=source();s.read(Area.SESSION);s.read(Area.MESSAGES)
+        s.messageTarget(MESSAGE,3,"LINK");assertEquals(listOf("LINK"),port.targets);assertEquals(1,s.initial.messages.size)
+        s.messageTarget(MESSAGE,2,"LINK");assertEquals(1,port.targets.size)
     }
     @Test fun staleRevisionNeverAcknowledgesNewMessage()=runBlocking {
         val s=source();s.read(Area.SESSION);s.read(Area.MESSAGES)

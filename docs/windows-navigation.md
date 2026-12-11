@@ -1,3 +1,13 @@
+# Целевые кнопки сообщений — Windows 1.1.1
+
+Реализованные переходы `OPEN_SUBSCRIPTION`, `OPEN_SETTINGS`, `OPEN_ABOUT` и внешние
+HTTPS-ссылки сохраняют свои назначения. Их активация отправляет отдельное событие
+backend 1.6.2; внешняя ссылка — после принятия браузером. Закрытие/крестик/Escape
+событие цели не отправляют. Сбой учёта не блокирует переход; прежний ACK закрытия
+остаётся независимым. Dashboard 0.22.1 использует новый счётчик для «Подтверждено»
+и графика. Это реализованная интеграция в исходниках; фактическая выкладка и native
+capture фиксируются в PR. См. [handoff](message-target-actions.md).
+
 # Рассылки — dashboard 0.20.0 / backend 1.6.0
 
 В общей приватной навигации добавлены `/dashboard/messages` и вариант с trailing
@@ -1695,8 +1705,26 @@ Existing routes, OTP guards and payment handoffs remain unchanged.
 See [release handoff](windows-102.md).
 # A/B API transport preparation
 
-Windows 1.2.0 adds fixed API entry selection beneath existing screens and routes.
+The A/B merge adds fixed API entry selection beneath existing screens and routes.
+Windows stays at 1.1.1 by the owner's December 11 no-version-change instruction.
 No new screen, navigation destination or auth-guard bypass is introduced. Test
 builds keep their testing API. Production DNS/TLS and live acceptance are pending;
 see [A/B/C handoff](ab-c-migration.md). An ambiguous OTP is not replayed. Existing
 pending billing/VPN operations retain their original identity.
+
+
+## Chrome Extension 1.3.1: installation entry
+
+Тестовый контур и Продакшен. First installation attempts the normal toolbar popup;
+Chrome refusal leaves it closed, with no automatic full-tab fallback. Updates do
+not open the UI. The setup screen has three short steps, Download and Check again;
+existing automatic component detection resumes authentication. Account messages
+remain implemented through the existing GET/ACK integration, with no pending
+backend work. Windows routes are unchanged. See [handoff](chrome-131.md).
+## Dashboard 0.22.0: campaign history
+
+Тестовый контур и Продакшен. В существующем `/dashboard/messages` нажатие названия
+рассылки открывает её редактор и накопительный график. Подсказки `?` раскрываются
+в заголовках таблицы; ползунок и таблица дают значения графика по времени.
+Это реализованный web UI с backend 1.6.1 detail API; Windows UI/маршруты и версия
+клиента не меняются. Отдельное клиентское событие показа не реализовано.

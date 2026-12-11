@@ -1,7 +1,16 @@
 import { useEffect, useState } from "react";
+import CampaignTimeline from "./CampaignTimeline";
 import ReportNavigation from "./ReportNavigation";
 import { acknowledgementRate, campaignPlatforms, campaignRequest, modeLabels, newPublication, statusLabels, type Campaign, type CampaignSummary, type Content, type Mode, type Publication } from "./campaigns";
 
+const metricHints = {
+  delivered: "Число уникальных аккаунтов, которым сервер выдал сообщение приложению. Приложение могло закрыться до отображения: фактический показ на экране отдельно не отслеживается. Повторные запросы и устройства аккаунта не увеличивают счётчик; тестовые отправки исключены.",
+  acknowledged: "Число уникальных аккаунтов, нажавших целевую кнопку: ссылку или переход внутри приложения. Кнопка закрытия, крестик, Escape и Back не учитываются. Один аккаунт считается один раз, в том числе в повторяемых рассылках. Учитываются только события новых версий приложений, принятые сервером; старые закрытия не пересчитываются. Нажатие не доказывает прочтение или завершение действия на целевой странице.",
+  rate: "Подтверждено ÷ Показы × 100%. Это доля аккаунтов с целевым нажатием среди аккаунтов, которым API выдал сообщение. Старые версии приложений не передают такие события, поэтому показатель может быть неполным. При нуле показов или отсутствии нового счётчика на сервере отображается «—».",
+};
+function MetricHint({ label, text }: { label: string; text: string }) {
+  return <>{label}<details className="campaign-hint"><summary aria-label={`Что означает «${label}»`}>?</summary><p>{text}</p></details></>;
+}
 const date = (value: string | null) => value ? new Date(value).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" }) : "—";
 const localInput = (value: string | null) => value ? new Date(new Date(value).getTime() - new Date(value).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : "";
 
@@ -39,6 +48,19 @@ export default function MessageCampaigns() {
     void poll(); const timer = window.setInterval(poll, 60000);
     return () => { active = false; clearInterval(timer); };
   }, [offset]);
+  useEffect(() => {
+    if (!selected?.id) return;
+    let active = true;
+    const id = selected.id;
+    const poll = async () => {
+      try {
+        const data = await campaignRequest<Campaign>(`/${id}`);
+        if (active) setSelected(previous => previous?.id === id ? { ...previous, timeline: data.timeline } : previous);
+      } catch (reason) { if (active) setError(reason instanceof Error ? reason.message : String(reason)); }
+    };
+    const timer = window.setInterval(poll, 60000);
+    return () => { active = false; clearInterval(timer); };
+  }, [selected?.id]);
   async function run(action: () => Promise<void>) {
     setBusy(true); setError(""); setNotice("");
     try { await action(); } catch (reason) { setError(reason instanceof Error ? reason.message : String(reason)); }
@@ -73,15 +95,16 @@ export default function MessageCampaigns() {
   const content = publication?.localizations[locale];
   return <><header className="topbar"><a href="/dashboard/"><img src="/dashboard/logo.svg" alt="PrettyLisaVPN" width={236} height={54} /></a><div className="private">Управление сообщениями</div></header><main className="workspace product-analytics campaign-page">
     <ReportNavigation current="messages" /><div className="section-title"><h1>Рассылки</h1><button disabled={busy} onClick={() => create()}>Создать рассылку</button></div>
-    <p>Сообщения в приложении для зарегистрированных аккаунтов. DEMO не участвует. Выдача API не доказывает показ, подтверждение закрытия не означает прочтение.</p>
+    <p>Сообщения в приложении для зарегистрированных аккаунтов. DEMO не участвует. Показы учитываются по выдачам сообщения приложению. Нажмите «?» у показателя, чтобы узнать, как он считается.</p>
     {shared && <p className="notice">Общая база тестового и production API. Публикация из любого кабинета доступна всем подходящим клиентам обоих контуров. Для проверки используйте тестовую отправку на выбранный аккаунт.</p>}
     {error && <p className="notice" role="alert">{error}</p>}{notice && <p role="status" className="notice">{notice}</p>}
-    <section className="panel campaign-list"><div className="section-title"><h2>Все рассылки</h2><button disabled={busy} onClick={() => void run(() => refresh())}>Обновить статистику</button></div>
+    <section className="panel campaign-list"><div className="section-title"><h2>Все рассылки</h2><button disabled={busy} onClick={() => void run(async () => { await refresh(); if (selected) { const data = await campaignRequest<Campaign>(`/${selected.id}`); setSelected(previous => previous?.id === data.id ? { ...previous, timeline: data.timeline } : previous); } })}>Обновить статистику</button></div>
       <p className="muted">Обновлено: {date(refreshed)} GMT+3 · автоматически раз в минуту. Статистика по уникальным аккаунтам, тесты исключены.</p>
-      <div className="campaign-table"><table><thead><tr><th>Название</th><th>Статус</th><th>Выдано API</th><th>Подтверждено</th><th>Доля</th><th>Начало / окончание, GMT+3</th></tr></thead><tbody>{items.map(item => <tr key={item.id}><td><button disabled={busy} className="campaign-name" onClick={() => { if (canLeave()) void run(() => open(item.id)); }}>{item.name}</button></td><td>{statusLabels[item.status]}</td><td>{item.delivered}</td><td>{item.acknowledged ?? "Не применяется"}</td><td>{acknowledgementRate(item.delivered, item.acknowledged)}</td><td>{date(item.starts_at)} / {date(item.expires_at)}</td></tr>)}</tbody></table></div>
+      <div className="campaign-table"><table><thead><tr><th>Название</th><th>Статус</th><th><MetricHint label="Показы" text={metricHints.delivered} /></th><th><MetricHint label="Подтверждено" text={metricHints.acknowledged} /></th><th><MetricHint label="Доля" text={metricHints.rate} /></th><th>Начало / окончание, GMT+3</th></tr></thead><tbody>{items.map(item => <tr key={item.id}><td><button disabled={busy} className="campaign-name" onClick={() => { if (canLeave()) void run(() => open(item.id)); }}>{item.name}</button></td><td>{statusLabels[item.status]}</td><td>{item.delivered}</td><td>{item.acted ?? "Нет данных"}</td><td>{acknowledgementRate(item.delivered, item.acted ?? null)}</td><td>{date(item.starts_at)} / {date(item.expires_at)}</td></tr>)}</tbody></table></div>
       {!items.length && <p>{refreshed ? "Рассылок пока нет." : "Загрузка…"}</p>}
       <div className="campaign-actions"><button disabled={busy || offset === 0} onClick={() => setOffset(offset - 50)}>Назад</button><span>Страница {offset / 50 + 1}</span><button disabled={busy || !more} onClick={() => setOffset(offset + 50)}>Далее</button></div>
     </section>
+    {selected && <section className="panel campaign-chart-panel"><h2>Динамика: {selected.name}</h2><CampaignTimeline key={selected.id} data={selected.timeline} /></section>}
     {publication && content && <section className="panel campaign-editor"><div className="section-title"><h2>{locked ? "Опубликованное сообщение" : "Редактор рассылки"}</h2><button disabled={busy} onClick={() => create(true)}>Создать копию</button></div>
       <form onSubmit={event => { event.preventDefault(); void run(save); }}>
         <fieldset disabled={busy || locked}>

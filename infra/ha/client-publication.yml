@@ -1,0 +1,44 @@
+---
+# Installs only the download publication helper; no DNS, API or Caddy restart.
+- name: Install the restricted client publication receiver on A and B
+  hosts: ha_data
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Require the exact pair and dedicated public key
+      ansible.builtin.assert:
+        that:
+          - groups['ha_data'] | length == 2
+          - client_publication_approved | default(false) | bool
+          - client_publication_public_key is match('^ssh-ed25519 [A-Za-z0-9+/=]+(?: .*)?$')
+    - name: Check that the served store uses an atomic current pointer
+      ansible.builtin.stat:
+        path: /opt/prettylisavpn-ha/public-entry/assets/dashboard/downloads/current
+        follow: false
+      register: client_current
+    - name: Refuse to install against an unprepared or obsolete directory
+      ansible.builtin.assert:
+        that: client_current.stat.islnk | default(false)
+    - name: Create root-owned helper directory
+      ansible.builtin.file:
+        path: /opt/prettylisavpn/client-publication
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+    - name: Install reviewed receiver, not code uploaded by the CI key
+      ansible.builtin.copy:
+        src: client_publication.py
+        dest: /opt/prettylisavpn/client-publication/client_publication.py
+        owner: root
+        group: root
+        mode: '0600'
+    - name: Permit only the receiver protocol with no shell, SFTP, PTY or forwarding
+      ansible.builtin.lineinfile:
+        path: /root/.ssh/authorized_keys
+        create: true
+        owner: root
+        group: root
+        mode: '0600'
+        line: 'restrict,command="python3 /opt/prettylisavpn/client-publication/client_publication.py serve" {{ client_publication_public_key }}'

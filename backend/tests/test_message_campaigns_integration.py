@@ -21,7 +21,9 @@ from prettylisavpn.account_messages.campaign_service import CampaignService
 from prettylisavpn.account_messages.model import (
     MessageCampaignRecord,
     MessageCampaignTestRecord,
+    MessageReceiptRecord,
     MessageRecord,
+    MessageRevisionRecord,
 )
 from prettylisavpn.connections import Postgres
 from prettylisavpn.main import create_app
@@ -188,3 +190,97 @@ async def test_conflicting_creation_and_identity_change_do_not_overwrite_draft(s
         )
     assert mismatch.value.code == "CAMPAIGN_ID_MISMATCH"
     assert (await service.get(identity))["name"] == data.name
+
+
+async def test_timeline_uses_receipt_times_excludes_tests_and_late_ack(state):
+    from prettylisavpn.account_messages.campaign_timeline import campaign_timeline
+
+    service, create, own, other, _ = state
+    start = datetime.now(UTC) - timedelta(days=2)
+    end = start + timedelta(days=1)
+    data = await create()
+    identity = data.publication.id
+    test_id = await service.test(identity, 1, other.user.id)
+    await service.publish(identity, 1)
+    async with service.postgres.session() as session, session.begin():
+        session.add_all(
+            [
+                MessageReceiptRecord(
+                    user_id=own.user.id,
+                    message_id=identity,
+                    revision=1,
+                    delivered_at=start + timedelta(hours=1),
+                    acknowledged_at=start + timedelta(hours=3),
+                    acted_at=start + timedelta(hours=4),
+                ),
+                MessageReceiptRecord(
+                    user_id=other.user.id,
+                    message_id=identity,
+                    revision=1,
+                    delivered_at=start + timedelta(hours=2),
+                    acknowledged_at=end + timedelta(hours=1),
+                    acted_at=end + timedelta(hours=1),
+                ),
+                MessageReceiptRecord(
+                    user_id=other.user.id,
+                    message_id=test_id,
+                    revision=1,
+                    delivered_at=start,
+                    acknowledged_at=start,
+                    acted_at=start,
+                ),
+            ]
+        )
+    async with service.postgres.session() as session:
+        timeline = await campaign_timeline(
+            session, identity, start, end, end + timedelta(days=1), True
+        )
+        assert timeline["points"][0]["delivered"] == 0
+        assert timeline["points"][-1] == {"at": end, "delivered": 2, "acknowledged": 1, "acted": 1}
+        assert all(p["acknowledged"] <= p["delivered"] for p in timeline["points"])
+        for point in timeline["points"]:
+            assert point["delivered"] == int(point["at"] >= start + timedelta(hours=1)) + int(
+                point["at"] >= start + timedelta(hours=2)
+            )
+        repeated = await campaign_timeline(session, identity, start, None, end, False)
+        assert all(p["acknowledged"] is None for p in repeated["points"])
+        scheduled = await campaign_timeline(session, identity, end, None, start, True)
+        assert scheduled["points"] == []
+
+
+async def test_campaign_detail_timeline_starts_at_publication_not_draft(state):
+    service, create, own, _, client = state
+    data = await create()
+    identity = data.publication.id
+    assert (await service.get(identity))["timeline"] is None
+    await service.publish(identity, 1)
+    await messages(client, own)
+    await messages(client, own)
+    view = await service.get(identity)
+    assert view["timeline"]["points"][-1]["delivered"] == 1
+    async with service.postgres.session() as session:
+        revision = await session.get(MessageRevisionRecord, (identity, 1))
+        assert view["timeline"]["starts_at"] == revision.published_at
+    assert "timeline" not in next(
+        item for item in (await service.list(0))["items"] if item["id"] == identity
+    )
+
+
+async def test_existing_detail_http_serializes_timeline_as_utc(state):
+    from fastapi import FastAPI
+
+    from prettylisavpn.account_messages.campaign_router import operator, router
+
+    service, create, _, _, _ = state
+    data = await create(starts_at=datetime.now(UTC) + timedelta(days=1))
+    await service.publish(data.publication.id, 1)
+    app = FastAPI()
+    app.include_router(router)
+    app.dependency_overrides[operator] = lambda: service
+    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.get(f"/admin/message-campaigns/{data.publication.id}")
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "no-store"
+    timeline = response.json()["timeline"]
+    assert datetime.fromisoformat(timeline["starts_at"]).utcoffset() == timedelta(0)
+    assert timeline["points"] == []

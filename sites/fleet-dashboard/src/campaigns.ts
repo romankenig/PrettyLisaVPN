@@ -12,8 +12,9 @@ export type Publication = {
   platforms: Record<string, { min_version: string; max_version_exclusive?: string | null }>;
   default_locale: string; localizations: Record<string, Content>;
 };
-export type CampaignSummary = { id: string; name: string; version: number; status: string; published: boolean; delivered: number; acknowledged: number | null; dismissal_mode: Mode; starts_at: string | null; expires_at: string | null; updated_at: string };
-export type Campaign = CampaignSummary & { publication: Publication; tests: { message_id: string; user_id: string; version: number; created_at: string }[] };
+export type CampaignSummary = { id: string; name: string; version: number; status: string; published: boolean; delivered: number; acknowledged: number | null; acted?: number; dismissal_mode: Mode; starts_at: string | null; expires_at: string | null; updated_at: string };
+export type CampaignTimelineData = { starts_at: string; ends_at: string | null; observed_until: string; generated_at: string; points: { at: string; delivered: number; acknowledged: number | null; acted?: number }[] };
+export type Campaign = CampaignSummary & { timeline?: CampaignTimelineData | null; publication: Publication; tests: { message_id: string; user_id: string; version: number; created_at: string }[] };
 export const modeLabels: Record<Mode, string> = { ONCE: "Однократно", NEXT_VISIT: "При каждом запуске", REQUIRE_LINK: "До перехода по ссылке" };
 export const statusLabels: Record<string, string> = { DRAFT: "Черновик", PUBLISHED: "Опубликована", SCHEDULED: "Запланирована", EXPIRED: "Завершена", WITHDRAWN: "Отозвана" };
 export function newPublication(id: string): Publication {

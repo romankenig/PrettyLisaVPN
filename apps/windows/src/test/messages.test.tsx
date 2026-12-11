@@ -492,6 +492,65 @@ const v2Message = (dismissal_mode = "REQUIRE_LINK") =>
     ],
   })[0];
 
+it("target confirmation excludes close and requires a successful browser handoff", async () => {
+  const client = {
+    list: vi.fn().mockResolvedValue([v2Message("ONCE")]),
+    acknowledge: vi.fn().mockResolvedValue(undefined),
+    act: vi.fn().mockResolvedValue(undefined),
+  };
+  const browser = {
+    open: vi
+      .fn()
+      .mockRejectedValueOnce(Error("offline"))
+      .mockResolvedValue(undefined),
+  };
+  setup({ client, browser });
+  fireEvent.click(
+    await screen.findByRole("button", { name: "скачать обновление" }),
+  );
+  await screen.findByRole("alert");
+  expect(client.act).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "скачать обновление" }));
+  await waitFor(() => expect(client.act).toHaveBeenCalledTimes(1));
+  expect(client.act.mock.calls[0][2]).toBe("LINK");
+  fireEvent.click(screen.getByRole("button", { name: "закрыть" }));
+  await waitFor(() => expect(client.acknowledge).toHaveBeenCalledTimes(1));
+  expect(client.act).toHaveBeenCalledTimes(1);
+});
+
+it("primary buttons record a target action while normal dismiss does not", async () => {
+  const client = {
+    list: vi.fn().mockResolvedValue([message()]),
+    acknowledge: vi.fn().mockResolvedValue(undefined),
+    act: vi.fn().mockResolvedValue(undefined),
+  };
+  setup({ client });
+  fireEvent.click(await screen.findByRole("button", { name: "посмотреть" }));
+  await waitFor(() => expect(client.acknowledge).toHaveBeenCalledTimes(1));
+  expect(client.act.mock.calls[0][2]).toBe("PRIMARY");
+});
+
+it("target action HTTP receipt cannot be confused with a closure receipt", async () => {
+  const transport = vi
+    .fn()
+    .mockResolvedValueOnce(
+      response({ id: rawMessage.id, revision: 1, acted: true }),
+    )
+    .mockResolvedValueOnce(
+      response({ id: rawMessage.id, revision: 1, acknowledged: true }),
+    );
+  const client = createMessagesClient("https://api.example.invalid", transport);
+  await client.act!("token", message(), "LINK", new AbortController().signal);
+  expect(JSON.parse(transport.mock.calls[0][1].body)).toEqual({
+    revision: 1,
+    kind: "LINK",
+  });
+  expect(transport.mock.calls[0][0]).toMatch(/\/actions$/);
+  await expect(
+    client.act!("token", message(), "PRIMARY", new AbortController().signal),
+  ).rejects.toThrow("INVALID_RESPONSE");
+});
+
 it("required link unlocks close only for this visit without ACK", async () => {
   const browser = { open: vi.fn().mockResolvedValue(undefined) };
   const client = {
