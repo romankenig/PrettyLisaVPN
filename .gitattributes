@@ -3,3 +3,6 @@ engines/**/*.go text eol=lf
 apps/apple/**/*.sh text eol=lf
 # Deployment scripts are also copied directly from Windows to Linux test hosts.
 infra/**/*.sh text eol=lf
+
+# CI compares the installed publication helper by its exact SHA-256.
+infra/ha/client_publication.py text eol=lf

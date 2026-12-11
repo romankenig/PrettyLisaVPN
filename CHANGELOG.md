@@ -13,6 +13,22 @@
 - Dashboard charts refresh without overwriting unsaved edits, support a keyboard time selector and tabular values. Late confirmations remain in lifetime totals but are excluded past the chart end.
 - Backend PATCH 1.6.0 → 1.6.1 explicitly selected by the owner; dashboard MINOR 0.20.0 → 0.21.0. Additive existing detail API only; schema and all clients unchanged. See docs/message-campaigns.md.
 
+### Android 1.1.0 — синхронизация тестового контура
+
+- Тестовый контур: Android 1.0.4/code79 → 1.1.0/code80, перенос точных
+  Android-исходников production 1.1.0, включая Firebase-адаптер и проверки Release.
+- Debug сохраняет тестовый API, пакет .dev и отключённую аналитику. VPN-движок
+  между ветками уже совпадает; production APK не переименовывается и не подменяется.
+- Публикация в тестовый кабинет после успешного develop push проверяет фактические
+  файлы через A/B. [Handoff](docs/android-test-parity-110.md).
+
+### Публикация клиентов на A/B — version unchanged
+
+- Production-публикация направлена в реально обслуживаемые каталоги обоих HA-узлов.
+- Оба узла проверяют файлы до переключения; CI сверяет HTTPS-каталоги, бинарники
+  и исходники на каждом адресе. Ошибка второго узла не считается успехом.
+- Тестовая выдача проверяется через оба входа; production Android принимает только
+  подписанный Release, а не Debug из main. [Настройка и ограничения](docs/client-publication-ab.md).
 
 ### Рассылки — backend 1.6.0 / dashboard 0.20.0
 
