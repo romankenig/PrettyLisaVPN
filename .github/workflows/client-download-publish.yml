@@ -18,13 +18,18 @@ jobs:
     name: Publish verified client to branch environment
     # Scope a website/backend-only release to one immutable SHA, including reruns.
     # Quality/build jobs still run; only production installer publication is skipped.
+    # Android main produces Debug artifacts; signed releases use export-signed + pair.
+    # Never replace the production certificate with the public Debug signing key.
     # macOS Connect/full-app changes are test-only until Developer ID signing and
     # notarization have been configured and verified (owner decision, 2026-12-09).
     if: >-
       github.event_name == 'push' &&
-      (inputs.platform != 'macos' || github.ref != 'refs/heads/main') &&
+      (github.ref != 'refs/heads/main' || (inputs.platform != 'macos' && inputs.platform != 'android')) &&
       (github.ref == 'refs/heads/develop' ||
        (github.ref == 'refs/heads/main' && vars.PRODUCTION_SKIP_CLIENTS_SHA != github.sha))
+    concurrency:
+      group: client-publication-${{ github.ref }}-${{ inputs.platform }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     timeout-minutes: 40
     environment: ${{ github.ref == 'refs/heads/main' && 'production' || 'testing' }}
@@ -45,7 +50,15 @@ jobs:
         with:
           name: ${{ inputs.artifact }}
           path: client-download
+      - name: Export the verified immutable publication bundle
+        run: >-
+          python3 infra/ha/client_publication.py export
+          --directory client-download --output client-publication
+          --platform "$PLATFORM" --sha "$SOURCE_SHA"
+          --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT"
+          --backend "$EXPECTED_BACKEND"
       - name: Validate build and publish over SSH
+        if: github.ref == 'refs/heads/develop'
         env:
           DEV_SSH_PRIVATE_KEY: ${{ secrets.DEV_SSH_PRIVATE_KEY }}
           DEV_SSH_KNOWN_HOSTS: ${{ secrets.DEV_SSH_KNOWN_HOSTS }}
@@ -74,3 +87,24 @@ jobs:
           ssh "${common[@]}" -p "$DEV_VPS_PORT" "$remote" "install -d -m 700 '$incoming'"
           scp "${common[@]}" -P "$DEV_VPS_PORT" client-download/* infra/deployment/publish_client.py infra/deployment/publish_client_container.sh "$remote:$incoming/"
           ssh "${common[@]}" -p "$DEV_VPS_PORT" "$remote" "bash '$incoming/publish_client_container.sh' '$PLATFORM' '$incoming' '$SOURCE_SHA' '$GITHUB_RUN_ID' '$GITHUB_RUN_ATTEMPT' '$EXPECTED_BACKEND'"
+      - name: Publish production client to both active entries and verify HTTPS
+        if: github.ref == 'refs/heads/main'
+        env:
+          CLIENT_PAIR_SSH_PRIVATE_KEY: ${{ secrets.CLIENT_PAIR_SSH_PRIVATE_KEY }}
+          CLIENT_PAIR_KNOWN_HOSTS: ${{ secrets.CLIENT_PAIR_KNOWN_HOSTS }}
+          CLIENT_DOWNLOAD_LOGIN: ${{ secrets.CLIENT_DOWNLOAD_LOGIN }}
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          test -n "$CLIENT_PAIR_SSH_PRIVATE_KEY" && test -n "$CLIENT_PAIR_KNOWN_HOSTS" && test -n "$CLIENT_DOWNLOAD_LOGIN"
+          umask 077
+          pair_dir="$(mktemp -d "$RUNNER_TEMP/client-pair.XXXXXX")"
+          trap 'rm -rf "$pair_dir"' EXIT
+          printf '%s\n' "$CLIENT_PAIR_SSH_PRIVATE_KEY" > "$pair_dir/key"
+          printf '%s\n' "$CLIENT_PAIR_KNOWN_HOSTS" > "$pair_dir/known_hosts"
+          python3 infra/ha/client_publication.py pair --directory client-publication --key "$pair_dir/key" --known-hosts "$pair_dir/known_hosts"
+      - name: Verify testing catalog and every companion through both public entries
+        if: github.ref == 'refs/heads/develop'
+        env:
+          CLIENT_DOWNLOAD_LOGIN: ${{ secrets.CLIENT_DOWNLOAD_LOGIN }}
+        run: python3 infra/ha/client_publication.py verify-testing --directory client-publication
