@@ -193,6 +193,7 @@
     "documents": "documents"
   },
   "legal": {
+    "privacyUpdated": "Revision dated December 11, 2026",
     "updated": "Revision dated November 8, 2026",
     "terms": [
       {
@@ -295,7 +296,8 @@
           "2.3. Service interactions do not mean browsing history. The Service does not collect or log visited resources, page addresses, user traffic destinations, DNS queries or packet contents. Technical connection and account usage data is not a browsing log.",
           "2.4. Guest access without registration does not require email. A hashed technical device identifier and a guest record are used to account for the allowance. A hashed IP address is temporarily processed for up to one hour to prevent abuse. This information is not used to track visited resources. On Windows, guest access uses a hash of the Windows installation identifier, scoped to PrettyLisaVPN. The original MachineGuid never leaves the app. The server stores a keyed hash to enforce the daily allowance; reinstalling PrettyLisaVPN does not reset it. Reinstalling Windows or cloning the system may change or duplicate the identifier. This is not hardware attestation.",
           "2.5. The website does not use advertising trackers. The billing portal uses a secure HttpOnly cookie for up to two hours and a local pending-operation record to restore its state. Bank credentials are not stored in this record. Language follows the page address; fonts and images load from the Service infrastructure.",
-          "2.6. The Chrome extension uses permission to access all sites to handle HTTPS proxy authentication requests. It does not collect browsing history, DNS queries or page content. While connected, it restricts WebRTC and disables network prefetching to prevent proxy bypass; on disconnect, it removes its overrides so the browser restores the applicable user or policy settings."
+          "2.6. The Chrome extension uses permission to access all sites to handle HTTPS proxy authentication requests. It does not collect browsing history, DNS queries or page content. While connected, it restricts WebRTC and disables network prefetching to prevent proxy bypass; on disconnect, it removes its overrides so the browser restores the applicable user or policy settings.",
+          "2.7. When the PrettyLisaVPN Android app opens, Google Analytics for Firebase collects usage statistics such as the first open after installation, an open after an update, session starts and engagement time. Google receives these events and a technical app-instance identifier. PrettyLisaVPN does not send email addresses, account IDs, VPN session data, browsing history, DNS queries or traffic contents to Firebase. Advertising features and advertising ID collection are disabled."
         ]
       },
       {
@@ -310,7 +312,8 @@
         "paragraphs": [
           "4.1. The Administration does not disclose information to third parties except:\nwhere required by law;\nwhere necessary to fulfil obligations to the User, for example payments, hosting and service email delivery, with a lawful basis;\nwhere the User has consented.",
           "4.2. When checkout is available, email, amount and a technical operation identifier are sent to the payment provider to process and match the payment. PrettyLisaVPN receives payment status and access-period information; full card details, CVC and banking passwords are processed by the payment provider and are not stored in the Service.",
-          "4.3. Only information necessary for the purpose is disclosed. Recipient access is limited by their tasks and confidentiality requirements. Foreign servers and cross-border transfers are subject to applicable law; choosing a VPN country does not select where account data is stored. Information about recipients and processing of the User’s data may be requested at help@prettylisavpn.com."
+          "4.3. Only information necessary for the purpose is disclosed. Recipient access is limited by their tasks and confidentiality requirements. Foreign servers and cross-border transfers are subject to applicable law; choosing a VPN country does not select where account data is stored. Information about recipients and processing of the User’s data may be requested at help@prettylisavpn.com.",
+          "4.4. Google processes Android app usage data to provide the analytics service described in section 2.7."
         ]
       },
       {

@@ -649,3 +649,29 @@ test("clean build removes stale routes and HTTP serves localized assets without 
     ),
   );
 });
+
+test("all localized privacy pages disclose Android analytics and its recipient", () => {
+  const all = pages();
+  for (const lang of languages) {
+    const { privacy } = locales[lang].legal;
+    const page = all.get(routeFor(lang, "/legal/privacy/"));
+    const collection = privacy[1].paragraphs.find((item) => item.startsWith("2.7."));
+    const recipient = privacy[3].paragraphs.find((item) => item.startsWith("4.4."));
+    assert.match(collection, /Google Analytics for Firebase/, lang);
+    assert.match(recipient, /Google.*2\.7/, lang);
+    const renderedCollection = escape(collection).replaceAll(
+      "PrettyLisaVPN",
+      '<span class="product-name">PrettyLisaVPN</span>',
+    );
+    assert.ok(page.includes(renderedCollection), lang);
+    assert.ok(page.includes(escape(locales[lang].legal.privacyUpdated)), lang);
+    assert.notEqual(locales[lang].legal.privacyUpdated, locales[lang].legal.updated, lang);
+    assert.ok(page.includes(escape(recipient)), lang);
+    for (const key of legalKeys.filter((key) => key !== "privacy")) {
+      const other = all.get(routeFor(lang, `/legal/${key}/`));
+      assert.doesNotMatch(other, /Google Analytics for Firebase/, lang);
+      assert.ok(other.includes(escape(locales[lang].legal.updated)), lang);
+      assert.ok(!other.includes(escape(locales[lang].legal.privacyUpdated)), lang);
+    }
+  }
+});
