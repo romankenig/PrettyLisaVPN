@@ -163,8 +163,16 @@ chrome.runtime.onStartup.addListener(() => {
 });
 chrome.runtime.onInstalled.addListener((details) => {
   background(() => controller.tick());
-  if (details.reason === "install")
-    void chrome.tabs.create({ url: chrome.runtime.getURL("popup.html") });
+  if (details.reason === "install") {
+    // Never fall back to a full browser tab when Chrome refuses the popup.
+    void (async () => {
+      try {
+        await chrome.action.openPopup();
+      } catch {
+        // The normal toolbar popup remains available to open manually.
+      }
+    })();
+  }
 });
 chrome.proxy.settings.onChange.addListener(() => {
   if (

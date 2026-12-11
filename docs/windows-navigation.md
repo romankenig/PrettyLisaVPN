@@ -1693,3 +1693,13 @@ Backend 1.5.2 implements the attachment contract; deploy it before distributing
 Windows 1.0.2. Home progress names the current/previous method without a counter.
 Existing routes, OTP guards and payment handoffs remain unchanged.
 See [release handoff](windows-102.md).
+
+
+## Chrome Extension 1.3.1: installation entry
+
+Тестовый контур и Продакшен. First installation attempts the normal toolbar popup;
+Chrome refusal leaves it closed, with no automatic full-tab fallback. Updates do
+not open the UI. The setup screen has three short steps, Download and Check again;
+existing automatic component detection resumes authentication. Account messages
+remain implemented through the existing GET/ACK integration, with no pending
+backend work. Windows routes are unchanged. See [handoff](chrome-131.md).

@@ -73,7 +73,7 @@ try {
     else if (p === "/messages") {
       reads++;
       assert.equal(url.searchParams.get("platform"), "CHROME_EXTENSION");
-      assert.equal(url.searchParams.get("app_version"), "1.3.0");
+      assert.equal(url.searchParams.get("app_version"), "1.3.1");
       assert.equal(route.request().headers().authorization, "Bearer fixture");
       if (listFailure) return route.fulfill({ status: 503, json: {} });
       const locale = url.searchParams.get("locale");
@@ -148,7 +148,7 @@ try {
                 )
                   ? "OK"
                   : "DOWN",
-                version: "1.3.0",
+                version: "1.3.1",
                 installation: message.seed,
               }),
             0,
