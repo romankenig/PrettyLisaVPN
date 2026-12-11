@@ -236,6 +236,10 @@ async def test_timeline_uses_receipt_times_excludes_tests_and_late_ack(state):
             session, identity, start, end, end + timedelta(days=1), True
         )
         assert timeline["points"][0]["delivered"] == 0
+        assert len(timeline["points"]) == 25
+        assert timeline["points"][1]["delivered"] == 1
+        assert timeline["points"][3]["acted"] == 0
+        assert timeline["points"][4]["acted"] == 1
         assert timeline["points"][-1] == {"at": end, "delivered": 2, "acknowledged": 1, "acted": 1}
         assert all(p["acknowledged"] <= p["delivered"] for p in timeline["points"])
         for point in timeline["points"]:
@@ -246,6 +250,11 @@ async def test_timeline_uses_receipt_times_excludes_tests_and_late_ack(state):
         assert all(p["acknowledged"] is None for p in repeated["points"])
         scheduled = await campaign_timeline(session, identity, end, None, start, True)
         assert scheduled["points"] == []
+        partial = await campaign_timeline(
+            session, identity, start, None, start + timedelta(hours=1, minutes=30), True
+        )
+        assert [p["delivered"] for p in partial["points"]] == [0, 1, 1]
+        assert partial["points"][-1]["at"] == start + timedelta(hours=1, minutes=30)
 
 
 async def test_campaign_detail_timeline_starts_at_publication_not_draft(state):

@@ -12,8 +12,8 @@ test("active campaign axis reaches expiry while lines stop at observation", () =
   const chart = campaignChart(data);
   assert.equal(chart.x(data.observed_until), 420);
   assert.equal(chart.x(data.ends_at!), 776);
-  assert.equal(chart.delivered, "M64.00 230.00 H420.00 V30.00");
-  assert.equal(chart.acknowledged, "M64.00 230.00 H420.00 V150.00");
+  assert.equal(chart.delivered, "M64.00 230.00 L420.00 30.00");
+  assert.equal(chart.acknowledged, "M64.00 230.00 L420.00 150.00");
 });
 test("old backend closure ACKs are never substituted for target actions", () => {
   const chart = campaignChart({ ...data, ends_at: null, points: data.points.map(p => ({ ...p, acted: undefined })) });

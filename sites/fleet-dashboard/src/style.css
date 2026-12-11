@@ -85,6 +85,8 @@
 .campaign-chart-grid { stroke: currentColor; opacity: .15; }
 .campaign-chart-delivered { stroke: #51d6ca; stroke-width: 3; fill: none; }
 .campaign-chart-acknowledged { stroke: #ac73ff; stroke-width: 3; stroke-dasharray: 7 4; fill: none; }
+circle.campaign-chart-delivered { fill: #51d6ca; stroke-width: 1; }
+circle.campaign-chart-acknowledged { fill: #ac73ff; stroke-width: 1; stroke-dasharray: none; }
 .campaign-chart-cursor { stroke: currentColor; opacity: .4; stroke-dasharray: 3 3; }
 .campaign-chart-legend { display: flex; gap: 24px; flex-wrap: wrap; }
 .campaign-delivered { color: #17655c; }

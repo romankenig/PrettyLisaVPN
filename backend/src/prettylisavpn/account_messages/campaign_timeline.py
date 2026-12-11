@@ -1,7 +1,6 @@
-"""Bounded, cumulative account receipt history; no inferred screen impressions."""
+"""Hourly cumulative account receipt history; no inferred screen impressions."""
 
 from datetime import datetime, timedelta
-from math import ceil
 from typing import Any
 from uuid import UUID
 
@@ -16,8 +15,11 @@ def timeline_points(start: datetime, observed: datetime) -> list[datetime]:
         return []
     if observed == start:
         return [start]
-    step = timedelta(microseconds=max(1, ceil((observed - start).total_seconds() * 10000)))
-    return [start + step * i for i in range(100) if start + step * i < observed] + [observed]
+    hours = (observed - start) // timedelta(hours=1)
+    points = [start + timedelta(hours=i) for i in range(hours + 1)]
+    if points[-1] != observed:
+        points.append(observed)
+    return points
 
 
 async def campaign_timeline(
@@ -34,7 +36,7 @@ async def campaign_timeline(
     acknowledged: dict[int, int] = {}
     acted: dict[int, int] = {}
     if points:
-        step = (points[1] - start).total_seconds() if len(points) > 1 else 0.000001
+        step = 3600
         queries = []
         for column, target, label in [
             (MessageReceiptRecord.delivered_at, delivered, "delivered"),

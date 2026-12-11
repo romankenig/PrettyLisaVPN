@@ -6,6 +6,12 @@
 
 ## Unreleased
 
+### Hourly campaign chart — backend 1.6.3 / dashboard 0.22.2
+
+- Тестовый контур и Продакшен: почасовые накопительные точки от запуска кампании, включая последний неполный час; линейная интерполяция и видимые маркеры вместо ступеней. Подсказка отличает интерполяцию от времени отдельных событий.
+- PATCH-версии подтверждены владельцем. Клиентские контракты и схема БД не меняются.
+- Автовыкладка сайта 1.0.16 перенесена на действующие A/B production-серверы с ограниченным ключом, атомарным переключением и проверкой HTTPS на обоих узлах. Версия сайта и клиентов не меняется. См. [handoff](docs/website-pair-hourly.md).
+
 ### Target-button confirmations — backend 1.6.2 / dashboard 0.22.1
 
 - «Подтверждено» and its cumulative chart now count unique accounts activating a target button; dismiss/close/Escape/Back never count. Applies to all campaign modes. Historical closure ACKs are not backfilled.
