@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import website_publication as publication
+from website_origin_bootstrap import bootstrap
 
 
 class WebsitePublicationTests(unittest.TestCase):
@@ -54,7 +55,16 @@ class WebsitePublicationTests(unittest.TestCase):
     def test_traversal_absolute_and_symlink_rejected(self):
         link = zipfile.ZipInfo("symlink")
         link.external_attr = 0o120777 << 16
-        for name in ("../escape", "/absolute", "assets/../../escape", "a\\b", "a:b", link):
+        for name in (
+            "../escape",
+            "/absolute",
+            "assets/../../escape",
+            "a\\b",
+            "a:b",
+            "current/file",
+            "releases/file",
+            link,
+        ):
             with self.subTest(name=name):
                 stream, checksum = self.archive((name, "bad"))
                 with self.assertRaises(ValueError):
@@ -86,6 +96,7 @@ class WebsitePublicationTests(unittest.TestCase):
         (root / "current/index.html").write_text("previous website")
         publication.activate(root, self.source)
         self.assertTrue((root / "current").is_symlink())
+        self.assertEqual((root / "index.html").read_text(), "new website")
         self.assertEqual((root / "current/index.html").read_text(), "new website")
         self.assertEqual(
             (root / "releases/imported-before-pair-publication/index.html").read_text(),
@@ -120,6 +131,22 @@ class WebsitePublicationTests(unittest.TestCase):
             self.assertEqual(
                 [call.args[0] for call in verify.call_args_list], list(publication.NODES)
             )
+
+    @unittest.skipUnless(os.name == "posix", "Linux atomic origin aliases")
+    def test_bootstrap_preserves_site_and_repeated_publication_updates_fixed_root(self):
+        root = self.base / "origin"
+        shutil.copytree(self.source, root)
+        before = publication.files(root)
+        bootstrap(root)
+        bootstrap(root)
+        for name, checksum in before.items():
+            self.assertEqual(publication.digest(root / name), checksum)
+        self.value["run_id"] = "201"
+        self.write_identity()
+        (self.source / "index.html").write_text("new release")
+        publication.activate(root, self.source)
+        self.assertEqual((root / "index.html").read_text(), "new release")
+        self.assertEqual((root / "releases/imported-origin/index.html").read_text(), "new website")
 
     def test_bad_receiver_stops_before_activation(self):
         with patch.object(publication.subprocess, "run") as run:
