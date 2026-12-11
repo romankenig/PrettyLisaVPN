@@ -61,7 +61,7 @@ jobs:
           uv run --project backend mypy --strict --platform linux infra/ha/cache_transfer.py infra/ha/topology.py infra/ha/direct_entries.py infra/ha/paired_publish.py infra/ha/seed_history.py
           uv run --project backend mypy --strict --platform linux infra/ha/dns_controller.py infra/ha/entry_tls.py
       - name: Type check paired client publication
-        run: uv run --project backend mypy --strict --platform linux infra/ha/client_publication.py
+        run: uv run --project backend mypy --strict --platform linux infra/ha/client_publication.py infra/ha/website_publication.py
       - name: Test integrity, restricted copies and inactive standby
         run: |
           python -m unittest discover -s infra/standby -p 'test_*.py' -v
@@ -82,6 +82,7 @@ jobs:
           uv run --project backend ansible-playbook -i infra/data-rehearsal/inventory.example.ini infra/data-rehearsal/pair.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/data-rehearsal/inventory.example.ini infra/data-rehearsal/reset-drill.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/authority.yml --syntax-check
+          uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/website-publication.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/transfers.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/data.yml --syntax-check
           uv run --project backend ansible-playbook -i infra/ha/inventory.example.ini infra/ha/guard.yml --syntax-check

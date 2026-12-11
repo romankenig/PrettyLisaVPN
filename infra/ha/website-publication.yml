@@ -1,0 +1,53 @@
+---
+- name: Install restricted website publisher on active production pair
+  hosts: ha_data
+  become: true
+  gather_facts: false
+  any_errors_fatal: true
+  tasks:
+    - name: Require explicit scope and dedicated key
+      ansible.builtin.assert:
+        that:
+          - groups['ha_data'] | length == 2
+          - ansible_host in ['72.56.83.148', '62.83.149.83']
+          - website_publication_approved | default(false) | bool
+          - "website_publication_public_key is match('^ssh-ed25519 [A-Za-z0-9+/=]+(?: .*)?$')"
+    - name: Check imported website exists
+      ansible.builtin.stat:
+        path: /opt/prettylisavpn-ha/origin/website/build-identity.json
+      register: website_identity
+    - name: Require existing served website
+      ansible.builtin.assert:
+        that: website_identity.stat.isreg | default(false)
+    - name: Create private receiver directory
+      ansible.builtin.file:
+        path: /opt/prettylisavpn/website-publication
+        state: directory
+        owner: root
+        group: root
+        mode: '0700'
+    - name: Install reviewed server-owned receiver
+      ansible.builtin.copy:
+        src: website_publication.py
+        dest: /opt/prettylisavpn/website-publication/website_publication.py
+        owner: root
+        group: root
+        mode: '0600'
+    - name: Install one-time private origin bootstrap
+      ansible.builtin.copy:
+        src: website_origin_bootstrap.py
+        dest: /opt/prettylisavpn/website-publication/website_origin_bootstrap.py
+        owner: root
+        group: root
+        mode: '0600'
+    - name: Preserve current bytes and prepare atomic aliases without restarting Caddy
+      ansible.builtin.command:
+        argv: [python3, /opt/prettylisavpn/website-publication/website_origin_bootstrap.py]
+      changed_when: false
+    - name: Restrict dedicated key to static publication protocol
+      ansible.builtin.lineinfile:
+        path: /root/.ssh/authorized_keys
+        owner: root
+        group: root
+        mode: '0600'
+        line: 'restrict,command="python3 /opt/prettylisavpn/website-publication/website_publication.py serve" {{ website_publication_public_key }}'
