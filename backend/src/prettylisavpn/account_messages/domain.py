@@ -144,6 +144,15 @@ class Receipt(Acknowledgement):
     acknowledged: Literal[True] = True
 
 
+class TargetAction(Acknowledgement):
+    kind: Literal["LINK", "PRIMARY"]
+
+
+class TargetActionReceipt(Acknowledgement):
+    id: UUID
+    acted: Literal[True] = True
+
+
 class VersionRange(StrictModel):
     min_version: str = Field(max_length=100)
     max_version_exclusive: str | None = Field(default=None, max_length=100)

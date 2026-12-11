@@ -56,6 +56,25 @@ export function createMessagesClient(
     }
   }
   return {
+    async act(token, message, kind, signal) {
+      const value = await request(
+        `/messages/${encodeURIComponent(message.id)}/actions`,
+        token,
+        signal,
+        { revision: message.revision, kind },
+      );
+      if (
+        !value ||
+        typeof value !== "object" ||
+        !("id" in value) ||
+        value.id !== message.id ||
+        !("revision" in value) ||
+        value.revision !== message.revision ||
+        !("acted" in value) ||
+        value.acted !== true
+      )
+        throw new MessagesError("INVALID_RESPONSE");
+    },
     async list(token, context, signal) {
       const query = new URLSearchParams({
         platform: context.platform,

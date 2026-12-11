@@ -15,6 +15,8 @@ from prettylisavpn.account_messages.domain import (
     Publication,
     PublicationReceipt,
     Receipt,
+    TargetAction,
+    TargetActionReceipt,
     encoded_size,
 )
 from prettylisavpn.account_messages.repository import MessageRepository
@@ -41,6 +43,10 @@ class MessageAcknowledgementNotAllowedError(ValueError):
 
 
 class PublicationConflictError(ValueError):
+    pass
+
+
+class MessageTargetActionNotAllowedError(ValueError):
     pass
 
 
@@ -101,6 +107,42 @@ class AccountMessagesService:
             self.app_activity, identity.user_id, identity.device_id, context.app_version
         )
         return result
+
+    async def record_target_action(
+        self, token: str, message_id: UUID, action: TargetAction
+    ) -> TargetActionReceipt:
+        identity = await self.auth.authenticate(token)
+        identity.require_registered()
+        now = datetime.now(UTC)
+        try:
+            async with self.postgres.session() as session, session.begin():
+                repository = MessageRepository(session)
+                message = await repository.lock_message(message_id)
+                offered = await repository.receipt(identity.user_id, message_id, action.revision)
+                row = await repository.revision(message_id, action.revision)
+                if offered is None or row is None:
+                    raise MessageNotFoundError
+                contents = row.payload["localizations"].values()
+                field = "links" if action.kind == "LINK" else "primary_action"
+                if not any(content.get(field) for content in contents):
+                    raise MessageTargetActionNotAllowedError
+                # An accepted event can be retried after expiry or withdrawal.
+                if offered.acted_at is not None:
+                    return TargetActionReceipt(id=message_id, revision=action.revision)
+                if (
+                    message is None
+                    or not message.active
+                    or message.current_revision != action.revision
+                    or (row.starts_at is not None and row.starts_at > now)
+                    or (row.expires_at is not None and row.expires_at <= now)
+                    or (row.user_ids is not None and str(identity.user_id) not in row.user_ids)
+                ):
+                    raise MessageNotFoundError
+                # A target action neither dismisses nor suppresses a message.
+                offered.acted_at = now
+        except SQLAlchemyError:
+            raise MessagesUnavailableError from None
+        return TargetActionReceipt(id=message_id, revision=action.revision)
 
     async def acknowledge(self, token: str, message_id: UUID, revision: int) -> Receipt:
         identity = await self.auth.authenticate(token)

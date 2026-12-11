@@ -133,6 +133,15 @@ public struct MessageVisit: Sendable {
     }
 }
 
+public struct MessageTargetReceipt: Decodable {
+    public let id: UUID
+    public let revision: Int
+    public let acted: Bool
+    public func validate(for message: AccountMessage) throws {
+        guard id == message.id, revision == message.revision, acted else { throw ClientError("INVALID_RESPONSE") }
+    }
+}
+
 public struct MessageReceipt: Decodable {
     public let id: UUID
     public let revision: Int

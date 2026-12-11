@@ -336,6 +336,21 @@ import PrettyLisaCore
             else { await self.loadPage() }
         }
     }
+    private func sendMessageTarget(_ message: AccountMessage, kind: String) async throws {
+        guard !fixtures else { return }
+        struct Body: Encodable { let revision: Int; let kind: String }
+        let data = try await session.request("messages/\(message.id.uuidString.lowercased())/actions", method: "POST", body: WireJSON.encode(Body(revision: message.revision, kind: kind)))
+        try WireJSON.decode(MessageTargetReceipt.self, from: data).validate(for: message)
+    }
+    func messageLinkOpened(_ message: AccountMessage) {
+        guard !deviceLimited, message.fresh() else { return }
+        messageVisit.linkOpened(message)
+        let epoch = messageEpoch
+        Task {
+            guard epoch == messageEpoch else { return }
+            try? await sendMessageTarget(message, kind: "LINK")
+        }
+    }
     func acknowledge(_ message: AccountMessage, navigate: Bool = false) {
         guard !deviceLimited, message.canAcknowledge, message.fresh(), !messageBusy else { return }
         let epoch = messageEpoch
@@ -343,6 +358,9 @@ import PrettyLisaCore
         Task {
             defer { if epoch == messageEpoch { messageBusy = false } }
             do {
+                guard epoch == messageEpoch else { return }
+                if navigate { try? await sendMessageTarget(message, kind: "PRIMARY") }
+                guard epoch == messageEpoch else { return }
                 if !fixtures {
                     let data = try await session.request("messages/\(message.id.uuidString.lowercased())/acknowledgements", method: "POST", body: WireJSON.encode(["revision": message.revision]))
                     try WireJSON.decode(MessageReceipt.self, from: data).validate(for: message)

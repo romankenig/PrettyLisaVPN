@@ -65,6 +65,15 @@ class ScreenModel(private val source: ScreenSource) : ViewModel() {
             }
         }
     }
+    fun messageTarget(id: String, revision: Int) {
+        if (!enabled) return
+        val owner = epoch
+        scope.launch {
+            if (owner != epoch) return@launch
+            try { source.messageTarget(id, revision, "LINK") }
+            catch (e: CancellationException) { throw e } catch (_: Exception) { /* Delivery is best effort. */ }
+        }
+    }
     fun perform(command: Command, onSuccess: () -> Unit = {}) {
         if (!enabled || mutable.value.busy) return
         val owner = epoch

@@ -1421,6 +1421,28 @@ export class Controller {
     this.messageSession(expected);
     return result;
   }
+  async targetMessage(
+    expected: string,
+    id: string,
+    revision: number,
+    kind: "LINK" | "PRIMARY",
+  ) {
+    const session = this.messageSession(expected);
+    if (
+      !UUID.test(id) ||
+      !Number.isSafeInteger(revision) ||
+      revision < 1 ||
+      !["LINK", "PRIMARY"].includes(kind)
+    )
+      throw Error("INVALID_REQUEST");
+    await createMessagesClient(API, this.io.fetch).act!(
+      session.access_token,
+      { id, revision },
+      kind,
+      new AbortController().signal,
+    );
+    this.messageSession(expected);
+  }
   async acknowledgeMessage(expected: string, id: string, revision: number) {
     const session = this.messageSession(expected);
     if (!UUID.test(id) || !Number.isSafeInteger(revision) || revision < 1)
