@@ -51,4 +51,12 @@ final class MessageTests: XCTestCase {
         """.utf8)
         XCTAssertThrowsError(try WireJSON.decode(MessageReceipt.self, from: data).validate(for: message))
     }
+    func testTargetReceiptIsDistinctFromDismissalAndRevisionBound() throws {
+        let message = try inbox().messages[0]
+        let valid = Data("{\"id\":\"88888888-8888-4888-8888-888888888888\",\"revision\":1,\"acted\":true}".utf8)
+        XCTAssertNoThrow(try WireJSON.decode(MessageTargetReceipt.self, from: valid).validate(for: message))
+        for body in ["{\"id\":\"88888888-8888-4888-8888-888888888888\",\"revision\":2,\"acted\":true}", "{\"id\":\"88888888-8888-4888-8888-888888888888\",\"revision\":1,\"acknowledged\":true}"] {
+            XCTAssertThrowsError(try WireJSON.decode(MessageTargetReceipt.self, from: Data(body.utf8)).validate(for: message))
+        }
+    }
 }

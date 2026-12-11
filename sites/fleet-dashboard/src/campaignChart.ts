@@ -12,8 +12,8 @@ export function campaignChart(data: CampaignTimelineData) {
   const start = Date.parse(data.starts_at);
   const end = Date.parse(data.ends_at ?? data.observed_until);
   const duration = Math.max(1, end - start);
-  const maximum = Math.ceil(Math.max(2, ...data.points.flatMap(point => [point.delivered, point.acknowledged ?? 0])) / 2) * 2;
+  const maximum = Math.ceil(Math.max(2, ...data.points.flatMap(point => [point.delivered, point.acted ?? 0])) / 2) * 2;
   const x = (at: string) => 64 + 712 * Math.max(0, Math.min(1, (Date.parse(at) - start) / duration));
-  const path = (key: "delivered" | "acknowledged") => data.points.filter(point => point[key] !== null).map((point, i) => `${i ? "H" : "M"}${x(point.at).toFixed(2)}${i ? " V" : " "}${(230 - 200 * point[key]! / maximum).toFixed(2)}`).join(" ");
-  return { duration, maximum, x, delivered: path("delivered"), acknowledged: path("acknowledged") };
+  const path = (key: "delivered" | "acted") => data.points.filter(point => point[key] != null).map((point, i) => `${i ? "H" : "M"}${x(point.at).toFixed(2)}${i ? " V" : " "}${(230 - 200 * point[key]! / maximum).toFixed(2)}`).join(" ");
+  return { duration, maximum, x, delivered: path("delivered"), acknowledged: path("acted") };
 }

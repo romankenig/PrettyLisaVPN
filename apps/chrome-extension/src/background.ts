@@ -215,6 +215,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
     type?: string;
     session?: string;
     revision?: number;
+    target?: "LINK" | "PRIMARY";
     url?: string;
     email?: string;
     code?: string;
@@ -232,12 +233,23 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
   };
   if (!data || typeof data.type !== "string") return;
   // Message I/O is independent of VPN work and never interrupts a probe.
-  if (["messages", "ackMessage", "openMessageLink"].includes(data.type)) {
+  if (
+    ["messages", "ackMessage", "openMessageLink", "targetMessage"].includes(
+      data.type,
+    )
+  ) {
     void ready
       .then(async () => {
         if (typeof data.session !== "string") throw Error("INVALID_REQUEST");
         if (data.type === "messages")
           return controller.messages(data.session, languageCode(data.language));
+        if (data.type === "targetMessage")
+          return controller.targetMessage(
+            data.session,
+            data.id ?? "",
+            data.revision ?? 0,
+            data.target!,
+          );
         if (data.type === "ackMessage")
           return controller.acknowledgeMessage(
             data.session,
@@ -254,6 +266,11 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
           url: validateMessageUrl(data.url),
           active: false,
         });
+        if (typeof data.id === "string" && typeof data.revision === "number") {
+          await controller
+            .targetMessage(data.session, data.id, data.revision, "LINK")
+            .catch(() => {});
+        }
         return { opened: true };
       })
       .then((value) => respond({ ok: true, value }))

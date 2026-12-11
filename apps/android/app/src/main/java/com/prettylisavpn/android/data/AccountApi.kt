@@ -51,6 +51,7 @@ interface AccountApi {
     suspend fun revoke(token: String, id: String): Device
     suspend fun replaceDevice(token: String, id: String): Device = throw AuthFailure("service_unavailable")
     suspend fun messages(token: String): List<AccountMessage>
+    suspend fun targetAction(token: String, id: String, revision: Int, kind: String) {}
     suspend fun acknowledge(token: String, id: String, revision: Int)
     suspend fun billingPortal(token: String, language: String = "en", initialCountry: String? = null): String = throw AuthFailure("BILLING_UNAVAILABLE")
     suspend fun overview(token: String): BillingOverview
@@ -162,6 +163,11 @@ class HttpAccountApi(private val http: HttpAuthApi, private val version: String)
                     action?.optional("label"), m.optional("dismiss_label") ?: "understood", date(m.optional("expires_at")), mode, links)
             }.also { require(it.map { m -> m.id }.distinct().size == it.size) }
         }
+    }
+    override suspend fun targetAction(token: String, id: String, revision: Int, kind: String) {
+        uuid(id); require(kind in listOf("LINK", "PRIMARY"))
+        val raw = json("messages/$id/actions", token, mapOf("revision" to revision, "kind" to kind))
+        parse { val v = raw.asJsonObject; require(v.text("id") == id && v.get("revision").asBigDecimal.intValueExact() == revision && v.flag("acted")) }
     }
     override suspend fun acknowledge(token: String, id: String, revision: Int) {
         uuid(id); val raw = json("messages/$id/acknowledgements", token, mapOf("revision" to revision))

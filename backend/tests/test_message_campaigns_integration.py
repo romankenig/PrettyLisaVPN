@@ -211,6 +211,7 @@ async def test_timeline_uses_receipt_times_excludes_tests_and_late_ack(state):
                     revision=1,
                     delivered_at=start + timedelta(hours=1),
                     acknowledged_at=start + timedelta(hours=3),
+                    acted_at=start + timedelta(hours=4),
                 ),
                 MessageReceiptRecord(
                     user_id=other.user.id,
@@ -218,6 +219,7 @@ async def test_timeline_uses_receipt_times_excludes_tests_and_late_ack(state):
                     revision=1,
                     delivered_at=start + timedelta(hours=2),
                     acknowledged_at=end + timedelta(hours=1),
+                    acted_at=end + timedelta(hours=1),
                 ),
                 MessageReceiptRecord(
                     user_id=other.user.id,
@@ -225,6 +227,7 @@ async def test_timeline_uses_receipt_times_excludes_tests_and_late_ack(state):
                     revision=1,
                     delivered_at=start,
                     acknowledged_at=start,
+                    acted_at=start,
                 ),
             ]
         )
@@ -233,7 +236,7 @@ async def test_timeline_uses_receipt_times_excludes_tests_and_late_ack(state):
             session, identity, start, end, end + timedelta(days=1), True
         )
         assert timeline["points"][0]["delivered"] == 0
-        assert timeline["points"][-1] == {"at": end, "delivered": 2, "acknowledged": 1}
+        assert timeline["points"][-1] == {"at": end, "delivered": 2, "acknowledged": 1, "acted": 1}
         assert all(p["acknowledged"] <= p["delivered"] for p in timeline["points"])
         for point in timeline["points"]:
             assert point["delivered"] == int(point["at"] >= start + timedelta(hours=1)) + int(
