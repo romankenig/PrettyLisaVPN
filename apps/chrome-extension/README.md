@@ -94,3 +94,8 @@ Current live acceptance, deployment identity and node rollout follow-up are in
 
 UI, guest identity limitations, public website publication and the deferred Chrome
 disable-toggle investigation: [current handoff](../../docs/chrome-ui-demo.md).
+
+Chrome 1.3.1 production publication also accepts the owner-approved ready backend
+1.6.0 while the independent 1.6.1 campaign metrics deployment is paused.
+This release-specific gate does not deploy or modify backend. See
+[release handoff](../../docs/chrome-131.md).

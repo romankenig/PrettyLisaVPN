@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import re
 import time
 import tomllib
@@ -32,7 +33,29 @@ def matches(version: object, ready: object, base: str, environment: str = "devel
     )
 
 
-def wait_backend(url: str, base: str, timeout: float, environment: str = "development") -> None:
+def approved_compatibility_base(
+    base: str, platform: str, client_version: str, environment: str
+) -> str | None:
+    # Owner-approved Chrome 1.3.1 release while campaign metrics 1.6.1 are paused.
+    # The public client GET/ACK/auth/VPN contracts did not change in backend 1.6.1.
+    # This is not a minimum-version rule and never applies to other releases.
+    if (base, platform, client_version, environment) == (
+        "1.6.1",
+        "chrome",
+        "1.3.1",
+        "production",
+    ):
+        return "1.6.0"
+    return None
+
+
+def wait_backend(
+    url: str,
+    base: str,
+    timeout: float,
+    environment: str = "development",
+    compatible_base: str | None = None,
+) -> None:
     parsed = urlsplit(url)
     if (
         parsed.scheme != "https"
@@ -53,7 +76,10 @@ def wait_backend(url: str, base: str, timeout: float, environment: str = "develo
                 version = json.load(response)
             with urlopen(url.rstrip("/") + "/ready", timeout=10) as response:
                 ready = json.load(response)
-            if matches(version, ready, base, environment):
+            if matches(version, ready, base, environment) or (
+                compatible_base is not None
+                and matches(version, ready, compatible_base, environment)
+            ):
                 print(json.dumps({"event": "backend_ready_for_clients", "version": version}))
                 return
         except (URLError, OSError, ValueError):
@@ -76,7 +102,13 @@ def main() -> None:
     args = parser.parse_args()
     manifest = Path(__file__).resolve().parents[2] / "backend/pyproject.toml"
     base = tomllib.loads(manifest.read_text(encoding="utf-8"))["project"]["version"]
-    wait_backend(args.url, base, args.timeout, args.environment)
+    platform = os.environ.get("PLATFORM", "")
+    client_version = ""
+    if platform == "chrome":
+        client = manifest.parents[1] / "apps/chrome-extension/package.json"
+        client_version = json.loads(client.read_text(encoding="utf-8"))["version"]
+    compatible_base = approved_compatibility_base(base, platform, client_version, args.environment)
+    wait_backend(args.url, base, args.timeout, args.environment, compatible_base)
 
 
 if __name__ == "__main__":

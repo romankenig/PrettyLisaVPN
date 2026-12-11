@@ -82,3 +82,75 @@ def test_invalid_origin(url):
     with pytest.raises(ValueError), patch.object(GATE, "urlopen") as request:
         GATE.wait_backend(url, "0.54.0", 60)
     request.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "base,platform,client,environment,expected",
+    [
+        ("1.6.1", "chrome", "1.3.1", "production", "1.6.0"),
+        ("1.6.1", "chrome", "1.3.1", "development", None),
+        ("1.6.1", "windows", "1.3.1", "production", None),
+        ("1.6.1", "", "1.3.1", "production", None),
+        ("1.6.1", "chrome", "1.3.0", "production", None),
+        ("1.6.1", "chrome", "1.3.2", "production", None),
+        ("1.6.2", "chrome", "1.3.1", "production", None),
+    ],
+)
+def test_compatibility_is_scoped_to_approved_release(base, platform, client, environment, expected):
+    assert GATE.approved_compatibility_base(base, platform, client, environment) == expected
+
+
+@pytest.mark.parametrize("version", ["1.6.0", "1.6.1"])
+def test_approved_chrome_release_accepts_ready_production_backend(version):
+    response = VERSION | {
+        "application_version": version + "+g" + "b" * 40,
+        "environment": "production",
+    }
+    with patch.object(
+        GATE,
+        "urlopen",
+        side_effect=[
+            io.BytesIO(json.dumps(response).encode()),
+            io.BytesIO(json.dumps(READY).encode()),
+        ],
+    ):
+        GATE.wait_backend("https://api.example.test", "1.6.1", 1, "production", "1.6.0")
+
+
+@pytest.mark.parametrize(
+    "response,ready",
+    [
+        (VERSION | {"application_version": "1.6.0-dev.123+g" + "b" * 40}, READY),
+        (
+            VERSION | {"application_version": "1.5.9+g" + "b" * 40, "environment": "production"},
+            READY,
+        ),
+        (
+            VERSION | {"application_version": "1.6.2+g" + "b" * 40, "environment": "production"},
+            READY,
+        ),
+        (
+            VERSION | {"application_version": "1.6.0+g" + "b" * 40, "environment": "production"},
+            READY | {"status": "error"},
+        ),
+        (
+            VERSION | {"application_version": "1.6.0+g" + "b" * 40, "environment": "production"},
+            {"status": "ready", "dependencies": {"postgresql": True, "valkey": False}},
+        ),
+    ],
+)
+def test_compatibility_keeps_identity_version_and_health_checks(response, ready):
+    with (
+        patch.object(GATE.time, "monotonic", side_effect=[0, 0, 2, 2]),
+        patch.object(GATE.time, "sleep"),
+        patch.object(
+            GATE,
+            "urlopen",
+            side_effect=[
+                io.BytesIO(json.dumps(response).encode()),
+                io.BytesIO(json.dumps(ready).encode()),
+            ],
+        ),
+        pytest.raises(TimeoutError),
+    ):
+        GATE.wait_backend("https://api.example.test", "1.6.1", 1, "production", "1.6.0")
