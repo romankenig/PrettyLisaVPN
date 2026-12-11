@@ -1,3 +1,4 @@
+import { AccountMessages } from "./AccountMessages";
 import { NetworkLocation, useNetworkLocations } from "./NetworkLocation";
 import { ConnectionSetup } from "./ConnectionSetup";
 import { methods, allMethods } from "./methods";
@@ -185,6 +186,28 @@ function App() {
     ["CONNECTING", "VERIFYING", "DISCONNECTING"].includes(state.phase);
   return (
     <div className="shell">
+      {state?.signedIn &&
+        state.messageSession &&
+        state.account &&
+        !limited &&
+        state.account.plan !== "DEMO" && (
+          <AccountMessages
+            key={state.messageSession}
+            session={state.messageSession}
+            language={language}
+            navigate={(type) =>
+              navigate(
+                (
+                  {
+                    OPEN_SETTINGS: "settings",
+                    OPEN_ABOUT: "about",
+                    OPEN_SUBSCRIPTION: "subscription",
+                  } as const
+                )[type],
+              )
+            }
+          />
+        )}
       <aside>
         <nav aria-label={t("navigation")}>
           {(["home", "settings", "about"] as const).map((tab) => (

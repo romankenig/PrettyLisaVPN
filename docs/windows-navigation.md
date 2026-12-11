@@ -8,6 +8,17 @@ UI подключён к новым backend API; фактическая выкл
 
 # Windows 0.37.0: журнал диагностики
 
+## Chrome 1.3.0: сообщения аккаунту
+
+Продакшен; Windows и backend — version unchanged. После входа или открытия popup
+с сохранённой сессией активный зарегистрированный аккаунт получает GET /messages v2.
+DEMO и pending-device кабинет не запрашивают сообщения. ONCE закрывается после ACK;
+NEXT_VISIT возвращается при новом открытии popup; REQUIRE_LINK разрешает закрытие
+после успешного открытия HTTPS в фоновой вкладке, без ACK. Закрытие самого окна Chrome
+не подтверждает сообщение и не останавливает VPN. Внутренние кнопки ONCE ведут
+в подписку/настройки/о приложении после ACK. Это интеграция существующего backend,
+не ожидающий реализации контракт. [Проверки и ограничения](chrome-account-messages.md).
+
 ## Chrome 1.2.0 / Windows 1.1.0 / macOS 0.9.0: установка Connect
 
 Тестовый контур и Продакшен; macOS только тестовые сборки до нотарификации.
@@ -1684,6 +1695,14 @@ Existing routes, OTP guards and payment handoffs remain unchanged.
 See [release handoff](windows-102.md).
 
 
+## Chrome Extension 1.3.1: installation entry
+
+Тестовый контур и Продакшен. First installation attempts the normal toolbar popup;
+Chrome refusal leaves it closed, with no automatic full-tab fallback. Updates do
+not open the UI. The setup screen has three short steps, Download and Check again;
+existing automatic component detection resumes authentication. Account messages
+remain implemented through the existing GET/ACK integration, with no pending
+backend work. Windows routes are unchanged. See [handoff](chrome-131.md).
 ## Dashboard 0.22.0: campaign history
 
 Тестовый контур и Продакшен. В существующем `/dashboard/messages` нажатие названия

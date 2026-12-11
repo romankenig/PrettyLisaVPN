@@ -11,8 +11,16 @@
   font-synthesis: none;
 }
 .connection-setup ol {
-  padding-left: 22px;
+  padding-left: 24px;
+  margin: 20px 0;
   line-height: 1.5;
+}
+.connection-setup li {
+  padding-left: 4px;
+}
+.connection-setup li::marker {
+  color: #5f22d9;
+  font-weight: 600;
 }
 .connection-setup {
   font-size: 16px;
@@ -930,4 +938,37 @@ code,
   box-sizing: border-box;
   margin-top: 16px;
   text-decoration: none;
+}
+
+.account-message .app-dialog {
+  max-height: 540px;
+  overflow: auto;
+  text-transform: none;
+}
+.account-message .message-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.account-message button {
+  margin: 6px 6px 0 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.account-message {
+  display: contents;
+}
+.account-message .app-dialog :is(h2, p, li, button) {
+  text-transform: none;
+}
+.account-message button {
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 12px;
+  background: #5f22d9;
+  color: #ffffff;
+}
+.account-message button:disabled {
+  background: #5b5b5b;
+  color: #ffffff;
+  opacity: 1;
 }

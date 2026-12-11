@@ -1,3 +1,4 @@
+import { validateMessageUrl } from "./messages";
 import { installationIdentity } from "./installation";
 import { portalEntryURL } from "./billing";
 import { NativeBridge } from "./native";
@@ -162,8 +163,16 @@ chrome.runtime.onStartup.addListener(() => {
 });
 chrome.runtime.onInstalled.addListener((details) => {
   background(() => controller.tick());
-  if (details.reason === "install")
-    void chrome.tabs.create({ url: chrome.runtime.getURL("popup.html") });
+  if (details.reason === "install") {
+    // Never fall back to a full browser tab when Chrome refuses the popup.
+    void (async () => {
+      try {
+        await chrome.action.openPopup();
+      } catch {
+        // The normal toolbar popup remains available to open manually.
+      }
+    })();
+  }
 });
 chrome.proxy.settings.onChange.addListener(() => {
   if (
@@ -204,6 +213,9 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
     return;
   const data = message as {
     type?: string;
+    session?: string;
+    revision?: number;
+    url?: string;
     email?: string;
     code?: string;
     country?: string;
@@ -219,6 +231,35 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
     submission?: SupportInput;
   };
   if (!data || typeof data.type !== "string") return;
+  // Message I/O is independent of VPN work and never interrupts a probe.
+  if (["messages", "ackMessage", "openMessageLink"].includes(data.type)) {
+    void ready
+      .then(async () => {
+        if (typeof data.session !== "string") throw Error("INVALID_REQUEST");
+        if (data.type === "messages")
+          return controller.messages(data.session, languageCode(data.language));
+        if (data.type === "ackMessage")
+          return controller.acknowledgeMessage(
+            data.session,
+            data.id ?? "",
+            data.revision ?? 0,
+          );
+        if (
+          controller.snapshot().messageSession !== data.session ||
+          typeof data.url !== "string"
+        )
+          throw Error("INVALID_REQUEST");
+        // Keep the popup alive so the successful open can unlock its Close button.
+        await chrome.tabs.create({
+          url: validateMessageUrl(data.url),
+          active: false,
+        });
+        return { opened: true };
+      })
+      .then((value) => respond({ ok: true, value }))
+      .catch((error) => respond({ ok: false, code: errorCode(error) }));
+    return true;
+  }
   // Opening the popup must not restart a connection proof. The connection
   // operation refreshes account data after verification itself.
   if (

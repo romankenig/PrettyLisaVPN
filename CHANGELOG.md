@@ -55,6 +55,27 @@
   справа от значка Chrome, кнопка снизу. Сокращено описание, убрана ссылка помощи.
   Версии клиентов и backend без изменений. См. [handoff](docs/chrome-store-link.md).
 
+### Chrome Extension 1.3.1 — компактная установка
+
+- После установки открывается обычный popup расширения; если Chrome не разрешает
+  открытие, браузер остаётся без новых вкладок. Обновление не открывает интерфейс.
+- Инструкция установки компонента сокращена до трёх шагов, кнопки «Скачать» и
+  «Проверить ещё раз» помещаются в компактном окне. Обновлены шесть локализаций.
+- Сохранены сообщения аккаунта из 1.3.0 и совместимость с прежними Connect.
+  Тестовый контур и Продакшен; остальные компоненты — version unchanged.
+  См. [handoff](docs/chrome-131.md).
+
+### Chrome Extension account messages — 1.3.0
+
+- Add account-wide v2 messages: one-time acknowledgement, next-visit reminders,
+  and link-required notices, with safe HTTPS tabs and existing internal actions.
+- Localize service text in Russian, English, German, French, Spanish and Chinese;
+  display server-localized content without HTML or case transformation.
+- Keep tokens in the worker, exclude DEMO/pending devices, and retain visible
+  required notices through network failures; expiry/withdrawal removes them.
+- Backend and all other clients retain their versions. See
+  [compatibility and validation handoff](docs/chrome-account-messages.md).
+
 ### Chrome / Connect 1.2.0, Windows 1.1.0, macOS 0.9.0
 
 - Тестовый контур и Продакшен: Chrome проверяет компонент до отправки OTP,
