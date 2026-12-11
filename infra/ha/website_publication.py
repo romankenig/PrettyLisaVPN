@@ -21,10 +21,11 @@ from typing import Any
 from urllib.parse import quote
 
 NODES = ("72.56.83.148", "62.83.149.83")
-ROOT = Path("/opt/prettylisavpn-ha/public-entry/assets/website")
+ROOT = Path("/opt/prettylisavpn-ha/origin/website")
 STAGING = Path("/opt/prettylisavpn/website-publication/incoming")
 LIMIT = 128 * 1024 * 1024
 HEX = re.compile(r"[a-f0-9]{64}")
+RESERVED = {"current", "current.next", "releases", "publish.lock"}
 
 
 def digest(path: Path) -> str:
@@ -90,6 +91,8 @@ def receive(stream: Any, checksum: str, staging: Path) -> Path:
                     or str(path) != item.filename
                     or "\\" in item.filename
                     or ":" in item.filename
+                    or path.parts[0] in RESERVED
+                    or path.parts[0].startswith(".")
                     or (item.external_attr >> 16) & 0o170000 not in (0, 0o100000)
                 ):
                     raise ValueError("unsafe_archive_path_or_type")
@@ -140,6 +143,19 @@ def activate(root: Path, source: Path) -> None:
         temporary.unlink(missing_ok=True)
         temporary.symlink_to("releases/" + release.name)
         current = root / "current"
+        # The private origin mounts this directory as its document root. Stable
+        # top-level aliases follow current without restarting the API Caddy.
+        for name in {Path(name).parts[0] for name in files(source)}:
+            if name in RESERVED or name.startswith("."):
+                raise ValueError("reserved_origin_path")
+            alias = root / name
+            if alias.is_symlink():
+                if os.readlink(alias) != "current/" + name:
+                    raise ValueError("unexpected_origin_alias")
+            elif alias.exists():
+                raise ValueError("origin_requires_bootstrap")
+            else:
+                alias.symlink_to("current/" + name)
         if current.is_dir() and not current.is_symlink():
             # Imported C assets are a directory. Linux exchange preserves service
             # continuously during the first transition to an atomic pointer.
@@ -173,6 +189,25 @@ def serve() -> None:
         value = preflight(ROOT, source)
         if words[1] == "activate":
             activate(ROOT, source)
+            expected = files(source)
+            if any(digest(ROOT / name) != checksum for name, checksum in expected.items()):
+                raise ValueError("origin_alias_content_mismatch")
+            guard = json.loads(Path("/opt/prettylisavpn-ha/guard-status.json").read_text())
+            address = {"timeweb": "10.77.29.1", "netcup": "10.77.29.2"}[guard["node"]]
+            connection = http.client.HTTPConnection(address, 18093, timeout=10)
+            try:
+                connection.request(
+                    "GET", "/build-identity.json", headers={"Host": "prettylisavpn.com"}
+                )
+                response = connection.getresponse()
+                if (
+                    response.status != 200
+                    or hashlib.sha256(response.read()).hexdigest()
+                    != expected["build-identity.json"]
+                ):
+                    raise ValueError("private_origin_identity_mismatch")
+            finally:
+                connection.close()
         print(
             json.dumps(
                 {"helper_sha256": digest(Path(__file__)), "identity": value, "files": files(source)}
@@ -192,7 +227,15 @@ def verify(node: str, expected: dict[str, str]) -> None:
             route = name[:-10] if name.endswith("index.html") else name
             connection.request("GET", "/" + quote(route), headers={"Cache-Control": "no-cache"})
             response = connection.getresponse()
-            if response.status != 200 or hashlib.sha256(response.read()).hexdigest() != checksum:
+            body = response.read()
+            # Static-host configuration is part of the verified archive, but
+            # Caddy deliberately does not expose it as a public website route.
+            valid = (
+                response.status == 404
+                if name == "_headers"
+                else (response.status == 200 and hashlib.sha256(body).hexdigest() == checksum)
+            )
+            if not valid:
                 raise ValueError("served_website_mismatch: " + node + "/" + name)
         finally:
             connection.close()

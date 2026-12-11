@@ -10,6 +10,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import website_publication as publication
+from website_origin_bootstrap import bootstrap
 
 
 class WebsitePublicationTests(unittest.TestCase):
@@ -54,7 +55,16 @@ class WebsitePublicationTests(unittest.TestCase):
     def test_traversal_absolute_and_symlink_rejected(self):
         link = zipfile.ZipInfo("symlink")
         link.external_attr = 0o120777 << 16
-        for name in ("../escape", "/absolute", "assets/../../escape", "a\\b", "a:b", link):
+        for name in (
+            "../escape",
+            "/absolute",
+            "assets/../../escape",
+            "a\\b",
+            "a:b",
+            "current/file",
+            "releases/file",
+            link,
+        ):
             with self.subTest(name=name):
                 stream, checksum = self.archive((name, "bad"))
                 with self.assertRaises(ValueError):
@@ -86,6 +96,7 @@ class WebsitePublicationTests(unittest.TestCase):
         (root / "current/index.html").write_text("previous website")
         publication.activate(root, self.source)
         self.assertTrue((root / "current").is_symlink())
+        self.assertEqual((root / "index.html").read_text(), "new website")
         self.assertEqual((root / "current/index.html").read_text(), "new website")
         self.assertEqual(
             (root / "releases/imported-before-pair-publication/index.html").read_text(),
@@ -121,12 +132,50 @@ class WebsitePublicationTests(unittest.TestCase):
                 [call.args[0] for call in verify.call_args_list], list(publication.NODES)
             )
 
+    @unittest.skipUnless(os.name == "posix", "Linux atomic origin aliases")
+    def test_bootstrap_preserves_site_and_repeated_publication_updates_fixed_root(self):
+        root = self.base / "origin"
+        shutil.copytree(self.source, root)
+        before = publication.files(root)
+        bootstrap(root)
+        bootstrap(root)
+        for name, checksum in before.items():
+            self.assertEqual(publication.digest(root / name), checksum)
+        self.value["run_id"] = "201"
+        self.write_identity()
+        (self.source / "index.html").write_text("new release")
+        publication.activate(root, self.source)
+        self.assertEqual((root / "index.html").read_text(), "new release")
+        self.assertEqual((root / "releases/imported-origin/index.html").read_text(), "new website")
+
     def test_bad_receiver_stops_before_activation(self):
         with patch.object(publication.subprocess, "run") as run:
             run.return_value.stdout = b"{}"
             with self.assertRaises(ValueError):
                 publication.pair(self.source, Path("key"), Path("known"))
             self.assertEqual(run.call_count, 1)
+
+    def test_http_checks_public_hashes_and_private_host_metadata(self):
+        expected = {"_headers": "unused", "index.html": hashlib.sha256(b"page").hexdigest()}
+        with (
+            patch.object(publication.http.client, "HTTPSConnection") as connection,
+            patch.object(publication.ssl, "create_default_context"),
+            patch.object(publication.socket, "create_connection"),
+        ):
+            response = connection.return_value.getresponse.return_value
+            response.read.return_value = b"page"
+            response.configure_mock(status=404)
+            publication.verify("72.56.83.148", {"_headers": "unused"})
+            response.status = 200
+            with self.assertRaises(ValueError):
+                publication.verify("72.56.83.148", {"_headers": "unused"})
+            publication.verify("72.56.83.148", {"index.html": expected["index.html"]})
+            connection.return_value.request.assert_called_with(
+                "GET", "/", headers={"Cache-Control": "no-cache"}
+            )
+            response.read.return_value = b"wrong page"
+            with self.assertRaises(ValueError):
+                publication.verify("72.56.83.148", {"index.html": expected["index.html"]})
 
 
 if __name__ == "__main__":
