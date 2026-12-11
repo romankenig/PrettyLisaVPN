@@ -51,7 +51,7 @@ sealed interface Command {
     data object ToggleConnection : Command
     data class Revoke(val id: String) : Command
     data class ReplaceDevice(val id: String) : Command
-    data class Acknowledge(val id: String, val revision: Int) : Command
+    data class Acknowledge(val id: String, val revision: Int, val target: Boolean = false) : Command
     data class Payment(val id: String, val kind: String, val route: String, val currency: String, val expectedRevision: String? = null) : Command
     data object ConfirmPayment : Command
     data class Support(val id: String, val subject: String, val description: String, val email: String, val attachments: Int, val uris: List<String> = emptyList(), val diagnostics: com.google.gson.JsonObject? = null) : Command
@@ -61,6 +61,7 @@ sealed interface Command {
 class SourceFailure(message: String) : Exception(message)
 data class SupportTransfer(val phase: String = "IDLE", val fraction: Float = 0f)
 interface ScreenSource {
+    suspend fun messageTarget(id: String, revision: Int, kind: String) {}
     suspend fun billingPortal(language: String = "en", initialCountry: String? = null): String = error("BILLING_UNAVAILABLE")
     val vpn: com.prettylisavpn.android.vpn.VpnActions? get() = null
     val supportTransfer: kotlinx.coroutines.flow.Flow<SupportTransfer> get() = kotlinx.coroutines.flow.flowOf(SupportTransfer())

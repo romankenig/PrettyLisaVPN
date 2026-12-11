@@ -211,6 +211,10 @@ function MessageVisit({
     const controller = new AbortController();
     confirmation.current = controller;
     try {
+      if (action && client.act)
+        await client
+          .act?.(active.accessToken, message, "PRIMARY", controller.signal)
+          .catch(() => {});
       await client.acknowledge(active.accessToken, message, controller.signal);
       if (
         !alive.current ||
@@ -246,6 +250,7 @@ function MessageVisit({
     messageExpired(message)
   )
     return null;
+  const displayedSession = session.current()?.sessionId;
   return (
     <MessageDialog
       key={messageKey(message)}
@@ -259,9 +264,20 @@ function MessageVisit({
           else later();
         }
       }}
-      onLinkOpened={() =>
-        setOpenedLinks((keys) => new Set(keys).add(messageKey(message)))
-      }
+      onLinkOpened={() => {
+        const active = session.current();
+        if (!active || active.sessionId !== displayedSession) return;
+        setOpenedLinks((keys) => new Set(keys).add(messageKey(message)));
+        if (active)
+          void client
+            .act?.(
+              active.accessToken,
+              message,
+              "LINK",
+              new AbortController().signal,
+            )
+            .catch(() => {});
+      }}
       onAcknowledge={(action) => void acknowledge(action)}
     />
   );

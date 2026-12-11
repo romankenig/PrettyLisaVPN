@@ -100,6 +100,16 @@ class LiveSessionSource(
             snapshot = initial.copy(refreshWarning = "The action completed, but fresh data is unavailable. Refresh to try again.", stale = true)
         }
     }
+    override suspend fun messageTarget(id: String, revision: Int, kind: String) {
+        val expectedOwner = owner
+        mutex.withLock {
+            if (owner != expectedOwner) return@withLock
+            val message = snapshot.messages.find { it.id == id && it.revision == revision } ?: return@withLock
+            if (initial.deviceLimitReached || !MessageVisit.fresh(message, java.time.Instant.now())) return@withLock
+            if (kind == "LINK" && message.links.isEmpty() || kind == "PRIMARY" && message.destination == null) return@withLock
+            sessions.request { api().targetAction(it, id, revision, kind) }
+        }
+    }
     override suspend fun execute(command: Command): Snapshot = mutex.withLock {
         if (initial.deviceLimitReached && command !is Command.Revoke && command !is Command.ReplaceDevice && command != Command.Logout && command != Command.ForgetLocalSession) throw AuthFailure("device_limit_reached")
         if (command is Command.Payment || command is Command.Support || command == Command.NewSupport || command == Command.SupportStatus || command == Command.ConfirmPayment) {
@@ -138,6 +148,10 @@ class LiveSessionSource(
             is Command.Acknowledge -> {
                 val message = snapshot.messages.find { it.id == command.id && it.revision == command.revision } ?: throw SourceFailure("This message changed. Refresh messages before confirming.")
                 if (message.dismissalMode !in listOf(MessageDismissalMode.ONCE, MessageDismissalMode.LEGACY)) throw SourceFailure("MESSAGE_ACK_NOT_ALLOWED")
+                if (command.target && message.destination != null) {
+                    try { sessions.request { api().targetAction(it, message.id, message.revision, "PRIMARY") } }
+                    catch (e: CancellationException) { throw e } catch (_: Exception) { /* Optional metric never blocks navigation. */ }
+                }
                 sessions.request { api().acknowledge(it, message.id, message.revision) }
                 snapshot = initial.copy(messages = snapshot.messages.filterNot { it.id == message.id && it.revision == message.revision })
                 refreshAfterAction { snapshot = initial.copy(messages = sessions.request { api().messages(it) }) }

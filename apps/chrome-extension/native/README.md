@@ -1,4 +1,4 @@
-# PrettyLisaVPN Connect 1.3.1
+# PrettyLisaVPN Connect 1.3.2
 
 Chrome Web Store users: the extension checks the component before sign-in.
 It reuses Windows 1.1.0 or macOS 0.9.0's shared component, or offers a standalone
