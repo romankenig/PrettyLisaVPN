@@ -47,6 +47,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.prettylisavpn.android.analytics.AppAnalytics.start(applicationContext)
         acceptBillingReturn(intent)
         VpnPermission.launch = { intent ->
             val answer = CompletableDeferred<Boolean>()

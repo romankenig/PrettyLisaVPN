@@ -305,3 +305,11 @@ Dashboard 0.19.1 exposes the channel-specific EXE action when this metadata is
 valid. The existing ZIP and matching sources retain their stable URLs. Installer
 and ZIP are from the same successful CI source/run/attempt; Windows acceptance
 executes the exact EXE before publishing. See [handoff](chrome-110.md).
+
+## Direct A/B publication repair — 2026-12-11
+
+The live public entries now serve A/B-owned download stores. Publishing only to
+legacy/C directories is insufficient. See [A/B publication](client-publication-ab.md)
+for the restricted pair receiver, HTTPS acceptance, test-channel checks and signed
+Android release path. Component versions are unchanged. Old historical publication
+examples above are not proof of the current public bytes.
