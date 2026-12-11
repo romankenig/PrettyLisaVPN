@@ -13,6 +13,12 @@
 - Dashboard charts refresh without overwriting unsaved edits, support a keyboard time selector and tabular values. Late confirmations remain in lifetime totals but are excluded past the chart end.
 - Preserve the already deployed A/B infrastructure report and build identity from `f158e159`; owner approved combined dashboard 0.22.0 after detecting the independent 0.21.0 publication.
 - Backend PATCH 1.6.0 → 1.6.1 explicitly selected by the owner; dashboard MINOR 0.21.0 → 0.22.0. Additive existing detail API only; schema and all clients unchanged. See docs/message-campaigns.md.
+### Website 1.0.16 — политика конфиденциальности
+
+- На шести языках описаны аналитика Android через Google Analytics for Firebase,
+  её назначение, получатель данных и отличие от данных VPN. Версии клиентов и
+  backend, настройки аналитики и условия остальных документов не меняются.
+- См. [границы изменений и проверку](docs/website-android-analytics-privacy.md).
 
 ### Android 1.1.0 — синхронизация тестового контура
 
