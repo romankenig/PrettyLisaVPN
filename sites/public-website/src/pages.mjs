@@ -201,7 +201,7 @@ export function pages() {
         shell(
           lang,
           route,
-          `<article class="legal-page wrap"><a class="back" href="${routeFor(lang)}">${text(t.nav.home)}</a><h1>${text(t.footer[key])}</h1><p class="document-date">${text(t.legal.updated)}</p>${key === "payments" ? paymentNotice(lang) : ""}${legalDocument(lang, key)}</article>`,
+          `<article class="legal-page wrap"><a class="back" href="${routeFor(lang)}">${text(t.nav.home)}</a><h1>${text(t.footer[key])}</h1><p class="document-date">${text(key === "privacy" ? t.legal.privacyUpdated : t.legal.updated)}</p>${key === "payments" ? paymentNotice(lang) : ""}${legalDocument(lang, key)}</article>`,
         ),
       );
     }
