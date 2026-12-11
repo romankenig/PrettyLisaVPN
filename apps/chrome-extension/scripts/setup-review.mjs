@@ -64,6 +64,15 @@ try {
     (await context.waitForEvent("serviceworker"));
   const id = new URL(worker.url()).host;
   const page = await context.newPage();
+  // This compact acceptance matches the Windows setup requested by the owner.
+  // Keep it deterministic on Linux CI, where the real UI offers two packages.
+  await page.addInitScript(() => {
+    chrome.runtime.getPlatformInfo = async () => ({
+      os: "win",
+      arch: "x86-64",
+      nacl_arch: "x86-64",
+    });
+  });
   await page.goto(`chrome-extension://${id}/popup.html`);
   await page.locator(".connection-setup").waitFor();
   await mkdir("review", { recursive: true });
