@@ -1682,3 +1682,12 @@ Backend 1.5.2 implements the attachment contract; deploy it before distributing
 Windows 1.0.2. Home progress names the current/previous method without a counter.
 Existing routes, OTP guards and payment handoffs remain unchanged.
 See [release handoff](windows-102.md).
+
+
+## Dashboard 0.21.0: campaign history
+
+Тестовый контур и Продакшен. В существующем `/dashboard/messages` нажатие названия
+рассылки открывает её редактор и накопительный график. Подсказки `?` раскрываются
+в заголовках таблицы; ползунок и таблица дают значения графика по времени.
+Это реализованный web UI с backend 1.6.1 detail API; Windows UI/маршруты и версия
+клиента не меняются. Отдельное клиентское событие показа не реализовано.

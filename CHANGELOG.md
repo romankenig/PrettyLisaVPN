@@ -6,6 +6,14 @@
 
 ## Unreleased
 
+### Campaign chart and metric explanations — backend 1.6.1 / dashboard 0.21.0
+
+- Add accessible explanations for «Показы», «Подтверждено» and their ratio; shows remain unique account API deliveries, not measured screen renders or reading.
+- Campaign details include two cumulative time series from actual publication/start through expiry (or now for open-ended campaigns), bounded to 101 samples. No future extrapolation; tests and other message IDs excluded; repeated modes have no ACK series.
+- Dashboard charts refresh without overwriting unsaved edits, support a keyboard time selector and tabular values. Late confirmations remain in lifetime totals but are excluded past the chart end.
+- Backend PATCH 1.6.0 → 1.6.1 explicitly selected by the owner; dashboard MINOR 0.20.0 → 0.21.0. Additive existing detail API only; schema and all clients unchanged. See docs/message-campaigns.md.
+
+
 ### Рассылки — backend 1.6.0 / dashboard 0.20.0
 
 - Тестовый контур и Продакшен: страница создания черновиков, выбора аудитории,
