@@ -1,8 +1,9 @@
-import { useLayoutEffect, useRef, useState } from "react";
-import { formatDay, formatNumber, segments, type Series } from "./analytics";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { formatDay, segments, type Series } from "./analytics";
 import CurrentDayNote from "./CurrentDayNote";
 
-export default function AnalyticsChart({ title, dates, series, explanation, unit = "", partialDate }: { title: string; dates: string[]; series: Series[]; explanation: string; unit?: string; partialDate?: string }) {
+export default function AnalyticsChart({ title, dates, series, explanation, unit = "", partialDate, controls, fractionDigits = 1 }: { title: string; dates: string[]; series: Series[]; explanation: string; unit?: string; partialDate?: string; controls?: ReactNode; fractionDigits?: number }) {
+  const formatNumber = (value: number | null) => value == null ? "—" : new Intl.NumberFormat("ru-RU", { maximumFractionDigits: fractionDigits }).format(value);
   const plot = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(760);
   useLayoutEffect(() => {
@@ -13,12 +14,14 @@ export default function AnalyticsChart({ title, dates, series, explanation, unit
     return () => observer.disconnect();
   }, []);
   const [active, setActive] = useState<number | null>(null);
-  const maximum = Math.max(1, ...series.flatMap(line => line.values.filter((value): value is number => value !== null)));
+  const observedMaximum = Math.max(1, ...series.flatMap(line => line.values.filter((value): value is number => value !== null)));
+  const maximum = fractionDigits === 0 ? Math.max(2, Math.ceil(observedMaximum / 2) * 2) : observedMaximum;
   const x = (index: number) => 44 + (width - 68) * index / Math.max(1, dates.length - 1);
   const y = (value: number) => 208 - 174 * value / maximum;
   const index = active === null ? null : Math.min(dates.length - 1, active);
   return <section className="panel analytics-chart">
     <h2>{title}</h2>
+    {controls}
     <CurrentDayNote date={partialDate} />
     <div className="analytics-legend">{series.map(line => <span key={line.name}><svg width="18" height="8" aria-hidden="true"><path d="M0 4H18" stroke={line.color} strokeWidth="3" strokeDasharray={line.dashed ? "3 2" : undefined} /></svg>{line.name}</span>)}</div>
     <div ref={plot} className="analytics-plot" tabIndex={0} role="group" aria-label={`${title}. Стрелки влево и вправо — значения по дням.`}

@@ -6,6 +6,13 @@
 
 ## Unreleased
 
+### Payment charts — backend 1.6.5 / dashboard 0.22.4
+
+- Add payment counts and gross amounts beside new accounts, split into first and repeat payments across lifetime account history; RUB/USD switch with cent precision.
+- Include successful live purchase operations and applied recurring charges without double-counting the initial subscription payment; exclude sandbox, test accounts and no-charge/unsuccessful operations.
+- Add read-only payment history to product analytics, with Moscow days, current partial day and purchase-time tariff filtering. No database migration. Owner approved PATCH versions for testing and both production servers; see docs/payment-analytics-handoff.md.
+
+
 ### Campaign launch audience — backend 1.6.4 / dashboard 0.22.3
 
 - Persist a one-time count of eligible registered accounts at campaign launch; migration 0063 leaves historical campaigns unknown.
