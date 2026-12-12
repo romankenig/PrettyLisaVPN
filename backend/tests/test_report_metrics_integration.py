@@ -206,13 +206,22 @@ async def test_live_device_day_is_fresh_separate_and_rolls_over_without_mutating
         assert later["device_today"]["device_platforms"]["connections"]["CHROME_EXTENSION"] == 4
         assert later["device_today"]["device_platforms"]["users"]["CHROME_EXTENSION"] == 1
         assert later["points"] == first["points"]
+        assert first["payment_history"]["updated_at"] == now.isoformat()
+        assert first["payment_history"]["points"] == later["payment_history"]["points"]
         async with postgres.session() as session:
             saved = (await session.get(AnalyticsSnapshotRecord, yesterday)).data
-            assert not {"device_today", "live", "duration_history", "plan"}.intersection(saved)
+            assert not {
+                "device_today",
+                "live",
+                "duration_history",
+                "payment_history",
+                "plan",
+            }.intersection(saved)
             assert saved == {
                 key: value
                 for key, value in first.items()
-                if key not in {"device_today", "live", "duration_history", "plan"}
+                if key
+                not in {"device_today", "live", "duration_history", "payment_history", "plan"}
             }
         assert first["plan"] == first["duration_history"]["plan"] == "ALL"
         assert first["duration_history"]["points"][-1]["sessions"] == 5
@@ -221,6 +230,7 @@ async def test_live_device_day_is_fresh_separate_and_rolls_over_without_mutating
         next_midnight = midnight + timedelta(days=1)
         rolled = await analytics.latest(next_midnight)
         assert rolled["device_today"]["date"] == day(next_midnight).isoformat()
+        assert rolled["payment_history"]["partial_date"] == day(next_midnight).isoformat()
         assert rolled["device_today"]["device_platforms"] == {"connections": {}, "users": {}}
         assert rolled["live"]["point"]["dau"]["total"] == 0
         assert rolled["live"]["point"]["wau"]["plans"]["PREMIUM"] == 1
