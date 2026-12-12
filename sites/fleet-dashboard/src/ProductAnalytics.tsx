@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Clock3, LockKeyhole, RefreshCw } from "lucide-react";
+import PaymentCharts from "./PaymentCharts";
 import AnalyticsChart from "./AnalyticsChart";
 import ReportNavigation from "./ReportNavigation";
 import DailyDurationDistribution from "./DailyDurationDistribution";
@@ -46,7 +47,7 @@ export default function ProductAnalytics() {
     <header className="topbar"><a href="/dashboard/"><img src="/dashboard/logo.svg" alt="PrettyLisaVPN" width={236} height={54} /></a><div className="private"><LockKeyhole size={14} />Приватная аналитика</div></header>
     <main className="workspace product-analytics">
       <ReportNavigation current="product" plan={plan} />
-      <PlanFilter plan={plan} onChange={setPlan} note="Активная аудитория — тариф на момент последней активности в окне; подключения — тариф при создании сессии. Старые записи без точного тарифа показаны как «Неизвестен»." />
+      <PlanFilter plan={plan} onChange={setPlan} note="Активная аудитория — тариф на момент последней активности в окне; подключения — тариф при создании сессии. Оплаты — тариф покупки, независимо от текущего тарифа аккаунта. Старые записи без точного тарифа показаны как «Неизвестен»." />
       <div className="heading"><div><div className="eyebrow">Продукт / Аудитория</div><h1>Как используют PrettyLisaVPN</h1><p>Два месяца · по дням · время GMT+3{data && <> · по {formatDay(partialDate ?? data.through_date)}{partialDate ? " · неполный день" : " включительно"}</>}</p></div><button className="refresh" disabled={loading} aria-label="Обновить данные отчёта" onClick={() => { setLoading(true); setRetry(v => v + 1); }}><RefreshCw size={18} className={loading ? "spin" : ""} /></button></div>
       <div className="analytics-updated"><Clock3 size={15} />{data ? <>Обновлено {date(data.live?.updated_at ?? data.generated_at)} GMT+3 · {data.live ? "обновление раз в минуту" : `следующее обновление ${date(data.next_update_at)} GMT+3`}</> : "Ожидаем первый ежедневный расчёт"}</div>
       {error && <div role="alert" className="notice">Не удалось обновить отчёт. {data ? "Показан предыдущий результат." : "Повторите загрузку позже."}</div>}
@@ -66,6 +67,7 @@ export default function ProductAnalytics() {
         <DailyDurationDistribution data={data.duration_history} kind="time_to_silence" />
         <div className="analytics-extras">
           <AnalyticsChart partialDate={partialDate} title="Новые аккаунты" dates={dates} series={[{ name: "Регистрации", color: "#5f22d9", values: points.map(p => p.new_accounts) }]} explanation="Число аккаунтов по дате создания (GMT+3), без зарезервированных тестовых доменов. Повторный вход не является новой регистрацией. Тариф определяется по последней активности в день регистрации; без наблюдения — «Неизвестен»." />
+          <PaymentCharts data={data.payment_history} />
           <AnalyticsChart partialDate={partialDate} title="Подтверждённые подключения VPN" dates={dates} series={[{ name: "Подключения", color: "#17655c", values: points.map(p => p.verified_sessions) }]} explanation="Количество клиентских VPN-сессий по дате подтверждения доступа в Интернет. Установка peer и старый статус ACTIVE не считаются подтверждением. Автоматические проверки серверов исключены." />
           <AnalyticsChart partialDate={partialDate} title="Успешность подключения" dates={dates} unit="%" series={[{ name: "Успешность", color: "#5f22d9", values: points.map(p => p.connection_success_percent) }]} explanation="Подтверждённые / завершённые попытки × 100%, сгруппированные по дате начала. Каждый кандидат автоматического перебора — отдельная попытка. Незавершённые попытки исключены; при отсутствии попыток — нет значения." />
           <AnalyticsChart partialDate={partialDate} title="Регулярность использования · DAU/MAU" dates={dates} unit="%" series={[{ name: "DAU/MAU", color: "#17655c", values: points.map(p => p.engagement_percent) }]} explanation="Доля месячной активной аудитории, активная в день точки: DAU / MAU × 100%. Это показатель регулярности использования, а не удержания когорты. При MAU = 0 значения нет." />
