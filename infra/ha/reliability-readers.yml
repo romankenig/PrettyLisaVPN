@@ -1,0 +1,51 @@
+---
+# Inventory: reliability_readers (A/B, optionally test), reliability_observer (independent host).
+# Supply the independently verified SSH host-key line in reliability_observer_hostkey.
+- name: Prepare read-only canonical history consumers
+  hosts: reliability_readers
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Require pinned identity and approved readers
+      ansible.builtin.assert:
+        that:
+          - ansible_host in ['72.56.83.148', '62.83.149.83', '5.129.211.150']
+          - reliability_observer_hostkey is defined
+          - reliability_observer_hostkey.startswith('130.0.234.51 ')
+    - name: Create private reader directory
+      ansible.builtin.file:
+        path: /etc/prettylisavpn-ha-monitor-consumer
+        state: directory
+        mode: '0700'
+    - name: Generate a reader identity on its owning server
+      ansible.builtin.command:
+        argv: [ssh-keygen, -q, -t, ed25519, -N, '', -f, /etc/prettylisavpn-ha-monitor-consumer/key]
+        creates: /etc/prettylisavpn-ha-monitor-consumer/key
+    - name: Pin verified observer host key
+      ansible.builtin.copy:
+        content: '{{ reliability_observer_hostkey }}'
+        dest: /etc/prettylisavpn-ha-monitor-consumer/known_hosts
+        mode: '0600'
+    - name: Read public identity only
+      ansible.builtin.slurp:
+        src: /etc/prettylisavpn-ha-monitor-consumer/key.pub
+      register: history_reader_public
+
+- name: Grant only immutable snapshot reads
+  hosts: reliability_observer
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Require independent observer
+      ansible.builtin.assert:
+        that: ansible_host == '130.0.234.51'
+    - name: Restrict each reader to its source and one fixed command
+      ansible.builtin.lineinfile:
+        path: /root/.ssh/authorized_keys
+        line: 'from="{{ hostvars[item].ansible_host }}",restrict,command="/usr/bin/cat /opt/prettylisavpn-ha/monitoring/availability.json" {{ hostvars[item].history_reader_public.content | b64decode | trim }}'
+        mode: '0600'
+      loop: '{{ groups.reliability_readers }}'
+
+# Enable --independent-history only after an authenticated read succeeds. The existing
+# paired-report template uses ha_independent_history=true; collector binaries are
+# installed through the monitoring playbooks, preserving existing observation DBs.

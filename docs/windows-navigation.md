@@ -1730,3 +1730,8 @@ The existing campaign report adds «Аудитория» and its expandable defi
 ## Dashboard 0.22.4: payment charts
 
 The existing product analytics page adds payment count and gross amount charts beside new accounts. A RUB/USD switch selects the amount currency; both charts distinguish first and repeat payments. Tariff filtering uses the purchased tariff. No new route or Windows/client transition is introduced. Backend 1.6.5 supplies the additive read-only contract; see [payment analytics handoff](payment-analytics-handoff.md).
+
+
+## Dashboard 0.23.0: availability history
+
+The existing `/dashboard/backend-availability` URL now opens «История доступности» in place of «Backend и резерв». Period selection, interval zoom, incident details, diagnostics and historical daily/hourly disclosures are implemented dashboard transitions. No Windows/client navigation or backend integration is changed. See [availability history](backend-availability-history.md).

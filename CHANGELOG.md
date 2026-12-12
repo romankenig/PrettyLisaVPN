@@ -6,6 +6,12 @@
 
 ## Unreleased
 
+### Availability history — dashboard 0.23.0
+
+- Replace Backend and reserve with period-based time availability, aligned node/service/reserve timelines, incident drill-down, role/version changes and hourly diagnostics.
+- Persist independent public HTTPS and node observations: 15-second cadence, 90-day intervals and year-long Moscow daily rollups; explicitly preserve unknown gaps. Backend remains 1.6.5; no business database migration or client changes.
+- Read the canonical history from the independent observer on both production entries; preserve stale evidence on delivery failure. Owner-approved testing and both production servers; see docs/backend-availability-history.md.
+
 ### Payment charts — backend 1.6.5 / dashboard 0.22.4
 
 - Add payment counts and gross amounts beside new accounts, split into first and repeat payments across lifetime account history; RUB/USD switch with cent precision.
