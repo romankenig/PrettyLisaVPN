@@ -3,7 +3,7 @@ Description=PrettyLisaVPN local private report publication
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/python3 /opt/prettylisavpn-ha/bin/pull_snapshot.py --local-snapshot /opt/prettylisavpn-ha/monitoring/availability.json
+ExecStart=/usr/bin/python3 /opt/prettylisavpn-ha/bin/pull_snapshot.py --local-snapshot /opt/prettylisavpn-ha/monitoring/availability.json{{ " --independent-history" if ha_independent_history | default(false) else "" }}
 UMask=0077
 NoNewPrivileges=true
 ProtectSystem=strict

@@ -56,7 +56,7 @@
         src: '{{ item }}'
         dest: '/opt/prettylisavpn-ha/bin/{{ item }}'
         mode: '0600'
-      loop: [http_history.py, http_probe.py, monitor.py, incidents.py, node_guard.py, topology.py, pull_snapshot.py]
+      loop: [reliability_history.py, http_history.py, http_probe.py, monitor.py, incidents.py, node_guard.py, topology.py, pull_snapshot.py]
       notify: Restart collectors
     - name: Install reviewed inventory without inventing runtime observations
       ansible.builtin.copy:

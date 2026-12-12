@@ -21,6 +21,7 @@ from http_history import HISTORY_HOURS, HOUR, HttpHistory, empty_counts, iso, wr
 from http_probe import ADDRESSES, HOSTS, probe
 from incidents import Incidents, backup_summary, epoch
 from node_guard import Runtime
+from reliability_history import ReliabilityHistory, public_probe
 from topology import (
     PUBLIC_CHECKS,
     application_resources,
@@ -401,6 +402,7 @@ def edge_loop(
     inventory_path: Path | None = None,
 ) -> None:
     history = HttpHistory(history_path("probes", phase), phase)
+    reliability = ReliabilityHistory(history_path("reliability", phase))
     incidents = Incidents(ROOT / "incidents.sqlite")
     origins: dict[str, Any] = {}
     saved = ROOT / ("origins.production.json" if phase == "production" else "origins.json")
@@ -410,6 +412,7 @@ def edge_loop(
         while True:
             validate_phase(phase)
             now = time.time()
+            public = executor.submit(public_probe) if phase == "production" else None
             probes = [
                 executor.submit(probe, node, service, transport)
                 for node in ADDRESSES
@@ -424,10 +427,14 @@ def edge_loop(
                     origins[node] = validated_origin(future.result(), node, time.time(), phase)
                 except (OSError, ValueError, KeyError, TypeError):
                     pass
+            node_probes = {}
             with history.connection:
                 for future in probes:
                     observed = time.time()
-                    history.record(classify_probe(future.result(), origins, observed), observed)
+                    measured = future.result()
+                    if measured["ha_service"] == "api":
+                        node_probes[measured["ha_node"]] = measured
+                    history.record(classify_probe(measured, origins, observed), observed)
                 history.connection.execute(
                     "DELETE FROM hours WHERE hour < ?", ((int(now) // HOUR - 167) * HOUR,)
                 )
@@ -466,8 +473,11 @@ def edge_loop(
                     )
                 except (OSError, ValueError, TypeError):
                     pass
+            if public is not None:
+                reliability.record(snapshot, public.result(), time.time(), node_probes)
+                snapshot["reliability"] = reliability.snapshot(time.time())
             write_snapshot(ROOT / "availability.json", snapshot)
-            time.sleep(10)
+            time.sleep(max(0.1, 15 - (time.time() - now)))
 
 
 def main() -> None:
