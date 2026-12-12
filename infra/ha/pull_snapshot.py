@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import json
 import os
 import subprocess
@@ -13,7 +14,7 @@ OUTPUT = Path("/opt/prettylisavpn/secrets/dashboard/ha-monitoring/availability.j
 
 
 def validate(raw: bytes) -> dict[str, Any]:
-    if len(raw) > 1048576:
+    if len(raw) > 16777216:
         raise ValueError("oversized_snapshot")
     value = json.loads(raw)
     if not isinstance(value, dict) or value.get("schema_version") != 1:
@@ -35,7 +36,21 @@ def validate(raw: bytes) -> dict[str, Any]:
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--local-snapshot", type=Path)
+    parser.add_argument("--independent-history", action="store_true")
+    args = parser.parse_args()
     os.umask(0o077)
+    if args.local_snapshot:
+        value = validate(args.local_snapshot.read_bytes())
+        if args.independent_history:
+            attach_independent_history(value)
+        publish(value)
+        return
+    publish(fetch_snapshot())
+
+
+def fetch_snapshot() -> dict[str, Any]:
     result = subprocess.run(
         [
             "ssh",
@@ -58,8 +73,29 @@ def main() -> None:
         check=False,
     )
     if result.returncode:
-        raise SystemExit("monitor_snapshot_unavailable")
-    value = validate(result.stdout)
+        raise RuntimeError("monitor_snapshot_unavailable")
+    return validate(result.stdout)
+
+
+def attach_independent_history(value: dict[str, Any]) -> None:
+    # Never substitute local observations for the canonical independent observer.
+    value.pop("reliability", None)
+    try:
+        remote = fetch_snapshot()
+        if remote.get("deployment_phase") != value.get("deployment_phase"):
+            raise ValueError("history_phase_mismatch")
+        history = remote.get("reliability")
+        if not isinstance(history, dict) or history.get("schema") != 1:
+            raise ValueError("history_unavailable")
+        value["reliability"] = history
+    except (OSError, ValueError, RuntimeError, subprocess.SubprocessError):
+        if OUTPUT.exists():
+            cached = validate(OUTPUT.read_bytes()).get("reliability")
+            if isinstance(cached, dict):
+                value["reliability"] = cached  # Preserve original age and gaps.
+
+
+def publish(value: dict[str, Any]) -> None:
     OUTPUT.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     temporary = OUTPUT.with_suffix(".next")
     with temporary.open("w") as stream:
