@@ -34,6 +34,7 @@ from prettylisavpn.product_analytics.model import (
     AppActivityRecord,
     SessionSilenceRecord,
 )
+from prettylisavpn.product_analytics.payments import read_payment_history
 from prettylisavpn.product_analytics.plans import lease_plan
 from prettylisavpn.product_events.domain import ProductEventName
 from prettylisavpn.product_events.model import ProductEventRecord
@@ -88,6 +89,7 @@ class ProductAnalyticsService:
                 **current.get("filtered_history", row.data),
                 "plan": plan_key(plan),
                 "duration_history": current["duration_history"],
+                "payment_history": await read_payment_history(session, now, plan),
                 "live": live,
                 # Keep the additive 0.45 contract for dashboards during rollout.
                 "device_today": {

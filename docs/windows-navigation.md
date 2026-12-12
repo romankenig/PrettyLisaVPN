@@ -1733,3 +1733,8 @@ backend work. Windows routes are unchanged. See [handoff](chrome-131.md).
 ## Dashboard 0.22.3: launch audience
 
 The existing campaign report adds «Аудитория» and its expandable definition. Selecting a campaign also shows the fixed launch audience as a dashed horizontal chart reference, with the actual snapshot timestamp. No new route or client navigation is introduced; backend 1.6.4 supplies the nullable snapshot fields. See [audience handoff](campaign-audience-handoff.md).
+
+
+## Dashboard 0.22.4: payment charts
+
+The existing product analytics page adds payment count and gross amount charts beside new accounts. A RUB/USD switch selects the amount currency; both charts distinguish first and repeat payments. Tariff filtering uses the purchased tariff. No new route or Windows/client transition is introduced. Backend 1.6.5 supplies the additive read-only contract; see [payment analytics handoff](payment-analytics-handoff.md).
