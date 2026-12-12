@@ -95,3 +95,27 @@ circle.campaign-chart-acknowledged { fill: #ac73ff; stroke-width: 1; stroke-dash
 
 .campaign-chart-panel { padding: 24px; margin-bottom: 24px; }
 .campaign-chart-panel h2 { margin-bottom: 20px; }
+.reliability-page .panel { padding:24px; margin-bottom:20px; }
+.reliability-controls,.reliability-legend { display:flex; flex-wrap:wrap; gap:16px; margin:18px 0; }
+.reliability-controls label { display:grid; gap:6px; }
+.reliability-controls input,.reliability-controls select { padding:10px; border:1px solid #ccc; border-radius:8px; background:white; }
+.reliability-legend span { display:flex; align-items:center; gap:6px; font-size:13px; }
+.reliability-legend i { width:13px; height:13px; border-radius:3px; }
+.reliability-track { display:grid; grid-template-columns:180px 1fr; gap:12px; align-items:center; margin:18px 0; }
+.reliability-bar { height:32px; position:relative; background:#e9e9ee; }
+.reliability-bar button { position:absolute; top:0; height:32px; border:0; border-radius:0; min-width:2px; padding:0; cursor:pointer; }
+.reliability-bar button:focus-visible { outline:3px solid #25104a; z-index:2; }
+.reliability-axis { margin-left:192px; display:flex; justify-content:space-between; gap:12px; font-size:12px; }
+.reliability-detail { background:#f6f1ff; padding:16px; margin-top:20px; border-radius:10px; }
+.reliability-table { overflow:auto; max-height:520px; }
+.reliability-table table { width:100%; border-collapse:collapse; text-align:left; }
+.reliability-table td,.reliability-table th { padding:12px; border-bottom:1px solid #e3e1e9; white-space:nowrap; }
+.reliability-table small { display:block; font-size:12px; margin-top:4px; }
+.reliability-page summary { cursor:pointer; font-weight:600; }
+.reliability-chart svg { width:100%; overflow:visible; }
+.reliability-chart svg text { font-size:13px; fill:currentColor; }
+.reliability-chart input { display:block; width:100%; }
+.reliability-page p { line-height:1.55; }
+@media(max-width:700px) { .reliability-track { grid-template-columns:1fr; gap:5px; }.reliability-axis { margin-left:0; }.reliability-axis span:nth-child(2) { display:none; }.reliability-page .panel { padding:16px; } }
+
+.reliability-page .panel button:not(.reliability-bar button) { border:1px solid #7136ca; color:#5f22d9; background:#fff; border-radius:7px; padding:7px 12px; cursor:pointer; }
