@@ -15,7 +15,7 @@ from prettylisavpn.account_messages.campaign_domain import (
     CampaignUpdate,
     campaign_status,
 )
-from prettylisavpn.account_messages.campaign_timeline import campaign_timeline
+from prettylisavpn.account_messages.campaign_timeline import campaign_timeline, reporting_window
 from prettylisavpn.account_messages.domain import Publication
 from prettylisavpn.account_messages.model import (
     MessageCampaignRecord,
@@ -163,17 +163,33 @@ class CampaignService:
         async with self.postgres.session() as session, session.begin():
             row = await self._lock(session, identity)
             self._version(row, version)
-            await session.execute(
-                update(MessageRecord).where(MessageRecord.id == identity).values(active=False)
+            # Published drafts are immutable. Preserve the first withdrawal timestamp.
+            changed = await session.scalar(
+                update(MessageRecord)
+                .where(MessageRecord.id == identity, MessageRecord.active.is_(True))
+                .values(active=False)
+                .returning(MessageRecord.id)
             )
             await self._withdraw_tests(session, identity)
-            row.updated_at = datetime.now(UTC)
+            if changed is not None or not row.published:
+                row.updated_at = datetime.now(UTC)
 
     async def _view(
         self, session: AsyncSession, row: MessageCampaignRecord, *, detail: bool
     ) -> dict[str, Any]:
         publication = Publication.model_validate(row.payload)
         message = await session.get(MessageRecord, row.id)
+        now = datetime.now(UTC)
+        revision = await session.get(MessageRevisionRecord, (row.id, 1)) if message else None
+        started = ended = None
+        if revision is not None:
+            started, ended = reporting_window(
+                revision.published_at,
+                publication.starts_at,
+                publication.expires_at,
+                row.updated_at if message and not message.active else None,
+                now,
+            )
         receipts = MessageReceiptRecord
         counts = (
             await session.execute(
@@ -188,9 +204,9 @@ class CampaignService:
             "id": row.id,
             "name": row.name,
             "version": row.version,
-            "status": campaign_status(
-                message.active if message else None, publication, datetime.now(UTC)
-            ),
+            "status": campaign_status(message.active if message else None, publication, now),
+            "started_at": started,
+            "ended_at": ended,
             "published": row.published,
             "created_at": row.created_at,
             "updated_at": row.updated_at,
@@ -236,17 +252,17 @@ class CampaignService:
                 )
             )
             result["timeline"] = None
-            revision = await session.get(MessageRevisionRecord, (identity, 1))
-            if revision is not None:
-                publication = Publication.model_validate(row.payload)
-                start = max(revision.published_at, publication.starts_at or revision.published_at)
+            start = result["started_at"]
+            if result["status"] == "SCHEDULED":
+                start = result["starts_at"]
+            if start is not None:
                 result["timeline"] = await campaign_timeline(
                     session,
                     identity,
                     start,
-                    publication.expires_at,
+                    result["ended_at"] or result["expires_at"],
                     datetime.now(UTC),
-                    publication.dismissal_mode == "ONCE",
+                    result["dismissal_mode"] == "ONCE",
                 )
             result["tests"] = [
                 {

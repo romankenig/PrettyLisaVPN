@@ -162,3 +162,16 @@ Infrastructure/topology, изменения BackendAvailability/backendStatus, �
 ## Аудитория при запуске (backend 1.6.4 / dashboard 0.22.3)
 
 В списке и на графике отображается зафиксированное число подходящих зарегистрированных аккаунтов. Это ориентир аудитории по известным версиям активных устройств, а не число показов. Исторические рассылки без снимка показывают «Нет данных». Правила, совместимость и ограничения отложенного запуска описаны в [handoff](campaign-audience-handoff.md).
+
+## Actual campaign times — backend 1.6.5 → 1.6.6, dashboard 0.23.0 → 0.23.1
+
+Тестовый контур и Продакшен (оба сервера). Clients and schema unchanged.
+The additive started_at / ended_at fields report availability in the campaign list and detail.
+Start is the later of revision publication and scheduled start. Future times remain
+plans. An active unbounded campaign shows «бессрочно» and ends its observed chart at
+server time. Withdrawal before launch has no start or chart. Expiry or withdrawal,
+whichever came first, stops the chart. Published drafts are immutable; updated_at
+on a withdrawn campaign records withdrawal. Preserve it across retries. For legacy
+repeated withdrawals only the last recorded withdrawal survives. Schedule fields
+and recipient counters remain unchanged. See task PRs for build identities,
+validation, deployed artifacts and rollback references. No backend follow-up needed.

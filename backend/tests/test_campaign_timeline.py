@@ -20,3 +20,16 @@ def test_scheduled_and_instant_campaigns():
     start = datetime(2026, 1, 1, tzinfo=UTC)
     assert timeline_points(start, start - timedelta(seconds=1)) == []
     assert timeline_points(start, start) == [start]
+
+
+def test_effective_campaign_window():
+    from prettylisavpn.account_messages.campaign_timeline import reporting_window
+
+    a, b, c, d = [datetime(2026, 12, day, tzinfo=UTC) for day in range(1, 5)]
+    assert reporting_window(b, a, None, None, d) == (b, None)
+    assert reporting_window(a, b, d, None, c) == (b, None)
+    assert reporting_window(a, b, d, c, d) == (b, c)
+    assert reporting_window(a, b, c, d, d) == (b, c)
+    assert reporting_window(a, c, d, b, d) == (None, b)
+    assert reporting_window(a, c, d, None, b) == (None, None)
+    assert reporting_window(a, None, c, None, c) == (a, c)

@@ -6,6 +6,11 @@
 
 ## Unreleased
 
+### Campaign reporting — backend 1.6.6 / dashboard 0.23.1
+
+- Show effective start and end times, label open-ended active campaigns «бессрочно»
+  and stop the timeline at the first withdrawal or expiry. See [handoff](docs/message-campaigns.md).
+
 ### Availability history — dashboard 0.23.0
 
 - Replace Backend and reserve with period-based time availability, aligned node/service/reserve timelines, incident drill-down, role/version changes and hourly diagnostics.
