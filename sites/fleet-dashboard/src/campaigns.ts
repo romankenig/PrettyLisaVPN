@@ -12,9 +12,21 @@ export type Publication = {
   platforms: Record<string, { min_version: string; max_version_exclusive?: string | null }>;
   default_locale: string; localizations: Record<string, Content>;
 };
-export type CampaignSummary = { audience_count?: number | null; audience_captured_at?: string | null; id: string; name: string; version: number; status: string; published: boolean; delivered: number; acknowledged: number | null; acted?: number; dismissal_mode: Mode; starts_at: string | null; expires_at: string | null; updated_at: string };
+export type CampaignSummary = { started_at?: string | null; ended_at?: string | null; audience_count?: number | null; audience_captured_at?: string | null; id: string; name: string; version: number; status: string; published: boolean; delivered: number; acknowledged: number | null; acted?: number; dismissal_mode: Mode; starts_at: string | null; expires_at: string | null; updated_at: string };
 export type CampaignTimelineData = { starts_at: string; ends_at: string | null; observed_until: string; generated_at: string; points: { at: string; delivered: number; acknowledged: number | null; acted?: number }[] };
 export type Campaign = CampaignSummary & { timeline?: CampaignTimelineData | null; publication: Publication; tests: { message_id: string; user_id: string; version: number; created_at: string }[] };
+export function campaignPeriod(item: Pick<CampaignSummary, "status" | "started_at" | "ended_at" | "starts_at" | "expires_at">) {
+  const format = (at: string) => new Date(at).toLocaleString("ru-RU", { timeZone: "Europe/Moscow" });
+  const upcoming = item.status === "SCHEDULED";
+  const active = item.status === "PUBLISHED";
+  const start = item.started_at ? format(item.started_at)
+    : upcoming && item.starts_at ? "план " + format(item.starts_at)
+    : item.status === "WITHDRAWN" && item.started_at === null ? "не запускалась" : "—";
+  const end = item.ended_at ? format(item.ended_at)
+    : (active || upcoming) && item.expires_at ? "план " + format(item.expires_at)
+    : active ? "бессрочно" : "—";
+  return [start, end];
+}
 export const modeLabels: Record<Mode, string> = { ONCE: "Однократно", NEXT_VISIT: "При каждом запуске", REQUIRE_LINK: "До перехода по ссылке" };
 export const statusLabels: Record<string, string> = { DRAFT: "Черновик", PUBLISHED: "Опубликована", SCHEDULED: "Запланирована", EXPIRED: "Завершена", WITHDRAWN: "Отозвана" };
 export function newPublication(id: string): Publication {

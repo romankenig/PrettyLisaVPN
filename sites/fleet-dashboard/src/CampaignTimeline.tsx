@@ -13,7 +13,7 @@ export default function CampaignTimeline({ data, audience, capturedAt }: { data:
   return <section className="campaign-timeline" aria-label="Динамика рассылки">
     <h3>Накопление показов и подтверждений</h3>
     <p>Аудитория при запуске: <strong>{audience ?? "Нет данных"}</strong>{capturedAt && <> · Зафиксировано {date(capturedAt)} GMT+3</>}. Это размер подходящей аудитории по известным версиям активных устройств, а не число доставок. Позднее состав получателей может измениться.</p>
-    <p className="muted">От запуска {date(data.starts_at)} до {data.ends_at ? date(data.ends_at) : "текущего времени (без даты завершения)"}. GMT+3.</p>
+    <p className="muted">От запуска {date(data.starts_at)} до {data.ends_at ? date(data.ends_at) : date(data.observed_until) + " (бессрочно)"}. GMT+3.</p>
     <p>Уникальные аккаунты, нарастающим итогом. Тестовые отправки исключены. Показы учитываются по выдачам API. Подтверждено — целевые нажатия, а не закрытия. Старые клиенты и прежние закрытия не включены в подтверждения.</p>
     {!point ? <p>Рассылка ещё не запущена. Данных для графика пока нет.</p> : <>
       <div className="campaign-chart-legend">{audience != null && <span style={{ color: "#b45309" }}>┄ Аудитория: {audience}</span>}<span className="campaign-delivered">━ Показы</span>{point.acted != null ? <span className="campaign-acknowledged">┄ Подтверждено</span> : <span>Сервер ещё не предоставляет статистику целевых нажатий.</span>}</div>
