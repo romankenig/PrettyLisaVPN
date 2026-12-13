@@ -10,6 +10,20 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from prettylisavpn.account_messages.model import MessageReceiptRecord
 
 
+def reporting_window(
+    published: datetime,
+    scheduled: datetime | None,
+    expiry: datetime | None,
+    withdrawn: datetime | None,
+    now: datetime,
+) -> tuple[datetime | None, datetime | None]:
+    start = max(published, scheduled or published)
+    end = min((at for at in (expiry, withdrawn) if at is not None and at <= now), default=None)
+    if start > now or (end is not None and end < start):
+        return None, end
+    return start, end
+
+
 def timeline_points(start: datetime, observed: datetime) -> list[datetime]:
     if observed < start:
         return []

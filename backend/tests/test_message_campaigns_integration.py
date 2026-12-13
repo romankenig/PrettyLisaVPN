@@ -269,7 +269,13 @@ async def test_campaign_detail_timeline_starts_at_publication_not_draft(state):
     assert view["timeline"]["points"][-1]["delivered"] == 1
     async with service.postgres.session() as session:
         revision = await session.get(MessageRevisionRecord, (identity, 1))
-        assert view["timeline"]["starts_at"] == revision.published_at
+        assert view["started_at"] == view["timeline"]["starts_at"] == revision.published_at
+    await service.withdraw(identity, 1)
+    stopped = await service.get(identity)
+    await service.withdraw(identity, 1)
+    again = await service.get(identity)
+    assert stopped["ended_at"] == again["ended_at"] == again["timeline"]["observed_until"]
+    assert again["timeline"]["points"][-1]["at"] == stopped["ended_at"]
     assert "timeline" not in next(
         item for item in (await service.list(0))["items"] if item["id"] == identity
     )
