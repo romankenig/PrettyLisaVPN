@@ -55,9 +55,9 @@ const metrikaViewers = [
 
 export const websiteCsp = [
   "default-src 'none'",
-  `script-src 'self' https://www.googletagmanager.com https://www.googleadservices.com https://www.google.com ${metrikaHttps} https://yastatic.net`,
+  `script-src 'self' https://www.googletagmanager.com https://www.googleadservices.com https://www.google.com https://googleads.g.doubleclick.net/pagead/ ${metrikaHttps} https://yastatic.net`,
   "style-src 'self'",
-  `img-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://www.google.com ${metrikaHttps}`,
+  `img-src 'self' https://www.googletagmanager.com https://*.google-analytics.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://www.google.com https://www.google.ru https://www.google.de https://www.google.fr https://www.google.es https://www.google.co.uk ${metrikaHttps}`,
   "font-src 'self'",
   `connect-src 'self' https://ipinfo.io https://www.googletagmanager.com https://*.google-analytics.com https://*.google.com https://www.googleadservices.com https://googleads.g.doubleclick.net https://pagead2.googlesyndication.com https://ad.doubleclick.net ${metrikaHttps} ${metrikaSockets}`,
   `child-src blob: ${metrikaHttps}`,
