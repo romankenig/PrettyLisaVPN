@@ -396,6 +396,8 @@ a:hover {
   font-size: 30px;
 }
 .free-plan {
+  display: flex;
+  flex-direction: column;
   background: #f1edf7;
 }
 .free-plan .free-price {
@@ -405,9 +407,20 @@ a:hover {
   line-height: 1.2;
   margin: 25px 0 14px;
 }
-.free-plan .text-link {
-  display: inline-flex;
-  margin-top: 26px;
+.button.plan-action {
+  flex-shrink: 0;
+  min-height: 46px;
+  padding: 11px 24px;
+  border: 1px solid #d5c7e9;
+  background: #eae3f5;
+  color: var(--deep);
+  font-size: 15px;
+}
+.button.plan-action:hover {
+  background: #dfd3f0;
+}
+.free-plan .plan-action {
+  margin-top: auto;
 }
 .premium-plan {
   color: #fff;
@@ -1618,8 +1631,13 @@ a:hover {
 .demo-plan .demo-upgrade { max-width:76ch; font-size:13px; }
 .demo-plan ul { display:flex; flex-wrap:wrap; gap:6px 26px; padding-left:18px; margin:12px 0; font-size:14px; color:var(--muted); }
 .demo-plan li::marker { color:var(--purple); }
-.demo-plan > .text-link { flex-shrink:0; font-size:14px; padding-block:12px; }
-@media(max-width:700px) { .demo-plan { flex-direction:column; align-items:flex-start; gap:8px; } }
+@media (max-width: 700px) {
+  .demo-plan {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 18px;
+  }
+}
 
 .portal-plan .portal-purchase-compact { margin: 16px 0; padding: 0; border: 0; background: transparent; color: #2c016d; box-shadow: none; }
 .portal-purchase-compact p, .portal-purchase-compact label { color: inherit; }

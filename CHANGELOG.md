@@ -6,6 +6,11 @@
 
 ## Unreleased
 
+### Public website 1.0.19
+
+- Styled Free and DEMO actions as secondary buttons. Try now jumps to the
+  platform picker on all six homepages. Upgrade keeps the localized account link.
+
 ### Public website 1.0.18
 
 - Public production pages now queue the configured Google Ads page-view

@@ -232,7 +232,7 @@ test("billing preserves the published moderation layout and uses API-owned prici
     assert.match(all.get(routeFor(language, "/account/")), /data-portal/);
   }
 });
-test("DEMO is below Premium and Free with localized device limits and Android entry", () => {
+test("Free links to the localized account and DEMO jumps to the platform picker", () => {
   const all = pages();
   for (const language of languages) {
     const html = all.get(routeFor(language));
@@ -244,8 +244,20 @@ test("DEMO is below Premium and Free with localized device limits and Android en
     assert.ok(
       section.includes(escape(locales[language].pricing.demo.description)),
     );
-    assert.ok(section.includes(routeFor(language, "/download/android/")));
-    assert.ok(!section.includes('class="button"'));
+    const pricing = locales[language].pricing;
+    assert.ok(
+      html.slice(free, demo).includes(
+        `<a class="button plan-action" href="${routeFor(language, "/account/")}">${escape(pricing.upgrade)}</a>`,
+      ),
+    );
+    assert.ok(
+      section.includes(
+        `<a class="button plan-action" href="#download">${escape(pricing.demo.button)}</a>`,
+      ),
+    );
+    assert.doesNotMatch(pricing.demo.button, /android/i);
+    assert.ok(html.includes('<section class="platforms-section" id="download">'));
+    if (language === "ru") assert.equal(pricing.demo.button, "попробовать");
   }
 });
 test("all six client languages have complete UI, download instructions and four documents", async () => {

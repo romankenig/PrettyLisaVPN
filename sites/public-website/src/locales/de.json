@@ -403,7 +403,7 @@
     "demo": {
       "title": "ohne Registrierung testen",
       "description": "15 Minuten täglich",
-      "button": "auf android testen",
+      "button": "testen",
       "upgrade": "eigene Stunde nach der Registrierung",
       "features": [
         "nur Autopilot",

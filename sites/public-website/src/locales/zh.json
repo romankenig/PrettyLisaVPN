@@ -403,7 +403,7 @@
     "demo": {
       "title": "免注册试用",
       "description": "每天 15 分钟",
-      "button": "在 android 上试用",
+      "button": "试用",
       "upgrade": "注册后享有独立的 1 小时时限",
       "features": ["仅限自动选择", "仅限此设备", "仅限全部流量"]
     },

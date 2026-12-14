@@ -403,7 +403,7 @@
     "demo": {
       "title": "essayer sans inscription",
       "description": "15 minutes chaque jour",
-      "button": "essayer sur android",
+      "button": "essayer",
       "upgrade": "une heure distincte après inscription",
       "features": [
         "pilote automatique uniquement",
