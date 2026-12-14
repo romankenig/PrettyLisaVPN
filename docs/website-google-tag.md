@@ -1,4 +1,20 @@
-# Website Google Tag Manager — 1.0.8
+# Website Google Ads — 1.0.17
+
+Production website 1.0.16 → 1.0.17 (PATCH, 2026-12-14). The shared initializer
+queues one AW-986263541 config and asynchronously loads gtag.js on the exact
+production host. It retains the GTM container and excludes account and payment
+pages from Ads. The config suppresses personalization signals, clears the referrer
+and omits query and fragment from page_location. No purchase or download conversion
+is defined. Google-managed settings remain external.
+
+The [Google Ads CSP guide](https://developers.google.com/tag-platform/security/guides/csp)
+informs the added origins. Apply the website policy on both public entries with
+validation and graceful reload. Keep the prior configuration and static release
+for rollback. The main push publisher verifies the same artifact on both servers.
+Record source SHA, run, attempt and live checks in the PR. No backend, schema or
+client changes or follow-up are required.
+
+## Website Google Tag Manager — 1.0.8
 
 Owner request on 2026-11-29; target **Продакшен**. Public website **1.0.7 →
 1.0.8**, an owner-approved PATCH. Backend, clients and database schema are unchanged.

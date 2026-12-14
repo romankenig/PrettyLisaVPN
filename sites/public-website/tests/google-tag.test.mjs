@@ -13,7 +13,7 @@ const source = await readFile(
 test("Google tag initializes the existing queue before its asynchronous download", () => {
   const previous = { event: "existing" };
   const window = {
-    location: { hostname: "prettylisavpn.com" },
+    location: new URL("https://prettylisavpn.com/en/?private=hidden#test"),
     dataLayer: [previous],
   };
   const scripts = [];
@@ -24,7 +24,7 @@ test("Google tag initializes the existing queue before its asynchronous download
     },
     head: {
       appendChild(script) {
-        assert.equal(window.dataLayer.length, 2);
+        assert.equal(window.dataLayer.length, 3);
         assert.equal(window.dataLayer[1][0], "js");
         assert.equal(
           Object.prototype.toString.call(window.dataLayer[1][1]),
@@ -36,14 +36,32 @@ test("Google tag initializes the existing queue before its asynchronous download
   };
   runInNewContext(source, { window, document });
   assert.equal(window.dataLayer[0], previous);
-  assert.equal(scripts.length, 1);
+  assert.equal(scripts.length, 2);
+  const config = Array.from(window.dataLayer[2]);
+  assert.deepEqual(config.slice(0, 2), ["config", "AW-986263541"]);
+  assert.equal(config[2].page_location, "https://prettylisavpn.com/en/");
+  assert.equal(config[2].page_referrer, "");
+  assert.equal(config[2].allow_ad_personalization_signals, false);
+  assert.equal(scripts[0].src, "https://www.googletagmanager.com/gtag/js?id=AW-986263541");
+  assert.equal(scripts[1].async, true);
   assert.equal(scripts[0].async, true);
   assert.equal(
-    scripts[0].src,
+    scripts[1].src,
     "https://www.googletagmanager.com/gtm.js?id=GTM-WJ3FT55D",
   );
   window.gtag("event", "fixture");
-  assert.deepEqual(Array.from(window.dataLayer[2]), ["event", "fixture"]);
+  assert.deepEqual(Array.from(window.dataLayer[3]), ["event", "fixture"]);
+});
+
+test("Ads stays off account and payment pages in every locale", () => {
+  for (const pathname of ["/account/", "/en/account", "/de/payment/success", "/payment/failure"]) {
+    const window = { location: new URL(pathname, "https://prettylisavpn.com") };
+    const scripts = [];
+    const document = { createElement: () => ({}), head: { appendChild: (s) => scripts.push(s.src) } };
+    runInNewContext(source, { window, document });
+    assert.deepEqual(scripts, ["https://www.googletagmanager.com/gtm.js?id=GTM-WJ3FT55D"]);
+    assert.equal(window.dataLayer.length, 1);
+  }
 });
 
 test("local, testing and lookalike hosts never initialize production analytics", () => {
@@ -83,6 +101,6 @@ test("production and preview CSP agree and allow Google Analytics without unsafe
   assert.match(policy, /img-src [^;]*https:\/\/\*\.google-analytics\.com/);
   assert.doesNotMatch(
     policy,
-    /unsafe-inline|unsafe-eval|doubleclick|googlesyndication/,
+    /unsafe-inline|unsafe-eval|https:\/\/\*\.doubleclick/,
   );
 });
