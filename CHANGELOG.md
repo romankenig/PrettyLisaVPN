@@ -6,6 +6,11 @@
 
 ## Unreleased
 
+### Public website 1.0.18
+
+- Public production pages now queue the configured Google Ads page-view
+  conversion. Account and payment routes remain excluded.
+
 ### Public website 1.0.17
 
 - Added the Google Ads base tag on public production pages alongside Tag Manager.

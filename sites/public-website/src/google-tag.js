@@ -15,6 +15,12 @@ if (window.location.hostname === "prettylisavpn.com") {
       page_location: window.location.origin + window.location.pathname,
       page_referrer: "",
     });
+    // Manual Google Ads page-view action.
+    window.gtag("event", "conversion", {
+      send_to: "AW-986263541/aWRJCKzBv8sdEPXfpNYD",
+      value: 1.0,
+      currency: "USD",
+    });
     const ads = document.createElement("script");
     ads.async = true;
     ads.src = "https://www.googletagmanager.com/gtag/js?id=AW-986263541";
