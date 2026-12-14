@@ -403,7 +403,7 @@
     "demo": {
       "title": "try without registration",
       "description": "15 minutes every day",
-      "button": "try on android",
+      "button": "try",
       "upgrade": "a separate hour after registration",
       "features": ["autopilot only", "this device only", "all traffic only"]
     },

@@ -155,3 +155,11 @@ links. The UI uses ordinary payment labels without link-replacement explanations
 `node tests/browser-review.mjs` also runs `fresh-checkout-review.mjs`, with distinct
 mock receipt URLs, lost responses and rejected-request recovery. No live charge
 is made by these tests. See [handoff](../../docs/fresh-checkout-111.md).
+
+## Pricing actions (production 1.0.18 → 1.0.19)
+
+Free opens the localized account page. DEMO links to the current page's
+`#download` platform picker. Both use the quieter secondary style across all
+six locales. No client, checkout, backend or schema changes are needed.
+See the release PR for verified source SHA, build run/attempt, paired website
+artifact and live checks. Rollback uses the retained 1.0.18 website release.

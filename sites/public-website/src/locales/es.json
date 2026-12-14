@@ -403,7 +403,7 @@
     "demo": {
       "title": "probar sin registro",
       "description": "15 minutos cada día",
-      "button": "probar en android",
+      "button": "probar",
       "upgrade": "una hora independiente al registrarte",
       "features": [
         "solo piloto automático",
