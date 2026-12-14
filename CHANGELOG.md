@@ -6,6 +6,11 @@
 
 ## Unreleased
 
+### Public website 1.0.17
+
+- Added the Google Ads base tag on public production pages alongside Tag Manager.
+  Account and payment routes exclude Ads. See [verification](docs/website-google-tag.md).
+
 ### Campaign reporting — backend 1.6.6 / dashboard 0.23.1
 
 - Show effective start and end times, label open-ended active campaigns «бессрочно»

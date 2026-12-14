@@ -4,6 +4,20 @@ import assert from "node:assert/strict";
 export async function reviewGoogleTag(browser, origin) {
   const context = await browser.newContext();
   try {
+    let adsLoads = 0;
+    let adsRequests = 0;
+    await context.route("https://www.googletagmanager.com/gtag/js?id=AW-986263541", (route) => {
+      adsLoads++;
+      return route.fulfill({
+        contentType: "text/javascript",
+        body: `if (window.dataLayer.some(entry => entry[0] === "config" && entry[1] === "AW-986263541"))
+          fetch("https://googleads.g.doubleclick.net/fixture", {mode: "no-cors"});`,
+      });
+    });
+    await context.route("https://googleads.g.doubleclick.net/fixture", (route) => {
+      adsRequests++;
+      return route.fulfill({ status: 204 });
+    });
     let downloads = 0;
     let measurements = 0;
     let yandexDownloads = 0;
@@ -71,6 +85,8 @@ export async function reviewGoogleTag(browser, origin) {
     assert.deepEqual(yandex.slice(0, 2), [114764646, "init"]);
     assert.equal(yandex[2].webvisor, true);
     assert.equal(yandex[2].ecommerce, "dataLayer");
+    assert.equal(adsLoads, 1);
+    assert.equal(adsRequests, 1);
     assert.equal(downloads, 1);
     assert.equal(measurements, 1);
     assert.deepEqual(violations, []);
@@ -80,6 +96,8 @@ export async function reviewGoogleTag(browser, origin) {
       await page.evaluate(() => typeof window.dataLayer),
       "undefined",
     );
+    assert.equal(adsLoads, 1);
+    assert.equal(adsRequests, 1);
     assert.equal(downloads, 1);
     assert.equal(measurements, 1);
     assert.equal(yandexDownloads, 1);
