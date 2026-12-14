@@ -99,6 +99,14 @@ test("production and preview CSP agree and allow Google Analytics without unsafe
   );
   assert.match(policy, /connect-src [^;]*https:\/\/\*\.google-analytics\.com/);
   assert.match(policy, /img-src [^;]*https:\/\/\*\.google-analytics\.com/);
+  const directives = policy.split("; ");
+  const scripts = directives.find((item) => item.startsWith("script-src "));
+  const images = directives.find((item) => item.startsWith("img-src "));
+  assert.ok(scripts.split(" ").includes("https://googleads.g.doubleclick.net/pagead/"));
+  assert.ok(!scripts.split(" ").includes("https://googleads.g.doubleclick.net"));
+  for (const region of ["ru", "de", "fr", "es", "co.uk"]) {
+    assert.ok(images.split(" ").includes("https://www.google." + region));
+  }
   assert.doesNotMatch(
     policy,
     /unsafe-inline|unsafe-eval|https:\/\/\*\.doubleclick/,

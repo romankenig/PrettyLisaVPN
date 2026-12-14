@@ -8,7 +8,10 @@ and omits query and fragment from page_location. No purchase or download convers
 is defined. Google-managed settings remain external.
 
 The [Google Ads CSP guide](https://developers.google.com/tag-platform/security/guides/csp)
-informs the added origins. Apply the website policy on both public entries with
+informs the added origins. Live Chromium verification also required the Ads
+script path on googleads.g.doubleclick.net/pagead/ and regional Google image
+redirects (ru, de, fr, es, co.uk). Other regional redirects may remain blocked.
+Apply the website policy on both public entries with
 validation and graceful reload. Keep the prior configuration and static release
 for rollback. The main push publisher verifies the same artifact on both servers.
 Record source SHA, run, attempt and live checks in the PR. No backend, schema or
