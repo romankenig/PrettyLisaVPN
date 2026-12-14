@@ -24,7 +24,7 @@ test("Google tag initializes the existing queue before its asynchronous download
     },
     head: {
       appendChild(script) {
-        assert.equal(window.dataLayer.length, 3);
+        assert.equal(window.dataLayer.length, 4);
         assert.equal(window.dataLayer[1][0], "js");
         assert.equal(
           Object.prototype.toString.call(window.dataLayer[1][1]),
@@ -49,8 +49,16 @@ test("Google tag initializes the existing queue before its asynchronous download
     scripts[1].src,
     "https://www.googletagmanager.com/gtm.js?id=GTM-WJ3FT55D",
   );
+  const conversion = Array.from(window.dataLayer[3]);
+  assert.deepEqual(conversion.slice(0, 2), ["event", "conversion"]);
+  assert.deepEqual({ ...conversion[2] }, {
+    send_to: "AW-986263541/aWRJCKzBv8sdEPXfpNYD",
+    value: 1,
+    currency: "USD",
+  });
+  assert.equal(JSON.stringify(window.dataLayer).includes("hidden"), false);
   window.gtag("event", "fixture");
-  assert.deepEqual(Array.from(window.dataLayer[3]), ["event", "fixture"]);
+  assert.deepEqual(Array.from(window.dataLayer[4]), ["event", "fixture"]);
 });
 
 test("Ads stays off account and payment pages in every locale", () => {

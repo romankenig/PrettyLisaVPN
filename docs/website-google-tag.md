@@ -1,4 +1,14 @@
-# Website Google Ads — 1.0.17
+# Website Google Ads — 1.0.18
+
+Production PATCH from 1.0.17 (base c7871d02, run 49216752534/1).
+The existing manual Google Ads page-view action receives one conversion per
+public document load after the sanitized Ads config. The Google-supplied USD 1
+value is a reporting weight. It does not represent a purchase or revenue.
+Account and payment pages, testing and local previews remain excluded.
+No API, schema, client or backend follow-up. Record the verified source SHA,
+build run, attempt, artifact and deployment checks in the release PR.
+
+## Website Google Ads — 1.0.17
 
 Production website 1.0.16 → 1.0.17 (PATCH, 2026-12-14). The shared initializer
 queues one AW-986263541 config and asynchronously loads gtag.js on the exact
