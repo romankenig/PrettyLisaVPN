@@ -332,12 +332,12 @@ export class Controller {
     const available: Method[] = this.state.nativeAvailable
       ? allMethods
       : ["https_proxy"];
-    const value = await this.request("/devices/preferences/sync", {
-      method: "POST",
-      body: JSON.stringify(
+    const value = await this.request(
+      "/devices/preferences/sync",
+      this.json(
         report(local, available.length === 1 ? available : order, available),
       ),
-    });
+    );
     if (
       (value as { pending: boolean }).pending !== true ||
       this.state.lease ||

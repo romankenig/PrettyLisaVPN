@@ -181,6 +181,9 @@
 "plan_unlimited" = "VPN ohne Zeitlimit";
 "processing" = "wird verarbeitet…";
 "randomize_methods" = "zufällige Methoden und Reihenfolge";
+"remote_info" = "wird nach dem Trennen übernommen. eigene Domains bleiben lokal";
+"remote_none" = "öffne die aktualisierte App auf diesem Gerät";
+"remote_wait" = "änderungen werden nach dem Trennen übernommen";
 "reply_email" = "antwortadresse";
 "server_connection_lost" = "keine verbindung zum server, bitte internetverbindung prüfen";
 "settings" = "einstellungen";
@@ -220,6 +223,11 @@
 "traffic_selected_label" = "ausgewählte Dienste:";
 "traffic_services" = "dienste auswählen";
 "traffic_top" = "top 10 beliebt";
+"tv_confirm" = "nur bestätigen, wenn der Code auf deinem TV übereinstimmt";
+"tv_done" = "anmeldung bestätigt";
+"tv_instructions" = "auf dem Handy PrettyLisaVPN → Geräte → code QR scannen öffnen";
+"tv_problem" = "code abgelaufen oder nicht verfügbar";
+"tv_scan" = "code QR scannen";
 "ui_123456_success_000000_expired_other_codes_invalid" = "123456: Erfolg · 000000: abgelaufen · andere: ungültig";
 "ui_6_digit_code" = "6-stelliger Code";
 "ui_a_delivery_is_not_confirmed_until_the_server_reports_sent" = "der Versand ist erst bestätigt, wenn der Server SENT meldet.";
@@ -406,11 +414,3 @@
 "vpn_unstable" = "die verbindung ist instabil. die automatische wiederherstellung wurde gestoppt; versuchen sie erneut, eine verbindung herzustellen";
 "vpn_waiting_network" = "warten auf das netzwerk…";
 "vpn_wireguard_relay" = "WireGuard+";
-"remote_info" = "wird nach dem Trennen übernommen. eigene Domains bleiben lokal";
-"remote_none" = "öffne die aktualisierte App auf diesem Gerät";
-"remote_wait" = "änderungen werden nach dem Trennen übernommen";
-"tv_confirm" = "nur bestätigen, wenn der Code auf deinem TV übereinstimmt";
-"tv_done" = "anmeldung bestätigt";
-"tv_instructions" = "auf dem Handy PrettyLisaVPN → Geräte → code QR scannen öffnen";
-"tv_problem" = "code abgelaufen oder nicht verfügbar";
-"tv_scan" = "code QR scannen";

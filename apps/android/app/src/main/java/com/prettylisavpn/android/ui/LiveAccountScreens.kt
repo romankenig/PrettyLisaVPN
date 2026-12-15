@@ -69,10 +69,11 @@ internal fun LiveAccountScreens(model: ScreenModel, messageBlocked: Boolean = fa
     ) { padding ->
         Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
         if (BuildConfig.TELEVISION) {
-            Column(Modifier.width(232.dp).verticalScroll(rememberScrollState()).padding(16.dp),
+            Column(Modifier.width(220.dp).verticalScroll(rememberScrollState()).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 val destinations = listOf("HOME" to R.string.home, "SUBSCRIPTION" to R.string.ui_subscription,
                     "DEVICES" to R.string.ui_devices, "SETTINGS" to R.string.settings, "ABOUT" to R.string.about)
+                    .filterNot { demo && it.first == "DEVICES" }
                 destinations.forEach { (id, label) ->
                     BrandActionButton((if (id == route) "●  " else "") + tr(label), {
                         nav.navigate(id) { popUpTo("HOME"); launchSingleTop = true }

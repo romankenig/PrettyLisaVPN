@@ -77,7 +77,7 @@ class HttpAuthApi(baseUrl: String, allowLoopbackForTests: Boolean = false, priva
         .retryOnConnectionFailure(false).connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS).callTimeout(15, TimeUnit.SECONDS).build())
     private val gson = Gson()
-    internal suspend fun call(path: String, body: Any? = null, access: String? = null): JsonObject {
+    internal suspend fun call(path: String, body: Map<String, Any>? = null, access: String? = null): JsonObject {
         val value = request(path, if (body == null) "GET" else "POST", body?.let { gson.toJson(it).toRequestBody("application/json".toMediaType()) }, access)
         return try { value.asJsonObject } catch (_: Exception) { throw AuthFailure("invalid_response") }
     }

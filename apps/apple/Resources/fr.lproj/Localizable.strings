@@ -181,6 +181,9 @@
 "plan_unlimited" = "VPN sans limite de temps";
 "processing" = "traitement…";
 "randomize_methods" = "sélection et ordre aléatoires des méthodes";
+"remote_info" = "application après déconnexion. les domaines personnalisés restent sur l’appareil";
+"remote_none" = "ouvrez l’application à jour sur cet appareil";
+"remote_wait" = "en attente de déconnexion pour appliquer les changements";
 "reply_email" = "e-mail de réponse";
 "server_connection_lost" = "connexion au serveur impossible, vérifiez votre connexion internet";
 "settings" = "paramètres";
@@ -220,6 +223,11 @@
 "traffic_selected_label" = "services sélectionnés :";
 "traffic_services" = "choisir les services";
 "traffic_top" = "top 10 populaires";
+"tv_confirm" = "confirmez seulement si ce code correspond à celui du téléviseur";
+"tv_done" = "connexion autorisée";
+"tv_instructions" = "sur votre téléphone, ouvrez PrettyLisaVPN → appareils → scanner le QR";
+"tv_problem" = "code expiré ou indisponible";
+"tv_scan" = "scanner le QR";
 "ui_123456_success_000000_expired_other_codes_invalid" = "123456 : succès · 000000 : expiré · autres : invalides";
 "ui_6_digit_code" = "code à 6 chiffres";
 "ui_a_delivery_is_not_confirmed_until_the_server_reports_sent" = "l’envoi n’est confirmé que lorsque le serveur indique SENT.";
@@ -406,11 +414,3 @@
 "vpn_unstable" = "la connexion est instable. la récupération automatique est arrêtée ; essayez de vous reconnecter";
 "vpn_waiting_network" = "en attente du réseau…";
 "vpn_wireguard_relay" = "WireGuard+";
-"remote_info" = "application après déconnexion. les domaines personnalisés restent sur l’appareil";
-"remote_none" = "ouvrez l’application à jour sur cet appareil";
-"remote_wait" = "en attente de déconnexion pour appliquer les changements";
-"tv_confirm" = "confirmez seulement si ce code correspond à celui du téléviseur";
-"tv_done" = "connexion autorisée";
-"tv_instructions" = "sur votre téléphone, ouvrez PrettyLisaVPN → appareils → scanner le QR";
-"tv_problem" = "code expiré ou indisponible";
-"tv_scan" = "scanner le QR";

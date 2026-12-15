@@ -73,7 +73,7 @@ class SessionCoordinator(
         accept(http.tokens(response))
         true
     }
-    internal suspend fun remote(path: String, body: Any? = null) =
+    internal suspend fun remote(path: String, body: Map<String, Any>? = null) =
         request { (api as HttpAuthApi).call(path, body, it) }
 
     private suspend fun accept(tokens: Tokens) {

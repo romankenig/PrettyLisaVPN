@@ -181,6 +181,9 @@
 "plan_unlimited" = "VPN 无时间限制";
 "processing" = "处理中…";
 "randomize_methods" = "随机选择连接方式和顺序";
+"remote_info" = "断开连接时生效。自定义域名仅保留在设备上";
+"remote_none" = "请在此设备上打开更新后的应用以启用设置";
+"remote_wait" = "等待设备断开连接并应用更改";
 "reply_email" = "回复邮箱";
 "server_connection_lost" = "无法连接服务器，请检查网络连接";
 "settings" = "设置";
@@ -220,6 +223,11 @@
 "traffic_selected_label" = "所选服务：";
 "traffic_services" = "选择服务";
 "traffic_top" = "十大热门服务";
+"tv_confirm" = "请确认电视上的代码相同后再允许登录";
+"tv_done" = "已批准登录";
+"tv_instructions" = "在手机上打开 PrettyLisaVPN → 设备 → 扫描二维码";
+"tv_problem" = "二维码已失效或不可用";
+"tv_scan" = "扫描二维码";
 "ui_123456_success_000000_expired_other_codes_invalid" = "123456：成功 · 000000：过期 · 其他：无效";
 "ui_6_digit_code" = "6位验证码";
 "ui_a_delivery_is_not_confirmed_until_the_server_reports_sent" = "服务器报告SENT前，不能确认已发送。";
@@ -406,11 +414,3 @@
 "vpn_unstable" = "连接不稳定。自动恢复已停止，请尝试重新连接";
 "vpn_waiting_network" = "等待网络…";
 "vpn_wireguard_relay" = "WireGuard+";
-"remote_info" = "断开连接时生效。自定义域名仅保留在设备上";
-"remote_none" = "请在此设备上打开更新后的应用以启用设置";
-"remote_wait" = "等待设备断开连接并应用更改";
-"tv_confirm" = "请确认电视上的代码相同后再允许登录";
-"tv_done" = "已批准登录";
-"tv_instructions" = "在手机上打开 PrettyLisaVPN → 设备 → 扫描二维码";
-"tv_problem" = "二维码已失效或不可用";
-"tv_scan" = "扫描二维码";

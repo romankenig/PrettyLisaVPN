@@ -186,6 +186,9 @@
 "plan_unlimited" = "VPN without time limits";
 "processing" = "processing…";
 "randomize_methods" = "random method selection and order";
+"remote_info" = "applies when disconnected. custom domains stay on the device";
+"remote_none" = "open the updated app on this device to enable settings";
+"remote_wait" = "waiting for the device to disconnect and apply changes";
 "reply_email" = "reply email";
 "server_connection_lost" = "no connection to the server, check your internet connection";
 "settings" = "settings";
@@ -225,6 +228,11 @@
 "traffic_selected_label" = "selected services:";
 "traffic_services" = "choose services";
 "traffic_top" = "top 10 popular";
+"tv_confirm" = "allow sign-in only if this code matches your TV";
+"tv_done" = "sign-in approved";
+"tv_instructions" = "on your phone open PrettyLisaVPN → devices → Scan QR";
+"tv_problem" = "code expired or unavailable";
+"tv_scan" = "scan QR";
 "ui_123456_success_000000_expired_other_codes_invalid" = "123456: success · 000000: expired · other codes: invalid";
 "ui_6_digit_code" = "6-digit code";
 "ui_a_delivery_is_not_confirmed_until_the_server_reports_sent" = "a delivery is not confirmed until the server reports SENT.";
@@ -411,11 +419,3 @@
 "vpn_unstable" = "the connection is unstable. automatic recovery has stopped; try connecting again";
 "vpn_waiting_network" = "waiting for network…";
 "vpn_wireguard_relay" = "WireGuard+";
-"remote_info" = "applies when disconnected. custom domains stay on the device";
-"remote_none" = "open the updated app on this device to enable settings";
-"remote_wait" = "waiting for the device to disconnect and apply changes";
-"tv_confirm" = "allow sign-in only if this code matches your TV";
-"tv_done" = "sign-in approved";
-"tv_instructions" = "on your phone open PrettyLisaVPN → devices → Scan QR";
-"tv_problem" = "code expired or unavailable";
-"tv_scan" = "scan QR";

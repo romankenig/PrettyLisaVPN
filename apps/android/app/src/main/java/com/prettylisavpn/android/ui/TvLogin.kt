@@ -36,7 +36,10 @@ internal fun TvLogin(model: ScreenModel) {
     var retry by remember { mutableIntStateOf(0) }
     var challenge by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
-    LaunchedEffect(retry) {
+    val state by model.state.collectAsState()
+    LaunchedEffect(retry, state.busy) {
+        challenge = null
+        if (state.busy) return@LaunchedEffect
         failed = false
         try {
             val grant = sessions.startTv()

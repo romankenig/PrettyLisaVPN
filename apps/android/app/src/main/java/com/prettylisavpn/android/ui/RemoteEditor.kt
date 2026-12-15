@@ -35,7 +35,7 @@ internal fun SyncPreferences(model: ScreenModel) {
                         val next = rules.resolve(local, sessions.catalog())
                         check(owner != null && sessions.profile?.id == owner && available.containsAll(rules.methods))
                         if (traffic.current() == local && methods.current().orEmpty() == report.methods &&
-                            model.vpn.status.value.phase == VpnPhase.DISCONNECTED) {
+                            model.vpn?.status?.value?.phase == VpnPhase.DISCONNECTED) {
                             traffic.save(next)
                             methods.replace(rules.methods)
                         }
