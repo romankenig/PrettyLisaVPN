@@ -1042,7 +1042,7 @@ async function main() {
   await screenshot("05aa-purchase-website-rub");
   await billingLanguage("en");
   await page.getByLabel("price in dollars").waitFor();
-  await openWebsitePayment(await page.locator(".plan-buy").innerText());
+  await openWebsitePayment("buy");
   await screenshot("05ab-purchase-website-usd");
   await billingLanguage("ru");
   for (const scenario of ["active", "canceled", "one-time", "user-canceled"]) {
