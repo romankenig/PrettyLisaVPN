@@ -225,7 +225,8 @@ jobs:
           if [[ "$GITHUB_REF" == refs/heads/develop ]]; then
             [[ "$DEV_VPS_HOST" == 5.129.211.150 && "$DEV_API_DOMAIN" == api.test.prettylisavpn.com ]] || exit 1
           else
-            [[ "$DEV_VPS_HOST" == 95.140.152.42 && "$DEV_API_DOMAIN" == api.prettylisavpn.com ]] || exit 1
+            echo "::error::Single-host production deployment retired. Use the HA release procedure."
+            exit 1
           fi
           # Both application hosts use the existing shared business services.
           [[ "$DEV_POSTGRES_URL" != *@test-postgres:* && "$DEV_VALKEY_URL" != *@test-valkey:* ]] || exit 1

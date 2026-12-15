@@ -80,14 +80,19 @@ class ForwardedClientTests(unittest.IsolatedAsyncioTestCase):
         await middleware(scope, None, None)
         return result[0]
 
-    async def test_vpn_egress_survives_direct_and_compatibility_proxy_chains(self):
+    async def test_vpn_egress_survives_private_proxy_chains(self):
         for forwarded in (
             "198.51.100.7, 10.77.29.3",
             "198.51.100.7, 10.77.29.1, 10.77.29.3",
             "198.51.100.7, 10.77.29.2, 10.77.29.3",
-            "198.51.100.7, 95.140.152.42, 10.77.29.3",
         ):
             self.assertEqual(await self.observed("127.0.0.1", forwarded), "198.51.100.7")
+
+    async def test_retired_front_cannot_supply_a_forwarded_client(self):
+        self.assertEqual(
+            await self.observed("127.0.0.1", "198.51.100.7, 95.140.152.42, 10.77.29.3"),
+            "95.140.152.42",
+        )
 
     async def test_untrusted_peer_cannot_replace_its_address(self):
         self.assertEqual(await self.observed("198.51.100.8", "198.51.100.7"), "198.51.100.8")

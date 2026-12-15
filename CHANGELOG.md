@@ -6,6 +6,11 @@
 
 ## Unreleased
 
+### Infrastructure — version unchanged
+
+- Retired the old production proxy from fleet access, managed targets and
+  forwarded IP trust. See [operational handoff](docs/legacy-host-retirement.md).
+
 ### Website privacy policy — public website 1.0.20
 
 - Update six privacy-policy locales to explain website analytics and ad measurement separately from VPN traffic. No consent UI, tag, billing, backend or client changes. Test only; production publication is not included. See [handoff](docs/website-analytics-privacy-120.md).

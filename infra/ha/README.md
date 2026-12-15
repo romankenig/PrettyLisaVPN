@@ -1,5 +1,9 @@
 # PrettyLisaVPN production HA
 
+**2026-12-15:** [Legacy host retirement](../../docs/legacy-host-retirement.md)
+supersedes the public routing and fleet access notes below. Use the paired
+monitoring playbook. Never restore the old single-host production job.
+
 **Observed production state, 2026-12-05:** Timeweb 72.56.83.148 serves production;
 Netcup 62.83.149.83 is its synchronous inactive replica. The public API/apex
 entry is now 5.129.211.150, with two protected paths to the edge through the

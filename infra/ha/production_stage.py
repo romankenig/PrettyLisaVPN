@@ -14,9 +14,9 @@ VERSION = "1.2.0+g" + SOURCE_SHA
 IMAGE = "sha256:c20374050abaa707d5aee033c68123210c33483ee9227b26c1eca57be429cd50"
 SERVICES = ("backend", "fleet-worker", "product-analytics")
 DATABASE = "ha_production_app"
-# Only the local origin, private edge and legacy HTTPS forwarding host may
+# Only the local origin and the three private HA addresses may
 # contribute forwarded client IPs. VPN egress probes must see the actual node.
-TRUSTED_PROXIES = "127.0.0.1,10.77.29.1,10.77.29.2,10.77.29.3,95.140.152.42"
+TRUSTED_PROXIES = "127.0.0.1,10.77.29.1,10.77.29.2,10.77.29.3"
 
 
 def environment(source: dict[str, str], postgres: str, valkey: str) -> dict[str, str]:
