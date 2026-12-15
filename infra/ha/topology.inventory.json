@@ -84,7 +84,7 @@
     },
     {
       "id": "legacy",
-      "logical_name": "Старый Backend / кандидат VPN",
+      "logical_name": "Старый Backend / выведен из обслуживания",
       "public_ip": "95.140.152.42",
       "seller": "Timeweb",
       "region": "DE / Frankfurt",
@@ -92,10 +92,8 @@
       "asn": null,
       "seller_source": "Timeweb API server 9014079",
       "seller_checked_at": "2026-12-10T14:05:00Z",
-      "lifecycle": "compatibility",
-      "services": [
-        "Caddy; old data must not be reactivated"
-      ],
+      "lifecycle": "retired",
+      "services": [],
       "dns": [],
       "cost": null,
       "cost_source": null,

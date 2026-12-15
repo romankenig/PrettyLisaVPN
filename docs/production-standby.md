@@ -1,4 +1,9 @@
-# Production standby: deployed mirroring, takeover pending
+# Production standby
+
+See [legacy host retirement](legacy-host-retirement.md) for the current routing
+and trust boundaries. The old compatibility proxy is no longer required.
+
+## Historical mirroring and takeover notes
 
 Current deployment (2026-11-29): this original mirror preparation is historical.
 Working data and public routing moved to the self-managed HA cluster; Netcup now

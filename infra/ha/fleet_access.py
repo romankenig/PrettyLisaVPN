@@ -1,4 +1,4 @@
-"""Extend one existing fleet key's source restriction to the approved HA hosts."""
+"""Limit the existing fleet key to the test host and the HA pair."""
 
 from __future__ import annotations
 
@@ -9,7 +9,8 @@ import stat
 from pathlib import Path
 from uuid import uuid4
 
-OLD_SOURCES = ("95.140.152.42", "5.129.211.150")
+RETIRED_SOURCE = "95.140.152.42"
+TEST_SOURCE = "5.129.211.150"
 HA_SOURCES = ("72.56.83.148", "62.83.149.83")
 
 
@@ -29,11 +30,13 @@ def prepare(existing: str, public_key: str) -> str:
         raise ValueError("explicit_source_restriction_required")
     source = sources[0]
     addresses = source.group(1).split(",")
-    if not set(OLD_SOURCES) <= set(addresses) or not set(addresses) <= set(
-        OLD_SOURCES + HA_SOURCES
+    updated = [TEST_SOURCE, *HA_SOURCES]
+    if len(set(addresses)) != len(addresses) or set(addresses) not in (
+        {RETIRED_SOURCE, TEST_SOURCE},
+        {RETIRED_SOURCE, *updated},
+        set(updated),
     ):
         raise ValueError("unexpected_existing_sources")
-    updated = addresses + [address for address in HA_SOURCES if address not in addresses]
     start, end = source.span(1)
     lines[index] = line[:start] + ",".join(updated) + line[end:]
     return "".join(lines)
