@@ -8,6 +8,16 @@ import org.junit.*
 import org.junit.Assert.*
 
 class AccountHttpTest {
+    @Test fun followsApplicationLanguageOnEveryMessageRequest() = runBlocking {
+        var selected = "ru"
+        val client = HttpAccountApi(HttpAuthApi(server.url("/").toString(), true), "1.1.2") { selected }
+        for (code in listOf("ru", "fr", "es", "de", "en", "zh")) {
+            selected = code
+            server.enqueue(MockResponse().setBody("""{"schema_version":2,"messages":[]}"""))
+            client.messages("synthetic")
+            assertEquals(code, server.takeRequest().requestUrl?.queryParameter("locale"))
+        }
+    }
     @Test fun billingHandoffCarriesSelectedLanguageAndInitialCountry()=runBlocking {
         val url="${com.prettylisavpn.android.BuildConfig.WEBSITE_BASE_URL}/account/#handoff=" + "a".repeat(43)
         server.enqueue(MockResponse().setBody("""{"url":"$url"}"""))

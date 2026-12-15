@@ -8,19 +8,10 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class PresentationTest {
-    @Test fun paymentAndPriceUseLanguageOrFirstCountry() {
-        for (language in listOf("ru", "en", "ru-RU")) for (country in listOf("RU", "DE", null)) {
-            val allowed = language.startsWith("ru") || country == "RU"
-            assertEquals(allowed, billingAvailable(language, country))
-            assertEquals(if (allowed) "RUB" else "USD", billingCurrency(language, country))
+    @Test fun languageSelectsOfferCurrency() {
+        for (language in listOf("ru", "ru-RU", "en", "de", "fr", "es", "zh")) {
+            assertEquals(if (language.startsWith("ru")) "RUB" else "USD", billingCurrency(language))
         }
-    }
-
-    @Test fun billingRetainsFirstDirectCountry() {
-        assertNull(firstBillingCountry(null, "Russia"))
-        assertEquals("RU", firstBillingCountry(null, "RU"))
-        assertEquals("RU", firstBillingCountry("RU", "DE"))
-        assertEquals("DE", firstBillingCountry("DE", "RU"))
     }
     @Test fun runtimeVersionDisplaysOnlyValidatedReleaseCore() {
         for (version in listOf("0.10.0", "0.10.0-dev.39206276137+g69ab8d1d3d3c5680fc72bb23980776242606a104", "0.10.0-rc.1", "0.10.0+build.002")) {

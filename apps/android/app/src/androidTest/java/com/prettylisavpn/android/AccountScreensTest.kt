@@ -577,7 +577,7 @@ class AccountScreensTest {
         billingFail=true
         click("tab_SETTINGS");click("settings-subscription");waitFor("billing-reference-prices")
         compose.onNodeWithTag("billing-price").assertTextEquals("${'$'}5")
-        compose.onNodeWithTag("plan-buy").assertIsNotEnabled()
+        compose.onNodeWithTag("plan-buy").assertIsEnabled()
         compose.onNodeWithTag("billing-currency-USD").assertDoesNotExist()
         click("language-picker");click("language-ru")
         compose.onNodeWithTag("billing-price").assertTextEquals("399 ₽")

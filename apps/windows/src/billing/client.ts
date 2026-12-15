@@ -1,5 +1,4 @@
 import { getLanguage } from "../i18n/language";
-import { initialBillingCountry } from "./preferences";
 import { ApiError } from "../api/client";
 import type { HttpTransport } from "../native/http";
 import {
@@ -66,7 +65,7 @@ export function createBillingClient(
     portal: async (token, signal) => {
       const value = await request("/billing/portal", token, signal, {
         language: getLanguage(),
-        initial_country: initialBillingCountry(),
+        initial_country: null,
       });
       const raw =
         value && typeof value === "object" && "url" in value ? value.url : null;

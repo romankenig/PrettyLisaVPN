@@ -253,7 +253,9 @@ class BillingWorker:
                     group_id=UUID(row.quote["group_id"]),
                     catalog_revision=UUID(row.quote["catalog_revision"]),
                     offer_document=offer.model_dump(mode="json"),
-                    amount_minor=row.quote["amount_minor"],
+                    amount_minor=row.quote.get("commerce", {}).get(
+                        "renewal_minor", row.quote["amount_minor"]
+                    ),
                     currency=command.currency,
                     locked_at=now,
                 )
@@ -272,11 +274,13 @@ class BillingWorker:
                     subscription.current_period_start if active else now
                 )
                 subscription.current_period_end = next_month(
-                    (subscription.current_period_end or now) if active else now
+                    (subscription.current_period_end or now) if active else now,
+                    (row.quote or {}).get("commerce", {}).get("months", 1),
                 )
             else:
                 subscription.current_period_end = next_month(
-                    max(now, subscription.current_period_end or now)
+                    max(now, subscription.current_period_end or now),
+                    (row.quote or {}).get("commerce", {}).get("months", 1),
                 )
             # A confirmed purchase activates the purchased plan, including from manual Platinum.
             subscription.plan = SubscriptionPlan.PREMIUM

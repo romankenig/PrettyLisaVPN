@@ -34,6 +34,8 @@ from prettylisavpn.auth.session_service import (
 from prettylisavpn.billing.cardlink import CallbackHandler, CardlinkAPI, CardlinkCallbacks
 from prettylisavpn.billing.cardlink_routes import router as cardlink_router
 from prettylisavpn.billing.cardlink_store import PostgresCardlinkReceipts
+from prettylisavpn.billing.commerce import Commerce
+from prettylisavpn.billing.commerce_routes import router as commerce_router
 from prettylisavpn.billing.operations import BillingOperationsService
 from prettylisavpn.billing.platega import PlategaBillingProvider
 from prettylisavpn.billing.platega_api import PlategaAPI
@@ -279,10 +281,12 @@ def create_app(
                     active_billing_provider,
                 )
                 app.state.billing_catalog = PublicCatalogService(cast(Postgres, pg))
+                app.state.commerce = Commerce(cast(Postgres, pg), config.environment)
                 app.state.billing_operations = BillingOperationsService(
                     cast(Postgres, pg),
                     cast(AuthenticatedSessionHandler, app.state.authenticated_sessions),
                     active_billing_provider,
+                    environment=config.environment,
                 )
                 app.state.billing_web_sessions = (
                     BillingWebSessions(
@@ -382,6 +386,7 @@ def create_app(
     app.include_router(devices_router)
     app.include_router(locations_router)
     app.include_router(messages_router)
+    app.include_router(commerce_router)
     app.include_router(campaigns_router)
     app.include_router(support_router)
     app.include_router(support_public_router)

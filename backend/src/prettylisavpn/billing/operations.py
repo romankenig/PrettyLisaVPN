@@ -8,6 +8,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from prettylisavpn.auth.session_service import AuthenticatedSessionHandler
+from prettylisavpn.billing.commerce import Preview, resolve
 from prettylisavpn.billing.model import BillingOperationRecord
 from prettylisavpn.billing.operations_domain import BillingCommand, BillingOperation, ProviderResult
 from prettylisavpn.billing.platega_model import (
@@ -54,7 +55,9 @@ class BillingOperationsService:
         postgres: Postgres,
         auth: AuthenticatedSessionHandler,
         provider: BillingProvider | None = None,
+        environment: str = "development",
     ) -> None:
+        self.environment = environment
         validate_provider(provider)
         self.postgres, self.auth, self.provider = postgres, auth, provider
         self.worker = BillingWorker(postgres, provider)
@@ -207,6 +210,48 @@ class BillingOperationsService:
                     ):
                         raise BillingConflictError("BILLING_REGION_UNAVAILABLE")
                     now = datetime.now(UTC)
+                    amount = getattr(offer.prices, command.currency).amount_minor if offer else None
+                    selection = command.selection
+                    details = None
+                    if selection:
+                        promotion = await resolve(
+                            session,
+                            self.environment,
+                            user_id,
+                            Preview(code=selection.code, currency=command.currency),
+                            reserve=True,
+                        )
+                        if (
+                            not promotion
+                            or promotion["campaign"] != str(selection.campaign)
+                            or command.payment_route not in promotion["routes"]
+                            or any(
+                                r.id == command.payment_route
+                                and command.currency in r.recurring_currencies
+                                for r in overview.payment_routes
+                            )
+                            or overview.auto_renew
+                        ):
+                            raise BillingConflictError("BILLING_OFFER_UNAVAILABLE")
+                        option = next(
+                            (
+                                p
+                                for p in promotion["packages"]
+                                if p["months"] == selection.months
+                                and p["total"] == selection.total
+                                and p["code"] == selection.code
+                            ),
+                            None,
+                        )
+                        if not option:
+                            raise BillingConflictError("BILLING_OFFER_UNAVAILABLE")
+                        details = {
+                            **option,
+                            "campaign": promotion["campaign"],
+                            "variant": promotion["variant"],
+                            "renewal_minor": amount,
+                        }
+                        amount = option["total"]
                     if (
                         purchase
                         and offer
@@ -214,7 +259,7 @@ class BillingOperationsService:
                         and not self.provider.supports_amount(
                             command.payment_route,
                             command.currency,
-                            getattr(offer.prices, command.currency).amount_minor,
+                            int(amount or 0),
                         )
                     ):
                         raise BillingConflictError("BILLING_PRICE_UNSUPPORTED")
@@ -239,9 +284,8 @@ class BillingOperationsService:
                             else context.catalog_revision
                         ),
                         "offer": offer.model_dump(mode="json") if offer else None,
-                        "amount_minor": getattr(offer.prices, command.currency).amount_minor
-                        if offer
-                        else None,
+                        "amount_minor": amount,
+                        **({"commerce": details} if details else {}),
                         "previous_mandate_reference": context.account.mandate_reference
                         if context.account
                         else None,
