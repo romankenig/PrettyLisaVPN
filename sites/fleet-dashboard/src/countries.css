@@ -1,0 +1,12 @@
+.country-chart .section-title { flex-wrap:wrap; gap:12px }
+.country-chart select { max-width:min(230px,60vw) }
+.country-chart i { display:inline-block; width:10px; height:10px; margin-right:5px; border-radius:3px }
+.country-bars,.country-scale { height:186px; display:flex; margin-top:20px }
+.country-scale { width:52px; float:left; flex-direction:column; justify-content:space-between; color:#5b5b5b; font-size:11px }
+.country-bars { background:linear-gradient(to bottom,#ece8f3 1px,transparent 1px) 0 0/100% 25%; border-bottom:1px solid #d5cfdf }
+.country-bars button { background:transparent; min-width:0; flex:1; padding:0; border:0; display:flex; flex-direction:column-reverse; cursor:pointer }
+.country-bars button span { margin-inline:min(1px,.08vw); border-radius:1px }
+.country-bars button[aria-pressed=true] { outline:2px solid #2c016d; outline-offset:1px }
+.country-axis { margin:9px 0 16px 52px; display:flex; justify-content:space-between; font-size:11px; color:#5b5b5b }
+.country-reading { display:flex; gap:10px 18px; flex-wrap:wrap; background:#f6f3fc; padding:12px; font-size:13px; border-radius:9px }
+.country-reading b { width:100% }

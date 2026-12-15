@@ -1743,3 +1743,7 @@ The existing product analytics page adds payment count and gross amount charts b
 ## Dashboard 0.23.0: availability history
 
 The existing `/dashboard/backend-availability` URL now opens «История доступности» in place of «Backend и резерв». Period selection, interval zoom, incident details, diagnostics and historical daily/hourly disclosures are implemented dashboard transitions. No Windows/client navigation or backend integration is changed. See [availability history](backend-availability-history.md).
+
+## Dashboard 0.24.0 — countries
+
+Product analytics adds country and count/share selectors and removes the first-silence chart. Existing route and Windows navigation are unchanged. See [country report](country-report.md).
