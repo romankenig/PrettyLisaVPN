@@ -11,6 +11,11 @@ COPY pyproject.toml uv.lock ./
 # application build dependencies are needed when loading the source via PYTHONPATH.
 RUN uv sync --frozen --no-dev --no-install-project --no-cache
 
+# DB-IP Country Lite, CC BY 4.0. Convert the pinned release once, offline at runtime.
+ADD --checksum=sha256:903c1c7f052b5a42683c5b81190b4017a1f6356de6950fe7ef6218960684792d https://download.db-ip.com/free/dbip-country-lite-2026-12.csv.gz /tmp/country.csv.gz
+COPY src/prettylisavpn/product_analytics/build_geo.py /tmp/build_geo.py
+RUN python /tmp/build_geo.py /tmp/country.csv.gz /app/country.bin
+
 FROM base AS runtime
 WORKDIR /app
 RUN apt-get update && apt-get install -y --no-install-recommends openssh-client \
@@ -23,6 +28,7 @@ COPY --from=builder /app/.venv /app/.venv
 COPY alembic.ini /app/alembic.ini
 COPY migrations /app/migrations
 COPY src /app/src
+COPY --from=builder /app/country.bin /app/country.bin
 USER 10001:10001
 EXPOSE 8000
 STOPSIGNAL SIGTERM

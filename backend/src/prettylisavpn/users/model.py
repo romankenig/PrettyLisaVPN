@@ -24,6 +24,7 @@ class UserRecord(Base):
     )
 
     id: Mapped[UUID] = mapped_column(primary_key=True, default=uuid4)
+    registration_country: Mapped[str | None] = mapped_column(String(2))
     email: Mapped[str] = mapped_column(String(320), unique=True)
     status: Mapped[UserStatus] = mapped_column(
         Enum(UserStatus, name="user_status"), default=UserStatus.ACTIVE

@@ -32,7 +32,11 @@ async def test_historical_late_heartbeat_does_not_invent_activity_at_expiry():
     session.get.return_value = SimpleNamespace(started_at=NOW)
     session.scalars.side_effect = [
         SimpleNamespace(
-            all=lambda: [SimpleNamespace(id=user, email="member@gmail.com", created_at=created)]
+            all=lambda: [
+                SimpleNamespace(
+                    id=user, email="member@gmail.com", created_at=created, registration_country=None
+                )
+            ]
         ),
         SimpleNamespace(all=lambda: []),
         SimpleNamespace(all=lambda: []),
@@ -47,6 +51,7 @@ async def test_historical_late_heartbeat_does_not_invent_activity_at_expiry():
                     created_at=created,
                     is_free=True,
                     plan_snapshot=None,
+                    source_country=None,
                     verified_at=created + timedelta(seconds=5),
                     heartbeat_at=boundary(date(2026, 11, 1)),
                     expires_at=boundary(date(2026, 10, 31)),

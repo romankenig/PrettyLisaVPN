@@ -92,12 +92,14 @@ class Attempt:
     silence_complete: bool = False
     user_id: UUID | None = None
     plan: Plan = "UNKNOWN"
+    source_country: str | None = None
 
 
 @dataclass(frozen=True)
 class Registration:
     user_id: UUID
     at: datetime
+    country: str | None = None
 
 
 def device_platforms(attempts: list[Attempt], covered: bool) -> dict[str, Any]:

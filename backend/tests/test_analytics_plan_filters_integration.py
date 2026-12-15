@@ -51,6 +51,7 @@ async def test_lease_plan_is_immutable_and_all_usage_outcomes_are_filtered(vpn_s
         )
         row = await session.get(ClientLeaseRecord, identifier)
         assert row.plan_snapshot == "FREE"
+        row.source_country = "BR"
         row.created_at = row.verified_at = start
         row.disconnected_at = now + timedelta(minutes=1)
         row.expires_at = now + timedelta(hours=1)
@@ -119,6 +120,7 @@ async def test_lease_plan_is_immutable_and_all_usage_outcomes_are_filtered(vpn_s
                 .values(disconnected_at=now)
             )
         after = await analytics.latest(now, plan="FREE")
+        assert before["country_history"]["points"][-2]["connections"]["BR"] == 1
         assert before["duration_history"]["points"][-2]["session_duration"]["samples"] == 0
         assert after["duration_history"]["points"][-2]["session_duration"]["samples"] == 1
         assert after["duration_history"]["points"][-1]["sessions"] == 0
