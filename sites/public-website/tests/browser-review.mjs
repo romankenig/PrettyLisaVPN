@@ -104,8 +104,9 @@ try {
     locale: "ru-RU",
   });
   page.on("pageerror", (error) => errors.push(error.message));
+  let currentCountry = "DE";
   await page.route("https://ipinfo.io/json", (route) =>
-    route.fulfill({ json: { country: "DE" } }),
+    route.fulfill({ json: { country: currentCountry } }),
   );
   let catalogAvailable = true;
   await page.route("**/api/billing/catalog", (route) =>
@@ -428,6 +429,7 @@ try {
     assert.equal(commands.length, 0);
   }
   await page.evaluate(() => localStorage.setItem("prettylisa.initial-country", "RU"));
+  currentCountry = "RU";
   // Single Pay action opens the provider in the SAME tab; consent is on the offer.
   providerMode = "LIVE";
   let providerVisits = 0;
@@ -728,7 +730,7 @@ try {
     .click();
   await page.waitForURL(oneTimeURL);
   assert.equal(commands.length, purchaseCount);
-  assert.deepEqual(commands.at(-1).checkout_context, checkoutContext);
+  assert.deepEqual(commands.at(-1).checkout_context, { language: "ru", initial_country: null });
   const visitsAfterCheckout = providerVisits;
   await page.goto(`${origin}/account/success/?operation=${operationID}`);
   await page
@@ -745,7 +747,13 @@ try {
   state = "FREE";
   status = "PENDING";
   operation = null;
-  checkoutContext = { language: "en", initial_country: "DE" };
+  // A stale app session and browser storage must not override a changed IP.
+  checkoutContext = { language: "en", initial_country: "RU" };
+  currentCountry = "DE";
+  await page.evaluate(() => {
+    localStorage.setItem("prettylisa.initial-country", "RU");
+    sessionStorage.setItem("prettylisa.entry-context", JSON.stringify({language: "ru", initial_country: "RU"}));
+  });
   await page.goto(origin + "/en/account/");
   await page.locator("[data-payment-unavailable]").waitFor();
   assert.equal(
@@ -754,7 +762,9 @@ try {
       .isDisabled(),
     true,
   );
-  checkoutContext = { language: "en", initial_country: "RU" };
+  assert.match(await page.locator(".portal-price strong").textContent(), /\$/);
+  checkoutContext = { language: "en", initial_country: "DE" };
+  currentCountry = "RU";
   await page.reload();
   await page.locator("[data-purchase-offer] > .button:enabled").waitFor();
   assert.equal(await page.locator(".portal-price-note").count(), 0);

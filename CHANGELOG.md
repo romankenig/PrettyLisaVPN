@@ -6,6 +6,10 @@
 
 ## Unreleased
 
+### Website checkout region — 1.0.21
+
+- Recheck the current country on non-Russian pricing and account pages. Ignore saved browser and client countries for new purchases. See [verification and release notes](docs/website-checkout-country.md).
+
 ### Country charts — backend 1.6.7 / dashboard 0.24.0
 
 - Daily source countries for registrations and verified connections, count/share and tariff filters. Remove first-silence charts. Migration 0064_source_country. See docs/country-report.md.
