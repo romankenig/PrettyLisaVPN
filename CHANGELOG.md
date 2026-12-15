@@ -6,6 +6,10 @@
 
 ## Unreleased
 
+### Website privacy policy — public website 1.0.20
+
+- Update six privacy-policy locales to explain website analytics and ad measurement separately from VPN traffic. No consent UI, tag, billing, backend or client changes. Test only; production publication is not included. See [handoff](docs/website-analytics-privacy-120.md).
+
 ### Campaign reporting — backend 1.6.6 / dashboard 0.23.1
 
 - Show effective start and end times, label open-ended active campaigns «бессрочно»

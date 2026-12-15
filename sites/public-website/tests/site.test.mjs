@@ -660,3 +660,20 @@ test("all localized privacy pages disclose Android analytics and its recipient",
     }
   }
 });
+
+test("every website policy discloses website measurement separately from VPN traffic", () => {
+  const built = pages();
+  for (const lang of languages) {
+    const { privacy } = locales[lang].legal;
+    const collection = privacy[1].paragraphs.find((p) => p.startsWith("2.5."));
+    const purposes = privacy[2].paragraphs.find((p) => p.startsWith("3.1."));
+    const recipients = privacy[3].paragraphs.find((p) => p.startsWith("4.5."));
+    const rendered = built.get(routeFor(lang, "/legal/privacy/"));
+    for (const marker of ["Google Ads", "Google Tag Manager", "HttpOnly", "VPN"])
+      assert.ok(collection.includes(marker) && rendered.includes(marker), `${lang}: ${marker}`);
+    assert.match(collection, /Webvisor|Вебвизор/, lang);
+    assert.match(purposes, /2\.5/, lang);
+    assert.match(recipients, /Google.*(?:Yandex|Яндекс).*2\.5/, lang);
+    assert.ok(rendered.includes(escape(recipients)), lang);
+  }
+});
