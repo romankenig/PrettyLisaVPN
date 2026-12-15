@@ -40,7 +40,7 @@
 "billing_next_payment" = "nächste Zahlung";
 "billing_portal" = "abonnement und Zahlungen verwalten";
 "billing_portal_hint" = "die Abonnementseite wird im Browser geöffnet";
-"billing_reference_month" = "499 ₽ → 399 ₽ · $7 → $5 / Monat";
+"billing_reference_month" = "$7 → $5 / Monat";
 "billing_reference_prices" = "richtpreise für ein neues Abonnement. die aktuellen Konditionen werden vor der Zahlung bestätigt. ihr bestehender Vertragspreis bleibt unverändert.";
 "billing_replace_card" = "karte wechseln";
 "billing_replace_prompt" = "möchten Sie stattdessen die Karte wechseln? die Abobedingungen und die bezahlte Laufzeit bleiben erhalten";

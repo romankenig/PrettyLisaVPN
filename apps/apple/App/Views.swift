@@ -248,9 +248,8 @@ struct SubscriptionView: View {
                         LabeledContent(L("apple_contract_price"), value: money(price.amount_minor, price.currency ?? ""))
                     } else {
                         ForEach(billing.offers) { offer in
-                            ForEach(offer.prices.keys.sorted(), id: \.self) { currency in
-                                if let price = offer.prices[currency] { LabeledContent(currency, value: money(price.amount_minor, currency)) }
-                            }
+                            let currency = CheckoutContext.current.currency
+                            if let price = offer.prices[currency] { LabeledContent(currency, value: money(price.amount_minor, currency)) }
                         }
                     }
                     if let next = billing.next_charge_at, let price = billing.next_charge_price {
@@ -271,6 +270,7 @@ struct SubscriptionView: View {
             } else {
                 Section("Premium") {
                     Text(L("billing_reference_month"))
+                    Button(L("subscription_buy")) { model.openBillingPortal { url in openURL(url) } }.disabled(model.busy || model.fixtures)
                     Text(L("billing_reference_prices")).font(.footnote).foregroundStyle(.secondary)
                 }.accessibilityIdentifier("billing-reference-prices")
             }

@@ -77,6 +77,9 @@ def test_campaign_status_distinguishes_draft_withdrawal_schedule_and_expiry():
 @pytest.fixture
 async def api():
     app = FastAPI()
+    from prettylisavpn.billing.commerce_routes import router as commerce_router
+
+    app.include_router(commerce_router)
     app.include_router(router)
     service = AsyncMock()
     service.list.return_value = {"items": [], "has_more": False}
@@ -90,6 +93,9 @@ async def api():
         fleet_monitor_token=SecretStr(MONITOR),
     )
     app.state.message_campaigns = service
+    app.state.commerce = service
+    service.report.return_value = []
+    service.change.return_value = True
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         yield SimpleNamespace(client=client, service=service)
 
@@ -144,3 +150,24 @@ async def test_every_endpoint_delegates_and_private_errors_hide_input(api):
     conflict = await api.client.post(f"{root}/{identity}/publish", headers=h, json={"version": 1})
     assert conflict.status_code == 409
     assert conflict.json()["error"]["code"] == "CAMPAIGN_CHANGED"
+
+
+async def test_commerce_operator_routes(api):
+    root = "/admin/message-campaigns/commerce"
+    h = operator_headers()
+    assert (await api.client.get(root)).status_code == 401
+    assert (await api.client.get(root, headers=h)).json() == []
+    document = {
+        "name": "Test",
+        "starts": "2026-01-01T00:00:00Z",
+        "ends": "2027-01-01T00:00:00Z",
+        "variants": [
+            {"name": "A", "weight": 100, "packages": [{"months": 1, "RUB": 39900, "USD": 500}]}
+        ],
+    }
+    assert (await api.client.post(root, headers=h, json=document)).status_code == 201
+    assert (
+        await api.client.post(
+            root + "/change", headers=h, json={"id": str(uuid4()), "action": "stop"}
+        )
+    ).status_code == 200

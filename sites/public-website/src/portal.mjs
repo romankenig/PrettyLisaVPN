@@ -42,7 +42,15 @@ export async function mountPortal(root) {
     androidReturn ||= autoPay && autoPayClient === "android";
     if (!autoPay) sessionStorage.removeItem(entryKey);
   } catch { /* Without recovery storage, do not automatically create a payment. */ }
-  let checkoutContext;
+  let checkoutContext, campaign, selection;
+  const [promoLabel, applyLabel, invalidLabel, nextLabel] = ({
+    ru: ["Промокод", "Применить", "Промокод недоступен", "Далее за месяц"],
+    en: ["Promo code", "Apply", "Code unavailable", "Next month"],
+    de: ["Aktionscode", "Anwenden", "Code nicht verfügbar", "Folgemonat"],
+    es: ["Código promocional", "Aplicar", "Código no disponible", "Mes siguiente"],
+    fr: ["Code promo", "Appliquer", "Code indisponible", "Mois suivant"],
+    zh: ["优惠码", "使用", "优惠码不可用", "下个月"],
+  })[document.documentElement.lang] ?? ["Promo code", "Apply", "Code unavailable", "Next month"];
   let account,
     accountEmail,
     overview,
@@ -193,6 +201,57 @@ export async function mountPortal(root) {
     }));
     returnToApp(true);
   }
+  function packages(card, p) {
+    const format = amount_minor => money({ amount_minor, currency: p.currency });
+    const duration = new Intl.NumberFormat(document.documentElement.lang, {style:"unit", unit:"month", unitDisplay:"long"});
+    const pay = button(t.pay, () => {
+      if (campaign.confirm_payment && !window.confirm(t.pay + " · " + format(selection.total) + " · " + duration.format(selection.months))) return;
+      return startPurchase();
+    }, true);
+    const group = el("fieldset", null, "portal-packages");
+    group.append(el("legend", "Premium ⭐"));
+    const preferred = campaign.packages.find(item => item.months === campaign.chosen) ?? campaign.packages.find(item => item.recommended) ?? campaign.packages[0];
+    const choose = item => {
+      selection = { campaign:campaign.campaign, months:item.months, total:item.total, code:item.code };
+      pay.textContent = t.pay + " · " + format(item.total);
+    };
+    for (const item of campaign.packages) {
+      const row = el("label"), radio = el("input");
+      radio.type = "radio";
+      radio.name = "package";
+      radio.checked = item === preferred;
+      radio.addEventListener("change", () => choose(item));
+      const saving = Math.round(100 * (1 - item.total / (p.amount * item.months)));
+      row.append(radio, el("strong",duration.format(item.months) + (item.recommended ? " ★" : "")));
+      if (item.total < item.price) row.append(el("del",format(item.price)));
+      row.append(el("span", format(item.total)), el("small", format(Math.round(item.total/item.months)) + " / " + t.month + (saving>0 ? " · −"+saving+"%" : "")));
+      group.append(row);
+    }
+    choose(preferred);
+    card.append(group);
+    if (campaign.manual) {
+      const input = el("input");
+      input.placeholder = promoLabel;
+      input.setAttribute("aria-label",promoLabel);
+      input.maxLength = 32;
+      input.value = selection.code;
+      card.append(input, button(applyLabel, async () => {
+        const next = await request("/offers",{code:input.value.trim().toUpperCase(),currency:p.currency});
+        if (!next || next.campaign !== campaign.campaign) return notify(invalidLabel);
+        campaign = { ...next, chosen:selection.months, revision:campaign.revision };
+        summary();
+      }));
+    }
+    card.append(el("p", nextLabel + " · " + format(p.amount), "portal-price-note"), pay);
+    const seen = campaign.campaign;
+    const observer = new IntersectionObserver(entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      observer.disconnect();
+      void request("/offers", {seen,currency:p.currency}).catch(() => {});
+    });
+    observer.observe(group);
+    return card;
+  }
   function purchaseCard({ signedIn = false, stale = false, compact = false } = {}) {
     const p = purchasePresentation(
       purchaseOverview(),
@@ -203,6 +262,9 @@ export async function mountPortal(root) {
     );
     const card = el("section", null, "portal-offer portal-purchase" + (compact ? " portal-purchase-compact" : ""));
     card.dataset.purchaseOffer = "";
+    selection = null;
+    if (signedIn && campaign?.routes.includes("SBP") && p.canPay && p.oneTime)
+      return packages(card, p);
     if (p.reference) card.dataset.referencePrices = "";
     if (!compact) card.append(
       el(
@@ -318,7 +380,7 @@ export async function mountPortal(root) {
   }
   const journalKey = () => "prettylisa.billing." + account;
   const rejectedPurchase = error => error.status === 409 && [
-    "BILLING_REVISION_CHANGED", "BILLING_ACTION_UNAVAILABLE",
+    "BILLING_OFFER_UNAVAILABLE", "BILLING_REVISION_CHANGED", "BILLING_ACTION_UNAVAILABLE",
     "BILLING_ROUTE_UNAVAILABLE", "BILLING_PRICE_UNSUPPORTED",
     "BILLING_REGION_UNAVAILABLE", "BILLING_REPLACEMENT_UNAVAILABLE",
     "BILLING_OPERATION_IN_PROGRESS",
@@ -344,11 +406,15 @@ export async function mountPortal(root) {
       }
     }
     const value = await request("/overview");
+    if (value.account_id !== account) return load();
     overview = value.billing;
     checkoutContext = await browserCheckoutContext();
     const p = purchasePresentation(purchaseOverview(), currency, savedPrices(), false, checkoutContext);
     if (!checkoutAvailable(checkoutContext)) return summary();
     if (!p.canPay) return checkoutError(t.paymentUnavailableTitle);
+    if (selection && (value.commerce?.campaign !== selection.campaign || !p.oneTime || campaign.revision !== overview.revision))
+      return load();
+    if (!selection && value.commerce?.routes.includes("SBP") && p.oneTime) return load();
     return begin(p.action, p.offer.id, "SBP", overview.pending_operation_id);
   }
   async function load() {
@@ -373,7 +439,21 @@ export async function mountPortal(root) {
       if (androidEntry || (autoPay && autoPayClient === "android")) sessionStorage.setItem(returnKey, account);
       androidReturn = sessionStorage.getItem(returnKey) === account || /Android/i.test(navigator.userAgent);
     } catch { /* Return navigation never controls billing authorization. */ }
-    const shouldStartPayment = autoPay;
+    campaign = value.commerce;
+    selection = null;
+    if (campaign?.manual) {
+      let linked;
+      try {
+        linked = JSON.parse(sessionStorage.getItem("prettylisa.promo") ?? "null");
+        sessionStorage.removeItem("prettylisa.promo");
+      } catch { /* Optional promotion link. */ }
+      if (linked && /^[A-Z0-9_-]{3,32}$/.test(linked.code) && Date.now() >= linked.at && Date.now() - linked.at < 3600000) {
+        const applied = await request("/offers",{code:linked.code,currency:"RUB"});
+        if (applied && applied.campaign === campaign.campaign) campaign = applied;
+      }
+    }
+    if (campaign) campaign.revision = overview.revision;
+    const shouldStartPayment = autoPay && !campaign;
     autoPay = false;
     sessionStorage.removeItem(entryKey);
     checkoutContext = await browserCheckoutContext();
@@ -525,6 +605,7 @@ export async function mountPortal(root) {
       request_id: crypto.randomUUID(),
       expected_revision: overview.revision,
       checkout_context: checkoutContext,
+      ...(selection && action !== "CANCEL" ? {selection} : {}),
       ...(replaceOperation ? { replace_operation_id: replaceOperation } : {}),
     };
     localStorage.setItem(journalKey(), JSON.stringify({ command })); // Before POST; a lost response reuses this exact key.

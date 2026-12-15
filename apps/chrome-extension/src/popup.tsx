@@ -1,3 +1,4 @@
+import { offerCurrency } from "./checkout";
 import { AccountMessages } from "./AccountMessages";
 import { NetworkLocation, useNetworkLocations } from "./NetworkLocation";
 import { ConnectionSetup } from "./ConnectionSetup";
@@ -911,8 +912,16 @@ function App() {
                         <PlanName plan="PREMIUM" />
                       </h2>
                       <p className="reference-price">
-                        <s>499 ₽</s> <strong>399 ₽</strong> · <s>$7</s>{" "}
-                        <strong>$5</strong> / {t("monthly")}
+                        {language === "ru" ? (
+                          <>
+                            <s>499 ₽</s> <strong>399 ₽</strong>
+                          </>
+                        ) : (
+                          <>
+                            <s>$7</s> <strong>$5</strong>
+                          </>
+                        )}{" "}
+                        / {t("monthly")}
                       </p>
                       <p>{t("referencePrices")}</p>
                     </div>
@@ -926,9 +935,11 @@ function App() {
                           </h2>
                         )}
                         <p>
-                          {priceLabel(offer.prices.RUB, language)} ·{" "}
-                          {priceLabel(offer.prices.USD, language)} /{" "}
-                          {t("monthly")}
+                          {priceLabel(
+                            offer.prices[offerCurrency(language)],
+                            language,
+                          )}{" "}
+                          / {t("monthly")}
                         </p>
                       </div>
                     ))}

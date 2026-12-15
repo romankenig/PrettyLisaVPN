@@ -566,3 +566,78 @@ async def test_admission_rollback_does_not_call_provider(state, monkeypatch):
             )
             == 0
         )
+
+
+async def test_package_quote_limits_and_report(state):
+    from sqlalchemy import text
+
+    from prettylisavpn.billing.commerce import Campaign, Change, Commerce, Preview
+
+    pg, user, _, _, provider, _, settings = state
+    service = Commerce(pg, settings.public_website_origin)
+    now = datetime.now(UTC)
+    doc = Campaign.model_validate(
+        dict(
+            name="Fixture",
+            starts=now - timedelta(hours=1),
+            ends=now + timedelta(days=1),
+            variants=[
+                dict(
+                    name="A",
+                    weight=100,
+                    routes=["CRYPTO"],
+                    packages=[dict(months=12, RUB=238800, USD=4900)],
+                    promos=[dict(code="DEAL", percent=20)],
+                )
+            ],
+        )
+    )
+    key = await service.create(doc)
+    try:
+        assert await service.preview(user, Preview()) is None
+        assert await service.change(Change(id=key, action="publish"))
+        other = Commerce(
+            pg,
+            "https://test.prettylisavpn.com"
+            if settings.public_website_origin == "https://prettylisavpn.com"
+            else "https://prettylisavpn.com",
+        )
+        assert await other.preview(user, Preview()) is None
+        assert not await other.change(Change(id=key, action="stop"))
+        assert not any(c["id"] == key for c in await other.report())
+        async with pg.session() as s, s.begin():
+            await s.execute(
+                text("UPDATE users SET email=:mail WHERE id=:u"),
+                dict(mail=f"{user}@fixture.local", u=user),
+            )
+        for _ in range(2):
+            result = await service.preview(user, Preview(code="DEAL", seen=key))
+            assert result["packages"][0]["total"] == 191040
+        selection = dict(campaign=str(key), months=12, total=191040, code="DEAL")
+        data = await body(state, payment_route="CRYPTO", selection=selection)
+        assert (
+            await post(state, {**data, "selection": {**selection, "total": 1}})
+        ).status_code == 409
+        provider.outcome = "SUCCEEDED"
+        response = await post(state, data)
+        assert response.status_code == 200, response.text
+        assert response.json()["status"] == "SUCCEEDED"
+        assert (await post(state, data)).json() == response.json()
+        assert await service.preview(user, Preview(code="DEAL")) is None
+        report = next(r for r in await service.report() if r["id"] == key)
+        stats = report["stats"][0]
+        assert stats["seen"] == stats["buyers"] == stats["payments"] == stats["uses"] == 1
+        assert stats["revenue"] == 191040
+        assert stats["monthly"] == 15920
+        assert report["codes"][0]["paid"] == 1
+        assert datetime.fromisoformat((await overview(state))["paid_until"]) > now + timedelta(
+            days=364
+        )
+        assert await service.change(Change(id=key, action="stop"))
+        assert await service.preview(user, Preview()) is None
+    finally:
+        async with pg.session() as s, s.begin():
+            await s.execute(
+                text("DELETE FROM commerce_exposures WHERE campaign_id=:id"), dict(id=key)
+            )
+            await s.execute(text("DELETE FROM commerce_campaigns WHERE id=:id"), dict(id=key))

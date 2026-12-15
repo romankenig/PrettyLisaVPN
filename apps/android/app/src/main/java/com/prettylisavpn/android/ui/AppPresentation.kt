@@ -159,14 +159,8 @@ internal class PublicMetadata(
     }
 }
 
-internal fun billingAvailable(language: String, initialCountry: String?): Boolean =
-    language.substringBefore('-') == "ru" || initialCountry == "RU"
-
-internal fun billingCurrency(language: String, initialCountry: String?): String =
-    if (billingAvailable(language, initialCountry)) "RUB" else "USD"
-
-internal fun firstBillingCountry(saved: String?, observed: String?): String? =
-    saved?.takeIf { it.matches(Regex("[A-Z]{2}")) } ?: observed?.takeIf { it.matches(Regex("[A-Z]{2}")) }
+internal fun billingCurrency(language: String): String =
+    if (language.substringBefore('-') == "ru") "RUB" else "USD"
 
 internal class PresentationState(context: Context, private val network: Boolean) {
     private val metadata = PublicMetadata()
@@ -174,18 +168,6 @@ internal class PresentationState(context: Context, private val network: Boolean)
     private val preferences = app.getSharedPreferences("presentation", Context.MODE_PRIVATE)
     val preference = LanguagePreference(runCatching { preferences.getString("language", null) }.getOrNull()) {
         preferences.edit { putString("language", it) }
-    }
-    var initialBillingCountry: String? = preferences.getString("billing_initial_country", null)
-        private set
-    private val mutableBillingCountry = MutableStateFlow(initialBillingCountry)
-    val billingCountry = mutableBillingCountry.asStateFlow()
-    private fun rememberBillingCountry(country: String?) {
-        val next = firstBillingCountry(initialBillingCountry, country)
-        if (next != initialBillingCountry) {
-            initialBillingCountry = next
-            mutableBillingCountry.value = next
-            preferences.edit { putString("billing_initial_country", next) }
-        }
     }
     private val mutableVersion = MutableStateFlow<String?>(null)
     val version = mutableVersion.asStateFlow()
@@ -197,7 +179,7 @@ internal class PresentationState(context: Context, private val network: Boolean)
             currentCoroutineContext().ensureActive()
             // Remember only direct observations, in memory. A VPN lookup must
             // never replace the fallback for services excluded from the VPN.
-            if (direct && !vpnActive()) { lastDirectLocation.value = it; rememberBillingCountry(it.country) }
+            if (direct && !vpnActive()) { lastDirectLocation.value = it }
         }
     }
     val location = locationRefresh.value
@@ -239,7 +221,7 @@ internal class PresentationState(context: Context, private val network: Boolean)
             scope.launch { mutableVersion.value = metadata.version() }
             if (!vpnActive()) scope.launch {
                 val country = metadata.country()
-                if (!vpnActive()) { preference.suggest(country); rememberBillingCountry(country) }
+                if (!vpnActive()) { preference.suggest(country) }
             }
         }
     }

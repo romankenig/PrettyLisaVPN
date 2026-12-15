@@ -1000,12 +1000,16 @@ async function main() {
       .getAttribute("aria-current")) !== "page"
   )
     throw new Error("Settings must stay active on subscription");
-  if (
-    (await page
-      .getByRole("button", { name: "RUB", exact: true })
-      .getAttribute("aria-pressed")) !== "true"
-  )
-    throw new Error("Russia before VPN must prefer RUB");
+  async function billingLanguage(code) {
+    await page.locator(".language-trigger").click();
+    await page.locator('[data-language="' + code + '"]').click();
+    await page.waitForFunction(
+      (lang) => document.documentElement.lang === lang,
+      code,
+    );
+  }
+  if (await page.locator(".plan-currencies").count())
+    throw new Error("Offer currency must follow application language");
   if ((await page.getByLabel("цена в рублях").locator("del").count()) !== 1)
     throw new Error("Backend discount must be shown");
   await screenshot("05a-subscription-free");
@@ -1036,9 +1040,11 @@ async function main() {
   }
   await openWebsitePayment();
   await screenshot("05aa-purchase-website-rub");
-  await page.getByRole("button", { name: "USD", exact: true }).click();
-  await openWebsitePayment();
+  await billingLanguage("en");
+  await page.getByLabel("price in dollars").waitFor();
+  await openWebsitePayment("buy");
   await screenshot("05ab-purchase-website-usd");
+  await billingLanguage("ru");
   for (const scenario of ["active", "canceled", "one-time", "user-canceled"]) {
     await billingScenario(scenario);
     await page
@@ -1089,12 +1095,12 @@ async function main() {
     .getByRole("button", { name: "обновить подписку", exact: true })
     .click();
   await page.getByRole("alert").waitFor();
-  await page.getByRole("button", { name: "RUB", exact: true }).click();
   if (!(await page.getByLabel("цена в рублях").innerText()).includes("399"))
     throw new Error("Missing offline RUB offer");
-  await page.getByRole("button", { name: "USD", exact: true }).click();
-  if (!(await page.getByLabel("цена в долларах").innerText()).includes("5"))
+  await billingLanguage("en");
+  if (!(await page.getByLabel("price in dollars").innerText()).includes("5"))
     throw new Error("Missing offline USD offer");
+  await billingLanguage("ru");
   if (await page.getByRole("dialog").count())
     throw new Error("Offline prices opened checkout");
   await screenshot("05f-subscription-unavailable");
@@ -1154,13 +1160,13 @@ async function main() {
           overview.paid_until
         )
           throw new Error("Native paid deadline differs from recorded backend");
-        if (
-          await page.getByRole("button", { name: "RUB", exact: true }).count()
-        )
+        if (await page.locator(".plan-comparison").count())
           throw new Error(
             "Paid overview still renders the separate offer card",
           );
-        const code = overview.current_price?.currency ?? "USD";
+        const code = overview.new_contract_required
+          ? "RUB"
+          : (overview.current_price?.currency ?? "USD");
         const price = overview.new_contract_required
           ? offer?.prices[code]
           : overview.current_price;
@@ -1187,22 +1193,26 @@ async function main() {
       } else if (offer) {
         for (const [code, label] of [
           ["RUB", "цена в рублях"],
-          ["USD", "цена в долларах"],
+          ["USD", "price in dollars"],
         ]) {
-          await page.getByRole("button", { name: code, exact: true }).click();
+          if (code === "USD") await billingLanguage("en");
           const amount = offer.prices[code].amount_minor;
-          const formatted = new Intl.NumberFormat("ru-RU", {
-            style: "currency",
-            currency: code,
-            minimumFractionDigits: amount % 100 === 0 ? 0 : 2,
-            maximumFractionDigits: 2,
-          }).format(amount / 100);
+          const formatted = new Intl.NumberFormat(
+            code === "RUB" ? "ru" : "en",
+            {
+              style: "currency",
+              currency: code,
+              minimumFractionDigits: amount % 100 === 0 ? 0 : 2,
+              maximumFractionDigits: 2,
+            },
+          ).format(amount / 100);
           const actual = await page
             .getByLabel(label)
             .locator("strong")
             .textContent();
           if (actual.replace(/\s/g, "") !== formatted.replace(/\s/g, ""))
             throw new Error("Native price differs from recorded backend");
+          if (code === "USD") await billingLanguage("ru");
         }
       }
       if (scenario === "platinum")
