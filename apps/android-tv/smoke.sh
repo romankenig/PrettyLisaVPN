@@ -1,23 +1,48 @@
 #!/usr/bin/env bash
 set -euo pipefail
-adb install tv/app-x86-debug.apk
 package=com.prettylisavpn.tv.dev
 activity="$package/com.prettylisavpn.android.MainActivity"
+
+# The TV system image restarts adbd while finishing its first boot. Do not send
+# input until the home surface has launched and package manager is responsive.
+timeout 90 adb wait-for-device
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
+sleep 30
+timeout 90 adb wait-for-device
+adb install tv/app-x86-debug.apk
 # Leanback launchers query MAIN activities then start the returned component explicitly.
-# An implicit am start restricts resolution to CATEGORY_DEFAULT activities.
 adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p "$package" | tee /tmp/tv-launchers.txt
 grep -F "$activity" /tmp/tv-launchers.txt
+
+# Only framework events for this app and stack frame names. No exception messages,
+# network trace, intent extras, UI hierarchy or live authorization QR in artifacts.
+diagnose() {
+  set +e
+  timeout 30 adb wait-for-device
+  adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' | grep -F "$package" | cut -c1-160
+  adb logcat -d -b crash -v raw | grep -E '^[[:space:]]+at (com\.prettylisavpn\.|androidx\.)' | head -30
+  adb logcat -d -b events -v brief | grep -E 'am_(kill|crash|proc_died|anr)' | grep -F "$package" | cut -d, -f1-3
+}
+trap 'status=$?; diagnose; exit "$status"' ERR
 adb shell am start -W -n "$activity" -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER | tee /tmp/tv-start.txt
 grep -F 'Status: ok' /tmp/tv-start.txt
+timeout 60 adb wait-for-device
+pid=$(adb shell pidof "$package" | tr -d '\r')
+test -n "$pid"
 sleep 7
-adb shell input keyevent KEYCODE_DPAD_DOWN
-adb shell input keyevent KEYCODE_DPAD_RIGHT
-adb shell input keyevent KEYCODE_DPAD_DOWN
-adb shell pidof "$package"
+for key in DOWN RIGHT DOWN; do
+  echo "Testing DPAD $key"
+  timeout 60 adb wait-for-device
+  test "$(adb shell pidof "$package" | tr -d '\r')" = "$pid"
+  adb shell input keyevent "KEYCODE_DPAD_$key"
+  sleep 1
+done
 # Never archive a live authorization QR. Wait for the pairing window to close.
 sleep 130
+timeout 60 adb wait-for-device
+test "$(adb shell pidof "$package" | tr -d '\r')" = "$pid"
 adb shell dumpsys activity activities | grep -E "ResumedActivity.*$package|topResumedActivity.*$package"
 mkdir -p tv-review
 adb exec-out screencap -p > tv-review/login.png
