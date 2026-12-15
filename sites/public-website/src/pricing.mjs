@@ -1,36 +1,24 @@
 export async function browserCheckoutContext() {
+  const language = document.documentElement.lang;
+  // Russian already selects RUB. Other languages need the current network.
+  if (language.split("-")[0] === "ru")
+    return { language, initial_country: null };
   let country = null;
   try {
-    country = localStorage.getItem("prettylisa.initial-country");
+    const response = await fetch("https://ipinfo.io/json", {
+      credentials: "omit",
+      cache: "no-store",
+      redirect: "error",
+      referrerPolicy: "no-referrer",
+      signal: AbortSignal.timeout(4000),
+    });
+    const value = response.ok ? await response.json() : null;
+    if (typeof value?.country === "string" && /^[A-Z]{2}$/.test(value.country))
+      country = value.country;
   } catch {
-    /* Optional. */
+    // Unknown country cannot enable RUB for a non-Russian page.
   }
-  if (!/^[A-Z]{2}$/.test(country ?? "")) {
-    country = null;
-    try {
-      const response = await fetch("https://ipinfo.io/json", {
-        credentials: "omit",
-        cache: "no-store",
-        redirect: "error",
-        signal: AbortSignal.timeout(4000),
-      });
-      const value = response.ok ? await response.json() : null;
-      if (
-        typeof value?.country === "string" &&
-        /^[A-Z]{2}$/.test(value.country)
-      ) {
-        country = value.country;
-        try {
-          localStorage.setItem("prettylisa.initial-country", country);
-        } catch {
-          /* Optional. */
-        }
-      }
-    } catch {
-      /* An unknown location never grants a Russian route. */
-    }
-  }
-  return { language: document.documentElement.lang, initial_country: country };
+  return { language, initial_country: country };
 }
 
 export function checkoutAvailable(context) {
