@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from ipaddress import IPv4Address
 from uuid import UUID, uuid4
 
-from sqlalchemy import delete
+from sqlalchemy import delete, insert
 
 from prettylisavpn.connections import Postgres
 from prettylisavpn.devices.domain import DevicePlatform
@@ -12,10 +12,9 @@ from prettylisavpn.devices.repository import DeviceRepository
 from prettylisavpn.devices.service import DeviceService
 from prettylisavpn.legacy_vpn.enums import VpnNodeHealthStatus, VpnNodeProvider, VpnNodeStatus
 from prettylisavpn.legacy_vpn.nodes import VpnNodeRecord
+from prettylisavpn.subscriptions.domain import Subscription
 from prettylisavpn.subscriptions.repository import SubscriptionRepository
 from prettylisavpn.users.model import UserRecord
-from prettylisavpn.users.repository import UserRepository
-from prettylisavpn.users.service import UserService
 
 
 def public_key(value: int) -> str:
@@ -47,15 +46,20 @@ async def create_dependencies(postgres: Postgres) -> tuple[UUID, UUID, UUID]:
         is_available_for_free=True,
     )
     async with postgres.session() as database_session:
-        user = await UserService(
-            UserRepository(database_session), SubscriptionRepository(database_session)
-        ).create(f"vpn-session-{uuid4()}@example.com")
+        # Revision 0020 has no registration_country. Only insert historical columns.
+        user_id = uuid4()
+        await database_session.execute(
+            insert(UserRecord.__table__).values(
+                id=user_id, email=f"vpn-session-{uuid4()}@example.com"
+            )
+        )
+        await SubscriptionRepository(database_session).add(Subscription.new_free(user_id, now))
         device = await DeviceService(DeviceRepository(database_session)).register(
-            user.id, uuid4(), DevicePlatform.WINDOWS, "Test laptop"
+            user_id, uuid4(), DevicePlatform.WINDOWS, "Test laptop"
         )
         database_session.add(node)
         await database_session.commit()
-    return user.id, device.id, node.id
+    return user_id, device.id, node.id
 
 
 async def clean_up(postgres: Postgres, user_id: UUID, node_id: UUID) -> None:
