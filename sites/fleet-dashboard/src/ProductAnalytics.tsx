@@ -6,6 +6,7 @@ import ReportNavigation from "./ReportNavigation";
 import DailyDurationDistribution from "./DailyDurationDistribution";
 import PlanFilter, { useReportPlan } from "./PlanFilter";
 import { validateReportPlan, withPlan } from "./reportPlan";
+import CountryCharts from "./CountryCharts";
 import DailyDeviceDistribution from "./DailyDeviceDistribution";
 import { analyticsChartPoints, formatDay, formatNumber, plans, planShare, readAnalytics, type ActiveMetric, type Analytics } from "./analytics";
 import { date } from "./time";
@@ -64,7 +65,7 @@ export default function ProductAnalytics() {
         <DailyDeviceDistribution points={data.points} today={data.device_today} />
         <AnalyticsChart partialDate={partialDate} title="Средняя длительность подключения" dates={dates} unit=" с" series={[{ name: "От подключения до отключения", color: "#5f22d9", values: points.map(point => point.mean_session_seconds ?? null) }]} explanation={`Среднее по завершённым сессиям, по дате отключения. Начало — подтверждение VPN; конец — запрос отключения или прекращение доступа сервером. Открытые сессии и старая история без времени отключения исключены. Среднее по сессиям, начавшимся за период: ${formatNumber(summary?.mean_session_seconds)} с.`} />
         <DailyDurationDistribution data={data.duration_history} kind="session_duration" />
-        <DailyDurationDistribution data={data.duration_history} kind="time_to_silence" />
+        <CountryCharts history={data.country_history} />
         <div className="analytics-extras">
           <AnalyticsChart partialDate={partialDate} title="Новые аккаунты" dates={dates} series={[{ name: "Регистрации", color: "#5f22d9", values: points.map(p => p.new_accounts) }]} explanation="Число аккаунтов по дате создания (GMT+3), без зарезервированных тестовых доменов. Повторный вход не является новой регистрацией. Тариф определяется по последней активности в день регистрации; без наблюдения — «Неизвестен»." />
           <PaymentCharts data={data.payment_history} />

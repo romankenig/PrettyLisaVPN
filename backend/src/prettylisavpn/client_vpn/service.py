@@ -38,6 +38,7 @@ from prettylisavpn.fleet.shared_policy import (
     lease_id,
     snapshot_fresh,
 )
+from prettylisavpn.product_analytics.geo import request_country
 from prettylisavpn.subscriptions.domain import SubscriptionPlan
 from prettylisavpn.subscriptions.repository import SubscriptionRepository
 from prettylisavpn.users.domain import UserStatus
@@ -446,6 +447,7 @@ class ClientVpnService:
                         continue
                 row = ClientLeaseRecord(
                     id=lease_id(self.settings.fleet_shared_nodes),
+                    source_country=request_country.get(),
                     request_id=request_id,
                     user_id=identity.user_id,
                     device_id=identity.device_id,

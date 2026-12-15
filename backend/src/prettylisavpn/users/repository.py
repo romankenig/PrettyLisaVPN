@@ -5,6 +5,7 @@ from uuid import UUID
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from prettylisavpn.product_analytics.geo import request_country
 from prettylisavpn.users.domain import User, normalize_email
 from prettylisavpn.users.email_identity import (
     EmailAliasConflictError,
@@ -22,6 +23,7 @@ class UserRepository:
         record = UserRecord(
             id=user.id,
             email=user.email,
+            registration_country=request_country.get(),
             status=user.status,
             created_at=user.created_at,
             updated_at=user.updated_at,

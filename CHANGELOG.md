@@ -6,6 +6,10 @@
 
 ## Unreleased
 
+### Country charts — backend 1.6.7 / dashboard 0.24.0
+
+- Daily source countries for registrations and verified connections, count/share and tariff filters. Remove first-silence charts. Migration 0064_source_country. See docs/country-report.md.
+
 ### Website privacy policy — public website 1.0.20
 
 - Update six privacy-policy locales to explain website analytics and ad measurement separately from VPN traffic. No consent UI, tag, billing, backend or client changes. Test only; production publication is not included. See [handoff](docs/website-analytics-privacy-120.md).

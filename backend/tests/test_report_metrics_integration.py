@@ -206,6 +206,7 @@ async def test_live_device_day_is_fresh_separate_and_rolls_over_without_mutating
         assert later["device_today"]["device_platforms"]["connections"]["CHROME_EXTENSION"] == 4
         assert later["device_today"]["device_platforms"]["users"]["CHROME_EXTENSION"] == 1
         assert later["points"] == first["points"]
+        assert first["country_history"]["points"][-1]["date"] == day(now).isoformat()
         assert first["payment_history"]["updated_at"] == now.isoformat()
         assert first["payment_history"]["points"] == later["payment_history"]["points"]
         async with postgres.session() as session:
@@ -215,13 +216,21 @@ async def test_live_device_day_is_fresh_separate_and_rolls_over_without_mutating
                 "live",
                 "duration_history",
                 "payment_history",
+                "country_history",
                 "plan",
             }.intersection(saved)
             assert saved == {
                 key: value
                 for key, value in first.items()
                 if key
-                not in {"device_today", "live", "duration_history", "payment_history", "plan"}
+                not in {
+                    "device_today",
+                    "live",
+                    "duration_history",
+                    "payment_history",
+                    "country_history",
+                    "plan",
+                }
             }
         assert first["plan"] == first["duration_history"]["plan"] == "ALL"
         assert first["duration_history"]["points"][-1]["sessions"] == 5
