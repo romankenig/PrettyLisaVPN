@@ -364,8 +364,8 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
-          arch: x86
+          api-level: 36
+          arch: x86_64
           target: android-tv
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader -feature -Vulkan -memory 4096 -no-snapshot -noaudio -no-boot-anim -camera-back none

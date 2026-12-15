@@ -5,13 +5,23 @@ activity="$package/com.prettylisavpn.android.MainActivity"
 
 # The TV system image restarts adbd while finishing its first boot. Do not send
 # input until the home surface has launched and package manager is responsive.
-timeout 90 adb wait-for-device
+stable=0
+for attempt in {1..90}; do
+  if timeout 5 adb shell pm path android | tr -d '\r' | grep -q '^package:' &&
+     [[ "$(timeout 5 adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
+    stable=$((stable+1))
+    if (( stable >= 15 )); then break; fi
+  else
+    stable=0
+  fi
+  sleep 2
+done
+test "$stable" -ge 15
 adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard
+adb shell settings put secure screensaver_enabled 0
 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
-sleep 30
-timeout 90 adb wait-for-device
-adb install tv/app-x86-debug.apk
+adb install tv/app-x86_64-debug.apk
 # Leanback launchers query MAIN activities then start the returned component explicitly.
 adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p "$package" | tee /tmp/tv-launchers.txt
 grep -F "$activity" /tmp/tv-launchers.txt
