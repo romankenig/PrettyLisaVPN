@@ -19,7 +19,6 @@ export function PlanComparison({
   plan,
   offer = referenceOffer,
   currency,
-  onCurrency,
   onBuy,
   onRegister,
   busy = false,
@@ -29,7 +28,6 @@ export function PlanComparison({
   plan: string;
   offer?: Offer;
   currency: Currency;
-  onCurrency: (currency: Currency) => void;
   onBuy?: () => void;
   onRegister?: () => void;
   busy?: boolean;
@@ -68,23 +66,6 @@ export function PlanComparison({
             )}
             <strong>{formatPrice(price.amount_minor, currency)}</strong>
             <span>{t("за календарный месяц")}</span>
-          </div>
-          <div
-            className="plan-currencies"
-            role="group"
-            aria-label={t("основная валюта")}
-          >
-            {(["RUB", "USD"] as const).map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={currency === value}
-                disabled={busy}
-                onClick={() => onCurrency(value)}
-              >
-                {value}
-              </button>
-            ))}
           </div>
         </div>
         {onBuy && (

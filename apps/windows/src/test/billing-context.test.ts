@@ -1,9 +1,6 @@
 import { beforeEach, expect, it } from "vitest";
 import { createBillingClient } from "../billing/client";
-import {
-  initialBillingCountry,
-  rememberHomeCountry,
-} from "../billing/preferences";
+import { offerCurrency } from "../billing/preferences";
 import { languagePreference } from "../i18n/language";
 
 beforeEach(() => {
@@ -11,17 +8,13 @@ beforeEach(() => {
   languagePreference.choose("en");
 });
 
-it("keeps the initial direct country across later country observations", () => {
-  rememberHomeCountry(null);
-  rememberHomeCountry("invalid");
-  expect(initialBillingCountry()).toBeNull();
-  rememberHomeCountry("RU");
-  rememberHomeCountry("DE");
-  expect(initialBillingCountry()).toBe("RU");
+it("ignores stale country and follows language changes", () => {
+  localStorage.setItem("prettylisavpn:country-before-vpn", "RU");
+  expect(offerCurrency("en")).toBe("USD");
+  expect(offerCurrency("ru")).toBe("RUB");
 });
 
-it("sends selected app language and initial country in the authenticated body", async () => {
-  rememberHomeCountry("RU");
+it("sends selected language without a country hint", async () => {
   let body: unknown;
   const url =
     "https://test.prettylisavpn.com/account/#handoff=" + "a".repeat(43);
@@ -36,5 +29,5 @@ it("sends selected app language and initial country in the authenticated body", 
   expect(await client.portal!("test-token", new AbortController().signal)).toBe(
     url,
   );
-  expect(body).toEqual({ language: "en", initial_country: "RU" });
+  expect(body).toEqual({ language: "en", initial_country: null });
 });

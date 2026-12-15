@@ -62,7 +62,7 @@ interface AccountApi {
 }
 
 /** Strict transport projection: unknown account fields are tolerated, invalid capabilities fail closed. */
-class HttpAccountApi(private val http: HttpAuthApi, private val version: String) : AccountApi {
+class HttpAccountApi(private val http: HttpAuthApi, private val version: String, private val messageLanguage: () -> String = { "en" }) : AccountApi {
     private var lastCatalog: List<AccountOffer> = referenceOffers()
     private fun price(p: JsonObject): OfferPrice {
         val amount = p.get("amount_minor").asBigDecimal.longValueExact(); require(amount in 1..1_000_000_000_000)
@@ -134,7 +134,7 @@ class HttpAccountApi(private val http: HttpAuthApi, private val version: String)
         return parse { device(raw.asJsonObject).also { require(it.active && it.current) } }
     }
     override suspend fun messages(token: String): List<AccountMessage> {
-        val context = mapOf("platform" to "ANDROID", "app_version" to version, "locale" to java.util.Locale.getDefault().toLanguageTag(), "schema_version" to "2")
+        val context = mapOf("platform" to "ANDROID", "app_version" to version, "locale" to messageLanguage(), "schema_version" to "2")
         val v = try { json("messages", token, query = context) } catch (failure: AuthFailure) {
             if (failure.code != "MESSAGE_SCHEMA_UNSUPPORTED") throw failure
             json("messages", token, query = context + ("schema_version" to "1"))

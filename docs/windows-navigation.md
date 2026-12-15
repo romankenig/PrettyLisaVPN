@@ -1739,3 +1739,12 @@ The existing `/dashboard/backend-availability` URL now opens «История д
 ## Dashboard 0.24.0 — countries
 
 Product analytics adds country and count/share selectors and removes the first-silence chart. Existing route and Windows navigation are unchanged. See [country report](country-report.md).
+
+## Windows 1.1.2 · тестовый контур
+
+В гостевом сравнении и новом предложении язык ru выбирает RUB, остальные
+языки выбирают USD. Переключателя валют больше нет. Цена договора сохраняется.
+«Купить» открывает штатный внешний браузер с языком приложения. Для гостя
+используется публичный вход, для аккаунта одноразовый переход через backend.
+Старые сведения о стране игнорируются. Условия оплаты проверяет сайт.
+При возврате фокуса клиент обновляет сведения через backend. См. [приёмку](commerce.md).

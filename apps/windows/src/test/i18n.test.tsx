@@ -78,6 +78,7 @@ describe("language preferences and catalogs", () => {
       );
       expect(translate("constructor", language.code)).toBe("constructor");
     }
+    expect(translate("купить", "en")).toBe("buy");
     expect(translate("отправить повторно через 23 с", "en")).toBe(
       "resend in 23 s",
     );

@@ -1,33 +1,8 @@
 import type { Currency, PaymentRoute } from "./model";
 
-const COUNTRY_KEY = "prettylisavpn:country-before-vpn";
 const memoryRequests = new Map<string, { fingerprint: string; id: string }>();
-export const COUNTRY_EVENT = "billing-country-changed";
-export function rememberHomeCountry(country: string | null): void {
-  if (!country || !/^[A-Z]{2}$/.test(country)) return;
-  try {
-    if (!localStorage.getItem(COUNTRY_KEY))
-      localStorage.setItem(COUNTRY_KEY, country);
-  } catch {
-    /* Optional preference. */
-  }
-  window.dispatchEvent(new Event(COUNTRY_EVENT));
-}
-export function preferredCurrency(user: string): Currency {
-  try {
-    const manual = localStorage.getItem(`prettylisavpn:currency:${user}`);
-    if (manual === "RUB" || manual === "USD") return manual;
-    return localStorage.getItem(COUNTRY_KEY) === "RU" ? "RUB" : "USD";
-  } catch {
-    return "USD";
-  }
-}
-export function saveCurrency(user: string, currency: Currency): void {
-  try {
-    localStorage.setItem(`prettylisavpn:currency:${user}`, currency);
-  } catch {
-    /* Optional preference. */
-  }
+export function offerCurrency(language: string): Currency {
+  return language === "ru" ? "RUB" : "USD";
 }
 
 // Keep a request ID across navigation/retries so a timeout cannot duplicate a charge.
@@ -85,14 +60,5 @@ function writeSession(key: string, value: unknown): void {
     sessionStorage.setItem(key, JSON.stringify(value));
   } catch {
     /* In-memory request guard remains active. */
-  }
-}
-
-export function initialBillingCountry(): string | null {
-  try {
-    const value = localStorage.getItem(COUNTRY_KEY);
-    return value && /^[A-Z]{2}$/.test(value) ? value : null;
-  } catch {
-    return null;
   }
 }

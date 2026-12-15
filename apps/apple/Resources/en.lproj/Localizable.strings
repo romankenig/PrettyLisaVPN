@@ -45,7 +45,7 @@
 "billing_next_payment" = "next payment";
 "billing_portal" = "manage subscription and payments";
 "billing_portal_hint" = "the subscription page opens in your browser";
-"billing_reference_month" = "499 ₽ → 399 ₽ · $7 → $5 / month";
+"billing_reference_month" = "$7 → $5 / month";
 "billing_reference_prices" = "reference prices for a new subscription. we will confirm current terms before payment. your existing contract price stays unchanged.";
 "billing_replace_card" = "change card";
 "billing_replace_prompt" = "change your card instead? your subscription terms and paid access stay the same";
