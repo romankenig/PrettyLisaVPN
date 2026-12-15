@@ -1747,3 +1747,9 @@ The existing `/dashboard/backend-availability` URL now opens «История д
 ## Dashboard 0.24.0 — countries
 
 Product analytics adds country and count/share selectors and removes the first-silence chart. Existing route and Windows navigation are unchanged. See [country report](country-report.md).
+
+## Android TV и удалённые настройки
+
+Windows 1.1.2 получает настройки из «Устройства» на телефоне при открытом домашнем
+экране зарегистрированного пользователя. Переходы Windows прежние. Получение
+не запускает подключение и не прерывает активную сессию. См. [контракт](android-tv.md).

@@ -1,3 +1,4 @@
+-keep class com.prettylisavpn.android.data.Remote** { *; }
 # Gson reads these persisted/wire model fields by their original names. Preserve
 # constructors as well: R8 full mode must not treat reflection-only types as dead.
 -keep class com.prettylisavpn.android.auth.Credentials { *; }

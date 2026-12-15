@@ -406,3 +406,11 @@
 "vpn_unstable" = "连接不稳定。自动恢复已停止，请尝试重新连接";
 "vpn_waiting_network" = "等待网络…";
 "vpn_wireguard_relay" = "WireGuard+";
+"remote_info" = "断开连接时生效。自定义域名仅保留在设备上";
+"remote_none" = "请在此设备上打开更新后的应用以启用设置";
+"remote_wait" = "等待设备断开连接并应用更改";
+"tv_confirm" = "请确认电视上的代码相同后再允许登录";
+"tv_done" = "已批准登录";
+"tv_instructions" = "在手机上打开 PrettyLisaVPN → 设备 → 扫描二维码";
+"tv_problem" = "二维码已失效或不可用";
+"tv_scan" = "扫描二维码";

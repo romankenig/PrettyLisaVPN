@@ -56,6 +56,26 @@ class SessionCoordinator(
         accept(tokens)
         fetchProfile()
     }
+    internal suspend fun catalog() = request { com.prettylisavpn.android.data.HttpAccountApi(
+        api as HttpAuthApi, com.prettylisavpn.android.BuildConfig.VERSION_NAME
+    ).trafficServices(it) }
+
+    internal suspend fun startTv(): com.google.gson.JsonObject = mutex.withLock {
+        check(profile == null)
+        val installation = withContext(Dispatchers.IO) { vault.installationId() }
+        (api as HttpAuthApi).call("auth/tv/start", mapOf("installation_id" to installation))
+    }
+    internal suspend fun pollTv(secret: String): Boolean = mutex.withLock {
+        check(profile == null)
+        val http = api as HttpAuthApi
+        val response = http.call("auth/tv/exchange", mapOf("secret" to secret))
+        if (response.get("pending")?.asBoolean == true) return@withLock false
+        accept(http.tokens(response))
+        true
+    }
+    internal suspend fun remote(path: String, body: Any? = null) =
+        request { (api as HttpAuthApi).call(path, body, it) }
+
     private suspend fun accept(tokens: Tokens) {
         // Persist the new refresh credential BEFORE using its bearer or publishing authentication.
         needsRecovery = profile == null

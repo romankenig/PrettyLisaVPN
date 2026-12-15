@@ -6,6 +6,12 @@
 
 ## Unreleased
 
+### Android TV и управление устройствами с телефона
+
+- Тестовый контур. Android TV 0.1.0 (1), Android 1.1.1 → 1.1.2 (82), backend 1.6.7 → 1.7.0 (0065).
+- Windows 1.1.1 → 1.1.2, iOS и macOS 0.9.1 → 0.10.0, Chrome 1.3.2 → 1.3.3.
+- Вход по QR с подтверждением на Android или iOS. Настройка методов и сервисов активных устройств. [Условия и проверка](docs/android-tv.md).
+
 ### Website checkout region — 1.0.21
 
 - Recheck the current country on non-Russian pricing and account pages. Ignore saved browser and client countries for new purchases. See [verification and release notes](docs/website-checkout-country.md).

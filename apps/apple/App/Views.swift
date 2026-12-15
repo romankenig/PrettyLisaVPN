@@ -46,6 +46,7 @@ struct RootView: View {
             if model.profile != nil { await model.loadPage() }
             await model.loadMessages()
             while !Task.isCancelled {
+                await model.syncPreferences()
                 do { try await Task.sleep(nanoseconds: 20_000_000_000) } catch { return }
                 await model.loadMessages()
                 if model.profile != nil && !model.fixtures && !model.simulation { await model.reconcileIfAllowed() }

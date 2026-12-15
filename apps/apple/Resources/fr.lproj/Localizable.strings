@@ -406,3 +406,11 @@
 "vpn_unstable" = "la connexion est instable. la récupération automatique est arrêtée ; essayez de vous reconnecter";
 "vpn_waiting_network" = "en attente du réseau…";
 "vpn_wireguard_relay" = "WireGuard+";
+"remote_info" = "application après déconnexion. les domaines personnalisés restent sur l’appareil";
+"remote_none" = "ouvrez l’application à jour sur cet appareil";
+"remote_wait" = "en attente de déconnexion pour appliquer les changements";
+"tv_confirm" = "confirmez seulement si ce code correspond à celui du téléviseur";
+"tv_done" = "connexion autorisée";
+"tv_instructions" = "sur votre téléphone, ouvrez PrettyLisaVPN → appareils → scanner le QR";
+"tv_problem" = "code expiré ou indisponible";
+"tv_scan" = "scanner le QR";

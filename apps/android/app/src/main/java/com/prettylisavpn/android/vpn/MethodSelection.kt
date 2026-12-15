@@ -22,6 +22,10 @@ class MethodSelection(read: () -> Collection<String>? = { null }, private val wr
         mutable.value = value
         runCatching { write(value) }
     }
+    fun replace(order: List<String>) {
+        require(order.distinct() == order && ids.containsAll(order))
+        save(order.takeIf { it.isNotEmpty() })
+    }
     fun all() = save(null)
     fun randomize(random: kotlin.random.Random = kotlin.random.Random.Default) {
         val next = ids.shuffled(random).take(random.nextInt(1, ids.size + 1)).toMutableList()

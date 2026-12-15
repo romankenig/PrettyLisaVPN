@@ -19,6 +19,7 @@ data class ScreenState(val data: Snapshot, val loads: Map<Area, Load> = emptyMap
 
 /** Activity ViewModel owns operations, so rotation never repeats a mutation. Process death resets fixtures. */
 class ScreenModel(private val source: ScreenSource) : ViewModel() {
+    internal val remote = (source as? LiveSessionSource)?.sessions
     val enabled = source.enabled
     val fixture = source.fixture
     val vpn = source.vpn
