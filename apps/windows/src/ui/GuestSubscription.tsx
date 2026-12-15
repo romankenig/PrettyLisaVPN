@@ -1,10 +1,10 @@
 import { getLanguage } from "../i18n/language";
-import { initialBillingCountry } from "../billing/preferences";
 import { websiteOrigin } from "../config/config";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useRegistration } from "../auth/useRegistration";
-import type { Currency, Offer } from "../billing/model";
+import { offerCurrency } from "../billing/preferences";
+import type { Offer } from "../billing/model";
 import { t, useLanguage } from "../i18n";
 import { useApplication } from "../state/application";
 import { PlanComparison, referenceOffer } from "./PlanComparison";
@@ -13,7 +13,7 @@ export function GuestSubscription() {
   useLanguage();
   const { billing, paymentBrowser, config } = useApplication();
   const [offer, setOffer] = useState<Offer>(referenceOffer);
-  const [currency, setCurrency] = useState<Currency>("RUB");
+  const currency = offerCurrency(getLanguage());
   const [attempt, setAttempt] = useState(0);
   const [loading, setLoading] = useState(false);
   const [opening, setOpening] = useState(false);
@@ -26,7 +26,7 @@ export function GuestSubscription() {
     try {
       if (!paymentBrowser) throw new Error("PAYMENT_BROWSER_UNAVAILABLE");
       await paymentBrowser.open(
-        `${websiteOrigin(config.backendBaseUrl)}/account/#language=${getLanguage()}${initialBillingCountry() ? "&initial_country=" + initialBillingCountry() : ""}`,
+        `${websiteOrigin(config.backendBaseUrl)}/account/#language=${getLanguage()}`,
       );
     } catch {
       setPortalError(true);
@@ -72,7 +72,6 @@ export function GuestSubscription() {
           plan="DEMO"
           offer={offer}
           currency={currency}
-          onCurrency={setCurrency}
           busy={registration.busy || opening}
           onBuy={() => void buy()}
           onRegister={() => void registration.register()}

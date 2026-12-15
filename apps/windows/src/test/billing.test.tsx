@@ -10,12 +10,7 @@ import {
   type BillingClient,
   type BillingOperation,
 } from "../billing/model";
-import {
-  preferredCurrency,
-  rememberHomeCountry,
-  requestId,
-  saveCurrency,
-} from "../billing/preferences";
+import { requestId } from "../billing/preferences";
 import { validatePaymentUrl } from "../native/paymentBrowser";
 import { loadConfig } from "../config/config";
 import { ApplicationProvider } from "../state/application";
@@ -156,7 +151,6 @@ describe("billing display and legacy wire contracts", () => {
     expect(billing.start).not.toHaveBeenCalled();
   });
   it("offers a new purchase after cancellation while paid access remains", async () => {
-    rememberHomeCountry("RU");
     setup("canceled", undefined, {
       ...fixtures.canceled,
       new_contract_required: true,
@@ -192,32 +186,18 @@ describe("billing display and legacy wire contracts", () => {
       }),
     ).toBe("МИР •••• 1234");
   });
-  it("loads backend prices, promotes RUB for the saved home country and preserves a manual choice", async () => {
-    rememberHomeCountry("RU");
+  it("shows only the Russian offer in Russian", async () => {
     const { billing } = setup();
     await screen.findByRole("button", { name: "купить" });
     expect(billing.overview).toHaveBeenCalledWith(
       "token",
       expect.any(AbortSignal),
     );
-    expect(screen.getByRole("button", { name: "RUB" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
+
     expect(
       screen.getByLabelText("цена в рублях").querySelector("del"),
     ).toHaveTextContent("299");
-    fireEvent.click(screen.getByRole("button", { name: "USD" }));
-    expect(
-      screen.getByLabelText("цена в долларах").querySelector("strong"),
-    ).toHaveTextContent("2,99");
-    fireEvent.click(screen.getByRole("button", { name: "USD" }));
-    rememberHomeCountry("RU");
-    expect(screen.getByRole("button", { name: "USD" })).toHaveAttribute(
-      "aria-pressed",
-      "true",
-    );
-    expect(preferredCurrency("user")).toBe("USD");
+    expect(screen.queryByLabelText("цена в долларах")).toBeNull();
   });
   it("includes the payment route in the idempotent request fingerprint", () => {
     const a = requestId("user", "revision", "SUBSCRIBE", "offer", "RUB", "MIR");
@@ -235,38 +215,8 @@ describe("billing display and legacy wire contracts", () => {
     fireEvent.click(screen.getByRole("button", { name: "обновить подписку" }));
     await screen.findByRole("alert");
     expect(screen.getByRole("button", { name: "купить" })).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "RUB" }));
     expect(screen.getByLabelText("цена в рублях")).toHaveTextContent("399");
-    fireEvent.click(screen.getByRole("button", { name: "USD" }));
-    expect(screen.getByLabelText("цена в долларах")).toHaveTextContent("5");
-    fireEvent.click(screen.getByRole("button", { name: "купить" }));
-    expect(billing.start).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-  });
-  it("reuses the same idempotency key after a timeout", () => {
-    const a = requestId("user", "revision", "SUBSCRIBE", "offer", "RUB");
-    expect(requestId("user", "revision", "SUBSCRIBE", "offer", "RUB")).toBe(a);
-    expect(
-      requestId("user", "next-revision", "SUBSCRIBE", "offer", "RUB"),
-    ).not.toBe(a);
-  });
-  it("discards a country response if VPN state changed while it was in flight", async () => {
-    let resolve!: (value: PublicLocation) => void;
-    const { vpnConnection } = setup(
-      "free",
-      () =>
-        new Promise((r) => {
-          resolve = r;
-        }),
-    );
-    vi.spyOn(vpnConnection, "current").mockReturnValue({
-      phase: "CONNECTING",
-      backend: "UNKNOWN",
-      tunnel: "UNKNOWN",
-    });
-    resolve({ ip: "203.0.113.42", countryCode: "RU", city: null });
-    await screen.findByRole("button", { name: "купить" });
-    expect(preferredCurrency("user")).toBe("USD");
+    expect(screen.queryByLabelText("цена в долларах")).toBeNull();
   });
   it("rejects invalid discounts, prices and inconsistent cancellation", () => {
     const free = structuredClone(fixtures.free);
@@ -328,14 +278,7 @@ describe("billing display and legacy wire contracts", () => {
       }),
     );
   });
-  it("uses USD for an unknown home country and remembers per-account choices", () => {
-    expect(preferredCurrency("one")).toBe("USD");
-    rememberHomeCountry("RU");
-    expect(preferredCurrency("one")).toBe("RUB");
-    saveCurrency("one", "USD");
-    expect(preferredCurrency("one")).toBe("USD");
-    expect(preferredCurrency("two")).toBe("RUB");
-  });
+
   it("opens only the authenticated fixed portal and never accepts an arbitrary redirect", async () => {
     const url = "https://prettylisavpn.com/account/#handoff=" + "a".repeat(43);
     expect(validatePaymentUrl(url, [])).toBe(url);

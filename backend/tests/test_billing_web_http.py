@@ -273,3 +273,13 @@ def test_renewal_link_never_issues_an_account_session(web):
         ).status_code
         == 422
     )
+
+
+def test_commerce_preview_is_authenticated_and_same_origin(web):
+    client, app, sessions, user, _ = web
+    app.state.commerce = AsyncMock()
+    app.state.commerce.preview.return_value = None
+    path = "/api/web/billing/offers"
+    assert client.post(path, json={}).status_code == 403
+    assert client.post(path, headers=HEADERS, json={}).json() is None
+    assert app.state.commerce.preview.await_args.args[0] == user

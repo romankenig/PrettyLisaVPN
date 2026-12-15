@@ -12,6 +12,14 @@ import {
 
 initHeaderSession();
 
+// Carry a public promotion into this tab's checkout. It never authorizes payment.
+const promo = new URLSearchParams(location.hash.slice(1)).get("promo") ?? new URLSearchParams(location.search).get("promo");
+if (promo && /^[a-zA-Z0-9_-]{3,32}$/.test(promo)) {
+  try {
+    sessionStorage.setItem("prettylisa.promo", JSON.stringify({code:promo.toUpperCase(),at:Date.now()}));
+  } catch { /* Manual entry remains available. */ }
+}
+
 const favicon = document.querySelector('link[rel="icon"]');
 if (favicon) {
   const theme = matchMedia("(prefers-color-scheme: dark)");

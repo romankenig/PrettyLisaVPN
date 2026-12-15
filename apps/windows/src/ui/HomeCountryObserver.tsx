@@ -1,6 +1,5 @@
 import { languagePreference } from "../i18n/language";
 import { useEffect, useSyncExternalStore } from "react";
-import { rememberHomeCountry } from "../billing/preferences";
 import { useApplication } from "../state/application";
 
 export function HomeCountryObserver() {
@@ -43,7 +42,6 @@ export function HomeCountryObserver() {
           !current.signal.aborted &&
           vpnConnection.current() === state
         ) {
-          if (disconnected) rememberHomeCountry(data.countryCode);
           languagePreference.suggestCountry(data.countryCode);
         }
       } catch {

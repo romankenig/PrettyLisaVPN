@@ -12,6 +12,7 @@ from prettylisavpn.auth.router import RequestOtpBody, bearer_token, request_otp
 from prettylisavpn.auth.service import InvalidOtpError
 from prettylisavpn.auth.session_service import AuthenticatedSessionHandler, InvalidSessionError
 from prettylisavpn.billing.checkout_context import CheckoutContext
+from prettylisavpn.billing.commerce import Commerce, Preview
 from prettylisavpn.billing.domain import Overview
 from prettylisavpn.billing.operations import BillingOperationsService
 from prettylisavpn.billing.operations_domain import BillingCommand, BillingOperation
@@ -64,6 +65,7 @@ class PortalResponse(BaseModel):
 
 
 class WebOverview(BaseModel):
+    commerce: dict[str, Any] | None = None
     account_id: UUID
     email: EmailStr
     billing: Overview
@@ -146,7 +148,11 @@ async def overview(request: Request, user_id: Annotated[UUID, Depends(identity)]
     billing = await cast(BillingOverviewService, request.app.state.billing).overview_for_account(
         user_id
     )
+    commerce = getattr(request.app.state, "commerce", None)
     return WebOverview(
+        commerce=await commerce.preview(user_id, Preview())
+        if commerce and not billing.auto_renew
+        else None,
         account_id=user_id,
         email=await service(request).email(user_id),
         billing=billing,
@@ -194,3 +200,10 @@ async def pay_renewal(body: RenewalPayment, request: Request) -> BillingOperatio
     if renewals is None:
         return error_response("BILLING_DISABLED", 503)
     return await renewals.pay(body.token, body.request_id)
+
+
+@router.post("/offers")
+async def offers(
+    request: Request, body: Preview, user_id: Annotated[UUID, Depends(identity)]
+) -> dict[str, Any] | None:
+    return await cast(Commerce, request.app.state.commerce).preview(user_id, body)

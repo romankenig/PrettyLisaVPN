@@ -6,6 +6,17 @@
 
 ## Unreleased
 
+### Тестовый контур · предложения Premium и A/B-тесты
+
+- Backend 1.6.7 → 1.7.0, миграция 0065. Пакеты, промокоды и закрепление
+  вариантов за аккаунтами. Публикаций и изменений каталога при миграции нет.
+- Dashboard 0.24.0 → 0.25.0, отдельный отчёт и черновики экспериментов.
+  Сайт 1.0.21 → 1.1.0, выбор срока и скидки для разовой покупки.
+- Windows и Android 1.1.1 → 1.1.2 (Android code 82), Chrome 1.3.2 → 1.3.3,
+  iOS и macOS 0.9.1 → 0.9.2. Новая цена по языку интерфейса, оплата
+  через сайт. Android запрашивает сообщения на языке приложения.
+- [Приёмка и ограничения](docs/commerce.md).
+
 ### Website checkout region — 1.0.21
 
 - Recheck the current country on non-Russian pricing and account pages. Ignore saved browser and client countries for new purchases. See [verification and release notes](docs/website-checkout-country.md).

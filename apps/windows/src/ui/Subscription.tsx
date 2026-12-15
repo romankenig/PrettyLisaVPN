@@ -12,14 +12,11 @@ import {
   paymentMethodLabel,
   type BillingOperation,
   type BillingOverview,
-  type Currency,
 } from "../billing/model";
 import {
   clearRequestId,
-  COUNTRY_EVENT,
+  offerCurrency,
   pendingOperation,
-  preferredCurrency,
-  saveCurrency,
   savePendingOperation,
 } from "../billing/preferences";
 
@@ -58,9 +55,7 @@ function SubscriptionContent() {
   }, []);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  const [currency, setCurrency] = useState<Currency>(() =>
-    preferredCurrency(active?.userId ?? ""),
-  );
+  const currency = offerCurrency(getLanguage());
   const [busy, setBusy] = useState(false);
   const [operation, setOperation] = useState<BillingOperation | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -80,13 +75,6 @@ function SubscriptionContent() {
     window.addEventListener("focus", refreshOnReturn);
     return () => window.removeEventListener("focus", refreshOnReturn);
   }, []);
-
-  useEffect(() => {
-    setCurrency(preferredCurrency(user ?? ""));
-    const onCountry = () => setCurrency(preferredCurrency(user ?? ""));
-    window.addEventListener(COUNTRY_EVENT, onCountry);
-    return () => window.removeEventListener(COUNTRY_EVENT, onCountry);
-  }, [user]);
 
   useEffect(() => {
     const controllers = requests.current;
@@ -223,7 +211,7 @@ function SubscriptionContent() {
     data?.new_contract_required ?? (!paid || data?.plan === "PLATINUM");
   const offers = data?.offers ?? [];
   const offer = offers.find((o) => o.plan === data?.plan) ?? offers[0];
-  const displayCurrency = data?.current_price?.currency ?? currency;
+  const displayCurrency = currency;
   const displayPrice =
     newContract && offer
       ? {
@@ -436,10 +424,6 @@ function SubscriptionContent() {
             plan={data?.plan ?? active.plan}
             offer={offer ?? referenceOffer}
             currency={currency}
-            onCurrency={(value) => {
-              setCurrency(value);
-              saveCurrency(active.userId, value);
-            }}
             busy={disabled}
             buyLabel={
               (data?.plan ?? active.plan) !== "PREMIUM" || newContract
