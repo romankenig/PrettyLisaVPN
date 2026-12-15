@@ -75,6 +75,7 @@ from prettylisavpn.product_analytics.app_versions import (
     AppVersionAnalytics,
     AppVersionContextMiddleware,
 )
+from prettylisavpn.product_analytics.geo import CountryContext
 from prettylisavpn.product_analytics.router import router as analytics_router
 from prettylisavpn.product_analytics.service import ProductAnalyticsService
 from prettylisavpn.readiness import Dependency, Readiness
@@ -370,6 +371,7 @@ def create_app(
     )
     app.add_middleware(SafeExceptionMiddleware)
     app.add_middleware(AppVersionContextMiddleware)
+    app.add_middleware(CountryContext)
     app.state.public_website_origin = config.public_website_origin
     app.state.cardlink_callbacks = cardlink_callbacks
     app.include_router(auth_router)

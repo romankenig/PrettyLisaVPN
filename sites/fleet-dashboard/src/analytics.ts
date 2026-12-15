@@ -1,4 +1,5 @@
 import { readDurationHistory, type DurationHistory } from "./durationHistory.ts";
+import { validateCountries, type CountryHistory } from "./countries.ts";
 import { readPaymentHistory, type PaymentHistory } from "./payments.ts";
 
 export const plans = ["DEMO", "FREE", "PREMIUM", "PLATINUM", "UNKNOWN"] as const;
@@ -23,6 +24,7 @@ export type AnalyticsSummary = {
 };
 export type LiveAnalytics = { partial: true; updated_at: string; from_date: string; point: AnalyticsPoint; summary: AnalyticsSummary };
 export type Analytics = AnalyticsSummary & {
+  country_history?: CountryHistory;
   payment_history?: PaymentHistory;
   plan?: string; duration_history?: DurationHistory;
   schema: 1; generated_at: string; next_update_at: string; from_date: string; through_date: string;
@@ -91,6 +93,7 @@ export function readAnalytics(value: unknown): Analytics {
     readDurationHistory(data.duration_history);
     if (data.duration_history.plan !== (data.plan ?? "ALL")) throw new Error("Wrong duration tariff");
   }
+  if (data.country_history !== undefined) validateCountries(data.country_history, data.plan ?? "ALL", data.live?.point.date);
   if (data.payment_history !== undefined) {
     readPaymentHistory(data.payment_history);
     if (data.payment_history.plan !== (data.plan ?? "ALL")) throw new Error("Wrong payment tariff");

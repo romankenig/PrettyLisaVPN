@@ -13,6 +13,7 @@ from prettylisavpn.devices.model import DeviceRecord
 from prettylisavpn.fleet.domain import FleetError
 from prettylisavpn.legacy_vpn.sessions import VpnSessionRecord
 from prettylisavpn.product_analytics.activity import is_test_account
+from prettylisavpn.product_analytics.countries import country_history
 from prettylisavpn.product_analytics.domain import (
     METRICS_REVISION,
     Activity,
@@ -88,6 +89,7 @@ class ProductAnalyticsService:
             return {
                 **current.get("filtered_history", row.data),
                 "plan": plan_key(plan),
+                "country_history": current["country_history"],
                 "duration_history": current["duration_history"],
                 "payment_history": await read_payment_history(session, now, plan),
                 "live": live,
@@ -158,7 +160,7 @@ class ProductAnalyticsService:
         users = (await session.scalars(select(UserRecord))).all()
         ids = {user.id for user in users if not is_test_account(user.email)}
         registrations = [
-            Registration(user.id, user.created_at)
+            Registration(user.id, user.created_at, user.registration_country)
             for user in users
             if user.id in ids and not is_demo_email(user.email)
         ]
@@ -276,6 +278,7 @@ class ProductAnalyticsService:
                     quiet.complete if quiet else False,
                     user_id=row.user_id,
                     plan=lease_plan(row, emails[row.user_id]),
+                    source_country=row.source_country,
                 )
             )
         observed = await session.scalar(
@@ -301,6 +304,9 @@ class ProductAnalyticsService:
                 select(func.min(ClientLeaseRecord.created_at)).where(
                     ClientLeaseRecord.user_id.in_(ids), ClientLeaseRecord.created_at < cutoff
                 )
+            )
+            payload["country_history"] = country_history(
+                now, activity, registrations, attempts, plan
             )
             payload["duration_history"] = duration_history(
                 now,

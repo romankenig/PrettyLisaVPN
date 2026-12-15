@@ -103,6 +103,7 @@ class ClientLeaseRecord(Base):
         ForeignKey("fleet_nodes.id", name="fk_client_lease_relay")
     )
     relay_port: Mapped[int | None] = mapped_column(Integer)
+    source_country: Mapped[str | None] = mapped_column(String(2))
     country: Mapped[str] = mapped_column(String(4))
     public_key: Mapped[str] = mapped_column(String(44))
     address: Mapped[str | None] = mapped_column(String(18))
