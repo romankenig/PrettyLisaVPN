@@ -1,4 +1,4 @@
-"""Per-installation routing preferences. NULL means no compatible client yet."""
+"""Per-installation routing preferences. Only compatible clients create a row."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -11,8 +11,17 @@ depends_on = None
 
 
 def upgrade() -> None:
-    op.add_column("devices", sa.Column("preferences", JSONB(), nullable=True))
+    op.create_table(
+        "device_preferences",
+        sa.Column(
+            "device_id",
+            sa.Uuid(),
+            sa.ForeignKey("devices.id", ondelete="CASCADE"),
+            primary_key=True,
+        ),
+        sa.Column("snapshot", JSONB(), nullable=False),
+    )
 
 
 def downgrade() -> None:
-    op.drop_column("devices", "preferences")
+    op.drop_table("device_preferences")

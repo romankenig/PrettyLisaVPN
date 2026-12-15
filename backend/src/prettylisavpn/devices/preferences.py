@@ -11,7 +11,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from prettylisavpn.auth.session_service import AccessIdentity, InvalidSessionError
 from prettylisavpn.auth_sessions.repository import AuthSessionRepository
 from prettylisavpn.devices.domain import DeviceStatus
-from prettylisavpn.devices.model import DeviceRecord
+from prettylisavpn.devices.model import DevicePreferencesRecord, DeviceRecord
 from prettylisavpn.traffic.model import TrafficServiceRecord
 from prettylisavpn.users.domain import UserStatus
 from prettylisavpn.users.repository import UserRepository
@@ -137,7 +137,8 @@ async def preferences(
     )
     if not device or (isinstance(incoming, Report) and target != identity.device_id):
         raise UnknownTarget
-    old = Snapshot.model_validate(device.preferences) if device.preferences else None
+    record = await session.get(DevicePreferencesRecord, target)
+    old = Snapshot.model_validate(record.snapshot) if record else None
     if incoming is None:
         return old
     new = reconcile(old, incoming)
@@ -151,5 +152,8 @@ async def preferences(
             )
         ):
             raise Conflict
-        device.preferences = new.model_dump(mode="json")
+        if record is None:
+            record = DevicePreferencesRecord(device_id=target)
+            session.add(record)
+        record.snapshot = new.model_dump(mode="json")
     return new

@@ -116,7 +116,10 @@ struct RemoteEditor: View {
                     }
                     Section(L("connection_methods")) {
                         ForEach(methods, id: \.self) { id in
-                            Toggle(id, isOn: choice(id, $rules.methods, available: methods))
+                            let selected = rules.methods.isEmpty ? methods : rules.methods
+                            let prefix = selected.firstIndex(of: id).map { String($0 + 1) + " · " } ?? ""
+                            Toggle(prefix + (id == "https_proxy" ? "HTTPS proxy" : Methods.label(id)),
+                                   isOn: choice(id, $rules.methods, available: methods))
                         }
                     }
                     Button(L("traffic_save")) { Task { await update(save: true) } }

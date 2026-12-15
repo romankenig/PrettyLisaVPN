@@ -43,7 +43,6 @@ def test_device_model_contains_no_hardware_identifiers():
         "updated_at",
         "revoked_at",
         "last_login_at",
-        "preferences",
     }
 
 

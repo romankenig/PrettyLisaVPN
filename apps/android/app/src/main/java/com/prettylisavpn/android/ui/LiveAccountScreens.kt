@@ -68,36 +68,36 @@ internal fun LiveAccountScreens(model: ScreenModel, messageBlocked: Boolean = fa
         } },
     ) { padding ->
         Row(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
-        if (BuildConfig.TELEVISION) {
-            Column(Modifier.width(220.dp).verticalScroll(rememberScrollState()).padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                val destinations = listOf("HOME" to R.string.home, "SUBSCRIPTION" to R.string.ui_subscription,
-                    "DEVICES" to R.string.ui_devices, "SETTINGS" to R.string.settings, "ABOUT" to R.string.about)
-                    .filterNot { demo && it.first == "DEVICES" }
-                destinations.forEach { (id, label) ->
-                    BrandActionButton((if (id == route) "●  " else "") + tr(label), {
-                        nav.navigate(id) { popUpTo("HOME"); launchSingleTop = true }
-                    })
+            if (BuildConfig.TELEVISION) {
+                Column(Modifier.width(220.dp).verticalScroll(rememberScrollState()).padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val destinations = listOf("HOME" to R.string.home, "SUBSCRIPTION" to R.string.ui_subscription,
+                        "DEVICES" to R.string.ui_devices, "SETTINGS" to R.string.settings, "ABOUT" to R.string.about)
+                        .filterNot { demo && it.first == "DEVICES" }
+                    destinations.forEach { (id, label) ->
+                        BrandActionButton((if (id == route) "●  " else "") + tr(label), {
+                            nav.navigate(id) { popUpTo("HOME"); launchSingleTop = true }
+                        })
+                    }
                 }
             }
+            NavHost(nav, "HOME", Modifier.weight(1f)) {
+                composable("HOME") { LiveHome(model, register = ::register) { go("SUBSCRIPTION") } }
+                composable("SETTINGS") { PhoneScreen("live-settings") {
+                    ScreenHeading(tr(R.string.ui_settings))
+                    SettingsOption(tr(R.string.ui_subscription), tr(R.string.ui_manage_your_plan_and_payments), R.drawable.nav_subscription, "settings-subscription") { go("SUBSCRIPTION") }
+                    SettingsOption(tr(R.string.ui_devices), tr(R.string.ui_manage_account_access), R.drawable.nav_devices, "settings-devices") { go("DEVICES") }
+                    SettingsOption(tr(R.string.advanced_settings), tr(R.string.connection_methods), R.drawable.nav_settings, "settings-advanced") { go("ADVANCED") }
+                    SettingsOption(tr(R.string.ui_sign_out), tr(R.string.dash_end_session), R.drawable.nav_logout, "settings-logout", danger = true, enabled = !state.busy) { logout() }
+                    OperationError(state.error)
+                } }
+                composable("ABOUT") { AboutScreen("live-about", { go("SUPPORT") }, navigate = { go(it) }) }
+                composable("ADVANCED") { AdvancedSettings(methodSelection, routing = { AutomaticRouteSetting(model) }) { nav.popBackStack() } }
+                composable("DEVICES") { LiveDevices(model) { nav.popBackStack() } }
+                composable("SUBSCRIPTION") { LiveSubscription(model, ::register) { nav.popBackStack() } }
+                composable("SUPPORT") { support -> LiveSupport(model, support.savedStateHandle) { nav.popBackStack() } }
+            }
         }
-        NavHost(nav, "HOME", Modifier.weight(1f)) {
-            composable("HOME") { LiveHome(model, register = ::register) { go("SUBSCRIPTION") } }
-            composable("SETTINGS") { PhoneScreen("live-settings") {
-                ScreenHeading(tr(R.string.ui_settings))
-                SettingsOption(tr(R.string.ui_subscription), tr(R.string.ui_manage_your_plan_and_payments), R.drawable.nav_subscription, "settings-subscription") { go("SUBSCRIPTION") }
-                SettingsOption(tr(R.string.ui_devices), tr(R.string.ui_manage_account_access), R.drawable.nav_devices, "settings-devices") { go("DEVICES") }
-                SettingsOption(tr(R.string.advanced_settings), tr(R.string.connection_methods), R.drawable.nav_settings, "settings-advanced") { go("ADVANCED") }
-                SettingsOption(tr(R.string.ui_sign_out), tr(R.string.dash_end_session), R.drawable.nav_logout, "settings-logout", danger = true, enabled = !state.busy) { logout() }
-                OperationError(state.error)
-            } }
-            composable("ABOUT") { AboutScreen("live-about", { go("SUPPORT") }, navigate = { go(it) }) }
-            composable("ADVANCED") { AdvancedSettings(methodSelection, routing = { AutomaticRouteSetting(model) }) { nav.popBackStack() } }
-            composable("DEVICES") { LiveDevices(model) { nav.popBackStack() } }
-            composable("SUBSCRIPTION") { LiveSubscription(model, ::register) { nav.popBackStack() } }
-            composable("SUPPORT") { support -> LiveSupport(model, support.savedStateHandle) { nav.popBackStack() } }
-        }
-    }
     }
     if (!demo) AccountMessagePopup(model, messageBlocked) { go(it) }
     BackHandler(enabled = route in setOf("SETTINGS", "ABOUT")) { nav.popBackStack("HOME", false) }

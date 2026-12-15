@@ -56,8 +56,16 @@ class DeviceRecord(Base):
         DateTime(timezone=True), default=utc_now, onupdate=utc_now, server_default=func.now()
     )
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
-    preferences: Mapped[dict[str, object] | None] = mapped_column(JSONB)
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DevicePreferencesRecord(Base):
+    __tablename__ = "device_preferences"
+
+    device_id: Mapped[UUID] = mapped_column(
+        ForeignKey("devices.id", ondelete="CASCADE"), primary_key=True
+    )
+    snapshot: Mapped[dict[str, object]] = mapped_column(JSONB)
 
 
 class DeviceReplacementRecord(Base):

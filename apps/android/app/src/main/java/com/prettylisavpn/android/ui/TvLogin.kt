@@ -10,6 +10,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.currentStateAsState
 import androidx.core.graphics.createBitmap
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.qrcode.QRCodeWriter
@@ -37,15 +40,21 @@ internal fun TvLogin(model: ScreenModel) {
     var challenge by remember { mutableStateOf<String?>(null) }
     var failed by remember { mutableStateOf(false) }
     val state by model.state.collectAsState()
-    LaunchedEffect(retry, state.busy) {
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateAsState()
+    var seconds by remember { mutableIntStateOf(0) }
+    LaunchedEffect(retry, state.busy, lifecycle) {
         challenge = null
-        if (state.busy) return@LaunchedEffect
+        if (state.busy || lifecycle != Lifecycle.State.RESUMED) return@LaunchedEffect
         failed = false
         try {
+            val deadline = android.os.SystemClock.elapsedRealtime() + 120000L
             val grant = sessions.startTv()
             challenge = grant.get("challenge").asString
-            repeat(60) {
-                delay(2000)
+            while (true) {
+                val remaining = deadline - android.os.SystemClock.elapsedRealtime()
+                if (remaining <= 0) break
+                seconds = ((remaining + 999) / 1000).toInt()
+                delay(minOf(2000L, remaining))
                 if (sessions.pollTv(grant.get("secret").asString)) {
                     model.load(Area.SESSION)
                     return@LaunchedEffect
@@ -61,7 +70,8 @@ internal fun TvLogin(model: ScreenModel) {
         Text(tr(R.string.tv_instructions), style = MaterialTheme.typography.titleMedium)
         challenge?.let {
             QrImage("PrettyLisaVPN:tv:1:" + it)
-            Text(it.take(8), style = MaterialTheme.typography.headlineMedium)
+            Text(it.take(8) + "   ·   " + "%d:%02d".format(java.util.Locale.ROOT, seconds / 60, seconds % 60),
+                style = MaterialTheme.typography.headlineMedium)
         }
         if (failed) {
             Text(tr(R.string.tv_problem))
