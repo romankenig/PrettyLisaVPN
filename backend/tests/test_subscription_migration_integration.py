@@ -85,6 +85,9 @@ async def test_upgrade_preserves_canceled_paid_dates_and_backfills_utc_free_usag
         await postgres.close()
         await migrate("head")
         async with postgres.session() as session:
+            assert await session.scalar(
+                text("SELECT registration_country IS NULL FROM users WHERE id=:id"), {"id": user_id}
+            )
             paid = await SubscriptionRepository(session).get_by_user_id(user_id)
             assert paid.current_period_end == paid_until
             assert not paid.auto_renew
