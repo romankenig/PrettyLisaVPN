@@ -42,27 +42,7 @@ export async function mountPortal(root) {
     androidReturn ||= autoPay && autoPayClient === "android";
     if (!autoPay) sessionStorage.removeItem(entryKey);
   } catch { /* Without recovery storage, do not automatically create a payment. */ }
-  let checkoutContext = {
-    language: document.documentElement.lang,
-    initial_country: null,
-  };
-  let countryChecked = false;
-  try {
-    const entry = JSON.parse(
-      sessionStorage.getItem("prettylisa.entry-context") ?? "null",
-    );
-    if (
-      entry &&
-      ["ru", "en", "de", "fr", "es", "zh"].includes(entry.language) &&
-      (entry.initial_country === null ||
-        /^[A-Z]{2}$/.test(entry.initial_country))
-    ) {
-      checkoutContext = entry;
-      countryChecked = true;
-    }
-  } catch {
-    /* Optional public hints. */
-  }
+  let checkoutContext;
   let account,
     accountEmail,
     overview,
@@ -365,8 +345,9 @@ export async function mountPortal(root) {
     }
     const value = await request("/overview");
     overview = value.billing;
-    if (value.checkout_context) checkoutContext = value.checkout_context;
+    checkoutContext = await browserCheckoutContext();
     const p = purchasePresentation(purchaseOverview(), currency, savedPrices(), false, checkoutContext);
+    if (!checkoutAvailable(checkoutContext)) return summary();
     if (!p.canPay) return checkoutError(t.paymentUnavailableTitle);
     return begin(p.action, p.offer.id, "SBP", overview.pending_operation_id);
   }
@@ -395,11 +376,8 @@ export async function mountPortal(root) {
     const shouldStartPayment = autoPay;
     autoPay = false;
     sessionStorage.removeItem(entryKey);
-    if (value.checkout_context) checkoutContext = value.checkout_context;
-    else if (!countryChecked) {
-      checkoutContext = await browserCheckoutContext();
-      countryChecked = true;
-    }
+    checkoutContext = await browserCheckoutContext();
+
     let saved;
     try {
       saved = localStorage.getItem(journalKey());
@@ -420,6 +398,7 @@ export async function mountPortal(root) {
       return watch(
         await request("/operations/" + encodeURIComponent(returnedOperation)),
       );
+    if (shouldStartPayment && !checkoutAvailable(checkoutContext)) return summary();
     if (shouldStartPayment) {
       const p = purchasePresentation(purchaseOverview(), currency, savedPrices(), false, checkoutContext);
       if (!p.recurring) return startPurchase(journal);
@@ -753,20 +732,6 @@ export async function mountPortal(root) {
   const fragment = new URLSearchParams(location.hash.slice(1));
   const entryLanguage = fragment.get("language");
   if (["ru", "en", "de", "fr", "es", "zh"].includes(entryLanguage)) {
-    const country = fragment.get("initial_country");
-    checkoutContext = {
-      language: entryLanguage,
-      initial_country: /^[A-Z]{2}$/.test(country ?? "") ? country : null,
-    };
-    countryChecked = true;
-    try {
-      sessionStorage.setItem(
-        "prettylisa.entry-context",
-        JSON.stringify(checkoutContext),
-      );
-    } catch {
-      /* Optional. */
-    }
     if (entryLanguage !== document.documentElement.lang.split("-")[0]) {
       location.replace(
         (entryLanguage === "ru" ? "" : "/" + entryLanguage) + "/account/",
