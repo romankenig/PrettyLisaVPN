@@ -574,7 +574,7 @@ async def test_package_quote_limits_and_report(state):
     from prettylisavpn.billing.commerce import Campaign, Change, Commerce, Preview
 
     pg, user, _, _, provider, _, settings = state
-    service = Commerce(pg, settings.environment)
+    service = Commerce(pg, settings.public_website_origin)
     now = datetime.now(UTC)
     doc = Campaign.model_validate(
         dict(
@@ -596,7 +596,15 @@ async def test_package_quote_limits_and_report(state):
     try:
         assert await service.preview(user, Preview()) is None
         assert await service.change(Change(id=key, action="publish"))
-        assert await Commerce(pg, "other").preview(user, Preview()) is None
+        other = Commerce(
+            pg,
+            "https://test.prettylisavpn.com"
+            if settings.public_website_origin == "https://prettylisavpn.com"
+            else "https://prettylisavpn.com",
+        )
+        assert await other.preview(user, Preview()) is None
+        assert not await other.change(Change(id=key, action="stop"))
+        assert not any(c["id"] == key for c in await other.report())
         async with pg.session() as s, s.begin():
             await s.execute(
                 text("UPDATE users SET email=:mail WHERE id=:u"),
