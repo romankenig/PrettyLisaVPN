@@ -20,6 +20,7 @@ export interface Arm {
   weight: number;
   packages: Package[];
   promos: Promo[];
+  confirm_payment: boolean;
   routes: string[];
 }
 export interface Draft {
@@ -33,6 +34,7 @@ export interface Draft {
 export interface Metric {
   variant: number;
   day: string;
+  monthly?: number;
   seen: number;
   started: number;
   buyers: number;
@@ -46,6 +48,13 @@ export interface Experiment {
   document: Draft;
   published: string | null;
   stopped: string | null;
+  codes: {
+    code: string;
+    variant: number;
+    pending: number;
+    paid: number;
+    revenue: number;
+  }[];
   stats: Metric[];
   days: Metric[];
 }
@@ -93,5 +102,6 @@ export function newArm(name: string): Arm {
     packages: [{ months: 1, RUB: 0, USD: 0, recommended: false }],
     promos: [],
     routes: ["SBP"],
+    confirm_payment: false,
   };
 }

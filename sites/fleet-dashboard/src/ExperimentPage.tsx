@@ -88,7 +88,7 @@ export default function Experiments() {
       setDraft(copy);
     }
   }
-  const max = Math.max(1, ...(selected?.days.map((m) => m.seen) ?? []));
+
   return (
     <>
       <header className="topbar">
@@ -186,12 +186,6 @@ export default function Experiments() {
                       "Покупатели",
                       "Конверсия",
                       "95% интервал",
-                      "Платежи",
-                      "По коду",
-                      "Скидки",
-                      "Выручка",
-                      "Средний чек",
-                      "На зрителя",
                     ].map((t) => (
                       <th key={t}>{t}</th>
                     ))}
@@ -210,32 +204,100 @@ export default function Experiments() {
                         <td>{m?.buyers ?? 0}</td>
                         <td>{k.rate}</td>
                         <td>{k.range}</td>
-                        <td>{m?.payments ?? 0}</td>
-                        <td>{m?.uses ?? 0}</td>
-                        <td>{rub(m?.discount ?? 0)}</td>
-                        <td>{rub(m?.revenue ?? 0)}</td>
-                        <td>{k.average}</td>
-                        <td>{k.perUser}</td>
                       </tr>
                     );
                   })}
                 </tbody>
               </table>
             </div>
-            {selected.days.map((d) => (
-              <p key={d.day + d.variant}>
-                {d.day} · {selected.document.variants[d.variant].name}{" "}
-                <meter value={d.seen} max={max} /> {d.seen} показов · {d.buyers}{" "}
-                покупателей
-              </p>
-            ))}
+            <h3>Выручка</h3>
+            <div className="campaign-table">
+              <table>
+                <thead>
+                  <tr>
+                    {[
+                      "Вариант",
+                      "Платежи",
+                      "По коду",
+                      "Скидки",
+                      "Выручка",
+                      "Средний чек",
+                      "На аккаунт",
+                      "В пересчёте на месяц",
+                    ].map((t) => (
+                      <th key={t}>{t}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {selected.document.variants.map((v, i) => {
+                    const m = selected.stats.find((x) => x.variant === i),
+                      k = metrics(m);
+                    return (
+                      <tr key={i}>
+                        <td>{v.name}</td>
+                        <td>{m?.payments ?? 0}</td>
+                        <td>{m?.uses ?? 0}</td>
+                        <td>{rub(m?.discount ?? 0)}</td>
+                        <td>{rub(m?.revenue ?? 0)}</td>
+                        <td>{k.average}</td>
+                        <td>{k.perUser}</td>
+                        <td>{rub(m?.monthly ?? 0)}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+            <ExperimentChart key={selected.id} item={selected} />
+            {selected.codes.length > 0 && (
+              <>
+                <h3>Промокоды</h3>
+                <div className="campaign-table">
+                  <table>
+                    <thead>
+                      <tr>
+                        <th>Вариант</th>
+                        <th>Код</th>
+                        <th>Оплачено</th>
+                        <th>В ожидании</th>
+                        <th>Выручка</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selected.codes.map((c) => (
+                        <tr key={c.variant + c.code}>
+                          <td>{selected.document.variants[c.variant].name}</td>
+                          <td>{c.code}</td>
+                          <td>{c.paid}</td>
+                          <td>{c.pending}</td>
+                          <td>{rub(c.revenue)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )}
+            <h3>Условия</h3>
             {selected.document.variants.map((v) => (
               <p key={v.name}>
                 <strong>{v.name}</strong> ·{" "}
                 {v.packages
                   .map((p) => p.months + " мес. за " + rub(p.RUB))
                   .join(", ")}{" "}
-                · {v.promos.map((p) => p.code).join(", ")}
+                {v.confirm_payment
+                  ? " · с подтверждением"
+                  : " · прямой переход"}
+                {v.promos.map(
+                  (p) =>
+                    " · " +
+                    p.code +
+                    " −" +
+                    (p.percent
+                      ? p.percent + "%"
+                      : p.fixed / 100 + " " + p.currency),
+                )}
               </p>
             ))}
             <div className="campaign-actions">
@@ -343,6 +405,19 @@ export default function Experiments() {
             {draft.variants.map((v, i) => (
               <fieldset key={i}>
                 <h3>Вариант {i + 1}</h3>
+                <label>
+                  Подтверждать итоговую сумму перед переходом к оплате
+                  <input
+                    type="checkbox"
+                    checked={v.confirm_payment}
+                    onChange={(e) =>
+                      update(
+                        (d) =>
+                          (d.variants[i].confirm_payment = e.target.checked),
+                      )
+                    }
+                  />
+                </label>
                 <div className="campaign-grid">
                   <label>
                     Название
@@ -525,6 +600,20 @@ export default function Experiments() {
                       </label>
                     ))}
                     <label>
+                      Только первая покупка
+                      <input
+                        type="checkbox"
+                        checked={c.first_only}
+                        onChange={(e) =>
+                          update(
+                            (d) =>
+                              (d.variants[i].promos[j].first_only =
+                                e.target.checked),
+                          )
+                        }
+                      />
+                    </label>
+                    <label>
                       Применить автоматически
                       <input
                         type="checkbox"
@@ -610,5 +699,123 @@ export default function Experiments() {
         )}
       </main>
     </>
+  );
+}
+
+function ExperimentChart({ item }: { item: Experiment }) {
+  const options = {
+    seen: "Показы",
+    started: "Начали оплату",
+    buyers: "Покупатели",
+    revenue: "Выручка",
+  };
+  const [metric, choose] = useState<keyof typeof options>("seen");
+  const days = [...new Set(item.days.map((d) => d.day))].sort();
+  if (!days.length) return <p>График появится после первых показов.</p>;
+  const colors = [
+    "#6024d9",
+    "#087885",
+    "#b04c00",
+    "#ca3175",
+    "#166534",
+    "#264baf",
+    "#8c5c00",
+    "#9c27b0",
+    "#3e5962",
+    "#9f1239",
+  ];
+  const data = new Map(
+    item.days.map((m) => [m.day + ":" + m.variant, m[metric]]),
+  );
+  const peak = item.days.reduce((n, m) => Math.max(n, m[metric]), 1);
+  const format = (n: number) =>
+    metric === "revenue" ? rub(n) : n.toLocaleString("ru");
+  const x = (j: number) =>
+    days.length === 1 ? 550 : 120 + (j * 840) / (days.length - 1);
+  const y = (n: number) => 206 - (180 * n) / peak;
+  return (
+    <section>
+      <h3>Динамика по дате первого показа</h3>
+      <div className="campaign-actions">
+        {(Object.keys(options) as (keyof typeof options)[]).map((k) => (
+          <button
+            type="button"
+            aria-pressed={metric === k}
+            key={k}
+            onClick={() => choose(k)}
+          >
+            {metric === k ? "✓ " : ""}
+            {options[k]}
+          </button>
+        ))}
+      </div>
+      <svg
+        role="img"
+        aria-label={options[metric]}
+        viewBox="0 0 1000 248"
+        width="100%"
+      >
+        {[0, 0.5, 1].map((f) => (
+          <g key={f}>
+            <line
+              x1="120"
+              x2="960"
+              y1={y(peak * f)}
+              y2={y(peak * f)}
+              stroke="#d3d5de"
+            />
+            <text x="110" y={y(peak * f) + 5} textAnchor="end" fontSize="13">
+              {format(peak * f)}
+            </text>
+          </g>
+        ))}
+        {item.document.variants.map((v, i) => (
+          <g key={i}>
+            <polyline
+              fill="none"
+              stroke={colors[i]}
+              strokeWidth="3"
+              points={days
+                .map((day, j) => x(j) + "," + y(data.get(day + ":" + i) ?? 0))
+                .join(" ")}
+            />
+            {days.map((day, j) => {
+              const n = data.get(day + ":" + i) ?? 0;
+              return (
+                <circle key={day} cx={x(j)} cy={y(n)} r="5" fill={colors[i]}>
+                  <title>
+                    {day} · {v.name} · {format(n)}
+                  </title>
+                </circle>
+              );
+            })}
+          </g>
+        ))}
+        {days.map(
+          (day, j) =>
+            j % Math.ceil(days.length / 7) === 0 && (
+              <text
+                key={day}
+                x={x(j)}
+                y="233"
+                textAnchor="middle"
+                fontSize="13"
+              >
+                {day.slice(5).split("-").reverse().join(".")}
+              </text>
+            ),
+        )}
+      </svg>
+      <div className="campaign-actions">
+        {item.document.variants.map((v, i) => (
+          <span key={i}>
+            <svg height="12" width="18">
+              <circle cx="6" cy="6" r="6" fill={colors[i]} />
+            </svg>
+            {v.name}
+          </span>
+        ))}
+      </div>
+    </section>
   );
 }

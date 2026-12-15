@@ -51,6 +51,7 @@ class Variant(StrictModel):
     weight: int = Field(gt=0, le=100, strict=True)
     packages: tuple[Package, ...] = Field(min_length=1, max_length=12)
     promos: tuple[Promotion, ...] = Field(default=(), max_length=100)
+    confirm_payment: bool = False
     routes: tuple[Literal["SBP", "MIR", "BANK_CARD", "CRYPTO", "ALIPAY_WECHAT"], ...] = ("SBP",)
 
     @model_validator(mode="after")
@@ -145,9 +146,8 @@ class Commerce:
                 AND NOT EXISTS (SELECT 1 FROM commerce_campaigns a WHERE a.environment=c.environment
                 AND a.published_at IS NOT NULL AND a.stopped_at IS NULL AND
                 tstzrange((a.document->>'starts')::timestamptz,(a.document->>'ends')::timestamptz)
-                &&
-tstzrange((c.document->>'starts')::timestamptz,(c.document->>'ends')::timestamptz)) RETURNING
-                id"""
+                && tstzrange((c.document->>'starts')::timestamptz,
+                             (c.document->>'ends')::timestamptz)) RETURNING id"""
             else:
                 query = """UPDATE commerce_campaigns SET stopped_at=now() WHERE environment=:env
                 AND id=:id AND stopped_at IS NULL RETURNING id"""
@@ -167,6 +167,7 @@ tstzrange((c.document->>'starts')::timestamptz,(c.document->>'ends')::timestampt
                     published=r.published_at,
                     stopped=r.stopped_at,
                     stats=[],
+                    codes=[],
                     days=[],
                 )
                 for r in rows
@@ -180,8 +181,12 @@ tstzrange((c.document->>'starts')::timestamptz,(c.document->>'ends')::timestampt
                 b.quote->'commerce'->>'code'<>'') AS uses,
                 coalesce(sum((b.quote->>'amount_minor')::bigint) FILTER(WHERE
                 b.status='SUCCEEDED'),0)::bigint AS revenue,
-coalesce(sum((b.quote->'commerce'->>'price')::bigint-(b.quote->>'amount_minor')::bigint)
+                coalesce(sum((b.quote->'commerce'->>'price')::bigint
+                   -(b.quote->>'amount_minor')::bigint)
                 FILTER(WHERE b.status='SUCCEEDED'),0)::bigint AS discount,
+                coalesce(sum((b.quote->>'amount_minor')::numeric /
+                    (b.quote->'commerce'->>'months')::int)
+                    FILTER(WHERE b.status='SUCCEEDED'),0)::bigint AS monthly,
                 (e.seen_at AT TIME ZONE 'Europe/Moscow')::date AS day
                 FROM commerce_exposures e JOIN commerce_campaigns c ON c.id=e.campaign_id
                 LEFT JOIN billing_operations b ON b.user_id=e.user_id AND b.provider_name!='sandbox'
@@ -194,6 +199,22 @@ coalesce(sum((b.quote->'commerce'->>'price')::bigint-(b.quote->>'amount_minor'):
             ):
                 if r.campaign_id in campaigns:
                     campaigns[r.campaign_id]["days" if r.day else "stats"].append(dict(r._mapping))
+            for r in await s.execute(
+                text("""SELECT e.campaign_id,e.variant,b.quote->'commerce'->>'code' AS code,
+                    count(*) FILTER(WHERE b.status='SUCCEEDED') AS paid,
+                    count(*) FILTER(WHERE b.status='PENDING') AS pending,
+                    coalesce(sum((b.quote->>'amount_minor')::bigint)
+                      FILTER(WHERE b.status='SUCCEEDED'),0)::bigint AS revenue
+                    FROM commerce_campaigns c JOIN commerce_exposures e ON e.campaign_id=c.id
+                    JOIN billing_operations b ON b.user_id=e.user_id AND b.quote ? 'commerce'
+                    AND b.quote->'commerce'->>'campaign'=e.campaign_id::text
+                    WHERE c.environment=:env AND b.command->>'currency'='RUB'
+                    AND b.quote->'commerce'->>'code'<>'' AND b.provider_name!='sandbox'
+                    GROUP BY e.campaign_id,e.variant,code ORDER BY paid DESC"""),
+                dict(env=self.env),
+            ):
+                if r.campaign_id in campaigns:
+                    campaigns[r.campaign_id]["codes"].append(dict(r._mapping))
             return list(campaigns.values())
 
     async def preview(self, user: UUID, body: Preview) -> dict[str, Any] | None:
@@ -204,8 +225,8 @@ coalesce(sum((b.quote->'commerce'->>'price')::bigint-(b.quote->>'amount_minor'):
 async def resolve(
     s: AsyncSession, env: str, user: UUID, body: Preview, *, reserve: bool = False
 ) -> dict[str, Any] | None:
-    query = """SELECT id,document FROM commerce_campaigns WHERE environment=:env AND published_at
-                IS NOT NULL AND stopped_at IS NULL
+    query = """SELECT id,document FROM commerce_campaigns WHERE environment=:env
+    AND published_at IS NOT NULL AND stopped_at IS NULL
     AND (document->>'starts')::timestamptz<=now() AND now()<(document->>'ends')::timestamptz"""
     row = (await s.execute(text(query + (" FOR UPDATE" if reserve else "")), dict(env=env))).first()
     if not row:
@@ -286,6 +307,7 @@ async def resolve(
             variant=idx,
             packages=options,
             routes=arm.routes,
+            confirm_payment=arm.confirm_payment,
             manual=any(not c.automatic for c in arm.promos),
         )
         if options

@@ -620,6 +620,8 @@ async def test_package_quote_limits_and_report(state):
         stats = report["stats"][0]
         assert stats["seen"] == stats["buyers"] == stats["payments"] == stats["uses"] == 1
         assert stats["revenue"] == 191040
+        assert stats["monthly"] == 15920
+        assert report["codes"][0]["paid"] == 1
         assert datetime.fromisoformat((await overview(state))["paid_until"]) > now + timedelta(
             days=364
         )

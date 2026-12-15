@@ -204,10 +204,13 @@ export async function mountPortal(root) {
   function packages(card, p) {
     const format = amount_minor => money({ amount_minor, currency: p.currency });
     const duration = new Intl.NumberFormat(document.documentElement.lang, {style:"unit", unit:"month", unitDisplay:"long"});
-    const pay = button(t.pay, () => startPurchase(), true);
+    const pay = button(t.pay, () => {
+      if (campaign.confirm_payment && !window.confirm(t.pay + " · " + format(selection.total) + " · " + duration.format(selection.months))) return;
+      return startPurchase();
+    }, true);
     const group = el("fieldset", null, "portal-packages");
     group.append(el("legend", "Premium ⭐"));
-    const preferred = campaign.packages.find(item => item.recommended) ?? campaign.packages[0];
+    const preferred = campaign.packages.find(item => item.months === campaign.chosen) ?? campaign.packages.find(item => item.recommended) ?? campaign.packages[0];
     const choose = item => {
       selection = { campaign:campaign.campaign, months:item.months, total:item.total, code:item.code };
       pay.textContent = t.pay + " · " + format(item.total);
@@ -235,7 +238,7 @@ export async function mountPortal(root) {
       card.append(input, button(applyLabel, async () => {
         const next = await request("/offers",{code:input.value.trim().toUpperCase(),currency:p.currency});
         if (!next || next.campaign !== campaign.campaign) return notify(invalidLabel);
-        campaign = { ...next, revision:campaign.revision };
+        campaign = { ...next, chosen:selection.months, revision:campaign.revision };
         summary();
       }));
     }
@@ -403,6 +406,7 @@ export async function mountPortal(root) {
       }
     }
     const value = await request("/overview");
+    if (value.account_id !== account) return load();
     overview = value.billing;
     checkoutContext = await browserCheckoutContext();
     const p = purchasePresentation(purchaseOverview(), currency, savedPrices(), false, checkoutContext);
@@ -437,6 +441,17 @@ export async function mountPortal(root) {
     } catch { /* Return navigation never controls billing authorization. */ }
     campaign = value.commerce;
     selection = null;
+    if (campaign?.manual) {
+      let linked;
+      try {
+        linked = JSON.parse(sessionStorage.getItem("prettylisa.promo") ?? "null");
+        sessionStorage.removeItem("prettylisa.promo");
+      } catch { /* Optional promotion link. */ }
+      if (linked && /^[A-Z0-9_-]{3,32}$/.test(linked.code) && Date.now() >= linked.at && Date.now() - linked.at < 3600000) {
+        const applied = await request("/offers",{code:linked.code,currency:"RUB"});
+        if (applied && applied.campaign === campaign.campaign) campaign = applied;
+      }
+    }
     if (campaign) campaign.revision = overview.revision;
     const shouldStartPayment = autoPay && !campaign;
     autoPay = false;
