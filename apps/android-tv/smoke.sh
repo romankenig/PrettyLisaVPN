@@ -18,10 +18,14 @@ for attempt in {1..90}; do
 done
 test "$stable" -ge 15
 adb shell input keyevent KEYCODE_WAKEUP
+# Use the Android TV 720p profile on software-rendered CI runners.
+adb shell wm size 1280x720
+adb shell wm density 213
 adb shell wm dismiss-keyguard
 adb shell settings put secure screensaver_enabled 0
 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME
 adb install tv/app-x86_64-debug.apk
+adb shell cmd package compile -m speed -f "$package"
 # Leanback launchers query MAIN activities then start the returned component explicitly.
 adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LEANBACK_LAUNCHER -p "$package" | tee /tmp/tv-launchers.txt
 grep -F "$activity" /tmp/tv-launchers.txt
@@ -32,6 +36,13 @@ diagnose() {
   set +e
   timeout 30 adb wait-for-device
   adb shell dumpsys activity activities | grep -E 'ResumedActivity|topResumedActivity' | grep -F "$package" | cut -c1-160
+  adb shell dumpsys window windows | grep -E 'mCurrentFocus|mFocusedApp' | cut -c1-160
+  adb logcat -d -b system -v raw | grep -oE 'Input dispatching timed out|no focused window|FocusEvent|KeyEvent|Broadcast of Intent' | sort | uniq -c
+  adb shell dumpsys dropbox --print data_app_anr | awk '
+    /^Cmd line:/ {app=($3=="com.prettylisavpn.tv.dev")}
+    /^"main"/ {trace=app; n=0}
+    /^$/ {trace=0}
+    trace && /^  at [a-zA-Z0-9_$.]+\(/ && n++<30 {print substr($2,1,160)}'
   adb logcat -d -b crash -v raw | grep -E '^[[:space:]]+at (com\.prettylisavpn\.|androidx\.)' | head -30
   adb logcat -d -b events -v brief | grep -E 'am_(kill|crash|proc_died|anr)' | grep -F "$package" | cut -d, -f1-3
 }
@@ -41,13 +52,24 @@ grep -F 'Status: ok' /tmp/tv-start.txt
 timeout 60 adb wait-for-device
 pid=$(adb shell pidof "$package" | tr -d '\r')
 test -n "$pid"
-sleep 7
+# am start -W can return before the first focusable window is ready.
+focused() {
+  adb shell dumpsys window | grep -F 'mCurrentFocus=' | grep -F "$activity" >/dev/null
+}
+for attempt in {1..60}; do
+  test "$(adb shell pidof "$package" | tr -d '\r')" = "$pid"
+  if focused; then break; fi
+  sleep 1
+done
+focused
+sleep 5
 for key in DOWN RIGHT DOWN; do
   echo "Testing DPAD $key"
   timeout 60 adb wait-for-device
   test "$(adb shell pidof "$package" | tr -d '\r')" = "$pid"
+  focused
   adb shell input keyevent "KEYCODE_DPAD_$key"
-  sleep 1
+  sleep 2
 done
 # Never archive a live authorization QR. Wait for the pairing window to close.
 sleep 130
