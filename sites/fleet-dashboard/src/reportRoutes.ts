@@ -1,5 +1,6 @@
 export const reports = [
   { id: "messages", path: "/dashboard/messages", name: "Рассылки" },
+  { id: "experiments", path: "/dashboard/experiments", name: "A/B-тесты" },
   { id: "servers", path: "/dashboard/", name: "Серверы" },
   { id: "backend", path: "/dashboard/backend-availability", name: "История доступности" },
   { id: "methods", path: "/dashboard/connection-methods", name: "Способы подключения" },

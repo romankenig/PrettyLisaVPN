@@ -4,8 +4,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
-revision = "0065_device_preferences"
-down_revision = "0064_source_country"
+revision = "0066_device_preferences"
+down_revision = "0065_commerce"
 branch_labels = None
 depends_on = None
 

@@ -2,7 +2,6 @@ import { validateMessageUrl } from "./messages";
 import { installationIdentity } from "./installation";
 import { portalEntryURL } from "./billing";
 import { NativeBridge } from "./native";
-import { rememberInitialCountry } from "./checkout";
 import { languageCode } from "./i18n";
 import { Controller } from "./controller";
 import { applyProxy, clearProxy, verifyProxy } from "./browser";
@@ -63,14 +62,6 @@ const ready = (async () => {
     accessLevel: "TRUSTED_CONTEXTS",
   });
   await controller.init();
-  void rememberInitialCountry(
-    chrome.storage.local,
-    fetch,
-    () =>
-      controller.state.phase === "DISCONNECTED" &&
-      !controller.state.wanted &&
-      !controller.state.lease,
-  );
   await chrome.alarms.create("connection", { periodInMinutes: 0.5 });
 })();
 let queue: Promise<unknown> = ready;
@@ -408,16 +399,11 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
             case "revokeDevice":
               return controller.revokeDevice(text(data.id, 36));
             case "billingPortal": {
-              const initial = (
-                await chrome.storage.local.get("billingInitialCountry")
-              ).billingInitialCountry;
               await chrome.tabs.create({
                 url: portalEntryURL(
                   await controller.billingPortal(
                     languageCode(data.language),
-                    typeof initial === "string" && /^[A-Z]{2}$/.test(initial)
-                      ? initial
-                      : null,
+                    null,
                   ),
                   data.action === "cancel" ? "cancel" : "pay",
                 ),

@@ -11,6 +11,7 @@ from uuid import UUID
 from pydantic import AwareDatetime, Field, StrictBool, StrictInt, model_validator
 
 from prettylisavpn.billing.checkout_context import CheckoutContext
+from prettylisavpn.billing.commerce import Selection
 from prettylisavpn.billing.domain import Currency as Currency
 from prettylisavpn.billing.domain import PaymentRoute as PaymentRoute
 from prettylisavpn.billing.domain import StrictModel
@@ -20,6 +21,7 @@ OperationStatus = Literal["PENDING", "SUCCEEDED", "FAILED", "CANCELED"]
 
 
 class BillingCommand(StrictModel):
+    selection: Selection | None = None
     checkout_context: CheckoutContext | None = None
     renewal_notice_id: UUID | None = None
     replace_operation_id: UUID | None = None
@@ -33,6 +35,8 @@ class BillingCommand(StrictModel):
     @model_validator(mode="after")
     def valid_shape(self) -> Self:
         purchase = self.action in ("SUBSCRIBE", "RENEW")
+        if self.selection and (not purchase or self.renewal_notice_id):
+            raise ValueError("Invalid selection")
         if purchase != (self.offer_id is not None) or purchase != (self.payment_route is not None):
             raise ValueError("Invalid action fields")
         if self.replace_operation_id is not None and not purchase:
@@ -46,7 +50,12 @@ class BillingCommand(StrictModel):
                     mode="json",
                     exclude={
                         key
-                        for key in ("checkout_context", "renewal_notice_id", "replace_operation_id")
+                        for key in (
+                            "selection",
+                            "checkout_context",
+                            "renewal_notice_id",
+                            "replace_operation_id",
+                        )
                         if getattr(self, key) is None
                     },
                 ),
@@ -130,10 +139,11 @@ def safe_redirect(value: str | None, allowed_hosts: frozenset[str] | None) -> st
     return value
 
 
-def next_month(value: datetime) -> datetime:
+def next_month(value: datetime, months: int = 1) -> datetime:
     if value.tzinfo is None or value.utcoffset() is None:
         raise ValueError("Timezone-aware time required")
-    year, month = (value.year + 1, 1) if value.month == 12 else (value.year, value.month + 1)
+    years, offset = divmod(value.month - 1 + months, 12)
+    year, month = value.year + years, offset + 1
     return value.replace(
         year=year, month=month, day=min(value.day, calendar.monthrange(year, month)[1])
     )

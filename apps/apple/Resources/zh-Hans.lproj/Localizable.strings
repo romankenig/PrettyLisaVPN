@@ -40,7 +40,7 @@
 "billing_next_payment" = "下次付款";
 "billing_portal" = "管理订阅和付款";
 "billing_portal_hint" = "订阅页面将在浏览器中打开";
-"billing_reference_month" = "499 ₽ → 399 ₽ · $7 → $5 / 月";
+"billing_reference_month" = "$7 → $5 / 月";
 "billing_reference_prices" = "新订阅的参考价格。付款前将确认最新条款。现有订阅的合同价格保持不变。";
 "billing_replace_card" = "更换银行卡";
 "billing_replace_prompt" = "是否改为更换银行卡？订阅条件和已付费期限保持不变";

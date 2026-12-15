@@ -8,6 +8,7 @@ export async function reviewFreshCheckout(browser, origin) {
   const page = await context.newPage();
   const t = portalCopy.ru, account = randomUUID(), offer = randomUUID();
   const records = new Map(), requests = new Map(), commands = [], visits = [];
+  let commerce = null;
   let current = null, lost = false, renewal = false, rejectRequest = null;
   const create = () => {
     const id = randomUUID();
@@ -31,7 +32,11 @@ export async function reviewFreshCheckout(browser, origin) {
   await page.route("**/api/web/billing/**", async route => {
     const path = new URL(route.request().url()).pathname.split("/api/web/billing")[1];
     const reply = json => route.fulfill({ json });
-    if (path === "/overview") return reply({ account_id: account, email: "fixture@example.test",
+    if (path === "/offers") {
+      const body = route.request().postDataJSON();
+      return reply(body.code === "YEAR" ? { ...commerce, packages: [{months:12,price:238800,total:191040,code:"YEAR"}] } : commerce);
+    }
+    if (path === "/overview") return reply({ commerce, account_id: account, email: "fixture@example.test",
       checkout_context: { language: "ru", initial_country: "RU" }, billing: billing() });
     if (path === "/exchange") return reply({ status: "authenticated" });
     if (path.startsWith("/operations/")) return reply(records.get(path.split("/").at(-1)));
@@ -132,6 +137,16 @@ export async function reviewFreshCheckout(browser, origin) {
     assert.notEqual(commands.at(-1).request_id, lostRequest.request_id);
     assert.notEqual(current.id, renewed.id);
     assert.equal(visits.some(url => url.endsWith(lostRenewal.id)), false);
+    commerce = { campaign:randomUUID(), manual:true, routes:["SBP"], packages:[{months:12,price:238800,total:238800,code:""}] };
+    const count = commands.length;
+    await page.goto(origin + "/account/#action=pay&client=android");
+    await page.getByPlaceholder("Промокод").fill("year");
+    assert.equal(commands.length,count);
+    await page.getByRole("button",{name:"Применить"}).click();
+    await page.locator(".portal-packages del").waitFor();
+    await page.locator(".portal-purchase button.button").click();
+    await page.waitForURL("https://checkout.provider.example/**");
+    assert.deepEqual(commands.at(-1).selection,{campaign:commerce.campaign,months:12,total:191040,code:"YEAR"});
     console.log("Fresh checkout: website, Android entry, reminders, lost responses and status-only returns passed.");
   } finally { await context.close(); }
 }

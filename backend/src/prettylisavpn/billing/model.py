@@ -12,6 +12,7 @@ from sqlalchemy import (
     Index,
     Integer,
     String,
+    Text,
     UniqueConstraint,
     func,
     text,
@@ -138,6 +139,11 @@ class BillingOperationRecord(Base):
             postgresql_where=text("status = 'PENDING' AND superseded_at IS NULL"),
         ),
         Index(
+            "ix_commerce_operation",
+            text("((quote -> 'commerce'::text) ->> 'campaign'::text)"),
+            postgresql_where=text("quote ? 'commerce'"),
+        ),
+        Index(
             "ix_billing_operations_retry",
             "next_attempt_at",
             postgresql_where=text("status = 'PENDING'"),
@@ -234,3 +240,23 @@ class SandboxMandateRecord(Base):
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
     status: Mapped[str] = mapped_column(String(16), nullable=False)
+
+
+class CommerceCampaignRecord(Base):
+    __tablename__ = "commerce_campaigns"
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    environment: Mapped[str] = mapped_column(Text)
+    document: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    stopped_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class CommerceExposureRecord(Base):
+    __tablename__ = "commerce_exposures"
+    campaign_id: Mapped[UUID] = mapped_column(ForeignKey("commerce_campaigns.id"), primary_key=True)
+    user_id: Mapped[UUID] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    variant: Mapped[int] = mapped_column(Integer)
+    seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

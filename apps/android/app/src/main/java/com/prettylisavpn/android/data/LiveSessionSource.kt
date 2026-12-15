@@ -246,6 +246,6 @@ object LiveSessionFactory {
             elapsedMillis = android.os.SystemClock::elapsedRealtime, demoIdentity = { demoDeviceKey(app) },
             legacyDemoIdentity = { if (BuildConfig.TELEVISION) null else com.prettylisavpn.android.auth.legacyDemoDeviceKey(app) })
         val vpn = com.prettylisavpn.android.vpn.AndroidVpnHost.create(app, sessions, http)
-        LiveSessionSource(sessions, HttpAccountApi(http, BuildConfig.VERSION_NAME), EncryptedJournal(app), { uris -> readSupportImages(app, uris) }, vpn, diagnostics)
+        LiveSessionSource(sessions, HttpAccountApi(http, BuildConfig.VERSION_NAME) { com.prettylisavpn.android.ui.PresentationStore.get(app).preference.language.value.code }, EncryptedJournal(app), { uris -> readSupportImages(app, uris) }, vpn, diagnostics)
     }.also { source = it }
 }

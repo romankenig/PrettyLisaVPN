@@ -1192,7 +1192,7 @@ try {
     await page.getByTestId("billing-reference-prices").textContent(),
     /399/,
   );
-  assert.match(
+  assert.doesNotMatch(
     await page.getByTestId("billing-reference-prices").textContent(),
     /\$5/,
   );
