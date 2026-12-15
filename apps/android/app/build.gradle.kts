@@ -139,9 +139,9 @@ android {
 }
 
 dependencies {
-    implementation("com.google.zxing:core:3.5.3")
+    implementation(libs.zxing.core)
     if (!television) {
-        implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+        implementation(libs.zxing.embedded)
         implementation(libs.androidx.fragment)
     }
     releaseImplementation(platform(libs.firebase.bom))
