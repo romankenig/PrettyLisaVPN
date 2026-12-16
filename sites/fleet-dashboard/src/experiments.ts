@@ -1,4 +1,7 @@
 export interface Package {
+  unit?: "month" | "year" | "week" | "day";
+  label?: string;
+  recurring?: boolean;
   months: number;
   RUB: number;
   USD: number;
@@ -10,8 +13,10 @@ export interface Promo {
   fixed: number;
   currency: "RUB" | "USD" | null;
   months: number[];
-  limit: number;
-  per_account: number;
+  priority?: number;
+  limit: number | null;
+  per_account: number | null;
+  first_payments?: number | null;
   first_only: boolean;
   automatic: boolean;
 }
@@ -22,8 +27,24 @@ export interface Arm {
   promos: Promo[];
   confirm_payment: boolean;
   routes: string[];
+  stack?: boolean;
 }
 export interface Draft {
+  kind?: "experiment" | "tariff" | "promo";
+  preview_live?: boolean;
+  testers?: Record<string, number>;
+  assignments?: Record<string, number>;
+  priority?: number;
+  traffic?: number;
+  replaces?: string | null;
+  registered_from?: string | null;
+  registered_until?: string | null;
+  expired_days?: number | null;
+  platforms?: string[];
+  languages?: string[];
+  plans?: string[];
+  sources?: string[];
+  exclude?: string[];
   name: string;
   starts: string;
   ends: string;
@@ -40,6 +61,7 @@ export interface Metric {
   started: number;
   buyers: number;
   payments: number;
+  grants?: number;
   revenue: number;
   discount: number;
   uses: number;
@@ -61,8 +83,10 @@ export interface Experiment {
 }
 export function status(item: Experiment, now = Date.now()) {
   if (item.stopped) return "Остановлен";
-  if (!item.published) return "Черновик";
-  if (Date.parse(item.document.ends) <= now) return "Завершён";
+  if (!item.published)
+    return item.document.preview_live ? "Предпроверка" : "Черновик";
+  if (item.document.ends && Date.parse(item.document.ends) <= now)
+    return "Завершён";
   return Date.parse(item.document.starts) > now ? "Запланирован" : "Идёт";
 }
 export const rub = (minor: number) =>
@@ -110,7 +134,7 @@ export function parseEmails(text: string): string[] {
 export function emailError(emails: Draft["emails"]): string {
   if (emails == null) return "";
   if (!emails.length) return "Укажите хотя бы один email.";
-  if (emails.length > 100) return "Можно указать до 100 адресов.";
+
   if (emails.some((s) => !/^[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+$/.test(s)))
     return "Проверьте адреса и разделите их запятыми или переносами строк.";
   return "";
@@ -131,4 +155,43 @@ export function newArm(name: string): Arm {
     routes: ["SBP"],
     confirm_payment: false,
   };
+}
+
+export function payload(d: Draft) {
+  return {
+    ...d,
+    preview_live: false,
+    ends: d.ends || null,
+    variants: d.variants.map((v) => ({
+      ...v,
+      packages:
+        d.kind === "promo"
+          ? []
+          : v.packages.map((p) => ({
+              ...p,
+              RUB: p.RUB || null,
+              USD: p.USD || null,
+            })),
+    })),
+  };
+}
+export function assign(
+  d: Draft,
+  key: "testers" | "assignments",
+  index: number,
+  addresses: string[],
+) {
+  const map = d[key] ?? {};
+  for (const a of Object.keys(map)) if (map[a] === index) delete map[a];
+  for (const a of addresses) map[a] = index;
+  d[key] = map;
+}
+export function term(p: Package) {
+  return (
+    p.months +
+    " " +
+    { day: "дн.", week: "нед.", month: "мес.", year: "г." }[p.unit ?? "month"] +
+    (p.label ? " · " + p.label : "") +
+    (p.recurring ? " · автопродление" : "")
+  );
 }

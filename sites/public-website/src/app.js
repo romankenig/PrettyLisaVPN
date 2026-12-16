@@ -12,6 +12,11 @@ import {
 
 initHeaderSession();
 
+// Attribution for this checkout tab only. Never store the landing URL.
+const offerSource = new URLSearchParams(location.search).get("utm_source");
+if (offerSource && /^[a-zA-Z0-9_-]{1,64}$/.test(offerSource)) {
+  try { sessionStorage.setItem("prettylisa.source", offerSource.toLowerCase()); } catch {}
+}
 // Carry a public promotion into this tab's checkout. It never authorizes payment.
 const promo = new URLSearchParams(location.hash.slice(1)).get("promo") ?? new URLSearchParams(location.search).get("promo");
 if (promo && /^[a-zA-Z0-9_-]{3,32}$/.test(promo)) {

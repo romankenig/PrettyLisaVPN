@@ -69,6 +69,10 @@ class PlategaBillingProvider:
             or (action == "CANCEL" and route is None)
         )
 
+    def supports_package_interval(self, route: PaymentRoute | None, currency: Currency) -> bool:
+        # Only an explicitly accepted subscription package may use this path.
+        return route == "SBP" and currency == "RUB"
+
     def supports_amount(self, route: PaymentRoute, currency: Currency, amount_minor: int) -> bool:
         return route == "SBP" and currency == "RUB" and amount_minor > 0 and amount_minor % 100 == 0
 
@@ -120,12 +124,16 @@ class PlategaBillingProvider:
             if user is None:
                 raise ValueError("Account unavailable")
             email = user.email
+            interval = operation.quote.get("commerce", {}).get("term", 1)
         # The create fence above is committed even if the process dies before HTTP.
         if row.provider_id is None:
             if first_create:
                 try:
                     created = await self.api.create(
-                        request.operation_id, request.amount_minor, email
+                        request.operation_id,
+                        request.amount_minor,
+                        email,
+                        **({"interval_months": interval} if interval != 1 else {}),
                     )
                 except PlategaCreateRejected:
                     # Retain explicit rejection before projecting FAILED. A lost
@@ -243,9 +251,11 @@ class PlategaBillingProvider:
             if row is None or row.provider_id is None or operation is None:
                 raise PlategaUnavailable
         authority = await self.api.subscription(row.provider_id)
-        if authority.amount_minor != operation.quote[
-            "amount_minor"
-        ] or authority.description != description_for(operation_id):
+        if (
+            authority.interval_months != operation.quote.get("commerce", {}).get("term", 1)
+            or authority.amount_minor != operation.quote["amount_minor"]
+            or authority.description != description_for(operation_id)
+        ):
             raise PlategaUnavailable
         async with self.postgres.session() as session, session.begin():
             subscription = await session.scalar(
@@ -402,7 +412,8 @@ class PlategaBillingProvider:
                 return  # First payment was atomically projected by BillingWorker.
             now = datetime.now(UTC)
             subscription.current_period_end = next_month(
-                max(now, subscription.current_period_end or now)
+                max(now, subscription.current_period_end or now),
+                operation.quote.get("commerce", {}).get("term", 1),
             )
             if subscription.plan is SubscriptionPlan.FREE:
                 subscription.current_period_start = now
