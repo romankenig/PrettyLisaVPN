@@ -11,7 +11,7 @@ run="$4"
 attempt="$5"
 backend="$6"
 case "$backend" in https://api.prettylisavpn.com|https://api.test.prettylisavpn.com) ;; *) exit 1 ;; esac
-case "$platform" in android|windows|chrome|ios|macos) ;; *) exit 1 ;; esac
+case "$platform" in android|android-tv|windows|chrome|ios|macos) ;; *) exit 1 ;; esac
 [[ "$sha" =~ ^[a-f0-9]{40}$ && "$run" =~ ^[1-9][0-9]*$ && "$attempt" =~ ^[1-9][0-9]*$ ]]
 [[ "$incoming" == "/opt/prettylisavpn/incoming/client-${platform}-${run}-${attempt}" ]]
 

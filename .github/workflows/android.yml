@@ -338,7 +338,11 @@ jobs:
           ./gradlew --no-daemon -PandroidTv=true -PapiBaseUrl=https://api.test.prettylisavpn.com -PsourceSha="$GITHUB_SHA" :app:assembleDebug :app:lintDebug
           mkdir -p "$RUNNER_TEMP/tv"
           cp app/build/outputs/apk/debug/*.apk app/build/outputs/apk/debug/output-metadata.json "$RUNNER_TEMP/tv/"
-          cp "$RUNNER_TEMP/android-engine-source.tar.gz" "$RUNNER_TEMP/tv/"
+          cp "$RUNNER_TEMP/android-engine-source.tar.gz" "$RUNNER_TEMP/tv/managed-source.tar.gz"
+          python3 ../android-tv/record-build.py "$RUNNER_TEMP/tv"
+          if [[ "$GITHUB_EVENT_NAME" == push && "$GITHUB_REF" == refs/heads/develop ]]; then
+            python3 ../../infra/ha/client_publication.py export --directory "$RUNNER_TEMP/tv" --output "$RUNNER_TEMP/tv-check" --platform android-tv --sha "$GITHUB_SHA" --run "$GITHUB_RUN_ID" --attempt "$GITHUB_RUN_ATTEMPT" --backend https://api.test.prettylisavpn.com
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: PrettyLisaVPN-android-tv-0.1.0-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
@@ -422,6 +426,15 @@ jobs:
           path: evidence/
           if-no-files-found: error
           retention-days: 14
+
+  publish-tv:
+    needs: [build, emulator, television]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    uses: ./.github/workflows/client-download-publish.yml
+    with:
+      platform: android-tv
+      artifact: PrettyLisaVPN-android-tv-0.1.0-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+    secrets: inherit
 
   publish-client:
     needs: [build, emulator]

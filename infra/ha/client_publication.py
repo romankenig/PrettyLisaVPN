@@ -30,6 +30,7 @@ NODES = ("72.56.83.148", "62.83.149.83")
 ROOT = Path("/opt/prettylisavpn-ha/public-entry/assets/dashboard/downloads")
 PLATFORMS = {
     "android": "android.apk",
+    "android-tv": "android-tv.apk",
     "windows": "windows.exe",
     "chrome": "chrome-extension.zip",
     "ios": "ios-unsigned.zip",
@@ -53,6 +54,16 @@ def files_for(platform: str, entry: dict[str, Any]) -> dict[str, str]:
     ):
         if key in entry:
             files[name] = entry[key]
+    if platform == "android-tv":
+        for abi, filename in {
+            "armeabi-v7a": "android-tv-arm32.apk",
+            "x86": "android-tv-x86.apk",
+            "x86_64": "android-tv-x64.apk",
+        }.items():
+            variant = entry["variants"][abi]
+            if variant["url"] != "/dashboard/downloads/" + filename:
+                raise ValueError("invalid_tv_companion")
+            files[filename] = variant["sha256"]
     allowed = {
         "windows": "chrome-connect-windows.exe",
         "macos": "chrome-connect-macos.pkg",
@@ -77,7 +88,7 @@ def files_for(platform: str, entry: dict[str, Any]) -> dict[str, str]:
 def load_bundle(directory: Path) -> dict[str, Any]:
     bundle: dict[str, Any] = json.loads((directory / "publication.json").read_text())
     platform, entry = bundle["platform"], bundle["entry"]
-    if platform not in PLATFORMS or entry.get("backend") != PRODUCTION:
+    if platform not in PLATFORMS or platform == "android-tv" or entry.get("backend") != PRODUCTION:
         raise ValueError("destination_channel_mismatch")
     if not re.fullmatch(r"[a-f0-9]{40}", entry.get("source_sha", "")) or not re.fullmatch(
         r"\d+\.\d+\.\d+", entry.get("version", "")

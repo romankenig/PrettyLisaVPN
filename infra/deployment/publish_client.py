@@ -15,7 +15,13 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+TV_VARIANTS = {
+    "armeabi-v7a": "android-tv-arm32.apk",
+    "x86": "android-tv-x86.apk",
+    "x86_64": "android-tv-x64.apk",
+}
 FILES = {
+    "android-tv": "app-arm64-v8a-debug.apk",
     "android": "app-debug.apk",
     "windows": "PrettyLisaVPN.exe",
     "chrome": "PrettyLisaVPN-Chrome.zip",
@@ -23,6 +29,7 @@ FILES = {
     "macos": "PrettyLisaVPN-macOS-release-unsigned.zip",
 }
 DOWNLOADS = {
+    "android-tv": "android-tv.apk",
     "android": "android.apk",
     "windows": "windows.exe",
     "chrome": "chrome-extension.zip",
@@ -121,6 +128,10 @@ def sources(directory: Path, platform: str, version: str, sha: str) -> dict[str,
         if (
             source_sha != sha
             or "source/engines/managed/go.mod" not in names
+            or (
+                platform == "android-tv"
+                and "source/apps/android-tv/AndroidManifest.xml" not in names
+            )
             or (platform == "chrome" and "source/apps/chrome-extension/native/go.mod" not in names)
             or not any(name.startswith("licenses/") for name in names)
         ):
@@ -260,6 +271,36 @@ def archive_version(payload: bytes, platform: str, *, simulator: bool = False) -
         return version
 
 
+def tv_packages(
+    directory: Path, identity: dict[str, Any], primary: bytes
+) -> tuple[dict[str, Any], dict[str, bytes]]:
+    variants = {}
+    files = {}
+    for abi, name in {"arm64-v8a": DOWNLOADS["android-tv"], **TV_VARIANTS}.items():
+        path = directory / f"app-{abi}-debug.apk"
+        if path.is_symlink() or not 0 < path.stat().st_size <= 40_000_000:
+            raise ValueError("Invalid TV APK")
+        data = primary if abi == "arm64-v8a" else path.read_bytes()
+        digest = hashlib.sha256(data).hexdigest()
+        if identity["apk_digests"].get(abi) != digest:
+            raise ValueError("TV APK checksum mismatch")
+        with zipfile.ZipFile(io.BytesIO(data)) as apk:
+            natives = {item for item in apk.namelist() if item.startswith("lib/")}
+            if {item.split("/")[1] for item in natives} != {abi} or not {
+                f"lib/{abi}/libgojni.so",
+                f"lib/{abi}/libwg-go.so",
+            }.issubset(natives):
+                raise ValueError("TV APK architecture mismatch")
+        if abi != "arm64-v8a":
+            variants[abi] = {
+                "url": "/dashboard/downloads/" + name,
+                "bytes": len(data),
+                "sha256": digest,
+            }
+            files[name] = data
+    return variants, files
+
+
 def validate(
     directory: Path,
     platform: str,
@@ -284,12 +325,20 @@ def validate(
         or identity.get("backend") != expected_backend
     ):
         raise ValueError("Client backend does not match the destination environment")
-    android = platform == "android"
+    television = platform == "android-tv"
+    if television and (
+        expected_backend != "https://api.test.prettylisavpn.com"
+        or identity.get("platform") != "ANDROID_TV"
+        or identity.get("build_type") != "debug"
+    ):
+        raise ValueError("Only testing TV builds are allowed")
+    android = platform == "android" or television
     version = identity["version_name" if android else "version"]
     if not isinstance(version, str) or not VERSION.fullmatch(version):
         raise ValueError("Invalid client version")
     if android and (
-        identity.get("application_id") != "com.prettylisavpn.android.dev"
+        identity.get("application_id")
+        != ("com.prettylisavpn.tv.dev" if television else "com.prettylisavpn.android.dev")
         or identity.get("apk") != FILES[platform]
         or identity.get("event") != "push"
     ):
@@ -329,7 +378,11 @@ def validate(
                 str(build.get("attempt")),
             ) != (sha, str(run), str(attempt)):
                 raise ValueError("Extension source identity mismatch")
-    compact_android = android and tuple(map(int, version.split("."))) >= (0, 15, 1)
+    compact_android = platform == "android" and tuple(map(int, version.split("."))) >= (
+        0,
+        15,
+        1,
+    )
     if compact_android:
         if len(payload) > 40_000_000:
             raise ValueError("Android APK exceeds 40 MB")
@@ -373,6 +426,10 @@ def validate(
             entry["licenses_sha256"] = hashlib.sha256(
                 companions["windows-licenses.txt"]
             ).hexdigest()
+    if television:
+        variants, apks = tv_packages(directory, identity, payload)
+        entry.update(package_kind="android-tv", abi="arm64-v8a", variants=variants)
+        companions.update(apks)
     # Optional for legacy catalogs; new Apple CI packages always include it.
     # Both variants share the parent build coordinates and corresponding sources.
     if platform == "ios" and "simulator" in identity:
@@ -462,6 +519,7 @@ def publish(
                         "simulator_sha256",
                         "installer_sha256",
                         "connect",
+                        "variants",
                     )
                 ):
                     raise ValueError("Conflicting immutable build")
@@ -502,6 +560,11 @@ def publish(
                 (snapshot / name).symlink_to(
                     f"../../releases/{client}/{item['run_id']}-{item['run_attempt']}/{name}"
                 )
+            if client == "android-tv":
+                for filename in TV_VARIANTS.values():
+                    (snapshot / filename).symlink_to(
+                        f"../../releases/{client}/{item['run_id']}-{item['run_attempt']}/{filename}"
+                    )
             for key, name in (
                 ("sources_sha256", f"{client}-sources.tar.gz"),
                 ("licenses_sha256", "windows-licenses.txt"),

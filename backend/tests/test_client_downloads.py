@@ -63,7 +63,7 @@ class ClientDownloadsTests(unittest.TestCase):
     def source_archive(self, directory, platform, sha=SHA):
         marker = (
             {"source-sha.txt": sha}
-            if platform == "android"
+            if platform in ("android", "android-tv")
             else {
                 "identity.json": json.dumps({"source_sha": sha}),
                 "Wintun-Prebuilt-License.txt": "Test-only license fixture",
@@ -72,6 +72,11 @@ class ClientDownloadsTests(unittest.TestCase):
         with tarfile.open(directory / PUBLISHER.SOURCES, "w:gz") as archive:
             for name, value in {
                 **marker,
+                **(
+                    {"source/apps/android-tv/AndroidManifest.xml": "fixture"}
+                    if platform == "android-tv"
+                    else {}
+                ),
                 "source/engines/managed/go.mod": "module test-only",
                 "licenses/test-only/LICENSE": "Test-only license fixture",
             }.items():
@@ -149,6 +154,60 @@ class ClientDownloadsTests(unittest.TestCase):
         identity_path.write_text(json.dumps(identity))
         with self.assertRaisesRegex(ValueError, "exceeds 40 MB"):
             PUBLISHER.validate(directory, "android", SHA, 100, 1)
+
+    def test_tv_requires_matching_testing_apks_and_sources(self):
+        directory = self.base / "tv"
+        directory.mkdir()
+        self.source_archive(directory, "android-tv")
+        digests = {}
+        for abi in ("arm64-v8a", *PUBLISHER.TV_VARIANTS):
+            path = directory / f"app-{abi}-debug.apk"
+            with zipfile.ZipFile(path, "w") as archive:
+                for library in ("libgojni.so", "libwg-go.so"):
+                    archive.writestr(f"lib/{abi}/{library}", b"fixture")
+            digests[abi] = hashlib.sha256(path.read_bytes()).hexdigest()
+        api = "https://api.test.prettylisavpn.com"
+        record = dict(
+            platform="ANDROID_TV",
+            backend=api,
+            source_sha=SHA,
+            run_id=100,
+            run_attempt=1,
+            event="push",
+            version_name="0.1.0",
+            build_type="debug",
+            application_id="com.prettylisavpn.tv.dev",
+            apk="app-arm64-v8a-debug.apk",
+            apk_sha256=digests["arm64-v8a"],
+            apk_digests=digests,
+        )
+        metadata = directory / "build-identity.json"
+        metadata.write_text(json.dumps(record))
+        args = (directory, "android-tv", SHA, 100, 1)
+        entry, _, files = PUBLISHER.validate(*args, api)
+        self.assertEqual(entry["url"], "/dashboard/downloads/android-tv.apk")
+        self.assertEqual(set(files), {"android-tv-sources.tar.gz", *PUBLISHER.TV_VARIANTS.values()})
+        if os.name != "nt":
+            PUBLISHER.publish(self.root, *args, api)
+            self.publish()
+            for name, payload in files.items():
+                self.assertEqual((self.root / "current" / name).read_bytes(), payload)
+        for override in (
+            {"event": "pull_request"},
+            {"application_id": "com.prettylisavpn.android.dev"},
+            {"run_attempt": 2},
+        ):
+            metadata.write_text(json.dumps({**record, **override}))
+            with self.assertRaises(ValueError):
+                PUBLISHER.validate(*args, api)
+        prod = "https://api.prettylisavpn.com"
+        metadata.write_text(json.dumps({**record, "backend": prod}))
+        with self.assertRaisesRegex(ValueError, "Only testing"):
+            PUBLISHER.validate(*args, prod)
+        metadata.write_text(json.dumps(record))
+        (directory / "app-x86-debug.apk").write_bytes(b"corrupt")
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            PUBLISHER.validate(*args, api)
 
     def test_windows_requires_the_installer_from_version_023(self):
         directory = self.artifact("windows", version="0.23.0")
