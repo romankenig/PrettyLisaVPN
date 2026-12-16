@@ -579,6 +579,7 @@ async def test_package_quote_limits_and_report(state):
     doc = Campaign.model_validate(
         dict(
             name="Fixture",
+            emails=[f"{user}@fixture.org"],
             starts=now - timedelta(hours=1),
             ends=now + timedelta(days=1),
             variants=[
@@ -605,14 +606,26 @@ async def test_package_quote_limits_and_report(state):
         assert await other.preview(user, Preview()) is None
         assert not await other.change(Change(id=key, action="stop"))
         assert not any(c["id"] == key for c in await other.report())
+        assert await service.preview(user, Preview()) is None
+        assert await service.preview(user, Preview(code="DEAL", seen=key)) is None
+        denied = await body(
+            state,
+            payment_route="CRYPTO",
+            selection=dict(campaign=str(key), months=12, total=191040, code="DEAL"),
+        )
+        assert (await post(state, denied)).status_code == 409
+        report = next(r for r in await service.report() if r["id"] == key)
+        assert not report["stats"]
+        assert report["document"]["emails"] == [f"{user}@fixture.org"]
         async with pg.session() as s, s.begin():
             await s.execute(
                 text("UPDATE users SET email=:mail WHERE id=:u"),
-                dict(mail=f"{user}@fixture.local", u=user),
+                dict(mail=f"{user}@fixture.org", u=user),
             )
         for _ in range(2):
             result = await service.preview(user, Preview(code="DEAL", seen=key))
             assert result["packages"][0]["total"] == 191040
+            assert "emails" not in result
         selection = dict(campaign=str(key), months=12, total=191040, code="DEAL")
         data = await body(state, payment_route="CRYPTO", selection=selection)
         assert (

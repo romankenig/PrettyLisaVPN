@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import ReportNavigation from "./ReportNavigation";
 import { campaignRequest } from "./campaigns";
 import {
+  emailError,
+  emailScope,
+  parseEmails,
   metrics,
   newArm,
   rub,
@@ -52,14 +55,15 @@ export default function Experiments() {
     return () => clearInterval(t);
   }, []);
   async function submit(action?: "stop" | "publish") {
-    if (busy) return;
+    if (busy || (!action && emailError(draft?.emails))) return;
     if (
       action &&
       !confirm(
         (action === "publish" ? "Запустить по расписанию" : "Остановить") +
           " «" +
           selected?.document.name +
-          "»?",
+          "»?\n" +
+          emailScope(selected?.document.emails),
       )
     )
       return;
@@ -75,7 +79,7 @@ export default function Experiments() {
       await refresh();
     } catch {
       setError(
-        "Проверьте сроки, уникальность пакетов и кодов, сумму долей и пересечение с действующим тестом. Изменение не подтверждено.",
+        "Проверьте email, сроки, уникальность пакетов и кодов, сумму долей и пересечение с действующим тестом. Изменение не подтверждено.",
       );
     } finally {
       setBusy(false);
@@ -148,6 +152,9 @@ export default function Experiments() {
                       >
                         {i.document.name}
                       </button>
+                      {i.document.emails && (
+                        <div>{emailScope(i.document.emails)}</div>
+                      )}
                     </td>
                     <td>{status(i)}</td>
                     <td>
@@ -170,6 +177,16 @@ export default function Experiments() {
         {selected && (
           <section className="panel campaign-list">
             <h2>{selected.document.name}</h2>
+            {selected.document.emails ? (
+              <details>
+                <summary>{emailScope(selected.document.emails)}</summary>
+                <p style={{ overflowWrap: "anywhere" }}>
+                  {selected.document.emails.join(", ")}
+                </p>
+              </details>
+            ) : (
+              <p>{emailScope(null)}</p>
+            )}
             <p>
               Первые показы по дням, GMT+3. Воронка по уникальным аккаунтам.
               Выручка по подтверждённым платежам в RUB до комиссий и возвратов.
@@ -398,6 +415,56 @@ export default function Experiments() {
                 />
               </label>
             </div>
+            <label>
+              <input
+                type="checkbox"
+                checked={draft.emails != null}
+                onChange={(e) => {
+                  const enabled = e.target.checked;
+                  if (
+                    !enabled &&
+                    draft.emails?.length &&
+                    !confirm(
+                      "Снять ограничение по email? Предложение станет доступно всей выбранной аудитории.",
+                    )
+                  )
+                    return;
+                  update((d) => {
+                    d.emails = enabled ? [] : null;
+                  });
+                }}
+              />
+              Только указанные email
+            </label>
+            {draft.emails != null && (
+              <>
+                <label>
+                  Email аккаунтов, до 100 адресов через запятую или с новой
+                  строки
+                  <textarea
+                    required
+                    rows={4}
+                    spellCheck={false}
+                    autoComplete="off"
+                    defaultValue={draft.emails.join("\n")}
+                    onChange={(e) =>
+                      update((d) => {
+                        d.emails = parseEmails(e.target.value);
+                      })
+                    }
+                  />
+                </label>
+                <p>
+                  Укажите адрес из профиля. Фильтры страны и покупок также
+                  действуют.
+                </p>
+                {emailError(draft.emails) ? (
+                  <p role="alert">{emailError(draft.emails)}</p>
+                ) : (
+                  <p>{emailScope(draft.emails)}</p>
+                )}
+              </>
+            )}
             <p>
               Сумма долей должна составлять 100%. Покупка пакета разовая через
               СБП. Следующее продление по месячному договору.
@@ -686,6 +753,7 @@ export default function Experiments() {
                 type="submit"
                 disabled={
                   busy ||
+                  !!emailError(draft.emails) ||
                   draft.variants.reduce((n, v) => n + v.weight, 0) !== 100
                 }
               >
