@@ -303,6 +303,14 @@ class DownloadArchiveTests(unittest.TestCase):
         root = self.base / "served"
         legacy = legacy_downloads.ClientDownloadsTests()
         legacy.base = self.base
+        tv = legacy.tv_artifact()
+        for result in ("published", "unchanged"):
+            self.assertEqual(
+                PUBLISHER.publish(
+                    root, tv, "android-tv", SHA, 100, 1, "https://api.test.prettylisavpn.com"
+                ),
+                result,
+            )
         for platform in ("android", "windows"):
             PUBLISHER.publish(root, legacy.artifact(platform), platform, SHA, 100, 1)
         for platform in PUBLISHER.PACKAGE_KINDS:

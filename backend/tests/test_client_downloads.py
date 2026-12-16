@@ -155,7 +155,7 @@ class ClientDownloadsTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "exceeds 40 MB"):
             PUBLISHER.validate(directory, "android", SHA, 100, 1)
 
-    def test_tv_requires_matching_testing_apks_and_sources(self):
+    def tv_artifact(self):
         directory = self.base / "tv"
         directory.mkdir()
         self.source_archive(directory, "android-tv")
@@ -183,6 +183,13 @@ class ClientDownloadsTests(unittest.TestCase):
         )
         metadata = directory / "build-identity.json"
         metadata.write_text(json.dumps(record))
+        return directory
+
+    def test_tv_requires_matching_testing_apks_and_sources(self):
+        directory = self.tv_artifact()
+        metadata = directory / "build-identity.json"
+        record = json.loads(metadata.read_text())
+        api = record["backend"]
         args = (directory, "android-tv", SHA, 100, 1)
         entry, _, files = PUBLISHER.validate(*args, api)
         self.assertEqual(entry["url"], "/dashboard/downloads/android-tv.apk")
