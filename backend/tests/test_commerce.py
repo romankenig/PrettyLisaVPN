@@ -22,6 +22,26 @@ def document():
     )
 
 
+@pytest.mark.parametrize(
+    "emails", [[], [""], ["a@b.com", "bad"], ["Name <a@b.com>"], ["a@b.com"] * 101]
+)
+def test_invalid_email_filter_never_opens_to_everyone(emails):
+    with pytest.raises(ValidationError):
+        Campaign.model_validate({**document(), "emails": emails})
+
+
+def test_email_filter_is_exact_and_survives_round_trip():
+    assert Campaign.model_validate(document()).includes_email("other@example.org")
+    c = Campaign.model_validate(
+        {**document(), "emails": [" Me@ya.ru ", "me@ya.ru", "b+x@mail.org"]}
+    )
+    restored = Campaign.model_validate_json(c.model_dump_json())
+    assert restored.emails == ("me@ya.ru", "b+x@mail.org")
+    assert restored.includes_email("ME@YA.RU")
+    assert not restored.includes_email("me@yandex.ru")
+    assert not restored.includes_email("b@mail.org")
+
+
 def test_stable_assignment_across_reloads():
     key = uuid4()
     campaign = Campaign.model_validate(document())
