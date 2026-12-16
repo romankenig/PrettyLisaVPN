@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val television = providers.gradleProperty("androidTv").orNull == "true"
 val sourceSha = providers.gradleProperty("sourceSha").orElse("local").get()
 require(sourceSha == "local" || sourceSha.matches(Regex("[0-9a-f]{40}")))
 
@@ -46,12 +47,20 @@ android {
     namespace = "com.prettylisavpn.android"
     compileSdk = 36
 
+    sourceSets["main"].apply {
+        if (television) {
+            manifest.srcFile("../../android-tv/AndroidManifest.xml")
+            java.srcDir("../../android-tv/java")
+            res.srcDir("../../android-tv/res")
+        } else java.srcDir("src/mobile/java")
+    }
     defaultConfig {
-        applicationId = "com.prettylisavpn.android"
+        buildConfigField("boolean", "TELEVISION", television.toString())
+        applicationId = if (television) "com.prettylisavpn.tv" else "com.prettylisavpn.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = 82
-        versionName = "1.1.2"
+        versionCode = if (television) 1 else 83
+        versionName = if (television) "0.1.0" else "1.2.0"
         testInstrumentationRunner = "com.prettylisavpn.android.AcceptanceRunner"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "WEBSITE_BASE_URL", "\"$websiteBaseUrl\"")
@@ -130,6 +139,11 @@ android {
 }
 
 dependencies {
+    implementation(libs.zxing.core)
+    if (!television) {
+        implementation(libs.zxing.embedded)
+        implementation(libs.androidx.fragment)
+    }
     releaseImplementation(platform(libs.firebase.bom))
     releaseImplementation(libs.firebase.analytics)
     // Play Services' transitive Fragment 1.0 cannot support Activity Result APIs.

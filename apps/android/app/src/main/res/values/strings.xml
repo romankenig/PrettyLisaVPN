@@ -360,6 +360,14 @@
     <string name="demo_migration_conflict">the previous DEMO allowance could not be linked safely. keep the previous installation and contact support.</string>
     <string name="device_replace">this is the same phone</string>
     <string name="device_replace_confirm">confirm that the selected entry is an older installation on this phone. its access will be revoked and future logins will use the current device entry. do not combine different phones.</string>
+    <string name="tv_scan">scan QR</string>
+    <string name="tv_instructions">on your phone open PrettyLisaVPN → devices → Scan QR</string>
+    <string name="tv_confirm">allow sign-in only if this code matches your TV</string>
+    <string name="tv_done">sign-in approved</string>
+    <string name="tv_problem">code expired or unavailable</string>
+    <string name="remote_wait">waiting for the device to disconnect and apply changes</string>
+    <string name="remote_none">open the updated app on this device to enable settings</string>
+    <string name="remote_info">applies when disconnected. custom domains stay on the device</string>
     <string name="faq_connect_q">how do i start?</string>
     <string name="faq_connect_a">download the app, sign in with the code from your email and choose a country.\n\nthe free plan gives your account one shared hour of VPN each day.</string>
     <string name="faq_free_q">what does free include?</string>

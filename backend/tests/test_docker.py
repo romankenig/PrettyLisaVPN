@@ -53,6 +53,11 @@ def test_dashboard_assets_and_metrics_require_password(tmp_path):
     (snapshot / "android.apk").write_text("test-only-apk")
     (snapshot / "windows.exe").write_text("test-only-exe")
     new_downloads = (
+        "android-tv.apk",
+        "android-tv-arm32.apk",
+        "android-tv-x86.apk",
+        "android-tv-x64.apk",
+        "android-tv-sources.tar.gz",
         "chrome-extension.zip",
         "ios-unsigned.zip",
         "ios-simulator.zip",

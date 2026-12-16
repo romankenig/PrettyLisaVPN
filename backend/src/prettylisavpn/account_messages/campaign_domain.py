@@ -16,6 +16,7 @@ from prettylisavpn.devices.domain import DevicePlatform
 SUPPORTED = {
     DevicePlatform.WINDOWS: "0.31.0",
     DevicePlatform.ANDROID: "0.30.0",
+    DevicePlatform.ANDROID_TV: "0.1.0",
     DevicePlatform.IOS: "0.6.0",
     DevicePlatform.MACOS: "0.5.0",
     DevicePlatform.CHROME_EXTENSION: "1.3.0",

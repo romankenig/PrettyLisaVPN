@@ -82,6 +82,7 @@ async def valid_device(
                 and device.platform
                 in (
                     DevicePlatform.ANDROID,
+                    DevicePlatform.ANDROID_TV,
                     DevicePlatform.WINDOWS,
                     DevicePlatform.IOS,
                     DevicePlatform.MACOS,

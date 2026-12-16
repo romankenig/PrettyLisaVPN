@@ -47,7 +47,13 @@ internal fun SessionApp(model: ScreenModel) {
                             Text(tr(R.string.ui_signing_in_again_removes_credentials_on_this_device_only_it_does_))
                         }
                     }
-                    !state.data.signedIn -> AuthScreen(model, otp, { otp = true }, { otp = false; model.clearError() })
+                    !state.data.signedIn -> {
+                        val email = @Composable { AuthScreen(model, otp, { otp = true }, { otp = false; model.clearError() }) }
+                        if (BuildConfig.TELEVISION && !otp) Row(Modifier.fillMaxSize()) {
+                            Box(Modifier.weight(1f)) { TvLogin(model) }
+                            Box(Modifier.weight(1f)) { email() }
+                        } else email()
+                    }
                     else -> LiveAccountScreens(model, messageBlocked = logout || forget, forget = { forget = true }) { logout = true }
                 }
             }

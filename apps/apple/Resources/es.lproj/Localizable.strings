@@ -181,6 +181,9 @@
 "plan_unlimited" = "VPN sin límite de tiempo";
 "processing" = "procesando…";
 "randomize_methods" = "selección y orden aleatorios de métodos";
+"remote_info" = "se aplica sin conexión. los dominios propios se conservan en el dispositivo";
+"remote_none" = "abre la aplicación actualizada en el dispositivo";
+"remote_wait" = "esperando la desconexión para aplicar los cambios";
 "reply_email" = "correo de respuesta";
 "server_connection_lost" = "sin conexión con el servidor, comprueba tu conexión a internet";
 "settings" = "ajustes";
@@ -220,6 +223,11 @@
 "traffic_selected_label" = "servicios seleccionados:";
 "traffic_services" = "elegir servicios";
 "traffic_top" = "top 10 populares";
+"tv_confirm" = "confirma solo si el código coincide con el de tu TV";
+"tv_done" = "acceso autorizado";
+"tv_instructions" = "abre PrettyLisaVPN → dispositivos → escanear QR en el teléfono";
+"tv_problem" = "código caducado o no disponible";
+"tv_scan" = "escanear QR";
 "ui_123456_success_000000_expired_other_codes_invalid" = "123456: correcto · 000000: caducado · otros: inválidos";
 "ui_6_digit_code" = "código de 6 dígitos";
 "ui_a_delivery_is_not_confirmed_until_the_server_reports_sent" = "el envío no se confirma hasta que el servidor indique SENT.";

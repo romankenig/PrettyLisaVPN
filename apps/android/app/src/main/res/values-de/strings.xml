@@ -353,6 +353,14 @@
     <string name="demo_migration_conflict">das bisherige DEMO-Kontingent konnte nicht sicher verknüpft werden. behalten Sie die bisherige Installation und kontaktieren Sie den Support.</string>
     <string name="device_replace">dies ist dasselbe telefon</string>
     <string name="device_replace_confirm">bestätigen sie, dass der eintrag eine ältere installation auf diesem telefon ist. ihr zugriff wird widerrufen; künftige anmeldungen verwenden den aktuellen geräteeintrag. fassen sie keine verschiedenen telefone zusammen.</string>
+    <string name="tv_scan">code QR scannen</string>
+    <string name="tv_instructions">auf dem Handy PrettyLisaVPN → Geräte → code QR scannen öffnen</string>
+    <string name="tv_confirm">nur bestätigen, wenn der Code auf deinem TV übereinstimmt</string>
+    <string name="tv_done">anmeldung bestätigt</string>
+    <string name="tv_problem">code abgelaufen oder nicht verfügbar</string>
+    <string name="remote_wait">änderungen werden nach dem Trennen übernommen</string>
+    <string name="remote_none">öffne die aktualisierte App auf diesem Gerät</string>
+    <string name="remote_info">wird nach dem Trennen übernommen. eigene Domains bleiben lokal</string>
     <string name="faq_connect_q">wie fange ich an?</string>
     <string name="faq_connect_a">lade die App herunter, melde dich mit dem Code aus der E-Mail an und wähle ein Land.\n\nim kostenlosen Tarif erhält dein Konto täglich eine gemeinsame Stunde VPN.</string>
     <string name="faq_free_q">was bietet Free?</string>

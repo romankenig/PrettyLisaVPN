@@ -14,6 +14,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
 
 from prettylisavpn.database import Base
@@ -56,6 +57,15 @@ class DeviceRecord(Base):
     )
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class DevicePreferencesRecord(Base):
+    __tablename__ = "device_preferences"
+
+    device_id: Mapped[UUID] = mapped_column(
+        ForeignKey("devices.id", ondelete="CASCADE"), primary_key=True
+    )
+    snapshot: Mapped[dict[str, object]] = mapped_column(JSONB)
 
 
 class DeviceReplacementRecord(Base):

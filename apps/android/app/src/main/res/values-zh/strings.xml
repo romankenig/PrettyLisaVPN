@@ -353,6 +353,14 @@
     <string name="demo_migration_conflict">无法安全关联原有的 DEMO 额度。请保留原有安装并联系支持。</string>
     <string name="device_replace">这是同一部手机</string>
     <string name="device_replace_confirm">请确认所选记录是本手机上的旧安装。旧安装的访问权限将被撤销，今后登录将使用当前设备记录。请勿合并不同手机。</string>
+    <string name="tv_scan">扫描二维码</string>
+    <string name="tv_instructions">在手机上打开 PrettyLisaVPN → 设备 → 扫描二维码</string>
+    <string name="tv_confirm">请确认电视上的代码相同后再允许登录</string>
+    <string name="tv_done">已批准登录</string>
+    <string name="tv_problem">二维码已失效或不可用</string>
+    <string name="remote_wait">等待设备断开连接并应用更改</string>
+    <string name="remote_none">请在此设备上打开更新后的应用以启用设置</string>
+    <string name="remote_info">断开连接时生效。自定义域名仅保留在设备上</string>
     <string name="faq_connect_q">如何开始使用？</string>
     <string name="faq_connect_a">下载应用，输入邮件中的验证码登录，然后选择国家。\n\n免费套餐每天提供一小时 VPN 时间，由整个账号共享。</string>
     <string name="faq_free_q">免费套餐包含什么？</string>

@@ -13,7 +13,7 @@ import java.util.UUID
 
 /** Serializes cached projections and journals alongside the existing session coordinator. */
 class LiveSessionSource(
-    private val sessions: SessionCoordinator,
+    internal val sessions: SessionCoordinator,
     private val accounts: AccountApi? = null,
     private val journalStore: JournalStore = MemoryJournal(),
     private val uploads: suspend (List<String>) -> List<SupportUpload> = { emptyList() },
@@ -244,7 +244,7 @@ object LiveSessionFactory {
         val http = HttpAuthApi("${BuildConfig.API_BASE_URL}/", diagnostics = diagnostics::append, elapsedMillis = android.os.SystemClock::elapsedRealtime)
         val sessions = SessionCoordinator(http, KeystoreVault(app), "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(255),
             elapsedMillis = android.os.SystemClock::elapsedRealtime, demoIdentity = { demoDeviceKey(app) },
-            legacyDemoIdentity = { com.prettylisavpn.android.auth.legacyDemoDeviceKey(app) })
+            legacyDemoIdentity = { if (BuildConfig.TELEVISION) null else com.prettylisavpn.android.auth.legacyDemoDeviceKey(app) })
         val vpn = com.prettylisavpn.android.vpn.AndroidVpnHost.create(app, sessions, http)
         LiveSessionSource(sessions, HttpAccountApi(http, BuildConfig.VERSION_NAME) { com.prettylisavpn.android.ui.PresentationStore.get(app).preference.language.value.code }, EncryptedJournal(app), { uris -> readSupportImages(app, uris) }, vpn, diagnostics)
     }.also { source = it }

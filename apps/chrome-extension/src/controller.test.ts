@@ -65,6 +65,40 @@ function fixture() {
   return { controller, io, calls, saved: () => saved };
 }
 describe("browser lease lifecycle", () => {
+  it("accepts a pending remote policy without ever changing an active proxy", async () => {
+    const { controller, io } = fixture();
+    controller.state.account = {
+      id,
+      email: "user@example.org",
+      plan: "FREE",
+      active_device_count: 1,
+    };
+    controller.state.traffic = emptyTraffic();
+    controller.state.lease = ready();
+    io.fetch = vi.fn(async (url, options = {}) => {
+      if (String(url).endsWith("/services"))
+        return Response.json({ services: [] });
+      expect(new Headers(options.headers).get("Content-Type")).toBe(
+        "application/json",
+      );
+      return Response.json({
+        pending: true,
+        rules: {
+          methods: ["https_proxy"],
+          mode: "all",
+          include: [],
+          exclude: [],
+          automatic: false,
+        },
+      });
+    });
+    await controller.syncPreferences();
+    expect(controller.state.traffic.automatic_route).not.toBe(false);
+    delete controller.state.lease;
+    await controller.syncPreferences();
+    expect(controller.state.traffic.automatic_route).toBe(false);
+    expect(io.clear).not.toHaveBeenCalled();
+  });
   it("blocks OTP before component installation and discovers installation without resetting a session or settings", async () => {
     const { controller, io } = fixture();
     io.componentRequired = true;

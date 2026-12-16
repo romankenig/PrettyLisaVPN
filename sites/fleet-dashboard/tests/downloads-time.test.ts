@@ -1,7 +1,20 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { clock, date, TIME_ZONE_LABEL } from "../src/time.ts";
-import { chromeInstallerUrl, readClients, downloadUrls, sourceUrls, simulatorUrl, installNotes, channelBackends, channelUrl, loadCatalogs } from "../src/downloads.ts";
+import { tvPackages, chromeInstallerUrl, readClients, downloadUrls, sourceUrls, simulatorUrl, installNotes, channelBackends, channelUrl, loadCatalogs } from "../src/downloads.ts";
+
+test("Android TV needs a complete verified testing set with fixed local APK paths", () => {
+  const sha256 = "a".repeat(64);
+  const variants = Object.fromEntries(tvPackages.map(({ abi, url }, i) => [abi, { url, sha256, bytes: 100 + i }]));
+  const tv = { ...variants["arm64-v8a"], abi: "arm64-v8a", variants, version: "0.1.0", package_kind: "android-tv",
+    published_at: "2026-12-16T00:00:00Z", backend: channelBackends.testing, sources_sha256: sha256, sources_url: sourceUrls["android-tv"] };
+  const catalog = { schema: 1, clients: { "android-tv": tv } };
+  assert.deepEqual(readClients(catalog, "testing")["android-tv"]?.tvSizes, [100, 101, 102, 103]);
+  assert.equal(channelUrl("testing", tvPackages[1].url), "/dashboard/downloads/testing/android-tv-arm32.apk");
+  assert.deepEqual(readClients(catalog, "production"), {});
+  variants["armeabi-v7a"].url = "https://untrusted.invalid/tv.apk";
+  assert.deepEqual(readClients(catalog, "testing"), {});
+});
 
 test("production and test downloads keep independent versions and fixed channel paths", async () => {
   const calls: string[] = [];

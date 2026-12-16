@@ -59,7 +59,7 @@ apps/
   desktop/           Заготовка остальных desktop-клиентов
   android/           Kotlin/Compose Android 0.5.0: account API, Keystore, operation recovery и native CI
   ios/               Заготовка клиента iOS
-  android-tv/        Заготовка клиента Android TV
+  android-tv/        Android TV, общая сборка с Android
   chrome-extension/  Заготовка браузерного прокси-клиента
 backend/             API, настройки, подключения к хранилищам и тесты
 infra/

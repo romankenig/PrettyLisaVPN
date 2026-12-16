@@ -153,6 +153,8 @@ function scheduleTick() {
     await controller.tick();
     if (generation === cancellationGeneration && foregroundPending === 0)
       await controller.refreshAccount().catch(() => undefined);
+    if (generation === cancellationGeneration && foregroundPending === 0)
+      await controller.syncPreferences().catch(() => undefined);
   }).finally(() => {
     tickPending = false;
   });
