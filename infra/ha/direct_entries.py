@@ -82,7 +82,7 @@ def prepare(
                             "expect_status": 200,
                             "expect_body": "^ready",
                             "interval": 2_000_000_000,
-                            "timeout": 1_000_000_000,
+                            "timeout": 2_500_000_000,
                             "passes": 2,
                             "fails": 1,
                         }
