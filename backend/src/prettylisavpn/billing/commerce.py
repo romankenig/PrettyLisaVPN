@@ -4,13 +4,15 @@ from hashlib import sha256
 from typing import Any, Literal, Self
 from uuid import UUID, uuid4
 
-from pydantic import AwareDatetime, Field, model_validator
+from email_validator import validate_email
+from pydantic import AwareDatetime, Field, field_validator, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from prettylisavpn.billing.domain import Currency, StrictModel
 from prettylisavpn.connections import Postgres
 from prettylisavpn.product_analytics.activity import is_test_account
+from prettylisavpn.users.domain import normalize_email
 
 
 class Package(StrictModel):
@@ -79,8 +81,22 @@ class Campaign(StrictModel):
     starts: AwareDatetime
     ends: AwareDatetime
     variants: tuple[Variant, ...] = Field(min_length=1, max_length=10)
-    countries: tuple[str, ...] = ()
     audience: Literal["all", "first", "repeat"] = "all"
+    countries: tuple[str, ...] = ()
+    emails: tuple[str, ...] | None = Field(default=None, min_length=1, max_length=100)
+
+    @field_validator("emails")
+    @classmethod
+    def validate_emails(cls, values: tuple[str, ...] | None) -> tuple[str, ...] | None:
+        if values is None:
+            return None
+        addresses = dict.fromkeys(normalize_email(value) for value in values)
+        for address in addresses:
+            validate_email(address, check_deliverability=False, test_environment=True)
+        return tuple(addresses)
+
+    def includes_email(self, email: str) -> bool:
+        return self.emails is None or normalize_email(email) in self.emails
 
     @model_validator(mode="after")
     def valid(self) -> Self:
@@ -246,7 +262,8 @@ async def resolve(
         )
     ).one()
     if (
-        campaign.countries
+        not campaign.includes_email(profile.email)
+        or campaign.countries
         and profile.registration_country not in campaign.countries
         or campaign.audience == "first"
         and profile.paid
