@@ -57,13 +57,14 @@ class ProviderAPI:
         self.cancel_gate = None
         self.cancel_started = asyncio.Event()
 
-    async def create(self, operation_id, amount_minor, email):
+    async def create(self, operation_id, amount_minor, email, *, interval_months=1):
         self.creates += 1
         if self.reject_create:
             raise PlategaCreateRejected
         await asyncio.sleep(self.create_delay)
         identity = uuid4()
         self.subscriptions[identity] = PlategaSubscription(
+            interval_months=interval_months,
             id=identity,
             status="PendingAgreement",
             amount_minor=amount_minor,
@@ -526,3 +527,67 @@ async def test_refund_is_visible_for_operator_review_without_unproven_access_mut
         for row in audit["review_required"]
     )
     assert "@" not in json.dumps(audit)
+
+
+@pytest.mark.parametrize("term", [3, 12])
+async def test_commerce_recurring_term_is_verified_and_applied_once(state, term):
+    from sqlalchemy import text
+
+    from prettylisavpn.billing.commerce import Campaign, Change, Commerce, Selection
+
+    pg, user, token, api, provider, operations, overview, _ = state
+    service = Commerce(pg, operations.environment)
+    now = datetime.now(UTC)
+    key = await service.create(
+        Campaign.model_validate(
+            dict(
+                name="Recurring",
+                starts=now - timedelta(hours=1),
+                variants=[
+                    dict(
+                        name="A",
+                        weight=100,
+                        packages=[dict(months=term, RUB=19900, recurring=True)],
+                    )
+                ],
+            )
+        )
+    )
+    try:
+        assert await service.change(Change(id=key, action="publish"))
+        cmd = (await command(state)).model_copy(
+            update={
+                "selection": Selection(
+                    campaign=key, months=term, total=19900, package=0, recurring_months=term
+                )
+            }
+        )
+        from prettylisavpn.billing.operations import BillingConflictError
+
+        with pytest.raises(BillingConflictError):
+            await operations.start(
+                token,
+                cmd.model_copy(
+                    update={
+                        "selection": cmd.selection.model_copy(update={"recurring_months": None})
+                    }
+                ),
+            )
+        assert api.creates == 0
+        op = await operations.start(token, cmd)
+        payment, identity = await paid(state, op.id)
+        assert api.subscriptions[identity].interval_months == term
+        await due(pg, op.id)
+        assert (await operations.get(token, op.id)).status == "SUCCEEDED"
+        before = (await projection(state))[0]
+        assert await service.contract_interval(user) == term
+        assert before >= next_month(now, term)
+        await provider.apply_recurring(payment)
+        assert (await projection(state))[0] == before
+        second, _ = await paid(state, op.id)
+        await provider.apply_recurring(second)
+        await provider.apply_recurring(second)
+        assert (await projection(state))[0] == next_month(before, term)
+    finally:
+        async with pg.session() as s, s.begin():
+            await s.execute(text("DELETE FROM commerce_campaigns WHERE id=:id"), dict(id=key))

@@ -654,3 +654,92 @@ async def test_package_quote_limits_and_report(state):
                 text("DELETE FROM commerce_exposures WHERE campaign_id=:id"), dict(id=key)
             )
             await s.execute(text("DELETE FROM commerce_campaigns WHERE id=:id"), dict(id=key))
+
+
+async def test_private_preview_overrides_parallel_campaign_then_grants_once(state):
+    from sqlalchemy import text
+
+    from prettylisavpn.billing.commerce import Campaign, Change, Commerce, Preview
+
+    pg, user, _, _, provider, _, settings = state
+    service = Commerce(pg, settings.public_website_origin)
+    email = f"{user}@fixture.org"
+    async with pg.session() as s, s.begin():
+        await s.execute(
+            text("UPDATE users SET email=:email WHERE id=:user"), dict(email=email, user=user)
+        )
+    now = datetime.now(UTC)
+    keys = []
+
+    async def create(**kw):
+        fields = dict(
+            name="Test",
+            starts=now - timedelta(hours=1),
+            variants=[dict(name="A", weight=100, packages=[dict(months=1, RUB=39900)])],
+        )
+        key = await service.create(Campaign.model_validate({**fields, **kw}))
+        keys.append(key)
+        return key
+
+    try:
+        for priority in (1, 2):
+            live = await create(priority=priority)
+            assert await service.change(Change(id=live, action="publish"))
+        assert (await service.preview(user, Preview()))["campaign"] == str(live)
+        promo = await create(
+            kind="promo",
+            priority=9,
+            variants=[dict(name="Code", weight=100, promos=[dict(code="SAVE", percent=10)])],
+        )
+        assert await service.change(Change(id=promo, action="publish"))
+        assert (await service.preview(user, Preview()))["campaign"] == str(live)
+        assert (await service.preview(user, Preview(code="SAVE")))["campaign"] == str(promo)
+        draft = await create(
+            starts=now + timedelta(days=1),
+            testers={email: 1},
+            emails=["someone@fixture.org"],
+            variants=[
+                dict(
+                    name=name,
+                    weight=50,
+                    routes=["CRYPTO"],
+                    packages=[dict(months=2, unit="week", RUB=10000)],
+                    promos=[dict(code="GIFT", percent=100, per_account=1)],
+                )
+                for name in ("A", "B")
+            ],
+        )
+        assert not (await service.report())[0]["document"]["preview_live"]
+        assert await service.change(Change(id=draft, action="preview"))
+        view = await service.preview(user, Preview(seen=draft, code="GIFT"))
+        assert view["preview"] and view["variant"] == 1 and view["packages"][0]["total"] == 0
+        data = await body(
+            state,
+            payment_route="CRYPTO",
+            selection=dict(campaign=str(draft), months=2, package=0, total=0, code="GIFT"),
+        )
+        response = await post(state, data)
+        assert response.status_code == 200 and response.json()["status"] == "SUCCEEDED", (
+            response.text
+        )
+        assert (await post(state, data)).json() == response.json()
+        assert await service.preview(user, Preview(code="GIFT")) is None
+        assert (
+            now + timedelta(days=13)
+            < datetime.fromisoformat((await overview(state))["paid_until"])
+            < now + timedelta(days=15)
+        )
+        assert not next(r for r in await service.report() if r["id"] == draft)["stats"]
+        assert await service.change(Change(id=draft, action="end_preview"))
+        assert (await service.preview(user, Preview()))["campaign"] == str(live)
+        revision = await create(priority=4, replaces=live)
+        assert await service.change(Change(id=revision, action="publish"))
+        assert (await service.preview(user, Preview()))["campaign"] == str(revision)
+        assert next(r for r in await service.report() if r["id"] == live)["stopped"]
+    finally:
+        async with pg.session() as s, s.begin():
+            for key in keys:
+                await s.execute(
+                    text("DELETE FROM commerce_exposures WHERE campaign_id=:id"), dict(id=key)
+                )
+                await s.execute(text("DELETE FROM commerce_campaigns WHERE id=:id"), dict(id=key))

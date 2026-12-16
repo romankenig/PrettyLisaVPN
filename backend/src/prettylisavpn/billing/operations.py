@@ -218,18 +218,20 @@ class BillingOperationsService:
                             session,
                             self.environment,
                             user_id,
-                            Preview(code=selection.code, currency=command.currency),
+                            Preview(
+                                code=selection.code,
+                                currency=command.currency,
+                                language=command.checkout_context.language
+                                if command.checkout_context
+                                else "und",
+                                source=selection.source,
+                            ),
                             reserve=True,
                         )
                         if (
                             not promotion
                             or promotion["campaign"] != str(selection.campaign)
                             or command.payment_route not in promotion["routes"]
-                            or any(
-                                r.id == command.payment_route
-                                and command.currency in r.recurring_currencies
-                                for r in overview.payment_routes
-                            )
                             or overview.auto_renew
                         ):
                             raise BillingConflictError("BILLING_OFFER_UNAVAILABLE")
@@ -240,22 +242,70 @@ class BillingOperationsService:
                                 if p["months"] == selection.months
                                 and p["total"] == selection.total
                                 and p["code"] == selection.code
+                                and (
+                                    p["package"] == selection.package
+                                    if selection.package is not None
+                                    else p["unit"] == "month"
+                                    and not p["recurring"]
+                                    and sum(
+                                        item["unit"] == "month"
+                                        and item["months"] == selection.months
+                                        and not item["recurring"]
+                                        for item in promotion["packages"]
+                                    )
+                                    == 1
+                                )
                             ),
                             None,
                         )
                         if not option:
                             raise BillingConflictError("BILLING_OFFER_UNAVAILABLE")
+                        recurring = option["recurring"]
+                        supports_renewal = any(
+                            cap.id == command.payment_route
+                            and command.currency in cap.recurring_currencies
+                            for cap in overview.payment_routes
+                        )
+                        if selection.recurring_months != (option["term"] if recurring else None):
+                            raise BillingConflictError("BILLING_OFFER_UNAVAILABLE")
+                        if recurring and (
+                            not getattr(
+                                self.provider, "supports_package_interval", lambda *_: False
+                            )(command.payment_route, command.currency)
+                            or command.action != "SUBSCRIBE"
+                            or self.provider.name != "platega"
+                        ):
+                            raise BillingConflictError("BILLING_ROUTE_UNAVAILABLE")
+                        if (
+                            not recurring
+                            and supports_renewal
+                            and self.provider.name != "platega"
+                            and option["total"]
+                        ):
+                            raise BillingConflictError("BILLING_ROUTE_UNAVAILABLE")
+                        if (
+                            not recurring
+                            and self.provider.name == "platega"
+                            and option["total"]
+                            and (
+                                not command.checkout_context
+                                or not command.checkout_context.platega_available
+                            )
+                        ):
+                            raise BillingConflictError("BILLING_REGION_UNAVAILABLE")
                         details = {
                             **option,
                             "campaign": promotion["campaign"],
                             "variant": promotion["variant"],
-                            "renewal_minor": amount,
+                            "preview": promotion["preview"],
+                            "renewal_minor": option["total"] if recurring else amount,
                         }
                         amount = option["total"]
                     if (
                         purchase
                         and offer
                         and command.payment_route
+                        and amount != 0
                         and not self.provider.supports_amount(
                             command.payment_route,
                             command.currency,
@@ -290,6 +340,13 @@ class BillingOperationsService:
                         if context.account
                         else None,
                     }
+                    grant = details is not None and amount == 0
+                    if details:
+                        quote["recurring_supported"] = details["recurring"]
+                        if details["recurring"] and offer:
+                            frozen = offer.model_dump(mode="json")
+                            frozen["prices"][command.currency] = {"amount_minor": amount}
+                            quote["offer"] = frozen
                     operation_id = uuid4()
                     if replaced is not None:
                         quote["replacement_root_id"] = replaced.quote.get(
@@ -297,6 +354,10 @@ class BillingOperationsService:
                         )
                     provider_name = self.provider.name
                     local_cancel = command.action == "CANCEL" and context.one_time_contract
+                    if grant:
+                        if replaced or quote["previous_mandate_reference"]:
+                            raise BillingConflictError("BILLING_OFFER_UNAVAILABLE")
+                        provider_name = "commerce_grant"
                     if provider_name == "platega" and purchase and not quote["recurring_supported"]:
                         provider_name = "platega_one_time"
                         quote["checkout_origin"] = getattr(self.provider, "checkout_origin", None)
@@ -321,7 +382,7 @@ class BillingOperationsService:
                         attempts=0,
                     )
                     session.add(row)
-                    if local_cancel:
+                    if local_cancel or grant:
                         # No external authority exists for a one-time purchase. Persist
                         # cancellation and its idempotent receipt atomically, never as
                         # a PENDING row that an older provider worker might process.
@@ -331,7 +392,9 @@ class BillingOperationsService:
                             row,
                             command,
                             ProviderResult(
-                                operation_id=row.id, status="SUCCEEDED", renewal_canceled=True
+                                operation_id=row.id,
+                                status="SUCCEEDED",
+                                renewal_canceled=local_cancel,
                             ),
                         )
                         row.status, row.completed_at = "SUCCEEDED", now

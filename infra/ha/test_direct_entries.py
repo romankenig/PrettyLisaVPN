@@ -1,4 +1,5 @@
 import copy
+import json
 import unittest
 
 from direct_entries import prepare, validate
@@ -107,6 +108,7 @@ class DirectEntryTests(unittest.TestCase):
                 server["routes"][2], source["apps"]["http"]["servers"]["accepted"]["routes"][2]
             )
             validate(result)
+            self.assertIn('"timeout": 2500000000', json.dumps(server))
         self.assertEqual(source, unchanged)
 
     def test_unrecognized_dependency_and_retry_are_rejected(self):

@@ -42,7 +42,11 @@ export async function mountPortal(root) {
     androidReturn ||= autoPay && autoPayClient === "android";
     if (!autoPay) sessionStorage.removeItem(entryKey);
   } catch { /* Without recovery storage, do not automatically create a payment. */ }
-  let checkoutContext, campaign, selection;
+  let checkoutContext, campaign, selection, selectedRoute, intervalRoutes=[], contractMonths=1, offerSource = "";
+  try { offerSource = sessionStorage.getItem("prettylisa.source") || ""; } catch {}
+  const offerLanguage = document.documentElement.lang;
+  const offerContext = () => ({source:offerSource,language:offerLanguage});
+  const repeatLabel = ({ ru:"Автопродление", en:"Auto-renewal", es:"Renovación automática", fr:"Renouvellement automatique", de:"Automatische Verlängerung", zh:"自动续订" })[offerLanguage] || "Auto-renewal";
   const [promoLabel, applyLabel, invalidLabel, nextLabel] = ({
     ru: ["Промокод", "Применить", "Промокод недоступен", "Далее за месяц"],
     en: ["Promo code", "Apply", "Code unavailable", "Next month"],
@@ -153,7 +157,8 @@ export async function mountPortal(root) {
       credentials: "same-origin",
       cache: "no-store",
       redirect: "error",
-      headers: { "Content-Type": "application/json", "X-PrettyLisa-Web": "1" },
+      headers: { "Content-Type": "application/json", "X-PrettyLisa-Web": "1",
+        ...(path === "/overview" ? {"X-Offer-Language":offerLanguage, "X-Offer-Source":offerSource,"X-Offer-Currency":checkoutAvailable(checkoutContext)?"RUB":"USD"}:{}) },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(path === "/operations" ? 25000 : 12000),
     });
@@ -201,53 +206,76 @@ export async function mountPortal(root) {
     }));
     returnToApp(true);
   }
+  function availableRoutes(item, currency) {
+    return (overview.payment_routes ?? []).filter(route => campaign.routes.includes(route.id)
+      && route.currencies.includes(currency)
+      && (!item.recurring || (overview.new_contract_required && (route.recurring_currencies?.includes(currency) || intervalRoutes.includes(route.id))))
+      && !(route.id === "SBP" && currency === "RUB" && item.total % 100 !== 0));
+  }
   function packages(card, p) {
-    const format = amount_minor => money({ amount_minor, currency: p.currency });
-    const duration = new Intl.NumberFormat(document.documentElement.lang, {style:"unit", unit:"month", unitDisplay:"long"});
-    const pay = button(t.pay, () => {
-      if (campaign.confirm_payment && !window.confirm(t.pay + " · " + format(selection.total) + " · " + duration.format(selection.months))) return;
-      return startPurchase();
-    }, true);
+    const format = amount_minor => money({amount_minor, currency:p.currency});
+    const duration = item => new Intl.NumberFormat(offerLanguage, {style:"unit",unit:item.unit??"month",unitDisplay:"long"}).format(item.months);
     const group = el("fieldset", null, "portal-packages");
     group.append(el("legend", "Premium ⭐"));
-    const preferred = campaign.packages.find(item => item.months === campaign.chosen) ?? campaign.packages.find(item => item.recommended) ?? campaign.packages[0];
-    const choose = item => {
-      selection = { campaign:campaign.campaign, months:item.months, total:item.total, code:item.code };
-      pay.textContent = t.pay + " · " + format(item.total);
+    const routePicker = el("select"), terms = el("p", "", "portal-price-note");
+    const consent = el("label", null, "portal-consent"), check=el("input");
+    check.type="checkbox";
+    consent.append(check,document.createTextNode(repeatLabel));
+    let current;
+    const pay=button(t.pay,()=>{
+      if (!current || !selectedRoute || (current.recurring && !check.checked)) return;
+      if ((campaign.confirm_payment || current.recurring) && !window.confirm((current.recurring?repeatLabel:t.pay)+" · "+format(current.total)+" / "+duration(current))) return;
+      if (current.recurring) selection.recurring_months=current.term;
+      return startPurchase();
+    },true);
+    const sync=()=>{pay.disabled=!selectedRoute || (current.recurring && !check.checked);};
+    check.addEventListener("change",sync);
+    routePicker.addEventListener("change",()=>{selectedRoute=routePicker.value;sync();});
+    const choose=item=>{
+      current=item;
+      selection={campaign:campaign.campaign,package:item.package,months:item.months,total:item.total,code:item.code,...(offerSource?{source:offerSource}:{})};
+      const routes=availableRoutes(item,p.currency);
+      routePicker.replaceChildren(...routes.map(route=>new Option(route.id==="SBP" && offerLanguage==="ru"?"СБП":route.id,route.id)));
+      selectedRoute=routePicker.value;
+      routePicker.hidden=routes.length<2 || item.total===0;
+      check.checked=false;
+      consent.hidden=!item.recurring;
+      consent.style.display=item.recurring?"":"none";
+      terms.textContent=!routes.length?t.paymentUnavailableTitle:item.recurring?repeatLabel+" · "+format(item.total)+" / "+duration(item):nextLabel+" · "+format(p.amount);
+      pay.textContent=t.pay+" · "+format(item.total);
+      sync();
     };
+    const preferred=campaign.packages.find(item=>item.package===campaign.chosen) ?? campaign.packages.find(item=>item.recommended) ?? campaign.packages[0];
     for (const item of campaign.packages) {
-      const row = el("label"), radio = el("input");
-      radio.type = "radio";
-      radio.name = "package";
-      radio.checked = item === preferred;
-      radio.addEventListener("change", () => choose(item));
-      const saving = Math.round(100 * (1 - item.total / (p.amount * item.months)));
-      row.append(radio, el("strong",duration.format(item.months) + (item.recommended ? " ★" : "")));
-      if (item.total < item.price) row.append(el("del",format(item.price)));
-      row.append(el("span", format(item.total)), el("small", format(Math.round(item.total/item.months)) + " / " + t.month + (saving>0 ? " · −"+saving+"%" : "")));
+      const row=el("label"), radio=el("input");
+      radio.type="radio";radio.name="package";radio.checked=item===preferred;
+      radio.addEventListener("change",()=>choose(item));
+      row.append(radio,el("strong",[item.label,duration(item),item.recurring?repeatLabel:"",item.recommended?"★":""].filter(Boolean).join(" · ")));
+      if(item.total<item.price)row.append(el("del",format(item.price)));
+      row.append(el("span",format(item.total)));
+      if(item.term)row.append(el("small",format(Math.round(item.total/item.term))+" / "+t.month));
       group.append(row);
     }
     choose(preferred);
     card.append(group);
-    if (campaign.manual) {
-      const input = el("input");
-      input.placeholder = promoLabel;
-      input.setAttribute("aria-label",promoLabel);
-      input.maxLength = 32;
-      input.value = selection.code;
-      card.append(input, button(applyLabel, async () => {
-        const next = await request("/offers",{code:input.value.trim().toUpperCase(),currency:p.currency});
-        if (!next || next.campaign !== campaign.campaign) return notify(invalidLabel);
-        campaign = { ...next, chosen:selection.months, revision:campaign.revision };
+    if(campaign.manual){
+      const input=el("input");
+      input.placeholder=promoLabel;input.setAttribute("aria-label",promoLabel);input.maxLength=32;
+      input.value=campaign.applied??selection.code;
+      card.append(input,button(applyLabel,async()=>{
+        const code=input.value.trim().toUpperCase();
+        const next=await request("/offers",{code,currency:p.currency,...offerContext()});
+        if(!next)return notify(invalidLabel);
+        campaign={...next,applied:code,chosen:next.packages.some(item=>item.package===selection.package && item.code===code)?selection.package:next.packages.find(item=>item.code===code)?.package,revision:campaign.revision};
         summary();
       }));
     }
-    card.append(el("p", nextLabel + " · " + format(p.amount), "portal-price-note"), pay);
-    const seen = campaign.campaign;
-    const observer = new IntersectionObserver(entries => {
-      if (!entries.some(entry => entry.isIntersecting)) return;
+    card.append(routePicker,terms,consent,pay);
+    const seen=campaign.campaign, code=campaign.applied??"";
+    const observer=new IntersectionObserver(entries=>{
+      if(!entries.some(entry=>entry.isIntersecting))return;
       observer.disconnect();
-      void request("/offers", {seen,currency:p.currency}).catch(() => {});
+      void request("/offers",{seen,code,currency:p.currency,...offerContext()}).catch(()=>{});
     });
     observer.observe(group);
     return card;
@@ -263,8 +291,7 @@ export async function mountPortal(root) {
     const card = el("section", null, "portal-offer portal-purchase" + (compact ? " portal-purchase-compact" : ""));
     card.dataset.purchaseOffer = "";
     selection = null;
-    if (signedIn && campaign?.routes.includes("SBP") && p.canPay && p.oneTime)
-      return packages(card, p);
+    if (signedIn && campaign && !stale && campaignPayable(p)) return packages(card, p);
     if (p.reference) card.dataset.referencePrices = "";
     if (!compact) card.append(
       el(
@@ -387,6 +414,11 @@ export async function mountPortal(root) {
   ].includes(error.code);
   const purchaseOverview = () => overview?.replacement_action
     ? { ...overview, actions: [overview.replacement_action] } : overview;
+  function campaignPayable(p) {
+    return !!p.offer?.id && !!overview.revision && overview.provider_mode==="LIVE" && overview.payment_operations_available
+      && purchaseOverview().actions?.includes(p.action) && !overview.auto_renew
+      && campaign?.packages.some(item=>availableRoutes(item,p.currency).length>0 || item.total%100!==0 && campaign.routes.includes("SBP") && p.currency==="RUB");
+  }
   async function startPurchase(journal = null) {
     clearTimeout(timer);
     generation++;
@@ -410,15 +442,18 @@ export async function mountPortal(root) {
     overview = value.billing;
     checkoutContext = await browserCheckoutContext();
     const p = purchasePresentation(purchaseOverview(), currency, savedPrices(), false, checkoutContext);
+    if (selection) {
+      if (!campaignPayable(p) || campaign.revision!==overview.revision || !selectedRoute) return load();
+      return begin(p.action,p.offer.id,selectedRoute,overview.pending_operation_id);
+    }
     if (!checkoutAvailable(checkoutContext)) return summary();
     if (!p.canPay) return checkoutError(t.paymentUnavailableTitle);
-    if (selection && (value.commerce?.campaign !== selection.campaign || !p.oneTime || campaign.revision !== overview.revision))
-      return load();
-    if (!selection && value.commerce?.routes.includes("SBP") && p.oneTime) return load();
+    if (value.commerce && campaignPayable(p)) return load();
     return begin(p.action, p.offer.id, "SBP", overview.pending_operation_id);
   }
   async function load() {
     let value;
+    checkoutContext = await browserCheckoutContext();
     try {
       value = await request("/overview");
     } catch (error) {
@@ -439,6 +474,8 @@ export async function mountPortal(root) {
       if (androidEntry || (autoPay && autoPayClient === "android")) sessionStorage.setItem(returnKey, account);
       androidReturn = sessionStorage.getItem(returnKey) === account || /Android/i.test(navigator.userAgent);
     } catch { /* Return navigation never controls billing authorization. */ }
+    intervalRoutes=value.package_recurring_routes??[];
+    contractMonths=value.contract_months??1;
     campaign = value.commerce;
     selection = null;
     if (campaign?.manual) {
@@ -448,16 +485,14 @@ export async function mountPortal(root) {
         sessionStorage.removeItem("prettylisa.promo");
       } catch { /* Optional promotion link. */ }
       if (linked && /^[A-Z0-9_-]{3,32}$/.test(linked.code) && Date.now() >= linked.at && Date.now() - linked.at < 3600000) {
-        const applied = await request("/offers",{code:linked.code,currency:"RUB"});
-        if (applied && applied.campaign === campaign.campaign) campaign = applied;
+        const applied = await request("/offers",{code:linked.code,currency:checkoutAvailable(checkoutContext)?"RUB":"USD",...offerContext()});
+        if (applied) campaign = {...applied,applied:linked.code,chosen:applied.packages.find(item=>item.code===linked.code)?.package};
       }
     }
     if (campaign) campaign.revision = overview.revision;
     const shouldStartPayment = autoPay && !campaign;
     autoPay = false;
     sessionStorage.removeItem(entryKey);
-    checkoutContext = await browserCheckoutContext();
-
     let saved;
     try {
       saved = localStorage.getItem(journalKey());
@@ -526,7 +561,7 @@ export async function mountPortal(root) {
     const card = el("section", null, "portal-plan");
     card.append(el("p", t.yourPlan), el("span", planLabel, "portal-badge"));
     if (overview.current_price && !showPurchase)
-      card.append(el("h2", money(overview.current_price) + " / " + t.month));
+      card.append(el("h2", money(overview.current_price) + " / " + (contractMonths===1?t.month:new Intl.NumberFormat(offerLanguage,{style:"unit",unit:"month",unitDisplay:"long"}).format(contractMonths))));
     if (overview.paid_until) {
       card.append(el("p", t.paidUntil + " " + date(overview.paid_until)));
       card.append(el("p", t.daysLeft + ": " + Math.max(0, Math.ceil((Date.parse(overview.paid_until) - Date.now()) / 86400000)), "portal-days-left"));
@@ -601,7 +636,7 @@ export async function mountPortal(root) {
       action,
       offer_id,
       payment_route,
-      currency: "RUB",
+      currency: selection && action!=="CANCEL" && !checkoutAvailable(checkoutContext)?"USD":"RUB",
       request_id: crypto.randomUUID(),
       expected_revision: overview.revision,
       checkout_context: checkoutContext,

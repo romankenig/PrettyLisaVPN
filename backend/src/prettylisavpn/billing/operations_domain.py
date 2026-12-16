@@ -49,14 +49,23 @@ class BillingCommand(StrictModel):
                 self.model_dump(
                     mode="json",
                     exclude={
-                        key
-                        for key in (
-                            "selection",
-                            "checkout_context",
-                            "renewal_notice_id",
-                            "replace_operation_id",
-                        )
-                        if getattr(self, key) is None
+                        **(
+                            {"selection": {"package", "source", "recurring_months"}}
+                            if self.selection
+                            and self.selection.package is None
+                            and not self.selection.source
+                            else {}
+                        ),
+                        **{
+                            key: True
+                            for key in (
+                                "selection",
+                                "checkout_context",
+                                "renewal_notice_id",
+                                "replace_operation_id",
+                            )
+                            if getattr(self, key) is None
+                        },
                     },
                 ),
                 sort_keys=True,
