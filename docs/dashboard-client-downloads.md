@@ -1,5 +1,7 @@
 # Dashboard downloads and GMT+3 — 2026-10-28
 
+Dashboard 0.25.0 → 0.25.1 adds Android TV beside Android in the testing section only. The fixed testing URLs use android-tv.apk (ARM64), android-tv-arm32.apk, android-tv-x64.apk, android-tv-x86.apk and android-tv-sources.tar.gz. A missing or incomplete set leaves the card unavailable. Existing platforms and production installers are unchanged. The shared dashboard is static and can be deployed independently. PR records accepted SHA, run, attempt and verification. No backend changes are needed for the card.
+
 Chrome 1.2.0 adds verified Connect companions and the catalog `clients.chrome.connect`
 field. Original ZIP/EXE URLs remain. OS packages share the extension's exact
 SHA/run/attempt/backend; missing or mixed sets fail publication. macOS remains
