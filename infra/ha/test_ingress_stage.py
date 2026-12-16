@@ -86,6 +86,7 @@ class IngressStageTests(unittest.TestCase):
         proxy = server["routes"][0]["handle"][0]
         self.assertEqual(proxy["load_balancing"]["try_duration"], 0)
         self.assertEqual(proxy["health_checks"]["active"]["uri"], "/_ha/ready")
+        self.assertEqual(proxy["health_checks"]["active"]["timeout"], 2_500_000_000)
         self.assertEqual(
             proxy["upstreams"], [{"dial": "10.77.29.1:18092"}, {"dial": "10.77.29.2:18092"}]
         )

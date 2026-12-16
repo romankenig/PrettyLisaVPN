@@ -22,9 +22,7 @@ def document():
     )
 
 
-@pytest.mark.parametrize(
-    "emails", [[], [""], ["a@b.com", "bad"], ["Name <a@b.com>"], ["a@b.com"] * 101]
-)
+@pytest.mark.parametrize("emails", [[], [""], ["a@b.com", "bad"], ["Name <a@b.com>"]])
 def test_invalid_email_filter_never_opens_to_everyone(emails):
     with pytest.raises(ValidationError):
         Campaign.model_validate({**document(), "emails": emails})
@@ -60,7 +58,7 @@ def test_stable_assignment_across_reloads():
         {"name": "B"},
         {"packages": []},
         {"promos": [{"code": "ABC", "percent": 50, "fixed": 5}]},
-        {"promos": [{"code": "ABC", "fixed": 238800, "currency": "RUB"}]},
+        {"promos": [{"code": "ABC", "fixed": 238801, "currency": "RUB"}]},
         {"promos": [{"code": "ABC", "percent": 10, "months": [1]}]},
     ],
 )
@@ -84,3 +82,50 @@ def test_fixed_discount_restricted_by_currency_and_duration():
 def test_calendar_term_uses_original_day():
     assert next_month(datetime(2024, 2, 29, tzinfo=UTC), 12) == datetime(2025, 2, 28, tzinfo=UTC)
     assert next_month(datetime(2025, 1, 31, tzinfo=UTC), 2) == datetime(2025, 3, 31, tzinfo=UTC)
+
+
+def test_terms_and_stacking():
+    from prettylisavpn.billing.commerce import Package, Preview, discount
+
+    package = Package(months=2, unit="year", RUB=10000)
+    assert package.term == 24 and Package(months=3, unit="week", USD=700).days == 21
+    promos = [
+        Promotion(code="LOW", percent=10, automatic=True),
+        Promotion(code="HIGH", priority=10, fixed=1000, currency="RUB", automatic=True),
+    ]
+    assert discount(10000, package, Preview(), promos, False) == (9000, ["HIGH"])
+    assert discount(10000, package, Preview(), promos, True) == (8100, ["HIGH", "LOW"])
+    assert Promotion(code="GIFT", percent=100).apply(39900, 1, "RUB") == 0
+    assert (
+        len(
+            Campaign.model_validate(
+                {**document(), "emails": [f"user{i}@mail.org" for i in range(120)]}
+            ).emails
+        )
+        == 120
+    )
+
+
+def test_combined_filters_and_sampling():
+    from types import SimpleNamespace
+
+    from prettylisavpn.billing.commerce import Preview, eligible
+
+    c = Campaign.model_validate(
+        {
+            **document(),
+            "plans": ["FREE"],
+            "sources": ["demo"],
+            "platforms": ["IOS"],
+            "languages": ["ru"],
+            "traffic": 50,
+        }
+    )
+    profile = SimpleNamespace(email="user@a.org", plan="FREE", platforms=["IOS"])
+    key = uuid4()
+    ctx = Preview(language="ru", source="demo")
+    choices = [eligible(c, key, UUID(int=i), profile, ctx) for i in range(100)]
+    assert any(choices) and not all(choices)
+    assert not eligible(c, key, uuid4(), profile, Preview(language="en", source="demo"))
+    assert not eligible(c, key, uuid4(), profile, Preview(language="ru"))
+    assert choices == [eligible(c, key, UUID(int=i), profile, ctx) for i in range(100)]
