@@ -262,6 +262,9 @@ class BillingWorker:
                 session.add(contract)
                 await session.flush()
                 account.contract_id = contract.id
+            terms = (row.quote or {}).get("commerce", {})
+            days = terms.get("days", 0)
+            months = terms.get("term", terms.get("months", 1))
             if command.action == "SUBSCRIBE":
                 # Re-subscribing after cancellation must not discard paid time.
                 active = (
@@ -273,15 +276,12 @@ class BillingWorker:
                 subscription.current_period_start = (
                     subscription.current_period_start if active else now
                 )
-                subscription.current_period_end = next_month(
-                    (subscription.current_period_end or now) if active else now,
-                    (row.quote or {}).get("commerce", {}).get("months", 1),
-                )
+                base = (subscription.current_period_end or now) if active else now
             else:
-                subscription.current_period_end = next_month(
-                    max(now, subscription.current_period_end or now),
-                    (row.quote or {}).get("commerce", {}).get("months", 1),
-                )
+                base = max(now, subscription.current_period_end or now)
+            subscription.current_period_end = (
+                base + timedelta(days=days) if days else next_month(base, months)
+            )
             # A confirmed purchase activates the purchased plan, including from manual Platinum.
             subscription.plan = SubscriptionPlan.PREMIUM
         account.provider_name = row.provider_name if result.mandate else None

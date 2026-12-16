@@ -86,6 +86,7 @@ class Evidence(BaseModel):
 
 
 class PlategaSubscription(Evidence):
+    interval_months: int = Field(default=1, ge=1, strict=True)
     id: UUID
     status: Literal["PendingAgreement", "Active", "PastDue", "Cancelled", "Failed"]
     amount_minor: int = Field(gt=0, le=10**12)
@@ -130,7 +131,7 @@ class PlategaPort(Protocol):
         website_origin: str | None = None,
     ) -> CreatedPayment: ...
     async def create(
-        self, operation_id: UUID, amount_minor: int, email: str
+        self, operation_id: UUID, amount_minor: int, email: str, *, interval_months: int = 1
     ) -> CreatedSubscription: ...
     async def subscription(self, subscription_id: UUID) -> PlategaSubscription: ...
     async def payment(self, payment_id: UUID) -> PlategaPayment: ...
@@ -245,7 +246,7 @@ class PlategaAPI:
             raise PlategaUnavailable from None
 
     async def create(
-        self, operation_id: UUID, amount_minor: int, email: str
+        self, operation_id: UUID, amount_minor: int, email: str, *, interval_months: int = 1
     ) -> CreatedSubscription:
         # The subscription schema specifies integer RUB. Never round the DB quote.
         if not 0 < amount_minor <= 10**12 or amount_minor % 100:
@@ -259,7 +260,7 @@ class PlategaAPI:
                     "amount": amount_minor // 100,
                     "currency": "RUB",
                     "interval": 3,
-                    "intervalCount": 1,
+                    "intervalCount": interval_months,
                 },
                 "description": description_for(operation_id),
                 "metadata": {"user_email": email},
@@ -286,10 +287,12 @@ class PlategaAPI:
             if (
                 UUID(value["id"]) != identity
                 or value["intervalUnit"] != "Month"
-                or value["intervalCount"] != 1
+                or type(value["intervalCount"]) is not int
+                or value["intervalCount"] < 1
             ):
                 raise ValueError
             return PlategaSubscription(
+                interval_months=value["intervalCount"],
                 id=identity,
                 status=value["status"],
                 amount_minor=minor_units(value["amount"]),

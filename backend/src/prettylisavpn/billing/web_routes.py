@@ -65,6 +65,8 @@ class PortalResponse(BaseModel):
 
 
 class WebOverview(BaseModel):
+    contract_months: int = 1
+    package_recurring_routes: list[str] = Field(default_factory=list)
     commerce: dict[str, Any] | None = None
     account_id: UUID
     email: EmailStr
@@ -149,14 +151,36 @@ async def overview(request: Request, user_id: Annotated[UUID, Depends(identity)]
         user_id
     )
     commerce = getattr(request.app.state, "commerce", None)
+    checkout = await service(request).context(request.cookies.get(COOKIE))
+    source = request.headers.get("x-offer-source", "")
+    if (
+        not source.replace("-", "").replace("_", "").isalnum()
+        or not source.isascii()
+        or len(source) > 64
+    ):
+        source = ""
+    language = request.headers.get("x-offer-language") or (checkout.language if checkout else "und")
+    provider = getattr(request.app.state.billing, "provider", None)
+    interval = getattr(provider, "supports_package_interval", None)
     return WebOverview(
-        commerce=await commerce.preview(user_id, Preview())
+        contract_months=await commerce.contract_interval(user_id)
+        if billing.auto_renew and isinstance(commerce, Commerce)
+        else 1,
+        package_recurring_routes=["SBP"] if interval and interval("SBP", "RUB") is True else [],
+        commerce=await commerce.preview(
+            user_id,
+            Preview(
+                language=language[:35],
+                source=source,
+                currency="USD" if request.headers.get("x-offer-currency") == "USD" else "RUB",
+            ),
+        )
         if commerce and not billing.auto_renew
         else None,
         account_id=user_id,
         email=await service(request).email(user_id),
         billing=billing,
-        checkout_context=await service(request).context(request.cookies.get(COOKIE)),
+        checkout_context=checkout,
     )
 
 

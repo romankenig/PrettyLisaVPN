@@ -2,6 +2,9 @@ import { useEffect, useState } from "react";
 import ReportNavigation from "./ReportNavigation";
 import { campaignRequest } from "./campaigns";
 import {
+  payload,
+  assign,
+  term,
   emailError,
   emailScope,
   parseEmails,
@@ -54,16 +57,38 @@ export default function Experiments() {
     const t = setInterval(refresh, 60000);
     return () => clearInterval(t);
   }, []);
-  async function submit(action?: "stop" | "publish") {
+  async function submit(
+    action?: "stop" | "publish" | "preview" | "end_preview",
+  ) {
     if (busy || (!action && emailError(draft?.emails))) return;
+    if (
+      !action &&
+      draft &&
+      draft.kind !== "promo" &&
+      draft.variants.some(
+        (v) => !v.packages.length || v.packages.some((p) => !p.USD && !p.RUB),
+      )
+    ) {
+      setError("Укажите хотя бы одну цену для каждого пакета.");
+      return;
+    }
     if (
       action &&
       !confirm(
-        (action === "publish" ? "Запустить по расписанию" : "Остановить") +
+        {
+          publish:
+            "Опубликовать для выбранной аудитории" +
+            (selected?.document.replaces ? " и остановить прошлую версию" : ""),
+          stop: "Остановить",
+          preview: "Показать только проверяющим. Платежи реальные",
+          end_preview: "Завершить проверку",
+        }[action] +
           " «" +
           selected?.document.name +
           "»?\n" +
-          emailScope(selected?.document.emails),
+          (action === "preview"
+            ? Object.keys(selected?.document.testers ?? {}).join(", ")
+            : emailScope(selected?.document.emails)),
       )
     )
       return;
@@ -73,13 +98,15 @@ export default function Experiments() {
       if (action)
         await campaignRequest("/commerce/change", "POST", { id, action });
       else {
-        select(await campaignRequest<string>("/commerce", "POST", draft));
+        select(
+          await campaignRequest<string>("/commerce", "POST", payload(draft!)),
+        );
         setDraft(null);
       }
       await refresh();
     } catch {
       setError(
-        "Проверьте email, сроки, уникальность пакетов и кодов, сумму долей и пересечение с действующим тестом. Изменение не подтверждено.",
+        "Проверьте email, сроки, уникальность пакетов и кодов, сумму долей и способы оплаты. Изменение не подтверждено.",
       );
     } finally {
       setBusy(false);
@@ -159,7 +186,9 @@ export default function Experiments() {
                     <td>{status(i)}</td>
                     <td>
                       {date(i.document.starts)} /{" "}
-                      {date(i.stopped ?? i.document.ends)}
+                      {i.stopped || i.document.ends
+                        ? date(i.stopped ?? i.document.ends)
+                        : "Бессрочно"}
                     </td>
                     <td>{i.document.variants.length}</td>
                     <td>{i.stats.reduce((n, m) => n + m.seen, 0)}</td>
@@ -201,6 +230,7 @@ export default function Experiments() {
                       "Показы",
                       "Начали оплату",
                       "Покупатели",
+                      "Подарки",
                       "Конверсия",
                       "95% интервал",
                     ].map((t) => (
@@ -219,6 +249,7 @@ export default function Experiments() {
                         <td>{m?.seen ?? 0}</td>
                         <td>{m?.started ?? 0}</td>
                         <td>{m?.buyers ?? 0}</td>
+                        <td>{m?.grants ?? 0}</td>
                         <td>{k.rate}</td>
                         <td>{k.range}</td>
                       </tr>
@@ -297,12 +328,45 @@ export default function Experiments() {
               </>
             )}
             <h3>Условия</h3>
+            <p>
+              Приоритет {selected.document.priority ?? 0} ·{" "}
+              {selected.document.traffic ?? 100}% аудитории
+            </p>
+            {selected.document.replaces && (
+              <button onClick={() => select(selected.document.replaces!)}>
+                Предыдущая версия
+              </button>
+            )}
+            {Object.keys(selected.document.testers ?? {}).length > 0 && (
+              <details>
+                <summary>Проверяющие и варианты</summary>
+                {Object.entries(selected.document.testers!).map(
+                  ([email, index]) => (
+                    <p key={email}>
+                      {email} → {selected.document.variants[index]?.name}
+                    </p>
+                  ),
+                )}
+              </details>
+            )}
             {selected.document.variants.map((v) => (
               <p key={v.name}>
                 <strong>{v.name}</strong> ·{" "}
-                {v.packages
-                  .map((p) => p.months + " мес. за " + rub(p.RUB))
-                  .join(", ")}{" "}
+                {selected.document.kind === "promo"
+                  ? "Текущая месячная цена"
+                  : v.packages
+                      .map(
+                        (p) =>
+                          term(p) +
+                          " · " +
+                          [
+                            p.RUB ? rub(p.RUB) : "",
+                            p.USD ? "$" + p.USD / 100 : "",
+                          ]
+                            .filter(Boolean)
+                            .join(" / "),
+                      )
+                      .join(", ")}{" "}
                 {v.confirm_payment
                   ? " · с подтверждением"
                   : " · прямой переход"}
@@ -323,6 +387,8 @@ export default function Experiments() {
                 onClick={() =>
                   setDraft({
                     ...selected.document,
+                    replaces: null,
+                    preview_live: false,
                     name: selected.document.name + " (копия)",
                     starts: "",
                     ends: "",
@@ -331,6 +397,38 @@ export default function Experiments() {
               >
                 Создать копию
               </button>
+              {!selected.stopped && selected.published && (
+                <button
+                  disabled={!!draft}
+                  onClick={() =>
+                    setDraft({
+                      ...structuredClone(selected.document),
+                      replaces: selected.id,
+                      starts: new Date().toISOString(),
+                    })
+                  }
+                >
+                  Редактировать с историей
+                </button>
+              )}
+              {!selected.stopped &&
+                !selected.published &&
+                !!Object.keys(selected.document.testers ?? {}).length && (
+                  <button
+                    disabled={busy}
+                    onClick={() =>
+                      void submit(
+                        selected.document.preview_live
+                          ? "end_preview"
+                          : "preview",
+                      )
+                    }
+                  >
+                    {selected.document.preview_live
+                      ? "Завершить проверку"
+                      : "Проверить на своих аккаунтах"}
+                  </button>
+                )}
               {!selected.stopped && (
                 <button
                   disabled={busy}
@@ -354,7 +452,59 @@ export default function Experiments() {
               void submit();
             }}
           >
-            <h2>Новое предложение</h2>
+            <h2>{draft.replaces ? "Новая версия" : "Новое предложение"}</h2>
+            <div className="campaign-grid">
+              <label>
+                Тип
+                <select
+                  value={draft.kind ?? "experiment"}
+                  onChange={(e) =>
+                    update((d) => {
+                      d.kind = e.target.value as Draft["kind"];
+                      if (d.kind !== "promo")
+                        for (const arm of d.variants)
+                          if (!arm.packages.length)
+                            arm.packages = newArm("").packages;
+                    })
+                  }
+                >
+                  <option value="experiment">A/B-тест</option>
+                  <option value="tariff">Тариф и пакеты</option>
+                  <option value="promo">Промокоды на базовый месяц</option>
+                </select>
+              </label>
+              <label>
+                Приоритет
+                <input
+                  type="number"
+                  value={draft.priority ?? 0}
+                  onChange={(e) =>
+                    update((d) => {
+                      d.priority = +e.target.value;
+                    })
+                  }
+                />
+              </label>
+              <label>
+                Охват, %
+                <input
+                  type="number"
+                  min="0.01"
+                  max="100"
+                  step="0.01"
+                  value={draft.traffic ?? 100}
+                  onChange={(e) =>
+                    update((d) => {
+                      d.traffic = +e.target.value;
+                    })
+                  }
+                />
+              </label>
+            </div>
+            <p>
+              При пересечении побеждает больший приоритет, затем более свежая
+              публикация. Без даты окончания предложение действует до остановки.
+            </p>
             <label>
               Название
               <input
@@ -370,7 +520,7 @@ export default function Experiments() {
                   {k === "starts" ? "Начало" : "Окончание"} ·{" "}
                   {Intl.DateTimeFormat().resolvedOptions().timeZone}
                   <input
-                    required
+                    required={k === "starts"}
                     type="datetime-local"
                     value={local(draft[k])}
                     onChange={(e) =>
@@ -439,8 +589,7 @@ export default function Experiments() {
             {draft.emails != null && (
               <>
                 <label>
-                  Email аккаунтов, до 100 адресов через запятую или с новой
-                  строки
+                  Email аккаунтов, через запятую или с новой строки
                   <textarea
                     required
                     rows={4}
@@ -465,9 +614,99 @@ export default function Experiments() {
                 )}
               </>
             )}
+            <details>
+              <summary>Фильтры аудитории и исключения</summary>
+              <div className="campaign-grid">
+                {(
+                  [
+                    "platforms",
+                    "languages",
+                    "plans",
+                    "sources",
+                    "exclude",
+                  ] as const
+                ).map((k) => (
+                  <label key={k}>
+                    {
+                      {
+                        platforms: "Активные платформы",
+                        languages: "Языки сайта",
+                        plans: "Тарифы",
+                        sources: "Источники перехода",
+                        exclude: "Исключить email",
+                      }[k]
+                    }
+                    <input
+                      placeholder={
+                        {
+                          platforms: "ANDROID, WINDOWS, IOS, CHROME_EXTENSION",
+                          languages: "ru, en",
+                          plans: "FREE, PREMIUM, PLATINUM",
+                          sources: "partner, blog",
+                          exclude: "email",
+                        }[k]
+                      }
+                      defaultValue={draft[k]?.join(", ")}
+                      onChange={(e) =>
+                        update((d) => {
+                          d[k] = parseEmails(e.target.value).map((v) =>
+                            k === "platforms" || k === "plans"
+                              ? v.toUpperCase()
+                              : v,
+                          );
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+                {(["registered_from", "registered_until"] as const).map((k) => (
+                  <label key={k}>
+                    {k === "registered_from"
+                      ? "Регистрация с"
+                      : "Регистрация до"}
+                    <input
+                      type="datetime-local"
+                      value={local(draft[k] ?? "")}
+                      onChange={(e) =>
+                        update((d) => {
+                          d[k] = e.target.value
+                            ? new Date(e.target.value).toISOString()
+                            : null;
+                        })
+                      }
+                    />
+                  </label>
+                ))}
+                <label>
+                  Дней после окончания Premium, минимум
+                  <input
+                    type="number"
+                    min="0"
+                    value={draft.expired_days ?? ""}
+                    onChange={(e) =>
+                      update((d) => {
+                        d.expired_days = e.target.value
+                          ? +e.target.value
+                          : null;
+                      })
+                    }
+                  />
+                </label>
+              </div>
+            </details>
             <p>
-              Сумма долей должна составлять 100%. Покупка пакета разовая через
-              СБП. Следующее продление по месячному договору.
+              Для проверки распределите свои email по вариантам. Предварительный
+              запуск доступен после сохранения, независимо от дат и фильтров.
+              Платежи реальные. Проверочные показы и покупки не попадают в
+              отчёт.
+            </p>
+            <p>
+              Сумма долей должна составлять 100%. Для тарифа или промокодов
+              оставьте один вариант. Пустая цена отключает валюту. Для СБП
+              Platega нужны целые рубли. Автопродление фиксирует сумму со
+              скидкой на весь договор. Временная скидка доступна для разовых
+              покупок. Скидка 100% выдаёт Premium без списания. Фактические
+              способы оплаты зависят от провайдера.
             </p>
             {draft.variants.map((v, i) => (
               <fieldset key={i}>
@@ -501,7 +740,8 @@ export default function Experiments() {
                     <input
                       type="number"
                       required
-                      min={1}
+                      min={0.0001}
+                      step="any"
                       max={100}
                       value={v.weight}
                       onChange={(e) =>
@@ -510,69 +750,189 @@ export default function Experiments() {
                     />
                   </label>
                 </div>
-                {v.packages.map((p, j) => (
-                  <div className="campaign-actions" key={j}>
-                    {(["months", "RUB", "USD"] as const).map((k) => (
-                      <label key={k}>
-                        {k === "months" ? "Месяцы" : "Итого, " + k}
-                        <input
-                          type="number"
-                          required
-                          min={k === "months" ? 1 : 0.01}
-                          step={k === "months" ? 1 : 0.01}
-                          defaultValue={k === "months" ? p.months : p[k] / 100}
-                          onChange={(e) =>
-                            update(
-                              (d) =>
-                                (d.variants[i].packages[j][k] = Math.round(
-                                  +e.target.value * (k === "months" ? 1 : 100),
-                                )),
-                            )
-                          }
-                        />
-                      </label>
-                    ))}
-                    <label>
-                      Рекомендовать
-                      <input
-                        type="checkbox"
-                        checked={p.recommended}
+                <div className="campaign-grid">
+                  {(["testers", "assignments"] as const).map((key) => (
+                    <label key={key}>
+                      {key === "testers"
+                        ? "Предварительная проверка · email"
+                        : "Закрепить вариант после публикации · email"}
+                      <textarea
+                        rows={2}
+                        defaultValue={Object.entries(draft[key] ?? {})
+                          .filter(([, value]) => value === i)
+                          .map(([email]) => email)
+                          .join("\n")}
                         onChange={(e) =>
-                          update((d) =>
-                            d.variants[i].packages.forEach(
-                              (item, n) =>
-                                (item.recommended =
-                                  n === j && e.target.checked),
-                            ),
-                          )
+                          update((d) => {
+                            const list = parseEmails(e.target.value);
+                            const conflict = list.some(
+                              (a) =>
+                                Object.hasOwn(d[key] ?? {}, a) &&
+                                d[key]?.[a] !== i,
+                            );
+                            e.target.setCustomValidity(
+                              conflict
+                                ? "Адрес уже указан в другом варианте"
+                                : list.length
+                                  ? emailError(list)
+                                  : "",
+                            );
+                            if (!conflict) assign(d, key, i, list);
+                          })
                         }
                       />
                     </label>
-                    <span>{rub(p.RUB / p.months)} / мес.</span>
-                  </div>
-                ))}
-                <div className="campaign-actions">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      update((d) =>
-                        d.variants[i].packages.push(newArm("").packages[0]),
-                      )
-                    }
-                  >
-                    Добавить пакет
-                  </button>
-                  {v.packages.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        update((d) => d.variants[i].packages.pop())
+                  ))}
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={v.stack ?? false}
+                      onChange={(e) =>
+                        update((d) => {
+                          d.variants[i].stack = e.target.checked;
+                        })
                       }
-                    >
-                      Убрать последний пакет
-                    </button>
+                    />{" "}
+                    Суммировать скидки последовательно
+                  </label>
+                </div>
+                <div className="campaign-actions">
+                  {["SBP", "MIR", "BANK_CARD", "CRYPTO", "ALIPAY_WECHAT"].map(
+                    (route) => (
+                      <label key={route}>
+                        <input
+                          type="checkbox"
+                          checked={v.routes.includes(route)}
+                          onChange={(e) =>
+                            update((d) => {
+                              d.variants[i].routes = e.target.checked
+                                ? [...v.routes, route]
+                                : v.routes.filter((r) => r !== route);
+                            })
+                          }
+                        />
+                        {route}
+                      </label>
+                    ),
                   )}
                 </div>
+                {draft.kind !== "promo" && (
+                  <>
+                    {v.packages.map((p, j) => (
+                      <div className="campaign-actions" key={j}>
+                        <label>
+                          Метка
+                          <input
+                            value={p.label ?? ""}
+                            onChange={(e) =>
+                              update((d) => {
+                                d.variants[i].packages[j].label =
+                                  e.target.value;
+                              })
+                            }
+                          />
+                        </label>
+                        <label>
+                          Единица
+                          <select
+                            value={p.unit ?? "month"}
+                            onChange={(e) =>
+                              update((d) => {
+                                d.variants[i].packages[j].unit = e.target
+                                  .value as typeof p.unit;
+                              })
+                            }
+                          >
+                            <option value="day">Дни</option>
+                            <option value="week">Недели</option>
+                            <option value="month">Месяцы</option>
+                            <option value="year">Годы</option>
+                          </select>
+                        </label>
+                        <label>
+                          <input
+                            type="checkbox"
+                            checked={p.recurring ?? false}
+                            onChange={(e) =>
+                              update((d) => {
+                                d.variants[i].packages[j].recurring =
+                                  e.target.checked;
+                              })
+                            }
+                          />{" "}
+                          Автопродление на тот же срок с той же суммой (месяцы
+                          или годы)
+                        </label>
+                        {(["months", "RUB", "USD"] as const).map((k) => (
+                          <label key={k}>
+                            {k === "months" ? "Срок" : "Итого, " + k}
+                            <input
+                              type="number"
+                              required={k === "months"}
+                              min={k === "months" ? 1 : 0.01}
+                              step={k === "months" ? 1 : 0.01}
+                              defaultValue={
+                                k === "months"
+                                  ? p.months
+                                  : p[k]
+                                    ? p[k] / 100
+                                    : ""
+                              }
+                              onChange={(e) =>
+                                update(
+                                  (d) =>
+                                    (d.variants[i].packages[j][k] = Math.round(
+                                      +e.target.value *
+                                        (k === "months" ? 1 : 100),
+                                    )),
+                                )
+                              }
+                            />
+                          </label>
+                        ))}
+                        <label>
+                          Рекомендовать
+                          <input
+                            type="checkbox"
+                            checked={p.recommended}
+                            onChange={(e) =>
+                              update((d) =>
+                                d.variants[i].packages.forEach(
+                                  (item, n) =>
+                                    (item.recommended =
+                                      n === j && e.target.checked),
+                                ),
+                              )
+                            }
+                          />
+                        </label>
+                        <span>{term(p)}</span>
+                      </div>
+                    ))}
+                    <div className="campaign-actions">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          update((d) =>
+                            d.variants[i].packages.push(newArm("").packages[0]),
+                          )
+                        }
+                      >
+                        Добавить пакет
+                      </button>
+                      {v.packages.length > 1 && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            update((d) => d.variants[i].packages.pop())
+                          }
+                        >
+                          Убрать последний пакет
+                        </button>
+                      )}
+                    </div>
+                  </>
+                )}
                 {v.promos.map((c, j) => (
                   <div key={j} className="campaign-grid">
                     <label>
@@ -649,18 +1009,49 @@ export default function Experiments() {
                         }
                       />
                     </label>
+                    <label>
+                      Первые N покупок аккаунта (разовые платежи)
+                      <input
+                        type="number"
+                        min={1}
+                        placeholder="Без ограничения"
+                        value={c.first_payments ?? ""}
+                        onChange={(e) =>
+                          update((d) => {
+                            d.variants[i].promos[j].first_payments = e.target
+                              .value
+                              ? +e.target.value
+                              : null;
+                          })
+                        }
+                      />
+                    </label>
+                    <label>
+                      Приоритет скидки
+                      <input
+                        type="number"
+                        value={c.priority ?? 0}
+                        onChange={(e) =>
+                          update((d) => {
+                            d.variants[i].promos[j].priority = +e.target.value;
+                          })
+                        }
+                      />
+                    </label>
                     {(["limit", "per_account"] as const).map((k) => (
                       <label key={k}>
                         {k === "limit" ? "Всего применений" : "На аккаунт"}
                         <input
-                          required
+                          placeholder="Без лимита"
                           type="number"
                           min={1}
-                          value={c[k]}
+                          value={c[k] ?? ""}
                           onChange={(e) =>
                             update(
                               (d) =>
-                                (d.variants[i].promos[j][k] = +e.target.value),
+                                (d.variants[i].promos[j][k] = e.target.value
+                                  ? +e.target.value
+                                  : null),
                             )
                           }
                         />
@@ -744,7 +1135,14 @@ export default function Experiments() {
               {draft.variants.length > 1 && (
                 <button
                   type="button"
-                  onClick={() => update((d) => d.variants.pop())}
+                  onClick={() =>
+                    update((d) => {
+                      const removed = d.variants.length - 1;
+                      d.variants.pop();
+                      for (const key of ["testers", "assignments"] as const)
+                        assign(d, key, removed, []);
+                    })
+                  }
                 >
                   Убрать последний вариант
                 </button>
@@ -754,7 +1152,9 @@ export default function Experiments() {
                 disabled={
                   busy ||
                   !!emailError(draft.emails) ||
-                  draft.variants.reduce((n, v) => n + v.weight, 0) !== 100
+                  Math.abs(
+                    draft.variants.reduce((n, v) => n + v.weight, 0) - 100,
+                  ) > 1e-8
                 }
               >
                 Сохранить черновик
