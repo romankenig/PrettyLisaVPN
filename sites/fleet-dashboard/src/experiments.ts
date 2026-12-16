@@ -29,6 +29,7 @@ export interface Draft {
   ends: string;
   audience: "first" | "repeat" | "all";
   countries: string[];
+  emails?: string[] | null;
   variants: Arm[];
 }
 export interface Metric {
@@ -95,6 +96,32 @@ export function metrics(m?: Metric) {
     perUser: m?.seen ? rub(m.revenue / m.seen) : "—",
   };
 }
+export function parseEmails(text: string): string[] {
+  return [
+    ...new Set(
+      text
+        .split(/[,;\n]+/)
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean),
+    ),
+  ];
+}
+
+export function emailError(emails: Draft["emails"]): string {
+  if (emails == null) return "";
+  if (!emails.length) return "Укажите хотя бы один email.";
+  if (emails.length > 100) return "Можно указать до 100 адресов.";
+  if (emails.some((s) => !/^[^\s@<>]+@[^\s@<>.]+(?:\.[^\s@<>.]+)+$/.test(s)))
+    return "Проверьте адреса и разделите их запятыми или переносами строк.";
+  return "";
+}
+
+export function emailScope(emails: Draft["emails"]): string {
+  return emails == null
+    ? "Без ограничения по email"
+    : "Только указанные email (" + emails.length + ")";
+}
+
 export function newArm(name: string): Arm {
   return {
     name,
