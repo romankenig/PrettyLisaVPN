@@ -40,8 +40,9 @@ let holdRedirect = false;
 let holdCancellation = false;
 let replacementAction = null;
 const oneTimeURL = `https://checkout.provider.example/opaque?transaction=${operationID}&mh=${account}`;
-let checkoutContext = null;
+let checkoutContext = null, nativeCampaign = null;
 const overview = () => ({
+  commerce: nativeCampaign,
   account_id: account,
   email: "subscriber@example.test",
   checkout_context: checkoutContext,
@@ -262,7 +263,7 @@ try {
     if (path === "/request-otp") return reply({ status: "accepted" }, 202);
     if (path === "/login" || path === "/exchange") {
       authenticated = true;
-      return reply({ status: "authenticated" });
+      return reply({ status: "authenticated", checkout_context: nativeCampaign ? checkoutContext : null });
     }
     if (!authenticated) return reply({ error: { code: "AUTH_INVALID" } }, 401);
     if (path === "/logout") {
@@ -818,6 +819,26 @@ try {
   await page.screenshot({ path: `${output}/subscription-canceled-ru.png`, fullPage: true });
   await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
 
+  // An authenticated native choice goes directly to the provider, including renewals.
+  oneTime = true; holdRedirect = false; authenticated = true;
+  nativeCampaign = {campaign:account,routes:["SBP"],packages:[
+    {package:0,months:1,total:39900,code:"",recurring:false},
+    {package:1,months:3,total:99900,code:"",recurring:false},
+    {package:2,months:1,unit:"year",total:349900,code:"",recurring:false},
+  ]};
+  for (const item of nativeCampaign.packages) {
+    state = item.package === 0 ? "FREE" : "ACTIVE"; status = "PENDING"; operation = null;
+    checkoutContext = {language:"ru",initial_country:null,
+      card:[account.replaceAll("-",""),item.package,item.total,"RUB"].join(".")};
+    await page.evaluate(() => { localStorage.clear(); sessionStorage.clear(); });
+    const before = commands.length;
+    await page.goto(origin + "/account/#handoff=" + "a".repeat(43));
+    await page.waitForURL(oneTimeURL);
+    assert.equal(commands.length,before+1);
+    assert.deepEqual(commands.at(-1).selection, {campaign:account,package:item.package,
+      months:item.months,total:item.total,code:""});
+  }
+  nativeCampaign = null;
   // Android intent starts exactly one purchase and returns only after verified status.
   oneTime = true; holdRedirect = false; authenticated = true;
   checkoutContext = { language: "ru", initial_country: "RU" };

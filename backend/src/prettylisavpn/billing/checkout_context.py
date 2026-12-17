@@ -11,6 +11,13 @@ class CheckoutContext(StrictModel):
     )
     initial_country: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
 
+    # A preference bound to the single-use handoff, never a quote or a payment URL.
+    card: str | None = Field(
+        default=None,
+        pattern=r"^[a-f0-9]{32}\.[0-9]{1,9}\.[0-9]{1,13}\.(RUB|USD)$",
+        exclude_if=lambda value: value is None,
+    )
+
     @property
     def platega_available(self) -> bool:
         return self.language.split("-")[0] == "ru" or self.initial_country == "RU"

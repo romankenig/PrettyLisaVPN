@@ -230,11 +230,12 @@ import PrettyLisaCore
         } catch let failure as ClientError where failure.code == "device_limit_reached" { }
         try await refresh()
     }
-    func openBillingPortal(cancel: Bool = false, _ open: @escaping (URL) -> Void) {
+    func openBillingPortal(cancel: Bool = false, card: String? = nil, _ open: @escaping (URL) -> Void) {
         guard !deviceLimited else { return }
         guard !fixtures else { error = "FIXTURE_NO_PAYMENT"; return }
         perform {
-            let context = CheckoutContext.current
+            var context = CheckoutContext.current
+            context.card = card
             let portal = try WireJSON.decode(BillingPortal.self, from: await self.session.request("billing/portal", method: "POST", body: WireJSON.encode(context)))
             let validated = try portal.validatedURL(websiteOrigin: self.websiteOrigin)
             guard let destination = URL(string: validated.absoluteString + (cancel ? "&action=cancel" : "")) else { throw ClientError("INVALID_RESPONSE") }

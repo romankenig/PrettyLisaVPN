@@ -82,7 +82,9 @@ async def test_native_handoff_retains_pre_vpn_context_in_server_session(access_s
     _, pg, user, *_ = access_state
     async with Redis.from_url(os.environ["VALKEY_URL"], decode_responses=True) as redis:
         service = BillingWebSessions(pg, AsyncMock(), RedisWebTokens(redis))
-        context = CheckoutContext(language="en", initial_country="RU")
+        context = CheckoutContext(
+            language="en", initial_country="RU", card="a" * 32 + ".1.99900.RUB"
+        )
         handoff = (await service.handoff(user, context)).split("#handoff=")[1]
         token = await service.exchange(handoff)
         assert await service.context(token) == context

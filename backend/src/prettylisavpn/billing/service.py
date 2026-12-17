@@ -11,10 +11,12 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from prettylisavpn.auth.session_service import AuthenticatedSessionHandler
+from prettylisavpn.billing.commerce import Commerce, Preview
 from prettylisavpn.billing.domain import (
     DEFAULT_GROUP_ID,
     Catalog,
     CurrentPrice,
+    NativeCard,
     Offer,
     Overview,
     PaymentMethod,
@@ -245,13 +247,80 @@ async def read_context(
     )
 
 
+def duration_titles(count: int, unit: str, label: str) -> dict[str, str]:
+    units = {
+        "day": ("день дня дней", "day", "Tag", "jour", "día", "天"),
+        "week": ("неделя недели недель", "week", "Woche", "semaine", "semana", "周"),
+        "month": ("месяц месяца месяцев", "month", "Monat", "mois", "mes", "个月"),
+        "year": ("год года лет", "year", "Jahr", "an", "año", "年"),
+    }
+    ru, en, de, fr, es, zh = units[unit]
+    ending = count % 10 if count % 100 not in range(11, 15) else 0
+    prefix = f"{label} · " if label else ""
+    plural = count != 1
+    return {
+        lang: f"{prefix}{count} {word}"
+        for lang, word in {
+            "ru": ru.split()[0 if ending == 1 else 1 if 2 <= ending <= 4 else 2],
+            "en": en + ("s" if plural else ""),
+            "de": de + (("n" if unit == "week" else "e") if plural else ""),
+            "fr": fr + ("s" if plural and unit != "month" else ""),
+            "es": es + (("es" if unit == "month" else "s") if plural else ""),
+            "zh": zh,
+        }.items()
+    }
+
+
+async def native_cards(commerce: Commerce, user_id: UUID, overview: Overview) -> list[NativeCard]:
+    if (
+        overview.provider_mode != "LIVE"
+        or not overview.payment_operations_available
+        or overview.auto_renew
+        or overview.pending_operation_id
+        or not overview.offers
+        or not {"SUBSCRIBE", "RENEW"}.intersection(overview.actions)
+    ):
+        return []
+    cards = []
+    currencies: tuple[Currency, ...] = ("RUB", "USD")
+    for currency in currencies:
+        routes = {route.id for route in overview.payment_routes if currency in route.currencies}
+        if not routes:
+            continue
+        result = await commerce.preview(user_id, Preview(currency=currency))
+        if not result:
+            continue
+        allowed = routes.intersection(result["routes"])
+        for item in result["packages"]:
+            total = item["total"]
+            if (
+                not allowed
+                or item["recurring"]
+                or total <= 0
+                or (allowed == {"SBP"} and currency == "RUB" and total % 100)
+            ):
+                continue
+            cards.append(
+                NativeCard(
+                    id=f"{UUID(result['campaign']).hex}.{item['package']}.{total}.{currency}",
+                    currency=currency,
+                    amount_minor=total,
+                    recommended=item["recommended"],
+                    titles=duration_titles(item["months"], item["unit"], item["label"]),
+                )
+            )
+    return cards
+
+
 class BillingOverviewService:
     def __init__(
         self,
         postgres: Postgres,
         authenticated_sessions: AuthenticatedSessionHandler,
         provider: BillingProvider | None = None,
+        commerce: Commerce | None = None,
     ) -> None:
+        self.commerce = commerce
         validate_provider(provider)
         self.postgres = postgres
         self.authenticated_sessions = authenticated_sessions
@@ -260,7 +329,15 @@ class BillingOverviewService:
     async def overview(self, access_token: str) -> Overview:
         identity = await self.authenticated_sessions.authenticate(access_token)
         identity.require_registered()
-        return await self.overview_for_account(identity.user_id)
+        value = await self.overview_for_account(identity.user_id)
+        if self.commerce is not None:
+            try:
+                value = value.model_copy(
+                    update={"cards": await native_cards(self.commerce, identity.user_id, value)}
+                )
+            except (SQLAlchemyError, ValidationError, ValueError):
+                raise BillingUnavailableError from None
+        return value
 
     async def overview_for_account(self, user_id: UUID) -> Overview:
         try:

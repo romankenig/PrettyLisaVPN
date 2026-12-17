@@ -39,6 +39,14 @@ func tokens(access: String = "old") -> Tokens {
            access_token_expires_in: 3600, refresh_token_expires_at: "2099-01-01T00:00:00Z", token_type: "bearer")
 }
 final class SessionTests: XCTestCase {
+    func testNativeCardIsCarriedOnlyWhenSelected() throws {
+        var context = CheckoutContext(language: "ru")
+        XCTAssertFalse(String(decoding: try WireJSON.encode(context), as: UTF8.self).contains("card"))
+        context.card = String(repeating: "a", count: 32) + ".1.99900.RUB"
+        let data = try WireJSON.encode(context)
+        XCTAssertEqual(try WireJSON.decode(CheckoutContext.self, from: data), context)
+    }
+
     func testConcurrentReadsRotateExactlyOnce() async throws {
         var stored = Credentials(tokens: tokens()); stored.accessUntil = .distantPast
         let vault = MemoryCredentials(stored), transport = AuthTransport()

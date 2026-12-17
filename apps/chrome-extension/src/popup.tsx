@@ -60,6 +60,10 @@ function App() {
   const email = state?.otpEmail ?? draftEmail;
   const [devices, setDevices] = useState<Device[]>([]),
     [billing, setBilling] = useState<Billing | null>(null);
+  const cards =
+    billing?.cards?.filter(
+      (card) => card.currency === offerCurrency(language),
+    ) ?? [];
   const startIntent = useRef(false);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -145,8 +149,10 @@ function App() {
         setDevices([]);
         setDevices(await send<Device[]>("devices"));
       });
-    if (next === "subscription")
+    if (next === "subscription") {
+      setBilling(null);
       void action(async () => setBilling(await send<Billing>("billing")));
+    }
   };
   const date = (value: string | null) =>
     value ? new Date(value).toLocaleString(language) : "—";
@@ -926,7 +932,37 @@ function App() {
                       <p>{t("referencePrices")}</p>
                     </div>
                   )}
-                  {(!billing?.current_price || billing.new_contract_required) &&
+                  {cards.map((card) => (
+                    <button
+                      key={card.id}
+                      className="native-package"
+                      disabled={busy}
+                      onClick={() =>
+                        void action(async () => {
+                          await send("billingPortal", {
+                            language,
+                            card: card.id,
+                          });
+                        })
+                      }
+                    >
+                      <span>
+                        {card.recommended ? "★ " : ""}
+                        {card.titles[language] ?? card.titles.en}
+                      </span>
+                      <strong>{priceLabel(card, language)}</strong>
+                      <span>
+                        {t(
+                          billing?.plan === "PREMIUM"
+                            ? "renewSubscription"
+                            : "buySubscription",
+                        )}
+                      </span>
+                    </button>
+                  ))}
+                  {!cards.length &&
+                    (!billing?.current_price ||
+                      billing.new_contract_required) &&
                     billing?.offers.map((offer) => (
                       <div key={offer.id}>
                         {!["PREMIUM", "PLATINUM"].includes(billing.plan) && (
@@ -944,22 +980,24 @@ function App() {
                       </div>
                     ))}
 
-                  <button
-                    className="primary"
-                    disabled={busy}
-                    onClick={() =>
-                      void action(async () => {
-                        await send("billingPortal", { language });
-                      })
-                    }
-                  >
-                    {t(
-                      billing?.plan === "PREMIUM" &&
-                        !billing.new_contract_required
-                        ? "renewSubscription"
-                        : "buySubscription",
-                    )}
-                  </button>
+                  {!cards.length && (
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={() =>
+                        void action(async () => {
+                          await send("billingPortal", { language });
+                        })
+                      }
+                    >
+                      {t(
+                        billing?.plan === "PREMIUM" &&
+                          !billing.new_contract_required
+                          ? "renewSubscription"
+                          : "buySubscription",
+                      )}
+                    </button>
+                  )}
                   {billing?.canCancel && (
                     <button
                       className="danger subscription-cancel"

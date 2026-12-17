@@ -1,3 +1,7 @@
+import {
+  nativeCards,
+  type NativeCard,
+} from "../../../../packages/client-routing/nativeCards";
 import { getLanguage } from "../i18n/language";
 export type Currency = "RUB" | "USD";
 export type PaymentRoute = "MIR" | "BANK_CARD" | "ALIPAY_WECHAT" | "CRYPTO";
@@ -24,6 +28,7 @@ export interface Offer {
   readonly prices: Readonly<Record<Currency, Price>>;
 }
 export interface BillingOverview {
+  cards?: NativeCard[];
   readonly provider_mode: "DISABLED" | "SANDBOX" | "LIVE";
   readonly payment_routes: readonly RouteCapability[];
   readonly payment_operations_available?: boolean;
@@ -68,7 +73,7 @@ export interface BillingOperation {
 }
 export interface BillingClient {
   catalog?(signal: AbortSignal): Promise<readonly Offer[]>;
-  portal?(token: string, signal: AbortSignal): Promise<string>;
+  portal?(token: string, signal: AbortSignal, card?: string): Promise<string>;
   overview(token: string, signal: AbortSignal): Promise<BillingOverview>;
   start(
     token: string,
@@ -246,6 +251,7 @@ export function parseOverview(value: unknown): BillingOverview {
   if (new Set(offers.map((o) => o.id)).size !== offers.length)
     throw new Error("INVALID_BILLING_RESPONSE");
   return {
+    cards: nativeCards(v.cards),
     provider_mode: mode as BillingOverview["provider_mode"],
     payment_routes: capabilities,
     payment_operations_available: v.payment_operations_available as

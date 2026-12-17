@@ -221,3 +221,50 @@ def test_active_contract_offer_is_fixed_and_legacy_price_is_never_inferred():
         subscription, offers, uuid4(), subscription.current_period_end, contract_offer=locked
     )
     assert expired.offers == offers.offers_for(DEFAULT_GROUP_ID, subscription.current_period_end)
+
+
+@pytest.mark.asyncio
+async def test_native_cards_are_account_scoped_and_do_not_replace_contract():
+    from prettylisavpn.billing.checkout_context import CheckoutContext
+    from prettylisavpn.billing.domain import RouteCapability
+    from prettylisavpn.billing.service import native_cards
+
+    user = uuid4()
+    campaign = uuid4()
+    value = overview_for(paid(), catalog(), uuid4(), NOW).model_copy(
+        update={
+            "provider_mode": "LIVE",
+            "payment_operations_available": True,
+            "payment_routes": [RouteCapability(id="SBP", currencies=("RUB",))],
+            "actions": ["RENEW"],
+            "offers": [catalog().entries[0].offer],
+        }
+    )
+    commerce = AsyncMock()
+    commerce.preview.return_value = {
+        "campaign": str(campaign),
+        "routes": ["SBP"],
+        "packages": [
+            dict(
+                package=i, months=n, unit=u, total=t, label="", recommended=False, recurring=i == 3
+            )
+            for i, (n, u, t) in enumerate(
+                [(1, "month", 39900), (3, "month", 99900), (1, "year", 349900), (1, "month", 12300)]
+            )
+        ],
+    }
+    cards = await native_cards(commerce, user, value)
+    assert commerce.preview.await_args.args[0] == user
+    assert [c.titles["ru"] for c in cards] == ["1 месяц", "3 месяца", "1 год"]
+    assert [c.amount_minor for c in cards] == [39900, 99900, 349900]
+    assert CheckoutContext(card=cards[1].id).card == f"{campaign.hex}.1.99900.RUB"
+    assert "card" not in CheckoutContext().model_dump()
+    for patch in (
+        {"auto_renew": True},
+        {"pending_operation_id": uuid4()},
+        {"provider_mode": "DISABLED"},
+        {"actions": []},
+    ):
+        assert not await native_cards(commerce, user, value.model_copy(update=patch))
+    commerce.preview.return_value = None
+    assert not await native_cards(commerce, uuid4(), value)

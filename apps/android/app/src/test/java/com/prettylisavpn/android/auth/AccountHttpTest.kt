@@ -21,9 +21,11 @@ class AccountHttpTest {
     @Test fun billingHandoffCarriesSelectedLanguageAndInitialCountry()=runBlocking {
         val url="${com.prettylisavpn.android.BuildConfig.WEBSITE_BASE_URL}/account/#handoff=" + "a".repeat(43)
         server.enqueue(MockResponse().setBody("""{"url":"$url"}"""))
-        assertEquals(url, api.billingPortal("synthetic", "en", "RU"))
+        val selected = "a".repeat(32) + ".1.99900.RUB"
+        assertEquals(url, api.billingPortal("synthetic", "en", "RU", selected))
         val request=server.takeRequest()
         val body=com.google.gson.JsonParser.parseString(request.body.readUtf8()).asJsonObject
+        assertEquals(selected, body.get("card").asString)
         assertEquals("en", body.get("language").asString)
         assertEquals("RU", body.get("initial_country").asString)
         assertEquals("Bearer synthetic", request.getHeader("Authorization"))
