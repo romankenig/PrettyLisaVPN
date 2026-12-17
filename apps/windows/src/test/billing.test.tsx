@@ -538,6 +538,8 @@ it("hands the selected package to the portal", async () => {
   expect(billing.portal).not.toHaveBeenCalled();
   fireEvent.click(screen.getByText("USD"));
   expect(screen.queryByRole("button", { name: /999/ })).toBeNull();
+  expect(screen.getByText(/4,0\s*\$/)).toBeInTheDocument();
+  expect(screen.getByText(/11,99\s*\$/)).toBeInTheDocument();
   fireEvent.click(screen.getByText("RUB"));
   fireEvent.click(screen.getByRole("button", { name: /999/ }));
   await waitFor(() => expect(open).toHaveBeenCalledWith(portalUrl));

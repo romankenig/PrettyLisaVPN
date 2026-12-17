@@ -147,9 +147,13 @@ export async function reviewFreshCheckout(browser, origin) {
     const rows = page.locator(".package-rows label");
     await rows.first().waitFor();
     assert.match(await rows.first().innerText(),/292/);
+    assert.match(await rows.first().innerText(),/в месяц/);
+    assert.equal(await page.locator(".portal-purchase .portal-price-note:visible").count(),0);
     await page.locator(".portal-purchase").screenshot({path:"review/billing/packages-rub.png"});
     await rows.nth(1).click();
     await page.locator(".package-currency button").last().click();
+    assert.match(await rows.first().locator("b").innerText(),/3,7\s*\$/);
+    assert.match(await rows.first().innerText(),/43,99\s*\$/);
     assert.equal(await page.locator(".portal-purchase button.button:visible").count(),0);
     await page.locator(".portal-purchase").screenshot({path:"review/billing/packages-usd.png"});
     await page.locator(".package-currency button").first().click();

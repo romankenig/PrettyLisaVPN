@@ -39,13 +39,18 @@ export function PackagePicker({
         zh: "每月",
       } as Record<string, string>
     )[language] ?? "per month";
-  const money = (minor: number) =>
+  const money = (minor: number, monthly = false) =>
     new Intl.NumberFormat(language, {
       style: "currency",
       currency,
       currencyDisplay: "narrowSymbol",
-      minimumFractionDigits: currency === "RUB" && minor % 100 === 0 ? 0 : 2,
-      maximumFractionDigits: 2,
+      minimumFractionDigits:
+        monthly && currency === "USD"
+          ? 1
+          : currency === "RUB" && minor % 100 === 0
+            ? 0
+            : 2,
+      maximumFractionDigits: monthly && currency === "USD" ? 1 : 2,
     }).format(minor / 100);
   return (
     <div className="package-picker">
@@ -84,7 +89,7 @@ export function PackagePicker({
             </span>
             {price.monthly_minor && (
               <strong>
-                {money(price.monthly_minor)}
+                {money(price.monthly_minor, true)}
                 <small>{rate}</small>
               </strong>
             )}

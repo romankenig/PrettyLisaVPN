@@ -256,8 +256,10 @@ private struct PackagePicker: View {
     private var preview: Bool {
         context.currency == "USD" ? cards.first?.currency == "RUB" : dollars && cards.allSatisfy { $0.usd_preview != nil }
     }
-    private func amount(_ value: Int64) -> String {
-        if preview || context.currency == "USD" { return money(value, "USD") }
+    private func amount(_ value: Int64, monthly: Bool = false) -> String {
+        if preview || context.currency == "USD" {
+            return (Decimal(value) / 100).formatted(.currency(code: "USD").precision(.fractionLength(monthly ? 1 : 2)))
+        }
         return (Decimal(value) / 100).formatted(.currency(code: "RUB").precision(.fractionLength(value % 100 == 0 ? 0 : 2)))
     }
     var body: some View {
@@ -304,7 +306,7 @@ private struct PackagePicker: View {
             Spacer(minLength: 0)
             if let monthly {
                 VStack(alignment: .trailing, spacing: 2) {
-                    Text(amount(monthly)).font(.title3.bold()).foregroundStyle(mint)
+                    Text(amount(monthly, monthly: true)).font(.title3.bold()).foregroundStyle(mint)
                     Text(L("package_monthly")).font(.caption)
                 }
             }

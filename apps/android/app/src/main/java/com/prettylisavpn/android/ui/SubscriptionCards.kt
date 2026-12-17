@@ -26,10 +26,10 @@ import java.math.BigDecimal
 import java.text.NumberFormat
 import java.util.Locale
 
-internal fun subscriptionMoney(amount: Long, currency: String, locale: Locale, fixed: Boolean = false): String {
+internal fun subscriptionMoney(amount: Long, currency: String, locale: Locale, fractionDigits: Int? = null): String {
     val number = NumberFormat.getNumberInstance(locale).apply {
-        minimumFractionDigits = if (!fixed && amount % 100L == 0L) 0 else 2
-        maximumFractionDigits = 2
+        minimumFractionDigits = fractionDigits ?: if (amount % 100L == 0L) 0 else 2
+        maximumFractionDigits = fractionDigits ?: 2
     }.format(BigDecimal.valueOf(amount, 2))
     return when (currency) { "RUB" -> "$number ₽"; "USD" -> "$$number"; else -> "$number $currency" }
 }
@@ -148,7 +148,8 @@ internal fun PackagePicker(
     var selected by remember(cards) { mutableStateOf(cards.firstOrNull { it.recommended } ?: cards.first()) }
     var preview by remember(cards, currency) { mutableStateOf(cards.first().currency != currency) }
     val code = if (preview) "USD" else currency
-    fun money(value: Long) = subscriptionMoney(value, code, locale, code == "USD")
+    fun money(value: Long, monthly: Boolean = false) = subscriptionMoney(value, code, locale,
+        if (code != "USD") null else if (monthly) 1 else 2)
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (currency == "RUB" && cards.all { it.usdPreview != null }) {
             Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -184,7 +185,7 @@ internal fun PackagePicker(
                     }
                     monthly?.let {
                         Column(horizontalAlignment = Alignment.End, modifier = Modifier.widthIn(max = 142.dp)) {
-                            Text(money(it), style = MaterialTheme.typography.titleLarge,
+                            Text(money(it, monthly = true), style = MaterialTheme.typography.titleLarge,
                                 fontWeight = FontWeight.Bold, color = Brand.Viking)
                             Text(tr(R.string.package_monthly), style = MaterialTheme.typography.bodySmall)
                         }

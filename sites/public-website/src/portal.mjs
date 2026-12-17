@@ -54,14 +54,14 @@ export async function mountPortal(root) {
   const offerLanguage = document.documentElement.lang;
   const offerContext = () => ({source:offerSource,language:offerLanguage});
   const repeatLabel = ({ ru:"Автопродление", en:"Auto-renewal", es:"Renovación automática", fr:"Renouvellement automatique", de:"Automatische Verlängerung", zh:"自动续订" })[offerLanguage] || "Auto-renewal";
-  const [promoLabel, applyLabel, invalidLabel, onceLabel] = ({
-    ru: ["Промокод", "Применить", "Промокод недоступен", "Разовый платёж без автопродления"],
-    en: ["Promo code", "Apply", "Code unavailable", "One-time payment without auto-renewal"],
-    de: ["Aktionscode", "Anwenden", "Code nicht verfügbar", "Einmalzahlung ohne automatische Verlängerung"],
-    es: ["Código promocional", "Aplicar", "Código no disponible", "Pago único sin renovación automática"],
-    fr: ["Code promo", "Appliquer", "Code indisponible", "Paiement unique sans renouvellement automatique"],
-    zh: ["优惠码", "使用", "优惠码不可用", "一次性付款，不自动续订"],
-  })[document.documentElement.lang] ?? ["Promo code", "Apply", "Code unavailable", "One-time payment without auto-renewal"];
+  const [promoLabel, applyLabel, invalidLabel] = ({
+    ru: ["Промокод", "Применить", "Промокод недоступен"],
+    en: ["Promo code", "Apply", "Code unavailable"],
+    de: ["Aktionscode", "Anwenden", "Code nicht verfügbar"],
+    es: ["Código promocional", "Aplicar", "Código no disponible"],
+    fr: ["Code promo", "Appliquer", "Code indisponible"],
+    zh: ["优惠码", "使用", "优惠码不可用"],
+  })[document.documentElement.lang] ?? ["Promo code", "Apply", "Code unavailable"];
   let account,
     accountEmail,
     overview,
@@ -221,9 +221,10 @@ export async function mountPortal(root) {
   }
   function packages(card, p) {
     let preview = false;
-    const format = (amount, currency=p.currency) => new Intl.NumberFormat(offerLanguage, {
+    const format = (amount, currency=p.currency, monthly=false) => new Intl.NumberFormat(offerLanguage, {
       style:"currency", currency, currencyDisplay:"narrowSymbol",
-      minimumFractionDigits:currency==="RUB" && amount%100===0 ? 0 : 2, maximumFractionDigits:2,
+      minimumFractionDigits:monthly && currency==="USD"?1:currency==="RUB" && amount%100===0?0:2,
+      maximumFractionDigits:monthly && currency==="USD"?1:2,
     }).format(amount/100);
     const duration = item => new Intl.NumberFormat(offerLanguage, {style:"unit",unit:item.unit??"month",unitDisplay:"long"}).format(item.months);
     const group = el("fieldset", null, "portal-packages");
@@ -252,7 +253,8 @@ export async function mountPortal(root) {
       check.checked=false;
       consent.hidden=!item.recurring;
       consent.style.display=item.recurring?"":"none";
-      terms.textContent=!routes.length?t.paymentUnavailableTitle:item.recurring?repeatLabel+" · "+format(item.total)+" / "+duration(item):onceLabel;
+      terms.textContent=!routes.length?t.paymentUnavailableTitle:item.recurring?repeatLabel+" · "+format(item.total)+" / "+duration(item):"";
+      terms.hidden=!terms.textContent;
       pay.hidden=preview || !routes.length;
       pay.textContent=pay.hidden?"":t.pay+" · "+format(item.total);
       sync();
@@ -277,7 +279,7 @@ export async function mountPortal(root) {
         details.append(document.createTextNode(show(total)));
         row.append(radio,details);
         if(price.monthly_minor){
-          const rate=el("b",show(price.monthly_minor));
+          const rate=el("b",format(price.monthly_minor,preview?"USD":p.currency,true));
           rate.append(el("small",offerLanguage==="ru"?"в месяц":t.monthly));
           row.append(rate);
         }
