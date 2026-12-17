@@ -145,6 +145,7 @@ internal fun PackagePicker(
     cards: List<NativeCard>, currency: String, language: String, locale: Locale,
     action: String, enabled: Boolean, onPay: (String) -> Unit,
 ) {
+    val tr = strings()
     var selected by remember(cards) { mutableStateOf(cards.firstOrNull { it.recommended } ?: cards.first()) }
     var preview by remember(cards, currency) { mutableStateOf(cards.first().currency != currency) }
     val code = if (preview) "USD" else currency
