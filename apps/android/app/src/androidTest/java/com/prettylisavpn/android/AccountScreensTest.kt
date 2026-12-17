@@ -359,6 +359,10 @@ class AccountScreensTest {
         val scan = compose.onNodeWithTag("scan-qr").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         val back = compose.onNodeWithTag("support-back").fetchSemanticsNode().boundsInRoot
         val screen = compose.onNodeWithTag("live-devices-screen").fetchSemanticsNode().boundsInRoot
+        val icon = compose.onNodeWithTag("scan-qr-icon", useUnmergedTree = true)
+            .assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        assertTrue(icon.left > scan.left && icon.right < scan.center.x)
+        assertTrue(kotlin.math.abs(icon.center.y - scan.center.y) < 2f)
         assertTrue(scan.left > screen.center.x && scan.width < screen.width / 2)
         assertTrue(kotlin.math.abs(scan.center.y - back.center.y) < 2f)
         val activity = android.content.ComponentName(compose.activity, "com.journeyapps.barcodescanner.CaptureActivity")

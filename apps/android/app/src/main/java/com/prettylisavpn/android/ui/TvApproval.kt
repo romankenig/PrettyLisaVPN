@@ -1,10 +1,14 @@
 package com.prettylisavpn.android.ui
 
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.prettylisavpn.android.R
 import com.prettylisavpn.android.data.ScreenModel
@@ -28,6 +32,12 @@ internal fun DevicesScanHeading(model: ScreenModel, back: () -> Unit) {
             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
             colors = ButtonDefaults.filledTonalButtonColors(containerColor = Brand.Viking, contentColor = Brand.Black),
         ) {
+            Icon(
+                painterResource(R.drawable.scan_qr),
+                contentDescription = null,
+                modifier = Modifier.size(18.dp).testTag("scan-qr-icon"),
+            )
+            Spacer(Modifier.width(6.dp))
             Text(tr(R.string.tv_scan), style = MaterialTheme.typography.labelMedium)
         }
     }
