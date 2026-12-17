@@ -104,37 +104,9 @@ struct RemoteEditor: View {
                 if let snapshot, let methods = snapshot.available {
                     Text(L(snapshot.pending == true ? "remote_wait" : "remote_applied"))
                     Text(L("remote_info")).font(.footnote)
-                    Picker(L("traffic_services"), selection: $rules.mode) {
-                        ForEach(TrafficMode.allCases, id: \.self) { mode in
-                            Text(L(mode == .all ? "traffic_all_short" : mode == .include ? "traffic_include_short" : "traffic_exclude_short")).tag(mode)
-                        }
-                    }
-                    Text(L(rules.mode == .all ? "remote_all" : rules.mode == .include ? "remote_include" : "remote_exclude"))
-                    if rules.mode != .all {
-                        let ids = rules.mode == .include ? rules.include : rules.exclude
-                        let names = catalog.filter { ids.contains($0.id) }.map { $0.name }.joined(separator: ", ")
-                        Text(L("remote_selected") + " (" + String(ids.count) + ") · " + (names.isEmpty ? "—" : names))
-                    }
-                    Toggle(L("automatic_route"), isOn: $rules.automatic)
-                    Text(L("remote_direct")).font(.footnote)
-                    if rules.mode != .all {
-                        Section(L("traffic_services")) {
-                            ForEach(catalog) { item in
-                                let ids = rules.mode == .include ? rules.include : rules.exclude
-                                Toggle(item.name, isOn: choice(item.id, rules.mode == .include ? $rules.include : $rules.exclude))
-                                    .disabled(ids.count >= 64 && !ids.contains(item.id))
-                            }
-                        }
-                    }
-                    Section(L("connection_methods")) {
-                        ForEach(methods, id: \.self) { id in
-                            let selected = rules.methods.isEmpty ? methods : rules.methods
-                            let prefix = selected.firstIndex(of: id).map { String($0 + 1) + " · " } ?? ""
-                            Toggle(prefix + (id == "https_proxy" ? "HTTPS proxy" : Methods.label(id)),
-                                   isOn: choice(id, $rules.methods, available: methods))
-                                .disabled(selected == [id])
-                        }
-                    }
+                    routingControls
+                    if rules.mode != .all { serviceControls }
+                    methodControls(methods)
                     Button(L("traffic_save")) { Task { await update(save: true) } }
                 } else if snapshot != nil { Text(L("remote_none")) }
                 Button(L("ui_refresh")) { Task { await update(save: false) } }
@@ -148,6 +120,54 @@ struct RemoteEditor: View {
         .formStyle(.grouped)
         #endif
         .task { await update(save: false) }
+    }
+
+    private var serviceIDs: Binding<[String]> {
+        rules.mode == .include ? $rules.include : $rules.exclude
+    }
+
+    private var selectedSummary: String {
+        let ids = serviceIDs.wrappedValue
+        let names = catalog.filter { ids.contains($0.id) }.map(\.name).joined(separator: ", ")
+        return "\(L("remote_selected")) (\(ids.count)) · \(names.isEmpty ? "—" : names)"
+    }
+
+    @ViewBuilder private var routingControls: some View {
+        Picker(L("traffic_services"), selection: $rules.mode) {
+            Text(L("traffic_all_short")).tag(TrafficMode.all)
+            Text(L("traffic_include_short")).tag(TrafficMode.include)
+            Text(L("traffic_exclude_short")).tag(TrafficMode.exclude)
+        }
+        switch rules.mode {
+        case .all: Text(L("remote_all"))
+        case .include: Text(L("remote_include"))
+        case .exclude: Text(L("remote_exclude"))
+        }
+        if rules.mode != .all { Text(selectedSummary) }
+        Toggle(L("automatic_route"), isOn: $rules.automatic)
+        if rules.automatic { Text(L("remote_direct")).font(.footnote) }
+    }
+
+    private var serviceControls: some View {
+        let ids = serviceIDs.wrappedValue
+        return Section(L("traffic_services")) {
+            ForEach(catalog) { item in
+                Toggle(item.name, isOn: choice(item.id, serviceIDs))
+                    .disabled(ids.count >= 64 && !ids.contains(item.id))
+            }
+        }
+    }
+
+    private func methodControls(_ methods: [String]) -> some View {
+        let selected = rules.methods.isEmpty ? methods : rules.methods
+        return Section(L("connection_methods")) {
+            ForEach(methods, id: \.self) { id in
+                let prefix = selected.firstIndex(of: id).map { String($0 + 1) + " · " } ?? ""
+                let name = id == "https_proxy" ? "HTTPS proxy" : Methods.label(id)
+                Toggle(prefix + name, isOn: choice(id, $rules.methods, available: methods))
+                    .disabled(selected == [id])
+            }
+        }
     }
 
     private func choice(_ id: String, _ binding: Binding<[String]>, available: [String] = []) -> Binding<Bool> {
