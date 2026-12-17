@@ -19,7 +19,15 @@ public struct BillingPaymentMethod: Codable, Sendable {
         return label
     }
 }
+public struct NativeCard: Codable, Identifiable, Sendable {
+    public let id: String
+    public let titles: [String: String]
+    public let amount_minor: Int64
+    public let currency: String
+    public let recommended: Bool
+}
 public struct BillingOverview: Codable, Sendable {
+    public let cards: [NativeCard]?
     public let revision: String
     public let provider_mode: String?
     public let payment_operations_available: Bool?
@@ -36,6 +44,12 @@ public struct BillingOverview: Codable, Sendable {
     public let actions: [String]
     public let pending_operation_id: UUID?
     public func validate() throws {
+        for card in cards ?? [] {
+            guard (1...1_000_000_000_000).contains(card.amount_minor),
+                  ["RUB", "USD"].contains(card.currency),
+                  card.id.hasSuffix(".\(card.amount_minor).\(card.currency)"),
+                  card.titles["en"]?.isEmpty == false else { throw ClientError("INVALID_RESPONSE") }
+        }
         if let method = payment_method, method.summary == nil { throw ClientError("INVALID_RESPONSE") }
         if next_charge_at != nil || next_charge_price != nil {
             guard let next = next_charge_at, WireJSON.date(next) != nil, auto_renew,

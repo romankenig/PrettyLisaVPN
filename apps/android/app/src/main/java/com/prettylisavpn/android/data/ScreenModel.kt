@@ -105,7 +105,7 @@ class ScreenModel(private val source: ScreenSource) : ViewModel() {
             }
         }
     }
-    fun openBillingPortal(language: String = "en", initialCountry: String? = null, cancel: Boolean = false, purchase: Boolean = false, open: (String) -> Unit) {
+    fun openBillingPortal(language: String = "en", initialCountry: String? = null, cancel: Boolean = false, purchase: Boolean = false, card: String? = null, open: (String) -> Unit) {
         if (fixture || mutable.value.busy) return
         val owner = epoch
         mutable.value = mutable.value.copy(busy = true, error = null)
@@ -114,9 +114,9 @@ class ScreenModel(private val source: ScreenSource) : ViewModel() {
                 val demo = mutable.value.data.plan.equals("DEMO", ignoreCase = true)
                 require(language in setOf("ru", "en", "de", "fr", "es", "zh"))
                 val publicEntry = "${BuildConfig.WEBSITE_BASE_URL}/account/#language=$language" + (initialCountry?.takeIf { it.matches(Regex("[A-Z]{2}")) }?.let { "&initial_country=$it" } ?: "")
-                val url = if (demo) publicEntry else source.billingPortal(language, initialCountry)
+                val url = if (demo) publicEntry else source.billingPortal(language, initialCountry, card)
                 require(if (demo) url == publicEntry else validBillingPortal(url))
-                val action = if (cancel && !demo) "&action=cancel" else if (purchase) "&action=pay" else ""
+                val action = if (cancel && !demo) "&action=cancel" else if (purchase && card == null) "&action=pay" else ""
                 if (owner == epoch) open(url + action + "&client=android")
             } catch (failure: Exception) {
                 if (failure is CancellationException) throw failure

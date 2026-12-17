@@ -87,7 +87,7 @@ class AccountScreensTest {
                 listOf(AccountOffer("30000000-0000-0000-0000-000000000005",mapOf("RUB" to OfferPrice(offerRub,49900),"USD" to OfferPrice(500,700)))),
                 if(premium && !renewalCanceled)billingActions else setOf("SUBSCRIBE"),pendingPayment,newContractRequired=!premium || renewalCanceled)
         }
-        override suspend fun billingPortal(token:String, language:String, initialCountry:String?):String {
+        override suspend fun billingPortal(token:String, language:String, initialCountry:String?, card:String?):String {
             portals++;assertEquals("fake",token)
             if(portalFails)throw AuthFailure("BILLING_UNAVAILABLE")
             return "${BuildConfig.WEBSITE_BASE_URL}/account/#handoff="+"a".repeat(43)

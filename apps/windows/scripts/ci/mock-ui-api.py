@@ -46,6 +46,17 @@ BILLING_FIXTURES["user-canceled"] = dict(
     BILLING_FIXTURES["one-time"], revision="fixture-user-canceled",
     new_contract_required=True, actions=["SUBSCRIBE"],
 )
+BILLING_FIXTURES["packages"] = dict(
+    BILLING_FIXTURES["one-time"],
+    cards=[
+        dict(id="a"*32+f".{index}.{amount}.RUB", amount_minor=amount, currency="RUB",
+             titles={"ru": ru, "en": en}, recommended=False)
+        for index, (ru, en, amount) in enumerate([
+            ("1 месяц", "1 month", 39900), ("3 месяца", "3 months", 99900),
+            ("1 год", "1 year", 349900),
+        ])
+    ],
+)
 BILLING_SCENARIO = "active"
 BILLING_OPERATION = None
 BILLING_LAST_COMMAND = None

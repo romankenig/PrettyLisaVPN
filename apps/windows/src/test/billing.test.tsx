@@ -512,3 +512,26 @@ describe("website-owned payment flow", () => {
       expect(() => validatePaymentUrl(url, [])).toThrow();
   });
 });
+
+it("hands the selected package to the portal", async () => {
+  const id = "a".repeat(32) + ".1.99900.RUB";
+  const card = {
+    id,
+    currency: "RUB",
+    amount_minor: 99900,
+    titles: { en: "3 months", ru: "3 месяца" },
+    recommended: true,
+  };
+  const { billing, open } = setup("free", undefined, {
+    ...fixtures.free,
+    cards: [card],
+  });
+  fireEvent.click(await screen.findByText(/3 месяца/));
+  await waitFor(() => expect(open).toHaveBeenCalledWith(portalUrl));
+  expect(billing.portal).toHaveBeenCalledWith(
+    "token",
+    expect.any(AbortSignal),
+    id,
+  );
+  expect(billing.start).not.toHaveBeenCalled();
+});

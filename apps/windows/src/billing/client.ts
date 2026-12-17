@@ -62,10 +62,11 @@ export function createBillingClient(
       const value = await response.json();
       return parseOffers(value?.offers);
     },
-    portal: async (token, signal) => {
+    portal: async (token, signal, card) => {
       const value = await request("/billing/portal", token, signal, {
         language: getLanguage(),
         initial_country: null,
+        ...(card ? { card } : {}),
       });
       const raw =
         value && typeof value === "object" && "url" in value ? value.url : null;

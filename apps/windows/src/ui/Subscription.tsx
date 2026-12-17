@@ -222,7 +222,8 @@ function SubscriptionContent() {
   const pending = operation?.status === "PENDING";
   const disabled = busy || loading;
 
-  async function openPortal(cancel = false) {
+  const cards = data?.cards?.filter((card) => card.currency === currency) ?? [];
+  async function openPortal(cancel = false, card?: string) {
     if (!active || inFlight.current) return;
     if (!billing?.portal || !paymentBrowser) {
       setError("не удалось открыть кабинет оплаты");
@@ -234,7 +235,9 @@ function SubscriptionContent() {
     const controller = new AbortController();
     requests.current.add(controller);
     try {
-      const url = await billing.portal(active.accessToken, controller.signal);
+      const url = card
+        ? await billing.portal(active.accessToken, controller.signal, card)
+        : await billing.portal(active.accessToken, controller.signal);
       if (
         !controller.signal.aborted &&
         current.current?.sessionId === active.sessionId
@@ -393,18 +396,20 @@ function SubscriptionContent() {
                 )}
               </p>
             )}
-            <button
-              type="button"
-              className="billing-primary"
-              disabled={disabled || pending}
-              onClick={() => void openPortal()}
-            >
-              {t(
-                newContract || data.plan !== "PREMIUM"
-                  ? "купить"
-                  : "продлить подписку",
-              )}
-            </button>
+            {!cards.length && (
+              <button
+                type="button"
+                className="billing-primary"
+                disabled={disabled || pending}
+                onClick={() => void openPortal()}
+              >
+                {t(
+                  newContract || data.plan !== "PREMIUM"
+                    ? "купить"
+                    : "продлить подписку",
+                )}
+              </button>
+            )}
             {data.provider_mode === "LIVE" &&
               data.payment_operations_available &&
               data.actions.includes("CANCEL") && (
@@ -419,7 +424,24 @@ function SubscriptionContent() {
               )}
           </section>
         )}
-        {!paid && !loading && (
+        {!loading &&
+          cards.map((card) => (
+            <button
+              type="button"
+              className="native-package"
+              key={card.id}
+              disabled={disabled || pending}
+              onClick={() => void openPortal(false, card.id)}
+            >
+              <span>
+                {card.recommended ? "★ " : ""}
+                {card.titles[getLanguage()] ?? card.titles.en}
+              </span>
+              <strong>{formatPrice(card.amount_minor, card.currency)}</strong>
+              <span>{t(paid ? "продлить подписку" : "купить")}</span>
+            </button>
+          ))}
+        {!paid && !loading && !cards.length && (
           <PlanComparison
             plan={data?.plan ?? active.plan}
             offer={offer ?? referenceOffer}
