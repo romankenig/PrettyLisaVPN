@@ -78,7 +78,7 @@ internal fun LiveAccountScreens(model: ScreenModel, messageBlocked: Boolean = fa
                     destinations.forEach { (id, label) ->
                         BrandActionButton((if (id == route) "●  " else "") + tr(label), {
                             nav.navigate(id) { popUpTo("HOME"); launchSingleTop = true }
-                        })
+                        }, Modifier.testTag("tv-tab-$id"))
                     }
                 }
             }

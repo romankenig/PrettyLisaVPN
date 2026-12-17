@@ -626,8 +626,13 @@ class AccountScreensTest {
                 49900L*months,listOf(39900L,33300L,29200L)[i],
                 PackagePrice(OfferPrice(listOf(499L,1199L,4399L)[i],700L*months),listOf(500L,400L,370L)[i]))
         }
-        click("language-picker");click("language-ru")
-        click("tab_SETTINGS");click("settings-subscription");waitFor("billing-package-pay")
+        compose.runOnUiThread {
+            com.prettylisavpn.android.ui.PresentationStore.get(compose.activity).preference
+                .choose(com.prettylisavpn.android.ui.AppLanguage.RUSSIAN)
+        }
+        if (BuildConfig.TELEVISION) click("tv-tab-SUBSCRIPTION")
+        else { click("tab_SETTINGS");click("settings-subscription") }
+        waitFor("billing-package-pay")
         compose.onNodeWithTag("billing-package-pay").performScrollTo()
         screenshot("packages-rub")
         compose.onAllNodesWithTag("billing-package")[1].performScrollTo().performClick()

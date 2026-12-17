@@ -249,6 +249,7 @@ private struct PackagePicker: View {
     let cards: [NativeCard]
     let context: CheckoutContext
     let renew: Bool
+    let paymentDisabled: Bool
     let pay: (String) -> Void
     @State private var choice: String?
     @State private var dollars = false
@@ -257,10 +258,12 @@ private struct PackagePicker: View {
         context.currency == "USD" ? cards.first?.currency == "RUB" : dollars && cards.allSatisfy { $0.usd_preview != nil }
     }
     private func amount(_ value: Int64, monthly: Bool = false) -> String {
-        if preview || context.currency == "USD" {
-            return (Decimal(value) / 100).formatted(.currency(code: "USD").precision(.fractionLength(monthly ? 1 : 2)))
-        }
-        return (Decimal(value) / 100).formatted(.currency(code: "RUB").precision(.fractionLength(value % 100 == 0 ? 0 : 2)))
+        let usd = preview || context.currency == "USD"
+        let digits = usd ? (monthly ? 1 : 2) : (value % 100 == 0 ? 0 : 2)
+        let locale = Locale(identifier: context.language)
+        let formatted = (Decimal(value) / 100).formatted(.number.locale(locale).precision(.fractionLength(digits)))
+        if usd && context.language == "en" { return "$" + formatted }
+        return formatted + (usd ? " $" : " ₽")
     }
     var body: some View {
         let selected = cards.first { $0.id == choice } ?? cards.first { $0.recommended } ?? cards.first
@@ -269,7 +272,7 @@ private struct PackagePicker: View {
                 Picker("RUB / USD", selection: $dollars) {
                     Text(verbatim: "RUB").tag(false)
                     Text(verbatim: "USD").tag(true)
-                }.pickerStyle(.segmented).frame(maxWidth: 150).frame(maxWidth: .infinity, alignment: .trailing)
+                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 150).frame(maxWidth: .infinity, alignment: .trailing)
             }
             ForEach(cards) { card in
                 Button { choice = card.id } label: {
@@ -284,7 +287,7 @@ private struct PackagePicker: View {
                     Text(L(renew ? "subscription_renew" : "subscription_buy") + " · " + amount(selected.amount_minor))
                         .bold().frame(maxWidth: .infinity).padding(.vertical, 14)
                         .background(mint, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(.black)
-                }.buttonStyle(.plain).accessibilityIdentifier("package-pay")
+                }.buttonStyle(.plain).disabled(paymentDisabled).accessibilityIdentifier("package-pay")
             }
         }
     }
@@ -301,7 +304,7 @@ private struct PackagePicker: View {
                 HStack(spacing: 6) {
                     if let original { Text(amount(original)).strikethrough().opacity(0.72) }
                     Text(amount(preview ? (card.usd_preview?.amount_minor ?? 0) : card.amount_minor))
-                }.font(.footnote).minimumScaleFactor(0.8)
+                }.font(.subheadline).minimumScaleFactor(0.8)
             }
             Spacer(minLength: 0)
             if let monthly {
@@ -355,10 +358,10 @@ struct SubscriptionView: View {
                             .disabled(model.busy || model.fixtures || billing.pending_operation_id != nil)
                     }
                     if !cards.isEmpty {
-                        PackagePicker(cards: cards, context: context, renew: billing.plan == "PREMIUM") { id in
+                        PackagePicker(cards: cards, context: context, renew: billing.plan == "PREMIUM", paymentDisabled: model.fixtures) { id in
                             model.openBillingPortal(card: id) { url in openURL(url) }
                         }
-                        .disabled(model.busy || model.fixtures || billing.pending_operation_id != nil)
+                        .disabled(model.busy || billing.pending_operation_id != nil)
                     }
                     if billing.provider_mode == "LIVE", billing.payment_operations_available == true, billing.actions.contains("CANCEL") {
                         Button(L("subscription_cancel"), role: .destructive) { model.openBillingPortal(cancel: true) { url in openURL(url) } }

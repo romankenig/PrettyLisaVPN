@@ -335,7 +335,7 @@ jobs:
 
       - name: Build Android TV for the test environment
         run: |
-          ./gradlew --no-daemon -PandroidTv=true -PapiBaseUrl=https://api.test.prettylisavpn.com -PsourceSha="$GITHUB_SHA" :app:assembleDebug :app:lintDebug
+          ./gradlew --no-daemon -PandroidTv=true -PapiBaseUrl=https://api.test.prettylisavpn.com -PsourceSha="$GITHUB_SHA" :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
           mkdir -p "$RUNNER_TEMP/tv"
           cp app/build/outputs/apk/debug/*.apk app/build/outputs/apk/debug/output-metadata.json "$RUNNER_TEMP/tv/"
           cp "$RUNNER_TEMP/android-engine-source.tar.gz" "$RUNNER_TEMP/tv/managed-source.tar.gz"
@@ -350,6 +350,13 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tv-instrumentation-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if-no-files-found: error
+          retention-days: 7
+
   television:
     name: Android TV launcher and remote
     needs: build
@@ -361,6 +368,10 @@ jobs:
         with:
           name: PrettyLisaVPN-android-tv-0.2.3-${{ github.sha }}-${{ github.run_id }}-${{ needs.build.outputs.artifact_attempt }}
           path: tv
+      - uses: actions/download-artifact@v4
+        with:
+          name: tv-instrumentation-${{ github.sha }}-${{ github.run_id }}-${{ needs.build.outputs.artifact_attempt }}
+          path: tv-test
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

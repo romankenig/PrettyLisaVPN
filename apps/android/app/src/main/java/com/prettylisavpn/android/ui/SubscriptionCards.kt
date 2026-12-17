@@ -5,6 +5,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
 import com.prettylisavpn.android.data.NativeCard
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
@@ -160,17 +161,19 @@ internal fun PackagePicker(
             }
         }
         cards.forEach { card ->
+            var focused by remember { mutableStateOf(false) }
             val active = selected.id == card.id
             val usd = if (preview) requireNotNull(card.usdPreview) else null
             val original = if (usd == null) card.original else usd.price.original
             val monthly = if (usd == null) card.monthly else usd.monthly
             Surface(
                 modifier = Modifier.fillMaxWidth().testTag("billing-package")
+                    .onFocusChanged { focused = it.isFocused }
                     .selectable(active, enabled = enabled, role = Role.RadioButton) { selected = card },
                 shape = MaterialTheme.shapes.large,
                 color = if (active) Color(0xFF27065C) else Color(0xFF360B88),
                 contentColor = Color.White,
-                border = BorderStroke(2.dp, if (active) Brand.Viking else Color.Transparent),
+                border = BorderStroke(2.dp, if (focused) Color.White else if (active) Brand.Viking else Color.Transparent),
             ) {
                 Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(10.dp)) {
