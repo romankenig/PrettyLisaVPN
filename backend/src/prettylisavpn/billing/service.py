@@ -305,6 +305,10 @@ async def native_cards(commerce: Commerce, user_id: UUID, overview: Overview) ->
                     id=f"{UUID(result['campaign']).hex}.{item['package']}.{total}.{currency}",
                     currency=currency,
                     amount_minor=total,
+                    original_amount_minor=item.get("original_amount_minor"),
+                    monthly_minor=item.get("monthly_minor"),
+                    usd_preview=item.get("usd_preview"),
+                    term=item.get("term", 0),
                     recommended=item["recommended"],
                     titles=duration_titles(item["months"], item["unit"], item["label"]),
                 )

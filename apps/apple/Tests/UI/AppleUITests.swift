@@ -1,6 +1,19 @@
 import XCTest
 
 final class AppleUITests: XCTestCase {
+    func testPackagePicker() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-fixtures", "YES", "-subscription-packages-fixture", "YES", "-language", "ru"]
+        app.launch()
+        XCTAssertTrue(app.buttons["nav-settings"].waitForExistence(timeout: 15))
+        app.buttons["nav-settings"].tap()
+        app.buttons["settings-subscription"].tap()
+        XCTAssertTrue(app.buttons["package-pay"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["package-pay"].isEnabled)
+        capture(app, "subscription-packages")
+        app.terminate()
+    }
+
     func testPaidAndCanceledSubscriptionSummary() {
         for state in ["paid", "canceled"] {
             let app = XCUIApplication()

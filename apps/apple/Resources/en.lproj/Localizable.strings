@@ -170,6 +170,7 @@
 "notification_vpn_connected" = "VPN is on";
 "notification_vpn_connecting" = "connecting VPN…";
 "notification_vpn_disconnecting" = "disconnecting VPN…";
+"package_monthly" = "per month";
 "plan_all_countries" = "all available countries";
 "plan_all_traffic_only" = "all traffic only";
 "plan_auto_only" = "autopilot only";

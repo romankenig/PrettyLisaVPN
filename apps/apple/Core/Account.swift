@@ -19,12 +19,22 @@ public struct BillingPaymentMethod: Codable, Sendable {
         return label
     }
 }
+public struct PreviewPrice: Codable, Sendable {
+    public let amount_minor: Int64
+    public let original_amount_minor: Int64?
+    public let monthly_minor: Int64?
+}
+
 public struct NativeCard: Codable, Identifiable, Sendable {
     public let id: String
     public let titles: [String: String]
     public let amount_minor: Int64
     public let currency: String
     public let recommended: Bool
+    public let term: Int?
+    public let monthly_minor: Int64?
+    public let original_amount_minor: Int64?
+    public let usd_preview: PreviewPrice?
 }
 public struct BillingOverview: Codable, Sendable {
     public let cards: [NativeCard]?
@@ -45,7 +55,16 @@ public struct BillingOverview: Codable, Sendable {
     public let pending_operation_id: UUID?
     public func validate() throws {
         for card in cards ?? [] {
-            guard (1...1_000_000_000_000).contains(card.amount_minor),
+            func valid(_ value: Int64, _ original: Int64?, _ monthly: Int64?) -> Bool {
+                let range: ClosedRange<Int64> = 1...1_000_000_000_000
+                return range.contains(value) && (original.map { range.contains($0) && $0 > value } ?? true)
+                    && (monthly.map { range.contains($0) } ?? true)
+            }
+            if let usd = card.usd_preview {
+                guard card.currency == "RUB", valid(usd.amount_minor, usd.original_amount_minor, usd.monthly_minor)
+                else { throw ClientError("INVALID_RESPONSE") }
+            }
+            guard valid(card.amount_minor, card.original_amount_minor, card.monthly_minor),
                   ["RUB", "USD"].contains(card.currency),
                   card.id.hasSuffix(".\(card.amount_minor).\(card.currency)"),
                   card.titles["en"]?.isEmpty == false else { throw ClientError("INVALID_RESPONSE") }

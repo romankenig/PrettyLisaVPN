@@ -1,0 +1,76 @@
+{
+  "revision": "fixture-paid",
+  "provider_mode": "LIVE",
+  "payment_operations_available": true,
+  "plan": "PREMIUM",
+  "status": "CANCELED",
+  "paid_until": "2030-01-01T10:00:00Z",
+  "auto_renew": false,
+  "current_price": {
+    "amount_minor": 39900,
+    "currency": "RUB"
+  },
+  "new_contract_required": false,
+  "offers": [],
+  "actions": [
+    "RENEW",
+    "CANCEL"
+  ],
+  "pending_operation_id": null,
+  "cards": [
+    {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.0.39900.RUB",
+      "term": 1,
+      "titles": {
+        "ru": "1 месяц",
+        "en": "1 month"
+      },
+      "recommended": false,
+      "amount_minor": 39900,
+      "currency": "RUB",
+      "monthly_minor": 39900,
+      "original_amount_minor": 49900,
+      "usd_preview": {
+        "amount_minor": 499,
+        "original_amount_minor": 700,
+        "monthly_minor": 500
+      }
+    },
+    {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.1.99900.RUB",
+      "term": 3,
+      "titles": {
+        "ru": "3 месяца",
+        "en": "3 months"
+      },
+      "recommended": false,
+      "amount_minor": 99900,
+      "currency": "RUB",
+      "monthly_minor": 33300,
+      "original_amount_minor": 149700,
+      "usd_preview": {
+        "amount_minor": 1199,
+        "original_amount_minor": 2100,
+        "monthly_minor": 400
+      }
+    },
+    {
+      "id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.2.349900.RUB",
+      "term": 12,
+      "titles": {
+        "ru": "12 месяцев",
+        "en": "12 months"
+      },
+      "recommended": true,
+      "amount_minor": 349900,
+      "currency": "RUB",
+      "monthly_minor": 29200,
+      "original_amount_minor": 598800,
+      "usd_preview": {
+        "amount_minor": 4399,
+        "original_amount_minor": 8400,
+        "monthly_minor": 370
+      }
+    }
+  ]
+}

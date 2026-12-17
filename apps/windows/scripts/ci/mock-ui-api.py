@@ -50,7 +50,10 @@ BILLING_FIXTURES["packages"] = dict(
     BILLING_FIXTURES["one-time"],
     cards=[
         dict(id="a"*32+f".{index}.{amount}.RUB", amount_minor=amount, currency="RUB",
-             titles={"ru": ru, "en": en}, recommended=False)
+             term=[1,3,12][index], monthly_minor=[39900,33300,29200][index],
+             original_amount_minor=[49900,149700,598800][index],
+             usd_preview=dict(amount_minor=[499,1199,4399][index],monthly_minor=[500,400,370][index],original_amount_minor=[700,2100,8400][index]),
+             titles={"ru": ru, "en": en}, recommended=index==2)
         for index, (ru, en, amount) in enumerate([
             ("1 месяц", "1 month", 39900), ("3 месяца", "3 months", 99900),
             ("1 год", "1 year", 349900),

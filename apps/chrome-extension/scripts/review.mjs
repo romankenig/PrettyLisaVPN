@@ -44,6 +44,7 @@ const device = "22222222-2222-4222-8222-222222222222";
 const errors = [];
 let metadataReads = 0;
 let billingAvailable = true;
+let showPackages = false;
 let otpAvailable = false;
 let billingState = "FREE";
 let guest = false;
@@ -255,6 +256,29 @@ async function mockAPI() {
       value = {
         plan: billingState === "FREE" ? "FREE" : "PREMIUM",
         status: billingState,
+        cards: showPackages
+          ? [1, 3, 12].map((term, i) => {
+              const amount = [39900, 99900, 349900][i];
+              return {
+                id: "a".repeat(32) + "." + i + "." + amount + ".RUB",
+                term,
+                amount_minor: amount,
+                currency: "RUB",
+                original_amount_minor: 49900 * term,
+                monthly_minor: [39900, 33300, 29200][i],
+                recommended: term === 12,
+                titles: {
+                  en: term + " months",
+                  ru: ["1 месяц", "3 месяца", "12 месяцев"][i],
+                },
+                usd_preview: {
+                  amount_minor: [499, 1199, 4399][i],
+                  original_amount_minor: 700 * term,
+                  monthly_minor: [500, 400, 370][i],
+                },
+              };
+            })
+          : [],
         paid_until: billingState === "FREE" ? null : "2030-01-01T10:00:00Z",
         auto_renew: false,
         current_price:
@@ -1204,6 +1228,19 @@ try {
   await page.screenshot({
     path: path.join(output, "subscription-canceled.png"),
   });
+  showPackages = true;
+  await page.evaluate(() =>
+    globalThis.dispatchEvent(new globalThis.Event("focus")),
+  );
+  const packageView = page.locator(".package-picker");
+  await packageView.waitFor();
+  await packageView.screenshot({ path: path.join(output, "packages-rub.png") });
+  await packageView.locator(".native-package").nth(1).click();
+  assert.match(await packageView.locator(".package-pay").innerText(), /999/);
+  await packageView.getByText("USD", { exact: true }).click();
+  assert.equal(await packageView.locator(".package-pay").count(), 0);
+  await packageView.screenshot({ path: path.join(output, "packages-usd.png") });
+  showPackages = false;
   billingState = "FREE";
   billingAvailable = false;
   await page.reload();

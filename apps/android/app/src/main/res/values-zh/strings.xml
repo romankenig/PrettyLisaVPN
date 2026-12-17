@@ -284,6 +284,7 @@
     <string name="billing_resubscribe">不会再自动扣款。您可以按当前价格重新订阅</string>
     <string name="billing_sbp_account">已绑定 SBP 银行账户</string>
     <string name="billing_reference_prices">新订阅的参考价格。付款前将确认最新条款。现有订阅的合同价格保持不变。</string>
+    <string name="package_monthly">每月</string>
     <string name="subscription_per_month">每个自然月</string>
     <string name="subscription_platinum">此等级由管理员手动授予，不会自动扣款。</string>
     <string name="subscription_active_until">有效期至</string>

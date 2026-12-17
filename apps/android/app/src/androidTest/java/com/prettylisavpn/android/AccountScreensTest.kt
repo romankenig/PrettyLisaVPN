@@ -31,6 +31,7 @@ class AccountScreensTest {
     private var limited=false
     private var limitReview=false
     private var billingFail=false
+    private var packageCards = emptyList<NativeCard>()
     private var pendingPayment: String?=null
     private var renewalCanceled=false
     private var ackFail=false
@@ -85,7 +86,7 @@ class AccountScreensTest {
             return BillingOverview(revision,mode,true,plan.uppercase(java.util.Locale.ROOT),"ACTIVE","2030-01-01T00:00:00Z",premium,if(premium)"Test card" else null,if(premium)"RUB 100.00" else null,
                 routeIds.map { PaymentRoute(it,it,if(mode=="LIVE"&&it=="MIR")setOf("RUB")else emptySet(),emptySet()) },
                 listOf(AccountOffer("30000000-0000-0000-0000-000000000005",mapOf("RUB" to OfferPrice(offerRub,49900),"USD" to OfferPrice(500,700)))),
-                if(premium && !renewalCanceled)billingActions else setOf("SUBSCRIBE"),pendingPayment,newContractRequired=!premium || renewalCanceled)
+                if(premium && !renewalCanceled)billingActions else setOf("SUBSCRIBE"),pendingPayment,newContractRequired=!premium || renewalCanceled, cards=packageCards)
         }
         override suspend fun billingPortal(token:String, language:String, initialCountry:String?, card:String?):String {
             portals++;assertEquals("fake",token)
@@ -615,6 +616,33 @@ class AccountScreensTest {
         for(kind in billingActions)compose.onNodeWithTag("live-pay-$kind").assertDoesNotExist()
         assertEquals(0,starts);screenshot("sandbox-read-only")
     }
+    @Test fun packageSelectionDoesNotLaunchCheckout() {
+        mode = "LIVE"
+        plan = "Free"
+        packageCards = listOf(1,3,12).mapIndexed { i, months ->
+            val total = listOf(39900L,99900L,349900L)[i]
+            NativeCard("a".repeat(32)+".$i.$total.RUB", mapOf("en" to "$months months",
+                "ru" to listOf("1 месяц","3 месяца","12 месяцев")[i]), total,"RUB",months==12,months,
+                49900L*months,listOf(39900L,33300L,29200L)[i],
+                PackagePrice(OfferPrice(listOf(499L,1199L,4399L)[i],700L*months),listOf(500L,400L,370L)[i]))
+        }
+        compose.runOnUiThread {
+            com.prettylisavpn.android.ui.PresentationStore.get(compose.activity).preference
+                .choose(com.prettylisavpn.android.ui.AppLanguage.RUSSIAN)
+        }
+        if (BuildConfig.TELEVISION) click("tv-tab-SUBSCRIPTION")
+        else { click("tab_SETTINGS");click("settings-subscription") }
+        waitFor("billing-package-pay")
+        compose.onNodeWithTag("billing-package-pay").performScrollTo()
+        screenshot("packages-rub")
+        compose.onAllNodesWithTag("billing-package")[1].performScrollTo().performClick()
+        compose.onNodeWithTag("billing-package-pay").assertTextContains("999", substring = true)
+        compose.onNodeWithText("USD").performScrollTo().performClick()
+        compose.onNodeWithTag("billing-package-pay").assertDoesNotExist()
+        screenshot("packages-usd")
+        assertEquals(0,starts)
+    }
+
     @Test fun platinumShowsPaidSummaryAndNoFakeContract() {
         plan="Platinum"
         click("tab_SETTINGS");click("settings-subscription");waitFor("billing-access")

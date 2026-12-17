@@ -165,6 +165,7 @@
 "notification_vpn_connected" = "VPN ist aktiv";
 "notification_vpn_connecting" = "VPN wird verbunden…";
 "notification_vpn_disconnecting" = "VPN wird getrennt…";
+"package_monthly" = "pro Monat";
 "plan_all_countries" = "alle verfügbaren Länder";
 "plan_all_traffic_only" = "nur gesamter Datenverkehr";
 "plan_auto_only" = "nur Autopilot";
