@@ -60,7 +60,10 @@ class PublicationTests(unittest.TestCase):
         previous = dict(self.entry, run_id=100, sha256=hashlib.sha256(b"old").hexdigest())
         catalog = {
             "schema": 1,
-            "clients": {"windows": previous, "ios": {"version": "0.6.2", "note": "keep unsigned"}},
+            "clients": {
+                "windows": previous,
+                "ios": {"version": "0.6.2", "note": "keep unsigned"},
+            },
         }
         (old / "index.json").write_text(json.dumps(catalog))
         (old / "windows.exe").write_bytes(b"old")
@@ -122,7 +125,9 @@ class PublicationTests(unittest.TestCase):
         payload = stream.getvalue()
         with self.assertRaisesRegex(ValueError, "archive_symlink_forbidden"):
             publication.receive_archive(
-                io.BytesIO(payload), hashlib.sha256(payload).hexdigest(), self.base / "incoming"
+                io.BytesIO(payload),
+                hashlib.sha256(payload).hexdigest(),
+                self.base / "incoming",
             )
 
     def test_repeated_verified_transfer_is_idempotent(self):
@@ -253,7 +258,10 @@ class PublicationTests(unittest.TestCase):
                     "72.56.83.148", self.manifest, {"username": "u", "password": "p"}
                 )
             publication.verify_http(
-                "72.56.83.148", self.manifest, {"username": "u", "password": "p"}, "testing"
+                "72.56.83.148",
+                self.manifest,
+                {"username": "u", "password": "p"},
+                "testing",
             )
 
         def corrupt(address, host, path, auth):
@@ -264,7 +272,10 @@ class PublicationTests(unittest.TestCase):
         with patch.object(publication, "https_get", side_effect=corrupt):
             with self.assertRaisesRegex(ValueError, "served_bytes_mismatch"):
                 publication.verify_http(
-                    "72.56.83.148", self.manifest, {"username": "u", "password": "p"}, "testing"
+                    "72.56.83.148",
+                    self.manifest,
+                    {"username": "u", "password": "p"},
+                    "testing",
                 )
 
     def test_wrong_catalog_and_anonymous_access_fail(self):
@@ -333,10 +344,43 @@ class SignedReleaseTests(unittest.TestCase):
         with patch.object(
             publication.subprocess,
             "check_output",
-            side_effect=[json.dumps(self.ci), "Signer #1 certificate SHA-256 digest: " + "b" * 64],
+            side_effect=[
+                json.dumps(self.ci),
+                "Signer #1 certificate SHA-256 digest: " + "b" * 64,
+            ],
         ):
             with self.assertRaisesRegex(ValueError, "production_signer_mismatch"):
                 self.export()
+
+    def test_tv_only_accepts_a_complete_signed_set_for_the_same_package(self):
+        self.info["application_id"] = "com.prettylisavpn.tv"
+        (self.root / "release-identity.json").write_text(json.dumps(self.info))
+        responses = [json.dumps(self.ci)]
+        for abi, filename in publication.TV_FILES.items():
+            (self.root / filename).write_bytes(b"apk")
+            responses.extend(
+                [
+                    "Signer #1 certificate SHA-256 digest: " + publication.SIGNER,
+                    "package: name='com.prettylisavpn.tv' versionCode='80' versionName='1.1.0'\n"
+                    f"native-code: '{abi}'",
+                ]
+            )
+        output = self.root / "out"
+        with (
+            patch.object(publication.subprocess, "check_output", side_effect=responses),
+            patch.object(publication.importlib.util, "spec_from_file_location") as spec,
+            patch.object(publication.importlib.util, "module_from_spec") as module,
+        ):
+            spec.return_value.loader.exec_module.return_value = None
+            module.return_value.sources.return_value = {"android-tv-sources.tar.gz": b"sources"}
+            bundle = publication.export_signed(self.root, output, "a" * 40, 200, 1, television=True)
+        self.assertEqual(len(bundle["files"]), 5)
+        with self.assertRaisesRegex(ValueError, "artifact_digest_mismatch"):
+            (output / "android-tv-x86.apk").write_bytes(b"bad")
+            publication.load_bundle(output)
+        del bundle["entry"]["variants"]["x86"]
+        with self.assertRaisesRegex(ValueError, "invalid_tv_set"):
+            publication.files_for("android-tv", bundle["entry"])
 
     def test_signed_apk_hash_must_match_original_identity(self):
         (self.root / "app-release.apk").write_bytes(b"wrong")

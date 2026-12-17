@@ -135,7 +135,7 @@ internal fun LiveHome(model: ScreenModel, register: () -> Unit = {}, upgrade: ()
             } finally { refreshing = false }
         }
     }, refreshing = refreshing, refreshAtEnd = false) {
-        AccountSummary(state.data, upgrade)
+        if (!com.prettylisavpn.android.BuildConfig.TELEVISION) AccountSummary(state.data, upgrade)
         OperationError(state.loads[Area.HOME]?.error)
         BrandCard {
             Text(tr(R.string.dash_where), style = MaterialTheme.typography.titleMedium)
@@ -184,6 +184,7 @@ internal fun LiveHome(model: ScreenModel, register: () -> Unit = {}, upgrade: ()
                 }
             }
         }
+        if (com.prettylisavpn.android.BuildConfig.TELEVISION) AccountSummary(state.data, upgrade)
         if (demo) DemoTraffic(register) else TrafficRouting(model, refreshKey)
     }
 }

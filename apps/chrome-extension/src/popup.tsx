@@ -2,6 +2,7 @@ import { offerCurrency } from "./checkout";
 import { AccountMessages } from "./AccountMessages";
 import { NetworkLocation, useNetworkLocations } from "./NetworkLocation";
 import { ConnectionSetup } from "./ConnectionSetup";
+import { RemoteEditor } from "../../../packages/client-routing/RemoteEditor";
 import { methods, allMethods } from "./methods";
 import { displayVersion } from "./version";
 import { remainingSeconds } from "./quota";
@@ -58,6 +59,12 @@ function App() {
     [country, setCountry] = useState("AUTO");
   const otp = Boolean(state?.otpEmail);
   const email = state?.otpEmail ?? draftEmail;
+  const [editing, setEditing] = useState<{ device: Device; owner: string }>();
+  const limited = state?.deviceLimitReached === true;
+  const canEdit =
+    !limited && state?.account?.plan !== "DEMO" && state?.messageSession;
+  const editor =
+    page === "devices" && editing && editing.owner === canEdit ? editing : null;
   const [devices, setDevices] = useState<Device[]>([]),
     [billing, setBilling] = useState<Billing | null>(null);
   const cards =
@@ -80,7 +87,7 @@ function App() {
     Math.ceil(((state?.otpResendAt ?? 0) - now) / 1000),
   );
   const t = (key: Label) => translate(key, language);
-  const limited = state?.deviceLimitReached === true;
+
   useEffect(() => {
     document.querySelector("main")?.scrollTo(0, 0);
   }, [page, state?.signedIn]);
@@ -142,6 +149,7 @@ function App() {
       register();
       return;
     }
+    setEditing(undefined);
     setPage(next);
     setError(null);
     if (next === "devices")
@@ -423,7 +431,7 @@ function App() {
           </section>
         ) : (
           <>
-            {!["home", "settings", "about"].includes(page) && (
+            {!editor && !["home", "settings", "about"].includes(page) && (
               <button
                 className="back"
                 onClick={() => navigate(mainTab)}
@@ -801,54 +809,85 @@ function App() {
                 </section>
               </>
             )}
-            {page === "devices" && (
-              <>
-                <h1 className="white">{t("devices")}</h1>
-                <button
-                  className="secondary"
-                  disabled={busy}
-                  onClick={() => navigate("devices")}
-                >
-                  {t("refresh")}
-                </button>
-                {devices.map((device) => (
-                  <section className="card" key={device.id}>
-                    <h2>{device.device_name}</h2>
-                    {device.is_current && (
-                      <span className="tag">{t("current")}</span>
-                    )}
-                    <p>
-                      {device.status === "ACTIVE" ||
-                      device.status === "REVOKED" ||
-                      device.status === "PENDING"
-                        ? t(device.status)
-                        : device.status}
-                    </p>
-                    <label>id</label>
-                    <code>{device.id}</code>
-                    <label>{t("added")}</label>
-                    <strong>{date(device.created_at)}</strong>
-                    <label>{t("lastLogin")}</label>
-                    <strong>{date(device.last_login_at)}</strong>
-                    <button
-                      className="primary"
-                      disabled={busy || device.status === "REVOKED"}
-                      onClick={() => {
-                        if (confirm(t("revokeConfirm")))
-                          void action(async () => {
-                            await send("revokeDevice", { id: device.id });
-                            setDevices([]);
-                            if (!device.is_current)
-                              setDevices(await send<Device[]>("devices"));
-                          });
-                      }}
-                    >
-                      {t("revoke")}
-                    </button>
-                  </section>
-                ))}
-              </>
-            )}
+            {page === "devices" &&
+              (editor ? (
+                <RemoteEditor
+                  key={editor.owner + editor.device.id}
+                  name={editor.device.device_name}
+                  methods={methods}
+                  language={language}
+                  request={(change) =>
+                    send("devicePreferences", {
+                      id: editor.device.id,
+                      session: editor.owner,
+                      change,
+                    })
+                  }
+                  catalog={() => send("trafficCatalog")}
+                  close={() => setEditing(undefined)}
+                />
+              ) : (
+                <>
+                  <h1 className="white">{t("devices")}</h1>
+                  <button
+                    className="secondary"
+                    disabled={busy}
+                    onClick={() => navigate("devices")}
+                  >
+                    {t("refresh")}
+                  </button>
+                  {devices.map((device) => (
+                    <section className="card device-target" key={device.id}>
+                      <h2>
+                        {canEdit && device.status === "ACTIVE" ? (
+                          <button
+                            className="device-open"
+                            disabled={busy}
+                            onClick={() =>
+                              setEditing({ device, owner: canEdit })
+                            }
+                          >
+                            {device.device_name}
+                          </button>
+                        ) : (
+                          device.device_name
+                        )}
+                      </h2>
+                      {device.is_current && (
+                        <span className="tag">{t("current")}</span>
+                      )}
+                      <p>
+                        {device.status === "ACTIVE" ||
+                        device.status === "REVOKED" ||
+                        device.status === "PENDING"
+                          ? t(device.status)
+                          : device.status}
+                      </p>
+                      <label>id</label>
+                      <code>{device.id}</code>
+                      <label>{t("added")}</label>
+                      <strong>{date(device.created_at)}</strong>
+                      <label>{t("lastLogin")}</label>
+                      <strong>{date(device.last_login_at)}</strong>
+                      <button
+                        className="primary"
+                        disabled={busy || device.status === "REVOKED"}
+                        onClick={() => {
+                          if (confirm(t("revokeConfirm")))
+                            void action(async () => {
+                              await send("revokeDevice", { id: device.id });
+                              setDevices([]);
+                              if (!device.is_current)
+                                setDevices(await send<Device[]>("devices"));
+                            });
+                        }}
+                      >
+                        {t("revoke")}
+                      </button>
+                    </section>
+                  ))}
+                </>
+              ))}
             {page === "subscription" && (
               <>
                 <h1 className="white">{t("subscription")}</h1>

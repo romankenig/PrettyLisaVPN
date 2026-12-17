@@ -63,6 +63,7 @@ from prettylisavpn.demo.router import router as demo_router
 from prettylisavpn.demo.service import DemoService, RedisAdmissionLimit
 from prettylisavpn.devices.domain import DeviceAccessLimitedError
 from prettylisavpn.devices.management import DeviceManagementHandler, DeviceManagementService
+from prettylisavpn.devices.remote import router as remote_router
 from prettylisavpn.devices.router import router as devices_router
 from prettylisavpn.emailing.domain import EmailProvider, EmailProviderConfigurationError
 from prettylisavpn.emailing.timeweb import TimewebEmailProvider, payments_email_provider
@@ -387,6 +388,7 @@ def create_app(
     app.include_router(client_sessions_router)
     app.include_router(account_router)
     app.include_router(devices_router)
+    app.include_router(remote_router)
     app.include_router(locations_router)
     app.include_router(messages_router)
     app.include_router(commerce_router)

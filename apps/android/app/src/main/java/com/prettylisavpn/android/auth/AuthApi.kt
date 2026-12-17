@@ -77,7 +77,7 @@ class HttpAuthApi(baseUrl: String, allowLoopbackForTests: Boolean = false, priva
         .retryOnConnectionFailure(false).connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(15, TimeUnit.SECONDS).callTimeout(15, TimeUnit.SECONDS).build())
     private val gson = Gson()
-    private suspend fun call(path: String, body: Map<String, Any>? = null, access: String? = null): JsonObject {
+    internal suspend fun call(path: String, body: Map<String, Any>? = null, access: String? = null): JsonObject {
         val value = request(path, if (body == null) "GET" else "POST", body?.let { gson.toJson(it).toRequestBody("application/json".toMediaType()) }, access)
         return try { value.asJsonObject } catch (_: Exception) { throw AuthFailure("invalid_response") }
     }
@@ -129,7 +129,7 @@ class HttpAuthApi(baseUrl: String, allowLoopbackForTests: Boolean = false, priva
         }
     }
     private fun JsonObject.text(key: String): String = runCatching { get(key).asString }.getOrNull()?.takeIf { it.isNotBlank() } ?: throw AuthFailure("invalid_response")
-    private fun tokens(json: JsonObject): Tokens = try {
+    internal fun tokens(json: JsonObject): Tokens = try {
         require(json.text("token_type") == "bearer")
         val session = json.text("session_id"); UUID.fromString(session)
         val expiry = json.text("refresh_token_expires_at"); Instant.parse(expiry)
@@ -140,13 +140,13 @@ class HttpAuthApi(baseUrl: String, allowLoopbackForTests: Boolean = false, priva
     override suspend fun requestOtp(email: String) {
         if (call("auth/request-otp", mapOf("email" to email)).text("status") != "accepted") throw AuthFailure("invalid_response")
     }
-    override suspend fun verifyOtp(email: String, code: String, installationId: String, deviceName: String) = tokens(call("auth/verify-otp", mapOf("email" to email, "code" to code, "installation_id" to installationId, "platform" to "ANDROID", "device_name" to deviceName, "allow_device_management" to true)))
+    override suspend fun verifyOtp(email: String, code: String, installationId: String, deviceName: String) = tokens(call("auth/verify-otp", mapOf("email" to email, "code" to code, "installation_id" to installationId, "platform" to if (com.prettylisavpn.android.BuildConfig.TELEVISION) "ANDROID_TV" else "ANDROID", "device_name" to deviceName, "allow_device_management" to true)))
     override suspend fun refresh(credentials: Credentials): Tokens {
         val body = mutableMapOf("session_id" to credentials.sessionId, "refresh_token" to credentials.refreshToken)
         credentials.rotationId?.let { body["rotation_id"] = it }
         return tokens(call("auth/refresh", body))
     }
-    override suspend fun demo(deviceKey: String) = tokens(call("auth/demo", mapOf("device_key" to deviceKey)))
+    override suspend fun demo(deviceKey: String) = tokens(call("auth/demo", if (com.prettylisavpn.android.BuildConfig.TELEVISION) mapOf("device_key" to deviceKey, "platform" to "ANDROID_TV") else mapOf("device_key" to deviceKey)))
     override suspend fun migrateDemo(access: String, deviceKey: String) {
         if (call("auth/demo/migrate-identity", mapOf("device_key" to deviceKey), access).text("status") != "linked")
             throw AuthFailure("invalid_response")

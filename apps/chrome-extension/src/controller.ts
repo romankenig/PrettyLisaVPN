@@ -1,3 +1,4 @@
+import { report, resolveRemote } from "../../../packages/client-routing/remote";
 import { createMessagesClient } from "./messages-client";
 import {
   isMethod,
@@ -316,6 +317,65 @@ export class Controller {
       throw new Error("VPN_CLEANUP_PENDING");
     this.state.traffic = structuredClone(selection);
     await this.persist();
+  }
+  async syncPreferences() {
+    const account = this.state.account;
+    if (
+      !account ||
+      account.plan === "DEMO" ||
+      account.device_limit_reached ||
+      !this.state.session
+    )
+      return;
+    const local = this.state.traffic ?? emptyTraffic();
+    const order = this.state.selectedMethods ?? allMethods;
+    const available: Method[] = this.state.nativeAvailable
+      ? allMethods
+      : ["https_proxy"];
+    const value = await this.request(
+      "/devices/preferences/sync",
+      this.json(
+        report(local, available.length === 1 ? available : order, available),
+      ),
+    );
+    if (
+      (value as { pending: boolean }).pending !== true ||
+      this.state.lease ||
+      this.state.wanted ||
+      this.state.pending
+    )
+      return;
+    const next = resolveRemote(
+      value,
+      local,
+      await this.trafficCatalog(),
+      available,
+    );
+    if (
+      this.state.account !== account ||
+      this.state.lease ||
+      this.state.wanted ||
+      this.state.pending
+    )
+      return;
+    const selected = parseMethods(
+      next.methods.length ? next.methods : available,
+    );
+    this.state.traffic = next.traffic;
+    this.state.selectedMethods = selected;
+    this.state.automaticMethod = selected.length > 1;
+    this.state.method = selected[0];
+    await this.persist();
+  }
+  async devicePreferences(expected: string, id: string, change?: unknown) {
+    this.messageSession(expected);
+    if (!UUID.test(id)) throw Error("INVALID_REQUEST");
+    const result = await this.request(
+      "/devices/" + id + "/preferences",
+      change === undefined ? {} : this.json(change),
+    );
+    this.messageSession(expected);
+    return result;
   }
   async trafficCatalog() {
     this.requireActiveDevice();

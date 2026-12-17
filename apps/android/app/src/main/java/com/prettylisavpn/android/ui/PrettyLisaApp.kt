@@ -208,9 +208,18 @@ internal fun PhoneScreen(tag: String, onRefresh: (() -> Unit)? = null, refreshin
 @Composable
 internal fun ScreenHeading(title: String, onBack: (() -> Unit)? = null) {
     if (onBack == null) Text(title, style = MaterialTheme.typography.headlineLarge, color = Brand.Mercury)
-    else Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        IconButton(onClick = onBack, modifier = Modifier.size(48.dp).testTag("support-back")) {
-            Icon(Icons.AutoMirrored.Outlined.ArrowBack, appString(R.string.back), tint = Brand.Mercury)
+    else NavigationHeading(title, onBack)
+}
+
+@Composable
+internal fun NavigationHeading(title: String, onBack: () -> Unit, action: @Composable () -> Unit = {}) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween) {
+            IconButton(onClick = onBack, modifier = Modifier.size(48.dp).testTag("support-back")) {
+                Icon(Icons.AutoMirrored.Outlined.ArrowBack, appString(R.string.back), tint = Brand.Mercury)
+            }
+            action()
         }
         Text(title, style = MaterialTheme.typography.headlineLarge, color = Brand.Mercury)
     }

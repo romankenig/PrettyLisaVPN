@@ -1,3 +1,7 @@
+import {
+  report,
+  resolveRemote,
+} from "../../../../packages/client-routing/remote";
 import { describe, expect, it } from "vitest";
 import {
   createTrafficSelection,
@@ -300,4 +304,17 @@ it("reports only the active configured selection, and never DEMO or excluded rul
   expect(selectionAnalytics({ ...selection, mode: "exclude" })).toEqual({
     traffic_mode: "exclude",
   });
+});
+
+it("syncs only catalog ids and retains local masks, rejecting unknown methods", () => {
+  const local = emptyTraffic();
+  local.include.masks = ["private.example"];
+  const available = ["wireguard"];
+  const payload = { ...report(local, null, available), pending: true };
+  expect(JSON.stringify(payload)).not.toContain("private.example");
+  expect(
+    resolveRemote(payload, local, [], available).traffic.include.masks,
+  ).toEqual(local.include.masks);
+  payload.rules.methods = ["unknown"];
+  expect(() => resolveRemote(payload, local, [], available)).toThrow();
 });

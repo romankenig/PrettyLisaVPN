@@ -65,6 +65,74 @@ function fixture() {
   return { controller, io, calls, saved: () => saved };
 }
 describe("browser lease lifecycle", () => {
+  it("binds remote changes to the signed-in session and selected target", async () => {
+    const { controller, calls } = fixture();
+    controller.state.account = {
+      id,
+      email: "user@example.org",
+      plan: "FREE",
+      active_device_count: 2,
+    };
+    const target = "22222222-2222-4222-8222-222222222222";
+    await expect(controller.devicePreferences(target, id)).rejects.toThrow(
+      "SIGN_IN_REQUIRED",
+    );
+    await expect(controller.devicePreferences(id, "../")).rejects.toThrow(
+      "INVALID_REQUEST",
+    );
+    expect(calls).toHaveLength(0);
+    await controller.devicePreferences(id, target);
+    const change = {
+      revision: 3,
+      rules: {
+        mode: "exclude",
+        include: [],
+        exclude: [],
+        automatic: false,
+        methods: ["wireguard"],
+      },
+    };
+    await controller.devicePreferences(id, target, change);
+    expect(calls.map((c) => c.path)).toEqual(
+      Array(2).fill("/devices/" + target + "/preferences"),
+    );
+    expect(calls[1].options.method).toBe("POST");
+    expect(JSON.parse(String(calls[1].options.body))).toEqual(change);
+  });
+  it("accepts a pending remote policy without ever changing an active proxy", async () => {
+    const { controller, io } = fixture();
+    controller.state.account = {
+      id,
+      email: "user@example.org",
+      plan: "FREE",
+      active_device_count: 1,
+    };
+    controller.state.traffic = emptyTraffic();
+    controller.state.lease = ready();
+    io.fetch = vi.fn(async (url, options = {}) => {
+      if (String(url).endsWith("/services"))
+        return Response.json({ services: [] });
+      expect(new Headers(options.headers).get("Content-Type")).toBe(
+        "application/json",
+      );
+      return Response.json({
+        pending: true,
+        rules: {
+          methods: ["https_proxy"],
+          mode: "all",
+          include: [],
+          exclude: [],
+          automatic: false,
+        },
+      });
+    });
+    await controller.syncPreferences();
+    expect(controller.state.traffic.automatic_route).not.toBe(false);
+    delete controller.state.lease;
+    await controller.syncPreferences();
+    expect(controller.state.traffic.automatic_route).toBe(false);
+    expect(io.clear).not.toHaveBeenCalled();
+  });
   it("blocks OTP before component installation and discovers installation without resetting a session or settings", async () => {
     const { controller, io } = fixture();
     io.componentRequired = true;

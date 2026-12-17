@@ -6,6 +6,7 @@ import { createAuthenticationSession } from "../auth/session";
 import { loadConfig } from "../config/config";
 import type { InstallationId } from "../native/installationId";
 import { ApplicationProvider } from "../state/application";
+import * as http from "../native/http";
 import { App } from "../ui/App";
 import {
   createTestCredentialStorage,
@@ -109,6 +110,57 @@ function renderDevices(
 }
 
 describe("Devices screen", () => {
+  it("edits only the selected device, retaining both service lists and the revision", async () => {
+    const service = {
+      id: currentDevice.id,
+      name: "Example",
+      slug: "example",
+      icon: "example",
+      domains: ["example.org"],
+    };
+    const rules = {
+      mode: "include",
+      include: [service.id],
+      exclude: [],
+      automatic: false,
+      methods: ["https_proxy"],
+    };
+    const posts: unknown[] = [];
+    vi.spyOn(http, "createHttpTransport").mockReturnValue(
+      async (input, init) => {
+        const path = new URL(String(input)).pathname;
+        if (path.endsWith("/services"))
+          return Response.json({ services: [service] });
+        if (path !== "/devices/" + otherDevice.id + "/preferences")
+          throw Error("wrong target");
+        if (init?.method === "POST") posts.push(JSON.parse(String(init.body)));
+        return Response.json({
+          revision: 7 + posts.length,
+          available: ["https_proxy"],
+          pending: !!posts.length,
+          rules: posts.length
+            ? { ...rules, mode: "exclude", exclude: [service.id] }
+            : rules,
+        });
+      },
+    );
+    const { api } = renderDevices();
+    fireEvent.click(await screen.findByRole("button", { name: "Pixel" }));
+    expect(
+      await screen.findByRole("checkbox", { name: "Example" }),
+    ).toBeChecked();
+    fireEvent.click(screen.getByRole("button", { name: "кроме выбранного" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Example" }));
+    fireEvent.click(screen.getByRole("button", { name: "сохранить" }));
+    await screen.findByText(/устройство ещё не применило/);
+    expect(posts).toEqual([
+      {
+        revision: 7,
+        rules: { ...rules, mode: "exclude", exclude: [service.id] },
+      },
+    ]);
+    expect(api.revokeDevice).not.toHaveBeenCalled();
+  });
   it("keeps pending sessions in the cabinet and unlocks after removing a device", async () => {
     const api = mockApi();
     let limited = true;

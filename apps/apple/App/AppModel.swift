@@ -242,6 +242,31 @@ import PrettyLisaCore
             open(destination)
         }
     }
+    struct DeviceReport: Encodable {
+        let available: [String]
+        let rules: RemoteRules
+    }
+
+    func syncPreferences() async {
+        guard let owner = profile?.id, !fixtures, !simulation, !deviceLimited, !needsSignIn else { return }
+        let local = traffic
+        let order = methods
+        do {
+            let report = DeviceReport(available: Methods.all, rules: RemoteRules(local, methods: order))
+            let data = try await session.request("devices/preferences/sync", method: "POST", body: WireJSON.encode(report))
+            let snapshot = try WireJSON.decode(RemoteSnapshot.self, from: data)
+            guard snapshot.pending == true, let rules = snapshot.rules, connection == .disconnected,
+                  rules.methods.allSatisfy(Methods.all.contains), Set(rules.methods).count == rules.methods.count else { return }
+            let catalog = try await trafficCatalog()
+            let next = try rules.resolve(local, catalog: catalog)
+            guard profile?.id == owner, traffic == local, methods == order, connection == .disconnected,
+                  !deviceLimited, !Task.isCancelled else { return }
+            UserDefaults.standard.set(try JSONEncoder().encode(next), forKey: "traffic:v1")
+            traffic = next
+            saveMethods(rules.methods.isEmpty ? Methods.all : rules.methods)
+        } catch { /* Retry after the next foreground heartbeat. */ }
+    }
+
     func saveMethods(_ selected: [String]) {
         guard !deviceLimited else { return }
         guard !selected.isEmpty, selected.allSatisfy(Methods.all.contains) else { return }

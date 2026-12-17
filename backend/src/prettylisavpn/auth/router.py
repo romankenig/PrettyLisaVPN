@@ -14,6 +14,7 @@ from prettylisavpn.auth.service import (
     InvalidOtpError,
     LoginHandler,
     LoginPersistenceError,
+    LoginResult,
     OtpDeliveryUnavailableError,
     OtpIssuer,
     OtpRateLimitedError,
@@ -222,6 +223,10 @@ async def verify_otp(body: VerifyOtpBody, request: Request) -> VerifyOtpResponse
     except LoginPersistenceError:
         return error_response("login_service_unavailable", 503)
 
+    return login_response(result)
+
+
+def login_response(result: LoginResult) -> VerifyOtpResponse:
     return VerifyOtpResponse(
         access_token=result.access_token.token,
         access_token_expires_in=result.access_token.expires_in_seconds,

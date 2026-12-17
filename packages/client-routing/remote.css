@@ -1,0 +1,128 @@
+.device-target {
+  position: relative;
+}
+.device-target button.device-open {
+  background: none;
+  color: inherit;
+  font: inherit;
+  width: 100%;
+  text-align: left;
+  padding: 0;
+  margin: 0;
+  border: none;
+  position: static;
+  cursor: pointer;
+}
+.device-open::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+.device-open::before {
+  content: "";
+  float: right;
+  width: 7px;
+  height: 7px;
+  border-top: 2px solid;
+  border-right: 2px solid;
+  transform: rotate(45deg);
+  margin: 0.4em 4px 0 8px;
+  color: #5f22d9;
+}
+.device-target button:not(.device-open) {
+  position: relative;
+  z-index: 2;
+}
+.device-editor {
+  overflow: auto;
+  min-height: 0;
+  padding: 16px;
+  background: #fff;
+  color: #2c016d;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+  text-transform: none;
+  font-size: 14px;
+}
+.device-editor fieldset {
+  border: none;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.device-editor h2 {
+  color: #2c016d;
+  font-size: 20px;
+  margin: 12px 0 6px;
+}
+.device-editor p {
+  color: #5b5b5b;
+  font-size: 14px;
+  line-height: 1.35;
+  margin: 6px 0 12px;
+}
+.device-editor [role="alert"] {
+  color: #c82b28;
+}
+.device-tools,
+.device-modes {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+.device-editor button {
+  margin: 0;
+  width: auto;
+  padding: 8px;
+  border: 0;
+  border-radius: 9px;
+  font: inherit;
+  font-weight: 600;
+  background: #e4e4e4;
+  color: #2c016d;
+  cursor: pointer;
+}
+.device-editor button:disabled {
+  opacity: 0.55;
+}
+.device-modes button {
+  flex: 1;
+}
+.device-editor button[aria-pressed="true"],
+.device-editor button.device-save {
+  background: #5f22d9;
+  color: white;
+}
+.device-editor button.device-save {
+  width: 100%;
+}
+.device-editor label,
+.device-editor summary {
+  color: #2c016d;
+  cursor: pointer;
+  padding: 7px 0;
+  font-size: 14px;
+  margin: 0;
+}
+.device-editor label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.device-editor input[type="checkbox"] {
+  accent-color: #5f22d9;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+  flex: none;
+}
+.device-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 0 6px;
+  max-height: 200px;
+  overflow: auto;
+  border-block: 1px solid #e4e4e4;
+  margin-bottom: 10px;
+}

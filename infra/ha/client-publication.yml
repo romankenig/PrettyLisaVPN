@@ -11,7 +11,7 @@
         that:
           - groups['ha_data'] | length == 2
           - client_publication_approved | default(false) | bool
-          - client_publication_public_key is match('^ssh-ed25519 [A-Za-z0-9+/=]+(?: .*)?$')
+          - "client_publication_public_key is match('^ssh-ed25519 [A-Za-z0-9+/=]+(?: .*)?$')"
     - name: Check that the served store uses an atomic current pointer
       ansible.builtin.stat:
         path: /opt/prettylisavpn-ha/public-entry/assets/dashboard/downloads/current

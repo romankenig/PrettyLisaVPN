@@ -30,11 +30,19 @@ NODES = ("72.56.83.148", "62.83.149.83")
 ROOT = Path("/opt/prettylisavpn-ha/public-entry/assets/dashboard/downloads")
 PLATFORMS = {
     "android": "android.apk",
+    "android-tv": "android-tv.apk",
     "windows": "windows.exe",
     "chrome": "chrome-extension.zip",
     "ios": "ios-unsigned.zip",
     "macos": "macos-unsigned.zip",
 }
+TV_FILES = {
+    "arm64-v8a": "android-tv.apk",
+    "armeabi-v7a": "android-tv-arm32.apk",
+    "x86": "android-tv-x86.apk",
+    "x86_64": "android-tv-x64.apk",
+}
+SIGNER = "7d75136bb5ed069dbaa46b5f6f8c899d0063faa22f73b7420c1aaabd47d57679"
 HEX = re.compile(r"[a-f0-9]{64}")
 
 
@@ -53,6 +61,30 @@ def files_for(platform: str, entry: dict[str, Any]) -> dict[str, str]:
     ):
         if key in entry:
             files[name] = entry[key]
+    if platform == "android-tv":
+        variants = entry.get("variants", {})
+        if (
+            entry.get("package_kind") != platform
+            or entry.get("abi") != "arm64-v8a"
+            or entry.get("sources_url") != "/dashboard/downloads/android-tv-sources.tar.gz"
+            or not HEX.fullmatch(str(entry.get("sources_sha256")))
+            or set(variants) != set(TV_FILES)
+        ):
+            raise ValueError("invalid_tv_set")
+        for abi, name in TV_FILES.items():
+            item = variants[abi]
+            if (
+                item.get("url") != "/dashboard/downloads/" + name
+                or not HEX.fullmatch(str(item.get("sha256")))
+                or type(item.get("bytes")) is not int
+                or item["bytes"] <= 0
+                or (
+                    abi == "arm64-v8a"
+                    and (item["sha256"] != entry["sha256"] or item["bytes"] != entry["bytes"])
+                )
+            ):
+                raise ValueError("invalid_tv_companion")
+            files[name] = item["sha256"]
     allowed = {
         "windows": "chrome-connect-windows.exe",
         "macos": "chrome-connect-macos.pkg",
@@ -87,11 +119,11 @@ def load_bundle(directory: Path) -> dict[str, Any]:
         raise ValueError("invalid_coordinates")
     if entry.get("url") != "/dashboard/downloads/" + PLATFORMS[platform]:
         raise ValueError("invalid_download_url")
-    if platform == "android" and (
+    if platform in ("android", "android-tv") and (
         entry.get("build_type") != "release"
-        or entry.get("application_id") != "com.prettylisavpn.android"
-        or entry.get("certificate_sha256")
-        != "7d75136bb5ed069dbaa46b5f6f8c899d0063faa22f73b7420c1aaabd47d57679"
+        or entry.get("application_id")
+        != ("com.prettylisavpn.tv" if platform == "android-tv" else "com.prettylisavpn.android")
+        or entry.get("certificate_sha256") != SIGNER
     ):
         raise ValueError("signed_android_release_required")
     expected = files_for(platform, entry)
@@ -101,6 +133,11 @@ def load_bundle(directory: Path) -> dict[str, Any]:
         path = directory / name
         if path.is_symlink() or not path.is_file() or digest(path) != checksum:
             raise ValueError("artifact_digest_mismatch")
+    if platform == "android-tv" and any(
+        (directory / name).stat().st_size != entry["variants"][abi]["bytes"]
+        for abi, name in TV_FILES.items()
+    ):
+        raise ValueError("tv_size_mismatch")
     if (directory / PLATFORMS[platform]).stat().st_size != entry.get("bytes"):
         raise ValueError("artifact_size_mismatch")
     return bundle
@@ -184,7 +221,9 @@ def https_get(
     )
     try:
         connection.request(
-            "GET", path, headers={"Authorization": authorization} if authorization else {}
+            "GET",
+            path,
+            headers={"Authorization": authorization} if authorization else {},
         )
         response = connection.getresponse()
         return response.status, response.read()
@@ -193,7 +232,10 @@ def https_get(
 
 
 def verify_http(
-    address: str, bundle: dict[str, Any], login: dict[str, str], channel: str = "production"
+    address: str,
+    bundle: dict[str, Any],
+    login: dict[str, str],
+    channel: str = "production",
 ) -> None:
     auth = (
         "Basic " + base64.b64encode((login["username"] + ":" + login["password"]).encode()).decode()
@@ -221,7 +263,13 @@ def verify_http(
 
 
 def export(
-    directory: Path, output: Path, platform: str, sha: str, run: int, attempt: int, backend: str
+    directory: Path,
+    output: Path,
+    platform: str,
+    sha: str,
+    run: int,
+    attempt: int,
+    backend: str,
 ) -> dict[str, Any]:
     spec = importlib.util.spec_from_file_location(
         "publisher", Path(__file__).parents[1] / "deployment/publish_client.py"
@@ -240,19 +288,50 @@ def export(
     return bundle
 
 
+def verify_apk(apk: Path, info: dict[str, Any], abi: str) -> None:
+    signer = subprocess.check_output(
+        [os.environ.get("APKSIGNER", "apksigner"), "verify", "--print-certs", str(apk)],
+        text=True,
+    )
+    fingerprints = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([a-f0-9]{64})", signer)
+    if fingerprints != [SIGNER]:
+        raise ValueError("production_signer_mismatch")
+    badging = subprocess.check_output(
+        [os.environ.get("AAPT2", "aapt2"), "dump", "badging", str(apk)], text=True
+    )
+    for text in (
+        "name='" + info["application_id"] + "'",
+        "versionName='" + info["version_name"] + "'",
+        "versionCode='" + str(info["version_code"]) + "'",
+    ):
+        if text not in badging:
+            raise ValueError("apk_manifest_mismatch")
+    if "native-code: '" + abi + "'" not in badging.splitlines():
+        raise ValueError("standalone_arm64_required" if abi == "arm64-v8a" else "tv_abi_mismatch")
+    if "application-debuggable" in badging:
+        raise ValueError("debug_android_cannot_replace_signed_release")
+
+
 def export_signed(
-    directory: Path, output: Path, sha: str, run: int, attempt: int
+    directory: Path,
+    output: Path,
+    sha: str,
+    run: int,
+    attempt: int,
+    *,
+    television: bool = False,
 ) -> dict[str, Any]:
     """The signing step stays local; only its verified final APK may reach A/B."""
     from datetime import UTC, datetime
 
+    platform = "android-tv" if television else "android"
     info = json.loads((directory / "release-identity.json").read_text())
     expected = {
         "source_sha": sha,
         "run_id": run,
         "run_attempt": attempt,
         "backend": PRODUCTION,
-        "application_id": "com.prettylisavpn.android",
+        "application_id": "com.prettylisavpn.tv" if television else "com.prettylisavpn.android",
         "build_type": "release",
         "debuggable": False,
         "abi": "arm64-v8a",
@@ -261,7 +340,11 @@ def export_signed(
         raise ValueError("signed_release_coordinates_mismatch")
     ci = json.loads(
         subprocess.check_output(
-            ["gh", "api", f"repos/romankenig/PrettyLisaVPN/actions/runs/{run}/attempts/{attempt}"],
+            [
+                "gh",
+                "api",
+                f"repos/romankenig/PrettyLisaVPN/actions/runs/{run}/attempts/{attempt}",
+            ],
             text=True,
         )
     )
@@ -280,33 +363,14 @@ def export_signed(
     apk = directory / "app-release.apk"
     if digest(apk) != info["apk_sha256"] or apk.stat().st_size != info["apk_bytes"]:
         raise ValueError("signed_apk_digest_mismatch")
-    signer = subprocess.check_output(
-        [os.environ.get("APKSIGNER", "apksigner"), "verify", "--print-certs", str(apk)], text=True
-    )
-    fingerprints = re.findall(r"Signer #\d+ certificate SHA-256 digest: ([a-f0-9]{64})", signer)
-    if fingerprints != ["7d75136bb5ed069dbaa46b5f6f8c899d0063faa22f73b7420c1aaabd47d57679"]:
-        raise ValueError("production_signer_mismatch")
-    badging = subprocess.check_output(
-        [os.environ.get("AAPT2", "aapt2"), "dump", "badging", str(apk)], text=True
-    )
-    for text in (
-        "name='com.prettylisavpn.android'",
-        "versionName='" + info["version_name"] + "'",
-        "versionCode='" + str(info["version_code"]) + "'",
-    ):
-        if text not in badging:
-            raise ValueError("apk_manifest_mismatch")
-    if "native-code: 'arm64-v8a'" not in badging:
-        raise ValueError("standalone_arm64_required")
-    if "application-debuggable" in badging:
-        raise ValueError("debug_android_cannot_replace_signed_release")
+    verify_apk(apk, info, "arm64-v8a")
     spec = importlib.util.spec_from_file_location(
         "publisher", Path(__file__).parents[1] / "deployment/publish_client.py"
     )
     assert spec and spec.loader
     publisher = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(publisher)
-    companions = publisher.sources(directory, "android", info["version_name"], sha)
+    companions = publisher.sources(directory, platform, info["version_name"], sha)
     entry = {
         "version": info["version_name"],
         "version_code": info["version_code"],
@@ -315,22 +379,37 @@ def export_signed(
         "run_attempt": attempt,
         "sha256": info["apk_sha256"],
         "bytes": info["apk_bytes"],
-        "url": "/dashboard/downloads/android.apk",
+        "url": "/dashboard/downloads/" + PLATFORMS[platform],
         "backend": PRODUCTION,
         "build_type": "release",
         "application_id": info["application_id"],
-        "certificate_sha256": fingerprints[0],
+        "certificate_sha256": SIGNER,
         "abi": "arm64-v8a",
         "publication_method": "owner-approved-signed-release",
         "published_at": datetime.now(UTC).isoformat(),
-        "sources_url": "/dashboard/downloads/android-sources.tar.gz",
-        "sources_sha256": hashlib.sha256(companions["android-sources.tar.gz"]).hexdigest(),
+        "sources_url": f"/dashboard/downloads/{platform}-sources.tar.gz",
+        "sources_sha256": hashlib.sha256(companions[f"{platform}-sources.tar.gz"]).hexdigest(),
     }
+    apks = {PLATFORMS[platform]: apk}
+    if television:
+        variants = {}
+        for abi, filename in TV_FILES.items():
+            path = apk if abi == "arm64-v8a" else directory / filename
+            if path != apk:
+                verify_apk(path, info, abi)
+            apks[filename] = path
+            variants[abi] = {
+                "url": "/dashboard/downloads/" + filename,
+                "sha256": digest(path),
+                "bytes": path.stat().st_size,
+            }
+        entry.update(package_kind=platform, variants=variants)
     output.mkdir(parents=True, exist_ok=False)
-    shutil.copyfile(apk, output / "android.apk")
+    for name, path in apks.items():
+        shutil.copyfile(path, output / name)
     for name, data in companions.items():
         (output / name).write_bytes(data)
-    bundle = {"platform": "android", "entry": entry, "files": files_for("android", entry)}
+    bundle = {"platform": platform, "entry": entry, "files": files_for(platform, entry)}
     (output / "publication.json").write_text(json.dumps(bundle, sort_keys=True))
     load_bundle(output)
     return bundle
@@ -378,7 +457,10 @@ def receive_archive(stream: Any, checksum: str, staging: Path) -> Path:
             for item in archive.infolist():
                 if (item.external_attr >> 16) & 0o170000 == 0o120000:
                     raise ValueError("archive_symlink_forbidden")
-                with archive.open(item) as source, (output / item.filename).open("wb") as target:
+                with (
+                    archive.open(item) as source,
+                    (output / item.filename).open("wb") as target,
+                ):
                     shutil.copyfileobj(source, target)
         load_bundle(output)
         destination = staging / checksum
@@ -450,7 +532,12 @@ def run_pair(directory: Path, key: Path, known_hosts: Path, login: dict[str, str
             for node in NODES:
                 with archive.open("rb") as stream:
                     response = subprocess.run(
-                        ["ssh", *common, "root@" + node, f"client-publication {action} {checksum}"],
+                        [
+                            "ssh",
+                            *common,
+                            "root@" + node,
+                            f"client-publication {action} {checksum}",
+                        ],
                         stdin=stream if action == "prepare" else subprocess.DEVNULL,
                         stdout=subprocess.PIPE,
                         check=True,
@@ -485,7 +572,14 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "action",
-        choices=("export", "export-signed", "validate", "activate", "pair", "verify-testing"),
+        choices=(
+            "export",
+            "export-signed",
+            "validate",
+            "activate",
+            "pair",
+            "verify-testing",
+        ),
     )
     parser.add_argument("--directory", type=Path, required=True)
     parser.add_argument("--output", type=Path)
@@ -501,7 +595,14 @@ def main() -> None:
     if args.action == "export-signed":
         if not all((args.output, args.sha, args.run, args.attempt)):
             parser.error("original signed build coordinates required")
-        export_signed(args.directory, args.output, args.sha, args.run, args.attempt)
+        export_signed(
+            args.directory,
+            args.output,
+            args.sha,
+            args.run,
+            args.attempt,
+            television=args.platform == "android-tv",
+        )
     elif args.action == "export":
         if not all((args.output, args.platform, args.sha, args.run, args.attempt, args.backend)):
             parser.error("export coordinates required")

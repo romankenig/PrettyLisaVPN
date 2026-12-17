@@ -39,7 +39,7 @@ from prettylisavpn.fleet.domain import FleetError
 from prettylisavpn.users.model import UserRecord
 
 
-@pytest.fixture(params=[DevicePlatform.ANDROID, DevicePlatform.WINDOWS])
+@pytest.fixture(params=[DevicePlatform.ANDROID, DevicePlatform.ANDROID_TV, DevicePlatform.WINDOWS])
 async def guest(vpn_state, request):
     pg, vpn, worker, provider, registered = vpn_state
     config = settings(

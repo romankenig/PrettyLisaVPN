@@ -43,6 +43,7 @@ async def test_platform_access_preserves_every_existing_fence(platform, invalid)
     )
     allowed = platform in (
         DevicePlatform.ANDROID,
+        DevicePlatform.ANDROID_TV,
         DevicePlatform.WINDOWS,
         DevicePlatform.IOS,
         DevicePlatform.MACOS,
