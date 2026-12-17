@@ -268,3 +268,34 @@ async def test_native_cards_are_account_scoped_and_do_not_replace_contract():
         assert not await native_cards(commerce, user, value.model_copy(update=patch))
     commerce.preview.return_value = None
     assert not await native_cards(commerce, uuid4(), value)
+
+
+def test_package_prices_are_display_only():
+    from prettylisavpn.billing.commerce import Package
+
+    for months, rub, usd, monthly_rub, monthly_usd in [
+        (1, 39900, 499, 39900, 500),
+        (3, 99900, 1199, 33300, 400),
+        (12, 349900, 4399, 29200, 370),
+    ]:
+        package = Package(
+            months=months, RUB=rub, USD=usd, original_RUB=49900 * months, original_USD=700 * months
+        )
+        for currency, amount, reference, monthly in (
+            ("RUB", rub, 49900 * months, monthly_rub),
+            ("USD", usd, 700 * months, monthly_usd),
+        ):
+            shown = package.display_price(currency, amount)
+            assert (shown.amount_minor, shown.original_amount_minor, shown.monthly_minor) == (
+                amount,
+                reference,
+                monthly,
+            )
+    assert (
+        Package(months=1, unit="year", RUB=349900).display_price("RUB", 349900).monthly_minor
+        == 29200
+    )
+    assert Package(months=1, unit="week", USD=250).display_price("USD", 250).monthly_minor is None
+    assert Package(months=2, USD=210).display_price("USD", 210).monthly_minor == 110
+    with pytest.raises(ValueError):
+        Package(months=1, RUB=100, original_RUB=100)

@@ -291,6 +291,7 @@
     <string name="billing_resubscribe">no more automatic payments. you can subscribe again at the current price</string>
     <string name="billing_sbp_account">linked SBP bank account</string>
     <string name="billing_reference_prices">reference prices for a new subscription. we will confirm current terms before payment. your existing contract price stays unchanged.</string>
+    <string name="package_monthly">per month</string>
     <string name="subscription_per_month">per calendar month</string>
     <string name="subscription_platinum">this level was assigned manually. there are no recurring charges.</string>
     <string name="subscription_active_until">access until</string>

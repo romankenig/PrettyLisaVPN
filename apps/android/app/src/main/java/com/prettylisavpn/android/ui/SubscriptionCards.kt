@@ -1,11 +1,16 @@
 package com.prettylisavpn.android.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.onFocusChanged
+import com.prettylisavpn.android.data.NativeCard
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -22,10 +27,10 @@ import java.math.BigDecimal
 import java.text.NumberFormat
 import java.util.Locale
 
-internal fun subscriptionMoney(amount: Long, currency: String, locale: Locale): String {
+internal fun subscriptionMoney(amount: Long, currency: String, locale: Locale, fractionDigits: Int? = null): String {
     val number = NumberFormat.getNumberInstance(locale).apply {
-        minimumFractionDigits = if (amount % 100L == 0L) 0 else 2
-        maximumFractionDigits = 2
+        minimumFractionDigits = fractionDigits ?: if (amount % 100L == 0L) 0 else 2
+        maximumFractionDigits = fractionDigits ?: 2
     }.format(BigDecimal.valueOf(amount, 2))
     return when (currency) { "RUB" -> "$number ₽"; "USD" -> "$$number"; else -> "$number $currency" }
 }
@@ -131,5 +136,81 @@ internal fun SubscriptionManageButton(label: String, onClick: () -> Unit, tag: S
         border = BorderStroke(1.dp, if (enabled) color else Brand.DustyGray),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = color, disabledContentColor = Brand.Scorpion)) {
         Text(label, style = if (danger) MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold) else MaterialTheme.typography.labelLarge)
+    }
+}
+
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun PackagePicker(
+    cards: List<NativeCard>, currency: String, language: String, locale: Locale,
+    action: String, enabled: Boolean, onPay: (String) -> Unit,
+) {
+    val tr = strings()
+    var selected by remember(cards) { mutableStateOf(cards.firstOrNull { it.recommended } ?: cards.first()) }
+    var preview by remember(cards, currency) { mutableStateOf(cards.first().currency != currency) }
+    val code = if (preview) "USD" else currency
+    fun money(value: Long, monthly: Boolean = false) = subscriptionMoney(value, code, locale,
+        if (code != "USD") null else if (monthly) 1 else 2)
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (currency == "RUB" && cards.all { it.usdPreview != null }) {
+            Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (unit in listOf("RUB", "USD")) {
+                    var focused by remember { mutableStateOf(false) }
+                    FilterChip(
+                        selected = code == unit, onClick = { preview = unit == "USD" },
+                        modifier = Modifier.onFocusChanged { focused = it.isFocused },
+                        label = { Text(unit) },
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = Brand.Christalle, labelColor = Color.White,
+                            selectedContainerColor = Color.White, selectedLabelColor = Brand.Christalle,
+                        ),
+                        border = if (focused) BorderStroke(2.dp, Brand.Viking) else null,
+                    )
+                }
+            }
+        }
+        cards.forEach { card ->
+            var focused by remember { mutableStateOf(false) }
+            val active = selected.id == card.id
+            val usd = if (preview) requireNotNull(card.usdPreview) else null
+            val original = if (usd == null) card.original else usd.price.original
+            val monthly = if (usd == null) card.monthly else usd.monthly
+            Surface(
+                modifier = Modifier.fillMaxWidth().testTag("billing-package")
+                    .onFocusChanged { focused = it.isFocused }
+                    .selectable(active, enabled = enabled, role = Role.RadioButton) { selected = card },
+                shape = MaterialTheme.shapes.large,
+                color = if (active) Color(0xFF27065C) else Color(0xFF360B88),
+                contentColor = Color.White,
+                border = BorderStroke(2.dp, if (focused) Color.White else if (active) Brand.Viking else Color.Transparent),
+            ) {
+                Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    RadioButton(active, onClick = null, colors = RadioButtonDefaults.colors(
+                        selectedColor = Brand.Viking, unselectedColor = Brand.Heliotrope))
+                    Column(Modifier.weight(1f)) {
+                        Text(card.titles[language] ?: card.titles.getValue("en"), style = MaterialTheme.typography.titleMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            original?.let { Text(money(it), color = Color(0xFFD2BEE9),
+                                textDecoration = TextDecoration.LineThrough, style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Normal) }
+                            Text(money(usd?.price?.amount ?: card.amount), style = MaterialTheme.typography.labelLarge)
+                        }
+                    }
+                    monthly?.let {
+                        Column(horizontalAlignment = Alignment.End, modifier = Modifier.widthIn(max = 142.dp)) {
+                            Text(money(it, monthly = true), style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold, color = Brand.Viking)
+                            Text(tr(R.string.package_monthly), style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                }
+            }
+        }
+        if (preview) Text(tr(R.string.detail_11), color = Color.White)
+        else BrandActionButton(action + " · " + money(selected.amount), { onPay(selected.id) },
+            Modifier.testTag("billing-package-pay"), enabled = enabled)
     }
 }

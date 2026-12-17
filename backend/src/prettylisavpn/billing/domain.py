@@ -136,11 +136,16 @@ class PaymentMethod(StrictModel):
         return self
 
 
-class NativeCard(StrictModel):
+class PackagePrice(Price):
+    monthly_minor: StrictInt | None = Field(default=None, gt=0, le=10**12)
+
+
+class NativeCard(PackagePrice):
     id: str
     titles: dict[str, str]
     currency: Currency
-    amount_minor: int
+    term: int = 0
+    usd_preview: PackagePrice | None = None
     recommended: bool
 
 

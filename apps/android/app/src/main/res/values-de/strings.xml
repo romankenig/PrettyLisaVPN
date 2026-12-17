@@ -284,6 +284,7 @@
     <string name="billing_resubscribe">keine weiteren automatischen Abbuchungen. ein neues Abo ist zum aktuellen Preis möglich</string>
     <string name="billing_sbp_account">verknüpftes SBP-Bankkonto</string>
     <string name="billing_reference_prices">richtpreise für ein neues Abonnement. die aktuellen Konditionen werden vor der Zahlung bestätigt. ihr bestehender Vertragspreis bleibt unverändert.</string>
+    <string name="package_monthly">pro Monat</string>
     <string name="subscription_per_month">pro Kalendermonat</string>
     <string name="subscription_platinum">diese Stufe wurde manuell zugewiesen. es gibt keine wiederkehrenden Abbuchungen.</string>
     <string name="subscription_active_until">zugang bis</string>

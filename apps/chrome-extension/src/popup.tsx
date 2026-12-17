@@ -1,3 +1,5 @@
+import { PackagePicker } from "../../../packages/client-routing/PackagePicker";
+import { visibleCards } from "../../../packages/client-routing/nativeCards";
 import { offerCurrency } from "./checkout";
 import { AccountMessages } from "./AccountMessages";
 import { NetworkLocation, useNetworkLocations } from "./NetworkLocation";
@@ -67,10 +69,7 @@ function App() {
     page === "devices" && editing && editing.owner === canEdit ? editing : null;
   const [devices, setDevices] = useState<Device[]>([]),
     [billing, setBilling] = useState<Billing | null>(null);
-  const cards =
-    billing?.cards?.filter(
-      (card) => card.currency === offerCurrency(language),
-    ) ?? [];
+  const cards = visibleCards(billing?.cards, offerCurrency(language));
   const startIntent = useRef(false);
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
@@ -971,34 +970,27 @@ function App() {
                       <p>{t("referencePrices")}</p>
                     </div>
                   )}
-                  {cards.map((card) => (
-                    <button
-                      key={card.id}
-                      className="native-package"
+                  {!!cards.length && (
+                    <PackagePicker
+                      cards={cards}
+                      language={language}
+                      previewOnly={
+                        cards[0].currency !== offerCurrency(language)
+                      }
                       disabled={busy}
-                      onClick={() =>
+                      label={t(
+                        billing?.plan === "PREMIUM"
+                          ? "renewSubscription"
+                          : "buySubscription",
+                      )}
+                      unavailable={t("paymentUnavailable")}
+                      onPay={(card) =>
                         void action(async () => {
-                          await send("billingPortal", {
-                            language,
-                            card: card.id,
-                          });
+                          await send("billingPortal", { language, card });
                         })
                       }
-                    >
-                      <span>
-                        {card.recommended ? "★ " : ""}
-                        {card.titles[language] ?? card.titles.en}
-                      </span>
-                      <strong>{priceLabel(card, language)}</strong>
-                      <span>
-                        {t(
-                          billing?.plan === "PREMIUM"
-                            ? "renewSubscription"
-                            : "buySubscription",
-                        )}
-                      </span>
-                    </button>
-                  ))}
+                    />
+                  )}
                   {!cards.length &&
                     (!billing?.current_price ||
                       billing.new_contract_required) &&
