@@ -88,6 +88,7 @@ class DemoService:
     ) -> LoginResult:
         if platform not in (
             DevicePlatform.ANDROID,
+            DevicePlatform.ANDROID_TV,
             DevicePlatform.WINDOWS,
             DevicePlatform.CHROME_EXTENSION,
         ):
@@ -144,6 +145,7 @@ class DemoService:
                     platform,
                     {
                         DevicePlatform.ANDROID: "Android DEMO",
+                        DevicePlatform.ANDROID_TV: "Android TV DEMO",
                         DevicePlatform.WINDOWS: "Windows DEMO",
                         DevicePlatform.CHROME_EXTENSION: "Chrome DEMO",
                     }[platform],

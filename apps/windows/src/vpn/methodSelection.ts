@@ -37,6 +37,13 @@ export function createMethodSelection(storage: StoragePort | null = null) {
       };
     },
     all: () => save(null),
+    replace(order: readonly string[]) {
+      if (
+        order.every((id) => ids.includes(id)) &&
+        new Set(order).size === order.length
+      )
+        save(order.length ? [...order] : null);
+    },
     randomize(random: () => number = Math.random) {
       const shuffled = [...ids];
       for (let i = shuffled.length - 1; i > 0; i--) {

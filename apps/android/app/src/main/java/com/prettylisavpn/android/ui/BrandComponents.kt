@@ -44,6 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.font.FontWeight
 import com.prettylisavpn.android.R
+import androidx.compose.foundation.border
 
 /** Secondary OTP actions retain a 48dp touch target without a filled button surface. */
 @Composable
@@ -81,10 +82,14 @@ fun BrandActionButton(
     enabled: Boolean = true,
     loading: Boolean = false,
 ) {
+    val focused = remember { androidx.compose.runtime.mutableStateOf(false) }
     Button(
         onClick = onClick,
         enabled = enabled && !loading,
-        modifier = modifier.fillMaxWidth().sizeIn(minHeight = 52.dp),
+        modifier = modifier.fillMaxWidth().sizeIn(minHeight = 52.dp)
+            .onFocusChanged { focused.value = it.isFocused }
+            .then(if (focused.value && com.prettylisavpn.android.BuildConfig.TELEVISION)
+                Modifier.border(4.dp, Brand.Heliotrope, MaterialTheme.shapes.medium) else Modifier),
         shape = MaterialTheme.shapes.medium,
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
         colors = ButtonDefaults.buttonColors(

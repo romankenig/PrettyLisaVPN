@@ -136,7 +136,7 @@ class HttpAccountApi(private val http: HttpAuthApi, private val version: String,
         return parse { device(raw.asJsonObject).also { require(it.active && it.current) } }
     }
     override suspend fun messages(token: String): List<AccountMessage> {
-        val context = mapOf("platform" to "ANDROID", "app_version" to version, "locale" to messageLanguage(), "schema_version" to "2")
+        val context = mapOf("platform" to if (com.prettylisavpn.android.BuildConfig.TELEVISION) "ANDROID_TV" else "ANDROID", "app_version" to version, "locale" to messageLanguage(), "schema_version" to "2")
         val v = try { json("messages", token, query = context) } catch (failure: AuthFailure) {
             if (failure.code != "MESSAGE_SCHEMA_UNSUPPORTED") throw failure
             json("messages", token, query = context + ("schema_version" to "1"))

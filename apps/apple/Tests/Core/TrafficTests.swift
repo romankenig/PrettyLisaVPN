@@ -2,6 +2,18 @@ import XCTest
 @testable import PrettyLisaCore
 
 final class TrafficTests: XCTestCase {
+    func testRemoteRulesNeverShareLocalMasks() throws {
+        var local = TrafficSelection()
+        local.include.masks = ["private.example"]
+        var rules = RemoteRules(local, methods: ["wireguard"])
+        let data = try WireJSON.encode(rules)
+        XCTAssertFalse(String(decoding: data, as: UTF8.self).contains("private.example"))
+        rules.mode = .include
+        XCTAssertEqual(try rules.resolve(local, catalog: []).include.masks, local.include.masks)
+        rules.include = [UUID().uuidString]
+        XCTAssertThrowsError(try rules.resolve(local, catalog: []))
+    }
+
     func testDefaultsAndIndependentSelections() throws {
         var selection = TrafficSelection()
         XCTAssertTrue(try selection.policy().automatic_route)

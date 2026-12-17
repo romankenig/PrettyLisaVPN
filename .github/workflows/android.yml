@@ -266,7 +266,17 @@ jobs:
         run: |
           python3 scripts/record-build.py
           echo "artifact_attempt=$GITHUB_RUN_ATTEMPT" >> "$GITHUB_OUTPUT"
+      - name: Preserve phone release and mapping before building TV
+        run: |
+          cp -R app/build/outputs/apk/release "$RUNNER_TEMP/phone-release"
+          cp app/build/outputs/mapping/release/mapping.txt "$RUNNER_TEMP/phone-mapping.txt"
+      - name: Build optimized Android TV release for local signing
+        run: |
+          ./gradlew --no-daemon -PandroidTv=true -PapiBaseUrl=https://api.prettylisavpn.com -PsourceSha="$GITHUB_SHA" -PreleaseVerificationOnly=true :app:assembleRelease :app:lintRelease
+          cp -R app/build/outputs/apk/release "$RUNNER_TEMP/tv-release"
       - name: Encrypt private release comparison outputs
+        env:
+          INCLUDE_ANDROID_TV: "true"
         run: python3 scripts/package-private-release.py
       - name: Retain encrypted release inputs for local signing
         uses: actions/upload-artifact@v4
@@ -324,6 +334,50 @@ jobs:
           name: android-build-reports-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: apps/android/app/build/reports/
           retention-days: 7
+
+      - name: Build Android TV for the test environment
+        run: |
+          ./gradlew --no-daemon -PandroidTv=true -PapiBaseUrl=https://api.test.prettylisavpn.com -PsourceSha="$GITHUB_SHA" :app:assembleDebug :app:lintDebug
+          mkdir -p "$RUNNER_TEMP/tv"
+          cp app/build/outputs/apk/debug/*.apk app/build/outputs/apk/debug/output-metadata.json "$RUNNER_TEMP/tv/"
+          cp "$RUNNER_TEMP/android-engine-source.tar.gz" "$RUNNER_TEMP/tv/managed-source.tar.gz"
+          python3 ../android-tv/record-build.py "$RUNNER_TEMP/tv"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrettyLisaVPN-android-tv-0.2.2-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/tv
+          if-no-files-found: error
+          retention-days: 14
+
+  television:
+    name: Android TV launcher and remote
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v4
+        with:
+          name: PrettyLisaVPN-android-tv-0.2.2-${{ github.sha }}-${{ github.run_id }}-${{ needs.build.outputs.artifact_attempt }}
+          path: tv
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          arch: x86_64
+          target: android-tv
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader -feature -Vulkan -memory 4096 -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash apps/android-tv/smoke.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-tv-review-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: tv-review
+          if-no-files-found: error
 
   emulator:
     name: Emulator API ${{ matrix.api }}

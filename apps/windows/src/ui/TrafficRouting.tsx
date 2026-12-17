@@ -1,3 +1,9 @@
+import {
+  report,
+  resolveRemote,
+} from "../../../../packages/client-routing/remote";
+import { getDeviceMethodSelection } from "../vpn/methodSelection";
+import { connectionMethods } from "../vpn/catalog";
 import { useRegistration } from "../auth/useRegistration";
 import { serviceColors, serviceIcons } from "./serviceIcons";
 import { CurrentLocation } from "./CurrentLocation";
@@ -145,6 +151,73 @@ function RegisteredTrafficRouting({
     store.current,
     store.current,
   );
+  useEffect(() => {
+    const abort = new AbortController();
+    const methods = getDeviceMethodSelection();
+    const available = connectionMethods.map((item) => item.id);
+    let timer: ReturnType<typeof setTimeout>;
+    async function sync() {
+      try {
+        const owner = session.current();
+        if (!owner || owner.plan === "DEMO") return;
+        const token = await session.bearer(api);
+        const local = store.current(),
+          order = methods.current();
+        const read = async (path: string, body?: unknown) => {
+          const response = await createHttpTransport()(
+            new URL(path, config.backendBaseUrl),
+            {
+              method: body ? "POST" : "GET",
+              body: body ? JSON.stringify(body) : undefined,
+              headers: {
+                Authorization: "Bearer " + token,
+                "Content-Type": "application/json",
+              },
+              signal: AbortSignal.any([
+                abort.signal,
+                AbortSignal.timeout(15000),
+              ]),
+              cache: "no-store",
+            },
+          );
+          if (!response.ok) throw Error("PREFERENCES_UNAVAILABLE");
+          return (await response.json()) as unknown;
+        };
+        const value = await read(
+          "/devices/preferences/sync",
+          report(local, order, available),
+        );
+        if (
+          (value as { pending: boolean }).pending !== true ||
+          vpnConnection.current().phase !== "DISCONNECTED"
+        )
+          return;
+        const catalog = parseTrafficCatalog(
+          await read("/vpn/traffic/services"),
+        );
+        const next = resolveRemote(value, local, catalog, available);
+        if (
+          !abort.signal.aborted &&
+          session.current() === owner &&
+          store.current() === local &&
+          methods.current() === order &&
+          vpnConnection.current().phase === "DISCONNECTED"
+        ) {
+          store.save(next.traffic);
+          methods.replace(next.methods);
+        }
+      } catch {
+        /* Offline clients retain their last valid policy. */
+      } finally {
+        if (!abort.signal.aborted) timer = setTimeout(() => void sync(), 20000);
+      }
+    }
+    timer = setTimeout(() => void sync(), 3000);
+    return () => {
+      abort.abort();
+      clearTimeout(timer);
+    };
+  }, [session, api, config.backendBaseUrl, store, vpnConnection]);
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);

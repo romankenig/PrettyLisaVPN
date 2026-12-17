@@ -15,10 +15,16 @@ output = root / 'private-release.enc'
 with tempfile.TemporaryDirectory(prefix='private-release-', dir=root) as scratch:
     archive = Path(scratch) / 'release.zip'
     with ZipFile(archive, 'w', ZIP_DEFLATED) as bundle:
-        for variant, directory in [('baseline', root / 'release-baseline'),
-                                   ('optimized', Path('app/build/outputs/apk/release'))]:
+        phone = root / 'phone-release' if (root / 'phone-release').exists() else Path('app/build/outputs/apk/release')
+        variants = [('baseline', root / 'release-baseline'), ('optimized', phone)]
+        if os.environ.get('INCLUDE_ANDROID_TV') == 'true':
+            variants.append(('tv', root / 'tv-release'))
+        for variant, directory in variants:
             metadata = json.loads((directory / 'output-metadata.json').read_text())
-            assert metadata['applicationId'] == 'com.prettylisavpn.android'
+            expected = 'com.prettylisavpn.tv' if variant == 'tv' else 'com.prettylisavpn.android'
+            assert metadata['applicationId'] == expected
+            if variant == 'tv':
+                assert metadata['variantName'] == 'release'
             seen = set()
             for element in metadata['elements']:
                 abi, = element['filters']
@@ -34,7 +40,8 @@ with tempfile.TemporaryDirectory(prefix='private-release-', dir=root) as scratch
                                           'version': element['versionName'], 'code': element['versionCode']})
             assert seen == {'arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64'}
         bundle.write(root / 'android-engine-source.tar.gz', 'managed-source.tar.gz')
-        bundle.write('app/build/outputs/mapping/release/mapping.txt', 'mapping.txt')
+        mapping = root / 'phone-mapping.txt'
+        bundle.write(mapping if mapping.exists() else 'app/build/outputs/mapping/release/mapping.txt', 'mapping.txt')
         bundle.writestr('build-identity.json', json.dumps(identity, indent=2))
     subprocess.run(['openssl', 'cms', '-encrypt', '-binary', '-aes-256-cbc',
                     '-in', str(archive), '-out', str(output), '-outform', 'DER',

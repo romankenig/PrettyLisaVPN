@@ -12,6 +12,15 @@ test("Android TV needs a complete verified testing set with fixed local APK path
   assert.deepEqual(readClients(catalog, "testing")["android-tv"]?.tvSizes, [100, 101, 102, 103]);
   assert.equal(channelUrl("testing", tvPackages[1].url), "/dashboard/downloads/testing/android-tv-arm32.apk");
   assert.deepEqual(readClients(catalog, "production"), {});
+  const release = { ...tv, backend: channelBackends.production, application_id: "com.prettylisavpn.tv",
+    build_type: "release", certificate_sha256: "7d75136bb5ed069dbaa46b5f6f8c899d0063faa22f73b7420c1aaabd47d57679" };
+  const prod = { schema: 1, clients: { "android-tv": release } };
+  assert.deepEqual(readClients(prod, "production")["android-tv"]?.tvSizes, [100, 101, 102, 103]);
+  assert.deepEqual(readClients(prod, "testing"), {});
+  assert.equal(channelUrl("production", tvPackages[3].url), "/dashboard/downloads/production/android-tv-x86.apk");
+  for (const bad of [{ build_type: "debug" }, { certificate_sha256: sha256 }, { application_id: "com.prettylisavpn.tv.dev" }]) {
+    assert.deepEqual(readClients({ schema: 1, clients: { "android-tv": { ...release, ...bad } } }, "production"), {});
+  }
   variants["armeabi-v7a"].url = "https://untrusted.invalid/tv.apk";
   assert.deepEqual(readClients(catalog, "testing"), {});
 });

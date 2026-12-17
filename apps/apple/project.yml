@@ -100,6 +100,7 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(BUNDLE_ID_PREFIX).ios
         CODE_SIGN_ENTITLEMENTS: Config/App-iOS.entitlements
+        INFOPLIST_KEY_NSCameraUsageDescription: Scan the QR code displayed on your Android TV to approve sign-in.
         TARGETED_DEVICE_FAMILY: '1,2'
         SUPPORTS_MACCATALYST: NO
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight

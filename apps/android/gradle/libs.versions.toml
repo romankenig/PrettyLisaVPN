@@ -10,6 +10,8 @@ testJunit = "1.2.1"
 espresso = "3.6.1"
 
 [libraries]
+zxing-core = { module = "com.google.zxing:core", version = "3.5.3" }
+zxing-embedded = { module = "com.journeyapps:zxing-android-embedded", version = "4.3.0" }
 # Keep the Analytics SDK compatible with this project's Kotlin 2.1 compiler.
 firebase-bom = { module = "com.google.firebase:firebase-bom", version = "34.0.0" }
 firebase-analytics = { module = "com.google.firebase:firebase-analytics" }

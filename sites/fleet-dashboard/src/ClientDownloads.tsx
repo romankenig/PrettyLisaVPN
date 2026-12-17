@@ -4,7 +4,7 @@ import { tvPackages, chromeInstallerUrl, chromeInstallerNote, downloadUrls, sour
 import { date, TIME_ZONE_LABEL } from "./time";
 
 export default function Downloads({ catalogs }: { catalogs: DownloadCatalogs }) {
-  const [tvIndex, setTvIndex] = useState(0);
+  const [tvSelection, setTvSelection] = useState({ production: 0, testing: 0 });
   return <section className="panel downloads" aria-label="Скачать клиенты">
     <div className="section-title"><div><h2>Скачать PrettyLisaVPN</h2><p>Текущие опубликованные сборки. Выберите нужный контур; ссылки обновляются автоматически.</p></div></div>
     {CHANNELS.map(channel => {
@@ -13,7 +13,7 @@ export default function Downloads({ catalogs }: { catalogs: DownloadCatalogs }) 
       <h3>{channelNames[channel]}</h3>
       {unavailable && <p role="status" className="download-help">Список версий этого контура временно недоступен. Повторите обновление.</p>}
     <div className="download-list">{PLATFORMS.map(platform => {
-      if (platform === "android-tv" && channel !== "testing") return null;
+      const tvIndex = tvSelection[channel];
       const client = clients[platform];
       const tv = platform === "android-tv" ? tvPackages[tvIndex] : undefined;
       return <article className="download-client" key={platform}>
@@ -22,7 +22,7 @@ export default function Downloads({ catalogs }: { catalogs: DownloadCatalogs }) 
         {client && <div className="download-actions">
           {platform === "chrome" && client.installer_bytes && <a href={channelUrl(channel, chromeInstallerUrl)} download aria-label={`Скачать Chrome Extension EXE — ${channelNames[channel]}`}><Download size={16} />EXE</a>}
           {platform === "ios" && client.has_simulator && <a href={channelUrl(channel, simulatorUrl)} download aria-label={`Скачать iOS Simulator ZIP — ${channelNames[channel]}`}><Download size={16} />Симулятор</a>}
-          {tv && <select aria-label="Архитектура Android TV" value={tvIndex} onChange={event => setTvIndex(Number(event.target.value))}>
+          {tv && <select aria-label={`Архитектура Android TV — ${channelNames[channel]}`} value={tvIndex} onChange={event => setTvSelection({ ...tvSelection, [channel]: Number(event.target.value) })}>
             {tvPackages.map(({ abi, label }, index) => <option key={abi} value={index}>{label}</option>)}
           </select>}
           <a href={channelUrl(channel, tv?.url ?? downloadUrls[platform])} download aria-label={`Скачать ${platformNames[platform]}${tv ? " " + tv.label : ""} ${platform === "ios" ? "для iPhone ZIP" : packageLabels[platform]} — ${channelNames[channel]}`}><Download size={16} />{platform === "ios" ? "iPhone" : packageLabels[platform]}</a>

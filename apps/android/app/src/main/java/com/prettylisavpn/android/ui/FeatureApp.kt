@@ -239,7 +239,8 @@ internal fun AuthScreen(model: ScreenModel, otp: Boolean, next: () -> Unit, back
     LaunchedEffect(otp) { while (otp) { now = SystemClock.elapsedRealtime(); delay(250) } }
     val remaining = ((state.resendAtMillis - now + 999) / 1000).coerceIn(0L, 60L)
     PhoneScreen(if (otp) "screen_OTP" else "screen_LOGIN", footer = { LegalDocuments(compact = true) }) {
-        ScreenHeading(if (otp) tr(R.string.ui_enter_the_code) else tr(R.string.ui_sign_in_by_email), if (otp) back else null)
+        if (BuildConfig.TELEVISION && !otp) TvLoginHeading(tr(R.string.ui_sign_in_by_email))
+        else ScreenHeading(if (otp) tr(R.string.ui_enter_the_code) else tr(R.string.ui_sign_in_by_email), if (otp) back else null)
         BrandCard {
             Text(if (model.fixture) {
                 if (otp) tr(R.string.ui_test_code_for_0_123456_nothing_was_sent, model.emailDraft) else tr(R.string.ui_use_any_valid_test_email_no_real_otp_email_is_sent)

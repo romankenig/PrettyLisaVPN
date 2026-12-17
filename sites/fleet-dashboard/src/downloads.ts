@@ -77,7 +77,10 @@ export function readClients(value: unknown, channel?: Channel): Clients {
     if ((platform === "ios" || platform === "macos") && client.package_kind !== "unsigned-app") continue;
     if (platform === "chrome" && client.package_kind !== "unpacked-extension") continue;
     if (platform === "android-tv") {
-      if (channel !== "testing" || client.package_kind !== "android-tv" || client.abi !== "arm64-v8a") continue;
+      if (!channel || client.backend !== channelBackends[channel]) continue;
+      if (channel === "production" && (client.build_type !== "release" || client.application_id !== "com.prettylisavpn.tv" ||
+          client.certificate_sha256 !== "7d75136bb5ed069dbaa46b5f6f8c899d0063faa22f73b7420c1aaabd47d57679")) continue;
+      if (client.package_kind !== "android-tv" || client.abi !== "arm64-v8a") continue;
       const variants = client.variants as Record<string, Record<string, unknown>> | undefined;
       const tvSizes = tvPackages.map(({ abi, url }, i) => {
         const apk = i === 0 ? client : variants?.[abi];
