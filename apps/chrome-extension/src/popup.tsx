@@ -63,6 +63,8 @@ function App() {
   const limited = state?.deviceLimitReached === true;
   const canEdit =
     !limited && state?.account?.plan !== "DEMO" && state?.messageSession;
+  const editor =
+    page === "devices" && editing && editing.owner === canEdit ? editing : null;
   const [devices, setDevices] = useState<Device[]>([]),
     [billing, setBilling] = useState<Billing | null>(null);
   const cards =
@@ -429,7 +431,7 @@ function App() {
           </section>
         ) : (
           <>
-            {!["home", "settings", "about"].includes(page) && (
+            {!editor && !["home", "settings", "about"].includes(page) && (
               <button
                 className="back"
                 onClick={() => navigate(mainTab)}
@@ -808,16 +810,16 @@ function App() {
               </>
             )}
             {page === "devices" &&
-              (editing && canEdit && editing.owner === canEdit ? (
+              (editor ? (
                 <RemoteEditor
-                  key={editing.owner + editing.device.id}
-                  name={editing.device.device_name}
+                  key={editor.owner + editor.device.id}
+                  name={editor.device.device_name}
                   methods={methods}
                   language={language}
                   request={(change) =>
                     send("devicePreferences", {
-                      id: editing.device.id,
-                      session: editing.owner,
+                      id: editor.device.id,
+                      session: editor.owner,
                       change,
                     })
                   }

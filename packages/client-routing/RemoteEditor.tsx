@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { report, resolveRemote } from "./remote";
 import { emptyTraffic, type TrafficService } from "./traffic";
 import { labels } from "./remoteLabels";
@@ -51,6 +51,10 @@ export function RemoteEditor({
   close,
 }: Props) {
   const t = labels[language as keyof typeof labels] ?? labels.en;
+  const container = useRef<HTMLElement>(null);
+  useEffect(() => {
+    container.current?.scrollIntoView?.({ block: "start" });
+  }, []);
   const [source] = useState(() => ({ request, catalog }));
   const [attempt, reload] = useState(0);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -105,7 +109,7 @@ export function RemoteEditor({
     ? draft.methods
     : (snapshot?.available ?? []);
   return (
-    <section className="device-editor">
+    <section ref={container} className="device-editor">
       <div className="device-tools">
         <button onClick={close}>← {t.back}</button>
         <button disabled={busy} onClick={() => reload(attempt + 1)}>

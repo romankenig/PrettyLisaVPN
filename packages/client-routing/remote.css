@@ -42,6 +42,7 @@
   color: #2c016d;
   border-radius: 16px;
   overflow-wrap: anywhere;
+  text-transform: none;
   font-size: 14px;
 }
 .device-editor fieldset {
