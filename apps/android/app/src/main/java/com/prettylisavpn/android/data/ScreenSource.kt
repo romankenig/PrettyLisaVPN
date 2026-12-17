@@ -62,7 +62,7 @@ class SourceFailure(message: String) : Exception(message)
 data class SupportTransfer(val phase: String = "IDLE", val fraction: Float = 0f)
 interface ScreenSource {
     suspend fun messageTarget(id: String, revision: Int, kind: String) {}
-    suspend fun billingPortal(language: String = "en", initialCountry: String? = null): String = error("BILLING_UNAVAILABLE")
+    suspend fun billingPortal(language: String = "en", initialCountry: String? = null, card: String? = null): String = error("BILLING_UNAVAILABLE")
     val vpn: com.prettylisavpn.android.vpn.VpnActions? get() = null
     val supportTransfer: kotlinx.coroutines.flow.Flow<SupportTransfer> get() = kotlinx.coroutines.flow.flowOf(SupportTransfer())
     val recoveryRequired: Boolean get() = false

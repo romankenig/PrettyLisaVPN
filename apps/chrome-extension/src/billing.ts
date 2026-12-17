@@ -1,3 +1,7 @@
+import {
+  nativeCards,
+  type NativeCard,
+} from "../../../packages/client-routing/nativeCards";
 import { target } from "./deployment";
 export interface Money {
   amount_minor: number;
@@ -20,6 +24,7 @@ export function portalEntryURL(url: string, action: "pay" | "cancel") {
   return portalURL({ url }) + "&action=" + action + "&client=chrome";
 }
 export interface Billing {
+  cards?: NativeCard[];
   canCancel: boolean;
   plan: string;
   status: string;
@@ -133,6 +138,7 @@ export function parseBilling(value: unknown): Billing {
   )
     throw new Error("INVALID_BILLING_RESPONSE");
   return {
+    cards: nativeCards(v.cards),
     canCancel:
       v.provider_mode === "LIVE" &&
       v.payment_operations_available === true &&

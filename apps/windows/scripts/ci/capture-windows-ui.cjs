@@ -1090,6 +1090,14 @@ async function main() {
     });
     await screenshot(`05c-subscription-${scenario}-website`);
   }
+  await billingScenario("packages");
+  await page
+    .getByRole("button", { name: "обновить подписку", exact: true })
+    .click();
+  const packages = page.locator(".native-package");
+  await packages.nth(2).waitFor();
+  await packages.nth(2).scrollIntoViewIfNeeded();
+  await screenshot("05d-native-packages");
   await billingScenario("error");
   await page
     .getByRole("button", { name: "обновить подписку", exact: true })

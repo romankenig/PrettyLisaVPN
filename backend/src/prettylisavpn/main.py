@@ -276,15 +276,16 @@ def create_app(
                     DatabaseCatalog(cast(Postgres, pg)),
                     cast(AuthenticatedSessionHandler, app.state.authenticated_sessions),
                 )
+                # Both live stacks run in production mode against a shared database.
+                # Partition promotions by the server-configured checkout origin.
+                app.state.commerce = Commerce(cast(Postgres, pg), config.public_website_origin)
                 app.state.billing = billing or BillingOverviewService(
                     cast(Postgres, pg),
                     cast(AuthenticatedSessionHandler, app.state.authenticated_sessions),
                     active_billing_provider,
+                    commerce=app.state.commerce,
                 )
                 app.state.billing_catalog = PublicCatalogService(cast(Postgres, pg))
-                # Both live stacks run in production mode against a shared database.
-                # Partition promotions by the server-configured checkout origin.
-                app.state.commerce = Commerce(cast(Postgres, pg), config.public_website_origin)
                 app.state.billing_operations = BillingOperationsService(
                     cast(Postgres, pg),
                     cast(AuthenticatedSessionHandler, app.state.authenticated_sessions),
