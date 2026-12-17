@@ -360,7 +360,13 @@
     <string name="tv_confirm">подтвердите вход, только если код совпадает с кодом на вашем ТВ</string>
     <string name="tv_done">вход разрешён</string>
     <string name="tv_problem">код истёк или недоступен</string>
-    <string name="remote_wait">ждём отключения VPN на устройстве для применения настроек</string>
+    <string name="remote_selected">выбранные сервисы</string>
+    <string name="remote_include">через VPN пойдут только выбранные сервисы</string>
+    <string name="remote_exclude">выбранные сервисы пойдут напрямую</string>
+    <string name="remote_all">весь трафик пойдёт через VPN</string>
+    <string name="remote_wait">устройство ещё не применило изменения. откройте на нём приложение с отключённым VPN</string>
+    <string name="remote_direct">при сбое возможен прямой доступ. сайт увидит ваш обычный IP</string>
+    <string name="remote_applied">применено на устройстве</string>
     <string name="remote_none">откройте обновлённое приложение на устройстве для доступа к настройкам</string>
     <string name="remote_info">изменения применятся при отключённом VPN. свои домены остаются на устройстве</string>
     <string name="faq_connect_q">как начать?</string>

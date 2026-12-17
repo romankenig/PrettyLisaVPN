@@ -1,9 +1,10 @@
-#if os(iOS)
 import SwiftUI
+import PrettyLisaCore
+
+#if os(iOS)
 import Vision
 import VisionKit
 import AVFoundation
-import PrettyLisaCore
 
 private struct Camera: UIViewControllerRepresentable {
     let finish: (String?) -> Void
@@ -82,6 +83,8 @@ struct TVScanner: View {
     }
 }
 
+#endif
+
 struct RemoteEditor: View {
     @ObservedObject var model: AppModel
     let device: Device
@@ -99,18 +102,27 @@ struct RemoteEditor: View {
             Form {
                 if error { Text(L("traffic_save_failed")).foregroundStyle(.red) }
                 if let snapshot, let methods = snapshot.available {
-                    Text(L(snapshot.pending == true ? "remote_wait" : "remote_info"))
+                    Text(L(snapshot.pending == true ? "remote_wait" : "remote_applied"))
+                    Text(L("remote_info")).font(.footnote)
                     Picker(L("traffic_services"), selection: $rules.mode) {
                         ForEach(TrafficMode.allCases, id: \.self) { mode in
                             Text(L(mode == .all ? "traffic_all_short" : mode == .include ? "traffic_include_short" : "traffic_exclude_short")).tag(mode)
                         }
                     }
+                    Text(L(rules.mode == .all ? "remote_all" : rules.mode == .include ? "remote_include" : "remote_exclude"))
+                    if rules.mode != .all {
+                        let ids = rules.mode == .include ? rules.include : rules.exclude
+                        let names = catalog.filter { ids.contains($0.id) }.map { $0.name }.joined(separator: ", ")
+                        Text(L("remote_selected") + " (" + String(ids.count) + ") · " + (names.isEmpty ? "—" : names))
+                    }
                     Toggle(L("automatic_route"), isOn: $rules.automatic)
-                    Text(L("automatic_route_description")).font(.footnote)
+                    Text(L("remote_direct")).font(.footnote)
                     if rules.mode != .all {
                         Section(L("traffic_services")) {
                             ForEach(catalog) { item in
+                                let ids = rules.mode == .include ? rules.include : rules.exclude
                                 Toggle(item.name, isOn: choice(item.id, rules.mode == .include ? $rules.include : $rules.exclude))
+                                    .disabled(ids.count >= 64 && !ids.contains(item.id))
                             }
                         }
                     }
@@ -120,6 +132,7 @@ struct RemoteEditor: View {
                             let prefix = selected.firstIndex(of: id).map { String($0 + 1) + " · " } ?? ""
                             Toggle(prefix + (id == "https_proxy" ? "HTTPS proxy" : Methods.label(id)),
                                    isOn: choice(id, $rules.methods, available: methods))
+                                .disabled(selected == [id])
                         }
                     }
                     Button(L("traffic_save")) { Task { await update(save: true) } }
@@ -129,7 +142,12 @@ struct RemoteEditor: View {
             .disabled(busy)
             .navigationTitle(device.device_name)
             .toolbar { Button(L("ui_cancel")) { dismiss() } }
-        }.task { await update(save: false) }
+        }
+        #if os(macOS)
+        .frame(minWidth: 430, minHeight: 420)
+        .formStyle(.grouped)
+        #endif
+        .task { await update(save: false) }
     }
 
     private func choice(_ id: String, _ binding: Binding<[String]>, available: [String] = []) -> Binding<Bool> {
@@ -153,13 +171,12 @@ struct RemoteEditor: View {
                     body: WireJSON.encode(Change(revision: snapshot.revision, rules: rules)))
             } else {
                 data = try await model.session.request(path)
-                catalog = try await model.trafficCatalog()
             }
             let next = try WireJSON.decode(RemoteSnapshot.self, from: data)
+            if !save && next.rules != nil { catalog = try await model.trafficCatalog() }
             snapshot = next
             if let value = next.rules { rules = value }
             error = false
         } catch { self.error = true }
     }
 }
-#endif

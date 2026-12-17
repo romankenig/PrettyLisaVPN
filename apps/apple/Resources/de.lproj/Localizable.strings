@@ -183,7 +183,13 @@
 "randomize_methods" = "zufällige Methoden und Reihenfolge";
 "remote_info" = "wird nach dem Trennen übernommen. eigene Domains bleiben lokal";
 "remote_none" = "öffne die aktualisierte App auf diesem Gerät";
-"remote_wait" = "änderungen werden nach dem Trennen übernommen";
+"remote_selected" = "ausgewählte Dienste";
+"remote_include" = "nur ausgewählte Dienste nutzen das VPN";
+"remote_exclude" = "ausgewählte Dienste umgehen das VPN";
+"remote_all" = "der gesamte Datenverkehr nutzt das VPN";
+"remote_wait" = "änderungen ausstehend. öffne die App auf dem Gerät bei getrenntem VPN";
+"remote_direct" = "bei einem Fehler kann eine direkte Verbindung deine IP offenlegen";
+"remote_applied" = "auf dem Gerät übernommen";
 "reply_email" = "antwortadresse";
 "server_connection_lost" = "keine verbindung zum server, bitte internetverbindung prüfen";
 "settings" = "einstellungen";

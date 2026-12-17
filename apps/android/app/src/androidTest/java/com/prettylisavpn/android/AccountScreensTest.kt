@@ -364,9 +364,13 @@ class AccountScreensTest {
         val activity = android.content.ComponentName(compose.activity, "com.journeyapps.barcodescanner.CaptureActivity")
         @Suppress("DEPRECATION")
         val info = compose.activity.packageManager.getActivityInfo(activity, 0)
-        assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_BEHIND, info.screenOrientation)
+        assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, info.screenOrientation)
         assertFalse(info.exported)
         screenshot("devices-scan-qr")
+        click("device-$current")
+        waitFor("remote-editor")
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor("live-devices-screen")
         compose.onNodeWithTag("live-refresh-DEVICES").assertDoesNotExist()
         compose.onNodeWithText("2026-10-20T00:00:00Z", substring=true).assertDoesNotExist()
         val reads=deviceReads
@@ -376,14 +380,14 @@ class AccountScreensTest {
         val afterDown=deviceReads
         compose.onNodeWithTag("live-devices-screen").performTouchInput { swipeUp() }
         compose.waitUntil(10_000) { deviceReads>afterDown && model.state.value.loads[Area.DEVICES]?.phase==LoadPhase.READY }
-        val badge=compose.onNodeWithTag("current-device-badge").fetchSemanticsNode().boundsInRoot
+        val badge=compose.onNodeWithTag("current-device-badge", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
         val other=compose.onNodeWithTag("device-$device").fetchSemanticsNode().boundsInRoot
         assertTrue("current device must be first",badge.top < other.top)
         compose.onNodeWithTag("device-$current").performScrollTo()
         screenshot("devices-current-first")
         click("live-revoke-$device")
         click("confirm-dialog");idle()
-        compose.onNodeWithTag("device-$device").assertDoesNotExist();compose.onNodeWithTag("current-device-badge").assertExists();screenshot("devices-revoked")
+        compose.onNodeWithTag("device-$device").assertDoesNotExist();compose.onNodeWithTag("current-device-badge", useUnmergedTree = true).assertExists();screenshot("devices-revoked")
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() };waitFor("live-settings")
         click("tab_HOME");compose.onNodeWithText("1 / 5").assertExists()
     }

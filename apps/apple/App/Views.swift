@@ -205,6 +205,7 @@ struct HomeView: View {
 }
 
 struct DevicesView: View {
+    @State private var editing: Device?
     @ObservedObject var model: AppModel
     @State private var revoke: Device?
     var body: some View {
@@ -212,17 +213,29 @@ struct DevicesView: View {
             if model.devices.isEmpty { Text(L("ui_no_devices_to_display")).foregroundStyle(.secondary) }
             ForEach(model.devices) { device in
                 VStack(alignment: .leading, spacing: 8) {
-                    Label(device.device_name, systemImage: device.platform == "IOS" ? "iphone" : "desktopcomputer").font(.headline)
-                    if device.is_current { Text(L("ui_current_device")).foregroundStyle(.secondary) }
-                    Text(device.id.uuidString).font(.caption.monospaced()).textSelection(.enabled)
-                    LabeledContent(L("dash_added"), value: formatDate(device.created_at))
-                    LabeledContent(L("dash_last_login"), value: device.last_login_at.map(formatDate) ?? L("unavailable"))
-                    if device.status == "PENDING" { Text(L("device_pending")).foregroundStyle(.secondary) }
-                    if device.status == "ACTIVE" || device.status == "PENDING" { Button(L("dash_end_session"), role: .destructive) { revoke = device }.disabled(model.busy || model.fixtures) }
+                    Button { editing = device } label: {
+                        VStack(alignment: .leading, spacing: 8) {
+                            HStack {
+                                Label(device.device_name, systemImage: device.platform == "IOS" ? "iphone" : "desktopcomputer").font(.headline)
+                                Spacer()
+                                if device.status == "ACTIVE" && !model.deviceLimited && !model.fixtures {
+                                    Label(L("ui_settings"), systemImage: "chevron.right")
+                                }
+                            }
+                            if device.is_current { Text(L("ui_current_device")).foregroundStyle(.secondary) }
+                            Text(device.id.uuidString).font(.caption.monospaced()).textSelection(.enabled)
+                            LabeledContent(L("dash_added"), value: formatDate(device.created_at))
+                            LabeledContent(L("dash_last_login"), value: device.last_login_at.map(formatDate) ?? L("unavailable"))
+                            if device.status == "PENDING" { Text(L("device_pending")).foregroundStyle(.secondary) }
+                        }.contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                        .disabled(device.status != "ACTIVE" || model.deviceLimited || model.fixtures)
+                    if device.status == "ACTIVE" || device.status == "PENDING" { Button(L("dash_end_session"), role: .destructive) { revoke = device }.buttonStyle(.borderless).disabled(model.busy || model.fixtures) }
                     else { Text(device.status).foregroundStyle(.secondary) }
                 }.padding(.vertical, 8)
             }
         }
+        .sheet(item: $editing) { device in RemoteEditor(model: model, device: device) }
         .confirmationDialog(L("dash_end_session"), isPresented: Binding(get: { revoke != nil }, set: { if !$0 { revoke = nil } }), titleVisibility: .visible) {
             if let device = revoke { Button(L("ui_confirm"), role: .destructive) { model.revoke(device) } }
         } message: { Text(L("ui_this_device_will_lose_account_access_revoking_this_device_ends_it")) }

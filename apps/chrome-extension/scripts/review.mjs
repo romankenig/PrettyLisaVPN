@@ -185,6 +185,19 @@ async function mockAPI() {
           { country_code: "US", available: true, quality: 90 },
         ],
       };
+    else if (p === "/devices/" + otherDevice + "/preferences")
+      value = {
+        revision: 2,
+        pending: true,
+        available: ["wireguard"],
+        rules: {
+          mode: "exclude",
+          methods: [],
+          automatic: false,
+          include: [],
+          exclude: ["11111111-1111-4111-8111-000000000001"],
+        },
+      };
     else if (p === "/devices") {
       deviceReads++;
       // GET /devices is a top-level list for every plan (devices/router.py).
@@ -1074,7 +1087,15 @@ try {
   const otherCard = page.locator("section.card").filter({
     has: page.getByRole("heading", { name: "Other device", exact: true }),
   });
-  await otherCard.getByRole("button").click();
+  await otherCard.locator(".device-open").click();
+  const youtubeRemote = page
+    .locator(".device-editor")
+    .getByRole("checkbox", { name: "YouTube" });
+  await youtubeRemote.waitFor();
+  assert.equal(await youtubeRemote.isChecked(), true);
+  await page.screenshot({ path: path.join(output, "device-settings.png") });
+  await page.locator(".device-tools button").first().click();
+  await otherCard.locator("button.primary").click();
   await otherCard.waitFor({ state: "detached" });
   assert.equal(
     await page.getByText("доступ отозван", { exact: true }).count(),
@@ -1348,7 +1369,7 @@ try {
   await currentCard.waitFor();
   const readsBeforeRevoke = deviceReads;
   page.once("dialog", (dialog) => dialog.accept());
-  await currentCard.getByRole("button").click();
+  await currentCard.locator("button.primary").click();
   await page.getByLabel("ваша почта").waitFor();
   assert.equal(
     deviceReads,

@@ -21,6 +21,7 @@ const pkg = JSON.parse(readFileSync("package.json", "utf8"));
 // Keep unpacked upgrades stable across folders and isolate test/production auth.
 const extensionKeys = JSON.parse(readFileSync("extension-keys.json", "utf8"));
 export default defineConfig({
+  resolve: { dedupe: ["react", "react-dom"] },
   base: "./",
   plugins: [
     react(),

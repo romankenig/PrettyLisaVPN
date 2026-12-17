@@ -9,6 +9,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -170,16 +171,21 @@ private fun LiveDevices(model: ScreenModel, back: () -> Unit) {
     val language by LocalPresentation.current.preference.language.collectAsState()
     val locale = java.util.Locale.forLanguageTag(language.code)
     PhoneScreen("live-devices-screen", onRefresh = { model.load(Area.DEVICES) }, refreshing = state.loads[Area.DEVICES]?.phase == LoadPhase.LOADING) {
-        if (!BuildConfig.TELEVISION && !state.data.deviceLimitReached && model.remote != null) {
+        val canManage = !state.data.deviceLimitReached && !state.data.plan.equals("DEMO", true) && model.remote != null
+        if (!BuildConfig.TELEVISION && canManage) {
             DevicesScanHeading(model, back)
         } else ScreenHeading(tr(R.string.ui_devices), back)
         LiveLoad(model, Area.DEVICES) {
             val devices = state.data.devices.filter { it.active || it.pending }.sortedByDescending { it.current }
             if (devices.isEmpty()) BrandCard { Text(tr(R.string.ui_no_devices_to_display)) }
-            devices.forEach { device -> BrandCard(Modifier.testTag("device-${device.id}")) {
-                Text(device.name, style = MaterialTheme.typography.titleMedium)
-                if (device.active && !state.data.deviceLimitReached && model.remote != null) {
-                    BrandActionButton(tr(R.string.ui_settings), { editing = device }, Modifier.testTag("configure-"+device.id))
+            devices.forEach { device ->
+                val open = if (device.active && canManage) Modifier.clickable(onClickLabel = tr(R.string.ui_settings)) {
+                    editing = device
+                } else Modifier
+                BrandCard(Modifier.testTag("device-${device.id}").then(open)) {
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(device.name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    if (device.active && canManage) Text(tr(R.string.ui_settings) + " ›", color = Brand.PurpleHeart)
                 }
                 if (device.current) Surface(color = Brand.Heliotrope, contentColor = Brand.Christalle, shape = MaterialTheme.shapes.small) {
                     Text(tr(R.string.ui_current_device), Modifier.padding(horizontal = 12.dp, vertical = 6.dp).testTag("current-device-badge"), style = MaterialTheme.typography.titleMedium)

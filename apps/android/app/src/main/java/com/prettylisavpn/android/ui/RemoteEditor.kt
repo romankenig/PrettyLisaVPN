@@ -64,6 +64,7 @@ internal fun RemoteEditor(model: ScreenModel, device: Device, back: () -> Unit) 
     BackHandler { back() }
     LaunchedEffect(refresh) {
         busy = true
+        status = 0
         edit = null
         try {
             val result = sessions.remote(path)
@@ -73,7 +74,7 @@ internal fun RemoteEditor(model: ScreenModel, device: Device, back: () -> Unit) 
                 catalog = sessions.catalog()
                 methods = result.getAsJsonArray("available").map { it.asString }
                 edit = result.rules()
-                status = if (result.get("pending").asBoolean) R.string.remote_wait else R.string.remote_info
+                status = if (result.get("pending").asBoolean) R.string.remote_wait else R.string.remote_applied
             }
         } catch (_: Exception) { status = R.string.traffic_save_failed }
         finally { busy = false }
@@ -94,27 +95,40 @@ internal fun RemoteEditor(model: ScreenModel, device: Device, back: () -> Unit) 
                     finally { busy = false }
                 }
             }
-            BrandActionButton(tr(R.string.traffic_save), ::save, enabled = !busy)
+            Text(tr(R.string.remote_info))
             BrandCard {
                 listOf("all" to R.string.traffic_all_short, "include" to R.string.traffic_include_short,
                     "exclude" to R.string.traffic_exclude_short).forEach { (mode, label) ->
-                    FilterChip(rules.mode == mode, { edit = rules.copy(mode = mode) }, { Text(tr(label)) })
+                    FilterChip(rules.mode == mode, { edit = rules.copy(mode = mode) }, { Text(tr(label)) }, enabled = !busy)
                 }
-                FilterChip(rules.automatic, { edit = rules.copy(automatic = !rules.automatic) },
-                    { Text(tr(R.string.automatic_route)) })
-                Text(tr(R.string.automatic_route_description))
+                Text(tr(when (rules.mode) {
+                    "include" -> R.string.remote_include
+                    "exclude" -> R.string.remote_exclude
+                    else -> R.string.remote_all
+                }))
                 if (rules.mode != "all") {
+                    val selected = if (rules.mode == "include") rules.include else rules.exclude
+                    val names = catalog.filter { it.id in selected }.joinToString(", ") { it.name }
+                    Text(tr(R.string.remote_selected) + " (" + selected.size + ") · " + names.ifEmpty { "—" })
+                }
+            }
+            BrandActionButton(tr(R.string.traffic_save), ::save, enabled = !busy)
+            if (rules.mode != "all") {
+                BrandCard {
                     Text(tr(R.string.traffic_services))
                     val selected = if (rules.mode == "include") rules.include else rules.exclude
                     catalog.forEach { service ->
                         FilterChip(service.id in selected, {
                             val next = if (service.id in selected) selected - service.id else selected + service.id
                             edit = if (rules.mode == "include") rules.copy(include = next) else rules.copy(exclude = next)
-                        }, { Text(service.name) })
+                        }, { Text(service.name) }, enabled = !busy && (service.id in selected || selected.size < 64))
                     }
                 }
             }
             BrandCard {
+                FilterChip(rules.automatic, { edit = rules.copy(automatic = !rules.automatic) },
+                    { Text(tr(R.string.automatic_route)) }, enabled = !busy)
+                Text(tr(R.string.remote_direct))
                 Text(tr(R.string.connection_methods))
                 val selected = rules.methods.ifEmpty { methods }
                 methods.forEach { id ->
@@ -123,7 +137,7 @@ internal fun RemoteEditor(model: ScreenModel, device: Device, back: () -> Unit) 
                         val next = if (index >= 0) selected - id else selected + id
                         if (next.isNotEmpty()) edit = rules.copy(methods = next)
                     }, { Text((if (index >= 0) (index + 1).toString() + " · " else "") +
-                        (connectionMethods.find { it.id == id }?.label ?: id)) })
+                        (connectionMethods.find { it.id == id }?.label ?: if (id == "https_proxy") "HTTPS proxy" else id)) }, enabled = !busy && (index < 0 || selected.size > 1))
                 }
             }
             BrandActionButton(tr(R.string.traffic_save), ::save, enabled = !busy)

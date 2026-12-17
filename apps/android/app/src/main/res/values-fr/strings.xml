@@ -360,7 +360,13 @@
     <string name="tv_confirm">confirmez seulement si ce code correspond à celui du téléviseur</string>
     <string name="tv_done">connexion autorisée</string>
     <string name="tv_problem">code expiré ou indisponible</string>
-    <string name="remote_wait">en attente de déconnexion pour appliquer les changements</string>
+    <string name="remote_selected">services sélectionnés</string>
+    <string name="remote_include">seuls les services sélectionnés passent par le VPN</string>
+    <string name="remote_exclude">les services sélectionnés contournent le VPN</string>
+    <string name="remote_all">tout le trafic passe par le VPN</string>
+    <string name="remote_wait">modifications en attente. ouvrez cette application sur cet appareil avec le VPN désactivé</string>
+    <string name="remote_direct">en cas d’échec, une connexion directe peut révéler votre adresse IP</string>
+    <string name="remote_applied">appliqué sur l’appareil</string>
     <string name="remote_none">ouvrez l’application à jour sur cet appareil</string>
     <string name="remote_info">application après déconnexion. les domaines personnalisés restent sur l’appareil</string>
     <string name="faq_connect_q">comment commencer ?</string>

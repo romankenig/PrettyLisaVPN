@@ -360,7 +360,13 @@
     <string name="tv_confirm">请确认电视上的代码相同后再允许登录</string>
     <string name="tv_done">已批准登录</string>
     <string name="tv_problem">二维码已失效或不可用</string>
-    <string name="remote_wait">等待设备断开连接并应用更改</string>
+    <string name="remote_selected">已选服务</string>
+    <string name="remote_include">仅已选服务通过 VPN</string>
+    <string name="remote_exclude">已选服务不通过 VPN</string>
+    <string name="remote_all">全部流量通过 VPN</string>
+    <string name="remote_wait">等待应用更改。请关闭该设备上的 VPN 并打开应用。</string>
+    <string name="remote_direct">连接失败时，直连可能会暴露你的 IP 地址</string>
+    <string name="remote_applied">设备已应用设置</string>
     <string name="remote_none">请在此设备上打开更新后的应用以启用设置</string>
     <string name="remote_info">断开连接时生效。自定义域名仅保留在设备上</string>
     <string name="faq_connect_q">如何开始使用？</string>
