@@ -345,7 +345,7 @@ jobs:
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: PrettyLisaVPN-android-tv-0.2.0-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          name: PrettyLisaVPN-android-tv-0.2.1-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/tv
           if-no-files-found: error
           retention-days: 14
@@ -359,7 +359,7 @@ jobs:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v4
         with:
-          name: PrettyLisaVPN-android-tv-0.2.0-${{ github.sha }}-${{ github.run_id }}-${{ needs.build.outputs.artifact_attempt }}
+          name: PrettyLisaVPN-android-tv-0.2.1-${{ github.sha }}-${{ github.run_id }}-${{ needs.build.outputs.artifact_attempt }}
           path: tv
       - name: Enable KVM
         run: |
@@ -433,7 +433,7 @@ jobs:
     uses: ./.github/workflows/client-download-publish.yml
     with:
       platform: android-tv
-      artifact: PrettyLisaVPN-android-tv-0.2.0-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+      artifact: PrettyLisaVPN-android-tv-0.2.1-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
     secrets: inherit
 
   publish-client:

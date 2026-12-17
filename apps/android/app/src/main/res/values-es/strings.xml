@@ -354,7 +354,9 @@
     <string name="device_replace">es el mismo teléfono</string>
     <string name="device_replace_confirm">confirma que la entrada es una instalación anterior en este teléfono. se revocará su acceso y los próximos inicios de sesión usarán la entrada actual. no combines teléfonos distintos.</string>
     <string name="tv_scan">escanear QR</string>
-    <string name="tv_instructions">abre PrettyLisaVPN → dispositivos → escanear QR en el teléfono</string>
+    <string name="tv_login_title">acceder con QR</string>
+    <string name="tv_instructions">abre PrettyLisaVPN en el teléfono</string>
+    <string name="tv_login_explanation">escanea el QR y compara los 8 caracteres. confirma en el teléfono para entrar en la TV sin escribir tu correo.</string>
     <string name="tv_confirm">confirma solo si el código coincide con el de tu TV</string>
     <string name="tv_done">acceso autorizado</string>
     <string name="tv_problem">código caducado o no disponible</string>

@@ -170,8 +170,9 @@ private fun LiveDevices(model: ScreenModel, back: () -> Unit) {
     val language by LocalPresentation.current.preference.language.collectAsState()
     val locale = java.util.Locale.forLanguageTag(language.code)
     PhoneScreen("live-devices-screen", onRefresh = { model.load(Area.DEVICES) }, refreshing = state.loads[Area.DEVICES]?.phase == LoadPhase.LOADING) {
-        ScreenHeading(tr(R.string.ui_devices), back)
-        if (!state.data.deviceLimitReached && model.remote != null) Scanner(model)
+        if (!BuildConfig.TELEVISION && !state.data.deviceLimitReached && model.remote != null) {
+            DevicesScanHeading(model, back)
+        } else ScreenHeading(tr(R.string.ui_devices), back)
         LiveLoad(model, Area.DEVICES) {
             val devices = state.data.devices.filter { it.active || it.pending }.sortedByDescending { it.current }
             if (devices.isEmpty()) BrandCard { Text(tr(R.string.ui_no_devices_to_display)) }

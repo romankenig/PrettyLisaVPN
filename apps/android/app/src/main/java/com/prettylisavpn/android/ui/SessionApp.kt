@@ -51,6 +51,7 @@ internal fun SessionApp(model: ScreenModel) {
                         val email = @Composable { AuthScreen(model, otp, { otp = true }, { otp = false; model.clearError() }) }
                         if (BuildConfig.TELEVISION && !otp) Row(Modifier.fillMaxSize()) {
                             Box(Modifier.weight(1f)) { TvLogin(model) }
+                            VerticalDivider(Modifier.padding(vertical = 20.dp), color = Brand.Mercury.copy(alpha = 0.4f))
                             Box(Modifier.weight(1f)) { email() }
                         } else email()
                     }

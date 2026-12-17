@@ -356,6 +356,17 @@ class AccountScreensTest {
 
     @Test fun devicesRevokeUpdatesHomeAndBack() {
         click("tab_SETTINGS");screenshot("settings-windows");click("settings-devices");waitFor("live-revoke-$device")
+        val scan = compose.onNodeWithTag("scan-qr").assertIsDisplayed().fetchSemanticsNode().boundsInRoot
+        val back = compose.onNodeWithTag("support-back").fetchSemanticsNode().boundsInRoot
+        val screen = compose.onNodeWithTag("live-devices-screen").fetchSemanticsNode().boundsInRoot
+        assertTrue(scan.left > screen.center.x && scan.width < screen.width / 2)
+        assertTrue(kotlin.math.abs(scan.center.y - back.center.y) < 2f)
+        val activity = android.content.ComponentName(compose.activity, "com.journeyapps.barcodescanner.CaptureActivity")
+        @Suppress("DEPRECATION")
+        val info = compose.activity.packageManager.getActivityInfo(activity, 0)
+        assertEquals(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_BEHIND, info.screenOrientation)
+        assertFalse(info.exported)
+        screenshot("devices-scan-qr")
         compose.onNodeWithTag("live-refresh-DEVICES").assertDoesNotExist()
         compose.onNodeWithText("2026-10-20T00:00:00Z", substring=true).assertDoesNotExist()
         val reads=deviceReads

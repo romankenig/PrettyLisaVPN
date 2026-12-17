@@ -62,7 +62,13 @@ for attempt in {1..60}; do
   sleep 1
 done
 focused
-sleep 5
+sleep 7
+# Capture before DPAD opens the keyboard. Keep the image private until this
+# particular challenge has expired, even though the screen now rotates codes.
+umask 077
+capture=$(mktemp)
+trap 'rm -f "$capture"' EXIT
+adb exec-out screencap -p > "$capture"
 for key in DOWN RIGHT DOWN; do
   echo "Testing DPAD $key"
   timeout 60 adb wait-for-device
@@ -71,10 +77,10 @@ for key in DOWN RIGHT DOWN; do
   adb shell input keyevent "KEYCODE_DPAD_$key"
   sleep 2
 done
-# Never archive a live authorization QR. Wait for the pairing window to close.
+# The server expires each captured grant after 120 seconds.
 sleep 130
 timeout 60 adb wait-for-device
 test "$(adb shell pidof "$package" | tr -d '\r')" = "$pid"
 adb shell dumpsys activity activities | grep -E "ResumedActivity.*$package|topResumedActivity.*$package"
 mkdir -p tv-review
-adb exec-out screencap -p > tv-review/login.png
+cp "$capture" tv-review/login.png

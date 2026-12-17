@@ -1748,6 +1748,14 @@ The existing `/dashboard/backend-availability` URL now opens «История д
 
 Product analytics adds country and count/share selectors and removes the first-silence chart. Existing route and Windows navigation are unchanged. See [country report](country-report.md).
 
+## Android 1.3.1
+
+«Устройства» → компактная кнопка сканирования справа вверху → камера в текущей ориентации телефона → сверка кода или возврат. Windows без изменений.
+
+## Android TV 0.2.1
+
+Вход на ТВ через QR обновляется автоматически каждые 90 секунд. Подтверждение на телефоне и вход через email остаются прежними. Маршруты Windows не меняются. См. [экран входа](android-tv.md).
+
 ## Android TV и удалённые настройки
 
 Windows 1.2.0 получает настройки из «Устройства» на телефоне при открытом домашнем

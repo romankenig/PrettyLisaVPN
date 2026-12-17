@@ -361,7 +361,9 @@
     <string name="device_replace">this is the same phone</string>
     <string name="device_replace_confirm">confirm that the selected entry is an older installation on this phone. its access will be revoked and future logins will use the current device entry. do not combine different phones.</string>
     <string name="tv_scan">scan QR</string>
-    <string name="tv_instructions">on your phone open PrettyLisaVPN → devices → Scan QR</string>
+    <string name="tv_login_title">sign in with QR</string>
+    <string name="tv_instructions">open PrettyLisaVPN on your phone</string>
+    <string name="tv_login_explanation">scan the QR code and match the eight characters. confirm on your phone to sign in on TV without typing your email.</string>
     <string name="tv_confirm">allow sign-in only if this code matches your TV</string>
     <string name="tv_done">sign-in approved</string>
     <string name="tv_problem">code expired or unavailable</string>

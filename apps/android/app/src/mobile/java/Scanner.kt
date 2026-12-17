@@ -10,6 +10,6 @@ internal fun rememberCameraScan(result: (String?) -> Unit): (() -> Unit)? {
     val scanner = rememberLauncherForActivityResult(ScanContract()) { result(it.contents) }
     return {
         scanner.launch(ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-            .setBeepEnabled(false).setBarcodeImageEnabled(false))
+            .setOrientationLocked(true).setBeepEnabled(false).setBarcodeImageEnabled(false))
     }
 }
