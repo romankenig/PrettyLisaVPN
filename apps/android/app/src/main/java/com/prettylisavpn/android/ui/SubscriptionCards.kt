@@ -156,7 +156,18 @@ internal fun PackagePicker(
         if (currency == "RUB" && cards.all { it.usdPreview != null }) {
             Row(Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 for (unit in listOf("RUB", "USD")) {
-                    FilterChip(selected = code == unit, onClick = { preview = unit == "USD" }, label = { Text(unit) })
+                    var focused by remember { mutableStateOf(false) }
+                    FilterChip(
+                        selected = code == unit, onClick = { preview = unit == "USD" },
+                        modifier = Modifier.onFocusChanged { focused = it.isFocused },
+                        label = { Text(unit) },
+                        shape = MaterialTheme.shapes.extraLarge,
+                        colors = FilterChipDefaults.filterChipColors(
+                            containerColor = Brand.Christalle, labelColor = Color.White,
+                            selectedContainerColor = Color.White, selectedLabelColor = Brand.Christalle,
+                        ),
+                        border = if (focused) BorderStroke(2.dp, Brand.Viking) else null,
+                    )
                 }
             }
         }
@@ -183,7 +194,8 @@ internal fun PackagePicker(
                         Text(card.titles[language] ?: card.titles.getValue("en"), style = MaterialTheme.typography.titleMedium)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             original?.let { Text(money(it), color = Color(0xFFD2BEE9),
-                                textDecoration = TextDecoration.LineThrough, style = MaterialTheme.typography.bodySmall) }
+                                textDecoration = TextDecoration.LineThrough, style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Normal) }
                             Text(money(usd?.price?.amount ?: card.amount), style = MaterialTheme.typography.labelLarge)
                         }
                     }
