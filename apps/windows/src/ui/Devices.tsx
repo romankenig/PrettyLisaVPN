@@ -1,3 +1,7 @@
+import { RemoteEditor } from "../../../../packages/client-routing/RemoteEditor";
+import { parseTrafficCatalog } from "../../../../packages/client-routing/traffic";
+import { connectionMethods } from "../vpn/catalog";
+import { createHttpTransport } from "../native/http";
 import { t, useLanguage, getLanguage } from "../i18n";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ApiError, type DeviceResponse } from "../api/client";
@@ -16,7 +20,11 @@ type ListState =
 export function Devices() {
   useLanguage();
   const navigate = useNavigate();
-  const { api, session, vpnConnection } = useApplication();
+  const [editing, setEditing] = useState<{
+    device: DeviceResponse;
+    owner: string;
+  }>();
+  const { config, api, session, vpnConnection } = useApplication();
   const activeSession = useSyncExternalStore(
     session.subscribe,
     session.current,
@@ -142,6 +150,56 @@ export function Devices() {
     }
   }
 
+  const canEdit =
+    activeSession &&
+    activeSession.plan !== "DEMO" &&
+    !deviceLimited(activeSession);
+  if (canEdit && editing && editing.owner === sessionId) {
+    const target = editing.device;
+    async function read(path: string, body?: unknown) {
+      if (session.current()?.sessionId !== sessionId)
+        throw Error("SESSION_CHANGED");
+      const token = await session.bearer(api);
+      if (session.current()?.sessionId !== sessionId)
+        throw Error("SESSION_CHANGED");
+      const response = await createHttpTransport()(
+        new URL(path, config.backendBaseUrl),
+        {
+          method: body ? "POST" : "GET",
+          body: body ? JSON.stringify(body) : undefined,
+          headers: {
+            Authorization: "Bearer " + token,
+            "Content-Type": "application/json",
+          },
+          signal: AbortSignal.timeout(15000),
+          cache: "no-store",
+        },
+      );
+      if (!response.ok || session.current()?.sessionId !== sessionId)
+        throw Error("PREFERENCES_UNAVAILABLE");
+      return (await response.json()) as unknown;
+    }
+    return (
+      <section className="devices-page">
+        <RemoteEditor
+          key={sessionId + target.id}
+          name={target.device_name}
+          language={getLanguage()}
+          methods={connectionMethods}
+          request={(change) =>
+            read(
+              "/devices/" + encodeURIComponent(target.id) + "/preferences",
+              change,
+            )
+          }
+          catalog={async () =>
+            parseTrafficCatalog(await read("/vpn/traffic/services"))
+          }
+          close={() => setEditing(undefined)}
+        />
+      </section>
+    );
+  }
   return (
     <section className="devices-page" aria-labelledby="devices-title">
       <h1 id="devices-title">{t("устройства")}</h1>
@@ -185,10 +243,24 @@ export function Devices() {
         ) : (
           <ul className="device-list">
             {listState.devices.map((device) => (
-              <li className="device-card" key={device.id}>
+              <li className="device-card device-target" key={device.id}>
                 <div className="device-card__heading">
                   <div>
-                    <h2>{device.device_name}</h2>
+                    <h2>
+                      {canEdit && sessionId && device.status === "ACTIVE" ? (
+                        <button
+                          className="device-open"
+                          disabled={!!revokingId}
+                          onClick={() =>
+                            setEditing({ device, owner: sessionId })
+                          }
+                        >
+                          {device.device_name}
+                        </button>
+                      ) : (
+                        device.device_name
+                      )}
+                    </h2>
                     <p className="device-identity" title={device.id}>
                       id: {t(deviceIdentifier(device, listState.devices))}
                     </p>

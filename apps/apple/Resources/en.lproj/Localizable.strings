@@ -186,9 +186,15 @@
 "plan_unlimited" = "VPN without time limits";
 "processing" = "processing…";
 "randomize_methods" = "random method selection and order";
+"remote_all" = "all traffic uses VPN";
+"remote_applied" = "applied on the device";
+"remote_direct" = "if a connection fails, direct access may reveal your IP";
+"remote_exclude" = "selected services bypass VPN";
+"remote_include" = "only selected services use VPN";
 "remote_info" = "applies when disconnected. custom domains stay on the device";
 "remote_none" = "open the updated app on this device to enable settings";
-"remote_wait" = "waiting for the device to disconnect and apply changes";
+"remote_selected" = "selected services";
+"remote_wait" = "changes pending. open the app on this device with VPN off";
 "reply_email" = "reply email";
 "server_connection_lost" = "no connection to the server, check your internet connection";
 "settings" = "settings";

@@ -367,6 +367,16 @@ export class Controller {
     this.state.method = selected[0];
     await this.persist();
   }
+  async devicePreferences(expected: string, id: string, change?: unknown) {
+    this.messageSession(expected);
+    if (!UUID.test(id)) throw Error("INVALID_REQUEST");
+    const result = await this.request(
+      "/devices/" + id + "/preferences",
+      change === undefined ? {} : this.json(change),
+    );
+    this.messageSession(expected);
+    return result;
+  }
   async trafficCatalog() {
     this.requireActiveDevice();
     return parseTrafficCatalog(await this.request("/vpn/traffic/services"));

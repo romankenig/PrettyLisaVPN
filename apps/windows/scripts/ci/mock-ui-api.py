@@ -132,6 +132,12 @@ def fixture(method, path, body):
         if not LIMIT_ACTIVATED and path.startswith(("/vpn/", "/billing/", "/messages", "/support/")):
             LIMIT_PRIVATE_ATTEMPTS.append(path)
             return 403, {"error": {"code": "device_limit_reached"}}
+    if method == "GET" and path.startswith("/devices/") and path.endswith("/preferences"):
+        return 200, {
+            "revision": 4, "pending": False, "available": ["wireguard", "vless"],
+            "rules": {"mode": "include", "automatic": False, "methods": ["wireguard"],
+                      "include": ["0bd811da-f080-4f25-887a-67bf534ac2c6"], "exclude": []},
+        }
     if method == "POST" and path == "/ui-review/devices":
         LONG_DEVICE_LIST = body.get("long_list") is True
         ALLOW_CURRENT_REVOKE = body.get("allow_current_revoke") is True

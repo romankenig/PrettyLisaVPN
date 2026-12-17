@@ -65,6 +65,40 @@ function fixture() {
   return { controller, io, calls, saved: () => saved };
 }
 describe("browser lease lifecycle", () => {
+  it("binds remote changes to the signed-in session and selected target", async () => {
+    const { controller, calls } = fixture();
+    controller.state.account = {
+      id,
+      email: "user@example.org",
+      plan: "FREE",
+      active_device_count: 2,
+    };
+    const target = "22222222-2222-4222-8222-222222222222";
+    await expect(controller.devicePreferences(target, id)).rejects.toThrow(
+      "SIGN_IN_REQUIRED",
+    );
+    await expect(controller.devicePreferences(id, "../")).rejects.toThrow(
+      "INVALID_REQUEST",
+    );
+    expect(calls).toHaveLength(0);
+    await controller.devicePreferences(id, target);
+    const change = {
+      revision: 3,
+      rules: {
+        mode: "exclude",
+        include: [],
+        exclude: [],
+        automatic: false,
+        methods: ["wireguard"],
+      },
+    };
+    await controller.devicePreferences(id, target, change);
+    expect(calls.map((c) => c.path)).toEqual(
+      Array(2).fill("/devices/" + target + "/preferences"),
+    );
+    expect(calls[1].options.method).toBe("POST");
+    expect(JSON.parse(String(calls[1].options.body))).toEqual(change);
+  });
   it("accepts a pending remote policy without ever changing an active proxy", async () => {
     const { controller, io } = fixture();
     controller.state.account = {

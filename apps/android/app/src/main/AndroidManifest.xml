@@ -33,6 +33,12 @@
             android:foregroundServiceType="systemExempted" tools:ignore="ForegroundServicePermission">
             <intent-filter><action android:name="android.net.VpnService" /></intent-filter>
         </service>
+        <!-- Remove ZXing's forced landscape so the camera starts in the current orientation.
+             CaptureManager locks this orientation while the camera is open. -->
+        <activity
+            android:name="com.journeyapps.barcodescanner.CaptureActivity"
+            android:exported="false"
+            tools:remove="android:screenOrientation" />
         <activity
             android:name=".MainActivity"
             android:launchMode="singleTop"

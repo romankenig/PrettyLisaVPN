@@ -1,3 +1,7 @@
+# Устройства — Windows 1.3.1
+
+Тестовый контур. Настройки → Устройства → активная карточка → редактор → назад к списку. Отзыв доступа открывает отдельный диалог. При лимите устройств доступен отзыв, редактор закрыт. Реализованы загрузка и сохранение с контролем ревизии через backend 1.9.0. «Обновить» заново загружает состояние устройства и сбрасывает несохранённый выбор. [Режимы и применение](android-tv.md).
+
 # Целевые кнопки сообщений — Windows 1.1.1
 
 Реализованные переходы `OPEN_SUBSCRIPTION`, `OPEN_SETTINGS`, `OPEN_ABOUT` и внешние
@@ -1747,6 +1751,14 @@ The existing `/dashboard/backend-availability` URL now opens «История д
 ## Dashboard 0.24.0 — countries
 
 Product analytics adds country and count/share selectors and removes the first-silence chart. Existing route and Windows navigation are unchanged. See [country report](country-report.md).
+
+## Android 1.3.1
+
+«Устройства» → компактная кнопка сканирования справа вверху → камера в текущей ориентации телефона → сверка кода или возврат. Windows без изменений.
+
+## Android TV 0.2.1
+
+Вход на ТВ через QR обновляется автоматически каждые 90 секунд. Подтверждение на телефоне и вход через email остаются прежними. Маршруты Windows не меняются. См. [экран входа](android-tv.md).
 
 ## Android TV и удалённые настройки
 

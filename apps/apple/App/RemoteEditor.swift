@@ -1,9 +1,10 @@
-#if os(iOS)
 import SwiftUI
+import PrettyLisaCore
+
+#if os(iOS)
 import Vision
 import VisionKit
 import AVFoundation
-import PrettyLisaCore
 
 private struct Camera: UIViewControllerRepresentable {
     let finish: (String?) -> Void
@@ -82,6 +83,8 @@ struct TVScanner: View {
     }
 }
 
+#endif
+
 struct RemoteEditor: View {
     @ObservedObject var model: AppModel
     let device: Device
@@ -99,29 +102,11 @@ struct RemoteEditor: View {
             Form {
                 if error { Text(L("traffic_save_failed")).foregroundStyle(.red) }
                 if let snapshot, let methods = snapshot.available {
-                    Text(L(snapshot.pending == true ? "remote_wait" : "remote_info"))
-                    Picker(L("traffic_services"), selection: $rules.mode) {
-                        ForEach(TrafficMode.allCases, id: \.self) { mode in
-                            Text(L(mode == .all ? "traffic_all_short" : mode == .include ? "traffic_include_short" : "traffic_exclude_short")).tag(mode)
-                        }
-                    }
-                    Toggle(L("automatic_route"), isOn: $rules.automatic)
-                    Text(L("automatic_route_description")).font(.footnote)
-                    if rules.mode != .all {
-                        Section(L("traffic_services")) {
-                            ForEach(catalog) { item in
-                                Toggle(item.name, isOn: choice(item.id, rules.mode == .include ? $rules.include : $rules.exclude))
-                            }
-                        }
-                    }
-                    Section(L("connection_methods")) {
-                        ForEach(methods, id: \.self) { id in
-                            let selected = rules.methods.isEmpty ? methods : rules.methods
-                            let prefix = selected.firstIndex(of: id).map { String($0 + 1) + " · " } ?? ""
-                            Toggle(prefix + (id == "https_proxy" ? "HTTPS proxy" : Methods.label(id)),
-                                   isOn: choice(id, $rules.methods, available: methods))
-                        }
-                    }
+                    Text(L(snapshot.pending == true ? "remote_wait" : "remote_applied"))
+                    Text(L("remote_info")).font(.footnote)
+                    routingControls
+                    if rules.mode != .all { serviceControls }
+                    methodControls(methods)
                     Button(L("traffic_save")) { Task { await update(save: true) } }
                 } else if snapshot != nil { Text(L("remote_none")) }
                 Button(L("ui_refresh")) { Task { await update(save: false) } }
@@ -129,7 +114,60 @@ struct RemoteEditor: View {
             .disabled(busy)
             .navigationTitle(device.device_name)
             .toolbar { Button(L("ui_cancel")) { dismiss() } }
-        }.task { await update(save: false) }
+        }
+        #if os(macOS)
+        .frame(minWidth: 430, minHeight: 420)
+        .formStyle(.grouped)
+        #endif
+        .task { await update(save: false) }
+    }
+
+    private var serviceIDs: Binding<[String]> {
+        rules.mode == .include ? $rules.include : $rules.exclude
+    }
+
+    private var selectedSummary: String {
+        let ids = serviceIDs.wrappedValue
+        let names = catalog.filter { ids.contains($0.id) }.map(\.name).joined(separator: ", ")
+        return "\(L("remote_selected")) (\(ids.count)) · \(names.isEmpty ? "—" : names)"
+    }
+
+    @ViewBuilder private var routingControls: some View {
+        Picker(L("traffic_services"), selection: $rules.mode) {
+            Text(L("traffic_all_short")).tag(TrafficMode.all)
+            Text(L("traffic_include_short")).tag(TrafficMode.include)
+            Text(L("traffic_exclude_short")).tag(TrafficMode.exclude)
+        }
+        switch rules.mode {
+        case .all: Text(L("remote_all"))
+        case .include: Text(L("remote_include"))
+        case .exclude: Text(L("remote_exclude"))
+        }
+        if rules.mode != .all { Text(selectedSummary) }
+        Toggle(L("automatic_route"), isOn: $rules.automatic)
+        if rules.automatic { Text(L("remote_direct")).font(.footnote) }
+    }
+
+    private var serviceControls: some View {
+        let ids = serviceIDs.wrappedValue
+        return Section(L("traffic_services")) {
+            ForEach(catalog) { item in
+                Toggle(item.name, isOn: choice(item.id, serviceIDs))
+                    .disabled(ids.count >= 64 && !ids.contains(item.id))
+            }
+        }
+    }
+
+    private func methodControls(_ methods: [String]) -> some View {
+        let selected = rules.methods.isEmpty ? methods : rules.methods
+        return Section(L("connection_methods")) {
+            ForEach(methods, id: \.self) { id in
+                let prefix = selected.firstIndex(of: id).map { String($0 + 1) + " · " } ?? ""
+                let name = id == "https_proxy" ? "HTTPS proxy" : Methods.label(id)
+                Toggle(prefix + name, isOn: choice(id, $rules.methods, available: methods))
+                    .disabled(selected == [id])
+            }
+        }
     }
 
     private func choice(_ id: String, _ binding: Binding<[String]>, available: [String] = []) -> Binding<Bool> {
@@ -153,13 +191,12 @@ struct RemoteEditor: View {
                     body: WireJSON.encode(Change(revision: snapshot.revision, rules: rules)))
             } else {
                 data = try await model.session.request(path)
-                catalog = try await model.trafficCatalog()
             }
             let next = try WireJSON.decode(RemoteSnapshot.self, from: data)
+            if !save && next.rules != nil { catalog = try await model.trafficCatalog() }
             snapshot = next
             if let value = next.rules { rules = value }
             error = false
         } catch { self.error = true }
     }
 }
-#endif

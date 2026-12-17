@@ -329,22 +329,33 @@ struct IOSDevicesView: View {
             if model.devices.isEmpty { Text(L("ui_no_devices_to_display")).foregroundStyle(PhoneStyle.card) }
             ForEach(model.devices) { device in
                 PhoneCard {
-                    Text(device.device_name).font(PhoneStyle.font(18, .bold))
-                    if device.status == "ACTIVE" && !model.deviceLimited && !model.fixtures {
-                        Button(L("ui_settings")) { editing = device }.buttonStyle(PhoneActionStyle())
+                    let canEdit = device.status == "ACTIVE" && !model.deviceLimited && !model.fixtures
+                    let details = VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(device.device_name).font(PhoneStyle.font(18, .bold))
+                            Spacer()
+                            if canEdit {
+                                Label(L("ui_settings"), systemImage: "chevron.right").font(PhoneStyle.font(14))
+                            }
+                        }
+                        if device.is_current {
+                            Text(L("ui_current_device")).font(PhoneStyle.font(17, .bold)).padding(.horizontal, 14).padding(.vertical, 8)
+                                .background(PhoneStyle.lilac, in: RoundedRectangle(cornerRadius: 10))
+                        }
+                        Text(L(device.status == "PENDING" ? "device_pending" : device.status == "ACTIVE" ? "ui_active" : "ui_revoked"))
+                            .font(PhoneStyle.font(12)).foregroundStyle(PhoneStyle.secondary)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("id").foregroundStyle(PhoneStyle.secondary)
+                            Text(device.id.uuidString.lowercased()).font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
+                        }.font(PhoneStyle.font(12))
+                        date("dash_added", device.created_at)
+                        date("dash_last_login", device.last_login_at)
+                    }.contentShape(Rectangle())
+                    if canEdit {
+                        Button { editing = device } label: { details }.buttonStyle(.plain)
+                    } else {
+                        details
                     }
-                    if device.is_current {
-                        Text(L("ui_current_device")).font(PhoneStyle.font(17, .bold)).padding(.horizontal, 14).padding(.vertical, 8)
-                            .background(PhoneStyle.lilac, in: RoundedRectangle(cornerRadius: 10))
-                    }
-                    Text(L(device.status == "PENDING" ? "device_pending" : device.status == "ACTIVE" ? "ui_active" : "ui_revoked"))
-                        .font(PhoneStyle.font(12)).foregroundStyle(PhoneStyle.secondary)
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("id").foregroundStyle(PhoneStyle.secondary)
-                        Text(device.id.uuidString.lowercased()).font(.system(size: 11, design: .monospaced)).textSelection(.enabled)
-                    }.font(PhoneStyle.font(12))
-                    date("dash_added", device.created_at)
-                    date("dash_last_login", device.last_login_at)
                     if device.status == "ACTIVE" || device.status == "PENDING" {
                         Button(L("ui_revoke_access_26")) { revoke = device }.buttonStyle(PhoneActionStyle())
                             .disabled(model.busy || model.fixtures).accessibilityIdentifier("device-revoke")
