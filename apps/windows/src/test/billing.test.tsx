@@ -520,6 +520,14 @@ it("hands the selected package to the portal", async () => {
     currency: "RUB",
     amount_minor: 99900,
     titles: { en: "3 months", ru: "3 месяца" },
+    term: 3,
+    monthly_minor: 33300,
+    original_amount_minor: 149700,
+    usd_preview: {
+      amount_minor: 1199,
+      original_amount_minor: 2100,
+      monthly_minor: 400,
+    },
     recommended: true,
   };
   const { billing, open } = setup("free", undefined, {
@@ -527,6 +535,11 @@ it("hands the selected package to the portal", async () => {
     cards: [card],
   });
   fireEvent.click(await screen.findByText(/3 месяца/));
+  expect(billing.portal).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByText("USD"));
+  expect(screen.queryByRole("button", { name: /999/ })).toBeNull();
+  fireEvent.click(screen.getByText("RUB"));
+  fireEvent.click(screen.getByRole("button", { name: /999/ }));
   await waitFor(() => expect(open).toHaveBeenCalledWith(portalUrl));
   expect(billing.portal).toHaveBeenCalledWith(
     "token",

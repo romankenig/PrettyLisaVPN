@@ -137,6 +137,24 @@ export async function reviewFreshCheckout(browser, origin) {
     assert.notEqual(commands.at(-1).request_id, lostRequest.request_id);
     assert.notEqual(current.id, renewed.id);
     assert.equal(visits.some(url => url.endsWith(lostRenewal.id)), false);
+    commerce = {campaign:randomUUID(),manual:false,routes:["SBP"],packages:[1,3,12].map((term,i)=>({
+      term,months:term,package:i,code:"",price:[39900,99900,349900][i],total:[39900,99900,349900][i],
+      original_amount_minor:49900*term,monthly_minor:[39900,33300,29200][i],
+      usd_preview:{amount_minor:[499,1199,4399][i],original_amount_minor:700*term,monthly_minor:[500,400,370][i]},
+    }))};
+    const packageCount = commands.length;
+    await page.goto(origin+"/account/");
+    const rows = page.locator(".package-rows label");
+    await rows.first().waitFor();
+    assert.match(await rows.first().innerText(),/292/);
+    await page.locator(".portal-purchase").screenshot({path:"review/billing/packages-rub.png"});
+    await rows.nth(1).click();
+    await page.locator(".package-currency button").last().click();
+    assert.equal(await page.locator(".portal-purchase button.button:visible").count(),0);
+    await page.locator(".portal-purchase").screenshot({path:"review/billing/packages-usd.png"});
+    await page.locator(".package-currency button").first().click();
+    assert.match(await page.locator(".portal-purchase button.button").innerText(),/999/);
+    assert.equal(commands.length,packageCount);
     commerce = { campaign:randomUUID(), manual:true, routes:["SBP"], packages:[{package:0,months:12,price:238800,total:238800,code:""}] };
     const count = commands.length;
     await page.goto(origin + "/account/#action=pay&client=android");

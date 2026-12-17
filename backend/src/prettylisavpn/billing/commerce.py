@@ -11,7 +11,13 @@ from pydantic import AwareDatetime, Field, field_validator, model_validator
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from prettylisavpn.billing.domain import DEFAULT_GROUP_ID, Catalog, Currency, StrictModel
+from prettylisavpn.billing.domain import (
+    DEFAULT_GROUP_ID,
+    Catalog,
+    Currency,
+    PackagePrice,
+    StrictModel,
+)
 from prettylisavpn.connections import Postgres
 from prettylisavpn.product_analytics.activity import is_test_account
 from prettylisavpn.users.domain import normalize_email
@@ -25,10 +31,15 @@ class Package(StrictModel):
     recurring: bool = False
     RUB: int | None = Field(default=None, gt=0, le=10**12, strict=True)
     USD: int | None = Field(default=None, gt=0, le=10**12, strict=True)
+    original_RUB: int | None = Field(default=None, gt=0, le=10**12, strict=True)
+    original_USD: int | None = Field(default=None, gt=0, le=10**12, strict=True)
     recommended: bool = False
 
     @model_validator(mode="after")
     def valid(self) -> Self:
+        for original, price in ((self.original_RUB, self.RUB), (self.original_USD, self.USD)):
+            if original is not None and (price is None or original <= price):
+                raise ValueError("Comparison price must exceed the package price")
         if (
             not (self.RUB or self.USD)
             or self.months * {"year": 366, "month": 31, "week": 7, "day": 1}[self.unit] > 2_900_000
@@ -37,6 +48,18 @@ class Package(StrictModel):
         if self.recurring and self.unit not in ("month", "year"):
             raise ValueError("Recurring terms require calendar months")
         return self
+
+    def display_price(self, currency: Currency, total: int) -> PackagePrice:
+        # Rounded for display only. Never feed this value back into settlement.
+        step = 100 if currency == "RUB" else 10
+        divisor = step * self.term
+        monthly = ((total + divisor // 2) // divisor) * step if divisor else None
+        original = getattr(self, "original_" + currency) or getattr(self, currency)
+        return PackagePrice(
+            amount_minor=total,
+            original_amount_minor=original if original and original > total else None,
+            monthly_minor=monthly or None,
+        )
 
     @property
     def term(self) -> int:
@@ -529,8 +552,17 @@ async def resolve(
         total, codes = discount(price, package, body, promos, arm.stack)
         if total == 0 and package.recurring:
             continue
+        display: dict[str, Any] = {}
+        if not reserve and total > 0:
+            projection = package.display_price(body.currency, total)
+            display["monthly_minor"] = projection.monthly_minor
+            display["original_amount_minor"] = projection.original_amount_minor
+            # A second display currency cannot authorize a different payment route.
+            if body.currency == "RUB" and package.USD and not arm.promos and not package.recurring:
+                display["usd_preview"] = package.display_price("USD", package.USD).model_dump()
         options.append(
             dict(
+                **display,
                 package=index,
                 months=package.months,
                 unit=package.unit,

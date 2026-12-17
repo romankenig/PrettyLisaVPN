@@ -1,0 +1,97 @@
+.package-picker {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin-block: 10px;
+  min-width: 0;
+}
+.package-picker .native-package {
+  display: flex;
+  align-items: center;
+  text-align: left;
+  gap: 10px;
+  padding: 13px 12px;
+  border: 2px solid transparent;
+  border-radius: 16px;
+  background: #360b88;
+  color: white;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.package-picker .native-package:has(:checked) {
+  background: #27065c;
+  border-color: #51d6ca;
+}
+.package-picker .native-package:focus-within {
+  outline: 2px solid #ac73ff;
+  outline-offset: 2px;
+}
+.package-picker input[type="radio"] {
+  appearance: auto;
+  accent-color: #51d6ca;
+  flex: none;
+  width: 17px;
+  height: 17px;
+  margin: 0;
+}
+.package-picker b {
+  display: block;
+  font-size: 16px;
+  margin-bottom: 3px;
+}
+.package-picker del {
+  font-size: 13px;
+  color: #d2bee9;
+  margin-right: 4px;
+}
+.package-picker strong {
+  margin-left: auto;
+  color: #51d6ca;
+  font-size: 22px;
+  text-align: right;
+  line-height: 1.2;
+}
+.package-picker small {
+  display: block;
+  color: #e8ddff;
+  font-size: 12px;
+  font-weight: 450;
+}
+.package-picker button.package-pay,
+.package-picker .package-currencies button {
+  background: #51d6ca;
+  color: #210449;
+  border: 0;
+  border-radius: 14px;
+  font-weight: 650;
+  font-size: 16px;
+  padding: 13px;
+  width: 100%;
+  cursor: pointer;
+}
+.package-picker .package-currencies {
+  justify-self: end;
+  display: flex;
+  gap: 2px;
+  border-radius: 22px;
+  background: #300477;
+  padding: 4px;
+}
+.package-picker .package-currencies button {
+  font-size: 13px;
+  padding: 6px 12px;
+  background: transparent;
+  color: white;
+  min-height: 0;
+}
+.package-picker .package-currencies [aria-pressed="true"] {
+  background: white;
+  color: #2c016d;
+}
+.package-picker button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}

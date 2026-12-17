@@ -284,6 +284,7 @@
     <string name="billing_resubscribe">aucun autre prélèvement automatique. vous pouvez souscrire à nouveau au prix actuel</string>
     <string name="billing_sbp_account">compte bancaire SBP lié</string>
     <string name="billing_reference_prices">prix indicatifs pour un nouvel abonnement. les conditions seront confirmées avant le paiement. le prix de votre contrat actuel reste inchangé.</string>
+    <string name="package_monthly">par mois</string>
     <string name="subscription_per_month">par mois calendaire</string>
     <string name="subscription_platinum">ce niveau a été attribué manuellement. aucun prélèvement récurrent.</string>
     <string name="subscription_active_until">accès jusqu’au</string>

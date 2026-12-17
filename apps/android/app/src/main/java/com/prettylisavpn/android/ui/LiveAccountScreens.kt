@@ -250,7 +250,10 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
             }
         }
     }
-    val cards = billing?.cards.orEmpty().filter { it.currency == currency }
+    val available = billing?.cards.orEmpty()
+    val cards = available.filter { it.currency == currency }.ifEmpty {
+        available.filter { currency == "USD" && it.usdPreview != null }
+    }.sortedByDescending { it.term }
     fun openPortal(cancel: Boolean = false, purchase: Boolean = !cancel, card: String? = null) {
         model.openBillingPortal(language.code, null, cancel, purchase = purchase, card = card) { url ->
             if (com.prettylisavpn.android.BuildConfig.TELEVISION) payment = url else context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
@@ -282,16 +285,11 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
                 if (billing.permits("CANCEL")) SubscriptionManageButton(tr(R.string.subscription_cancel), { openPortal(true) },
                     "billing-cancel", !state.busy && !state.data.paymentPending && !model.fixture, danger = true)
             }
-            cards.forEach { card ->
-                BrandCard(Modifier.testTag("billing-package")) {
-                    Text((if (card.recommended) "★ " else "") + (card.titles[language.code] ?: card.titles.getValue("en")),
-                        style = MaterialTheme.typography.titleMedium)
-                    Text(subscriptionMoney(card.amount, card.currency, locale),
-                        style = MaterialTheme.typography.titleLarge, color = Brand.Christalle)
-                    BrandActionButton(tr(if (hasPaidAccess) R.string.ui_renew else R.string.plan_buy),
-                        { openPortal(card = card.id) }, enabled = !state.busy && !model.fixture)
-                }
-            }
+            if (cards.isNotEmpty()) PackagePicker(
+                cards, currency, language.code, locale,
+                tr(if (hasPaidAccess) R.string.ui_renew else R.string.plan_buy),
+                !state.busy && !model.fixture && !state.data.paymentPending,
+            ) { openPortal(card = it) }
             if (!hasPaidAccess && cards.isEmpty()) SubscriptionPriceCard(planLabel("PREMIUM"), prices, contract?.first ?: currency, locale,
                 null, !state.busy,
                 Modifier.testTag(if (billing == null && showOffer) "billing-reference-prices" else if (showOffer) "billing-offer" else "billing-contract-price"),

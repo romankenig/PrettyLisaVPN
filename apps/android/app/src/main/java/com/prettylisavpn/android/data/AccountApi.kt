@@ -16,7 +16,12 @@ val routeIds = setOf("MIR", "BANK_CARD", "ALIPAY_WECHAT", "CRYPTO")
 val billingActions = setOf("SUBSCRIBE", "RENEW", "CHANGE_METHOD", "CANCEL")
 data class OfferPrice(val amount: Long, val original: Long? = null)
 data class AccountOffer(val id: String, val prices: Map<String, OfferPrice>)
-data class NativeCard(val id: String, val titles: Map<String, String>, val amount: Long, val currency: String, val recommended: Boolean)
+data class PackagePrice(val price: OfferPrice, val monthly: Long?)
+data class NativeCard(
+    val id: String, val titles: Map<String, String>, val amount: Long, val currency: String,
+    val recommended: Boolean, val term: Int = 0, val original: Long? = null,
+    val monthly: Long? = null, val usdPreview: PackagePrice? = null,
+)
 data class BillingOverview(
     val revision: String, val mode: String, val available: Boolean, val plan: String,
     val status: String, val paidUntil: String?, val autoRenew: Boolean,
@@ -231,7 +236,14 @@ class HttpAccountApi(private val http: HttpAuthApi, private val version: String,
                 require(currency in setOf("RUB", "USD") && id.endsWith(".$amount.$currency"))
                 val titles = item.getAsJsonObject("titles").entrySet().associate { it.key to it.value.asString }
                 require(!titles["en"].isNullOrBlank())
-                NativeCard(id, titles, amount, currency, item.flag("recommended", false))
+                fun monthly(value: JsonObject) = value.get("monthly_minor")?.takeUnless { it.isJsonNull }
+                    ?.asBigDecimal?.longValueExact()?.also { require(it in 1..1_000_000_000_000) }
+                val usd = item.get("usd_preview")?.takeUnless { it.isJsonNull }?.asJsonObject?.let {
+                    require(currency == "RUB")
+                    PackagePrice(price(it), monthly(it))
+                }
+                NativeCard(id, titles, amount, currency, item.flag("recommended", false),
+                    item.get("term")?.asBigDecimal?.intValueExact() ?: 0, price(item).original, monthly(item), usd)
             }.orEmpty()
             BillingOverview(v.text("revision").also { require(it.isNotBlank() && it.length <= 128) }, mode, v.flag("payment_operations_available", false), plan, status, paid, renew, method, current, routes, offers, actions, v.optional("pending_operation_id")?.let(::uuid), nextAt, nextPrice, v.flag("new_contract_required", plan != "PREMIUM"), v.get("payment_method")?.takeUnless { it.isJsonNull }?.asJsonObject?.optional("kind"), cards)
         }

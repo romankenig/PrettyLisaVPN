@@ -134,7 +134,7 @@ import PrettyLisaCore
                 countries = try fixture("countries", Countries.self)
                 devices = try fixture(deviceLimited ? "devices-pending" : "devices", [Device].self)
                 let billingFixture = ProcessInfo.processInfo.arguments.contains("-subscription-canceled-fixture") ? "billing-canceled" : (ProcessInfo.processInfo.arguments.contains("-subscription-paid-fixture") ? "billing-paid" : "billing")
-                billing = try fixture(billingFixture, BillingOverview.self)
+                billing = try fixture(ProcessInfo.processInfo.arguments.contains("-subscription-packages-fixture") ? "billing-packages" : billingFixture, BillingOverview.self)
                 if ProcessInfo.processInfo.arguments.contains("-message-fixture") {
                     let inbox = try fixture("messages", Messages.self)
                     try inbox.validate()

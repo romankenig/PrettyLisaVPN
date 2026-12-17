@@ -1,6 +1,19 @@
 import XCTest
 
 final class MacUITests: XCTestCase {
+    func testPackagePicker() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-fixtures", "YES", "-subscription-packages-fixture", "YES", "-language", "ru"]
+        app.launch()
+        let nav = app.descendants(matching: .any)["nav-subscription"].firstMatch
+        XCTAssertTrue(nav.waitForExistence(timeout: 20)); nav.click()
+        XCTAssertTrue(app.buttons["package-pay"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["package-pay"].isEnabled)
+        let shot = XCTAttachment(screenshot: app.windows.firstMatch.screenshot())
+        shot.name = "macOS-packages"; shot.lifetime = .keepAlways; add(shot)
+        app.terminate()
+    }
+
     func testPaidAndCanceledSubscriptionSummary() {
         for state in ["paid", "canceled"] {
             let app = XCUIApplication()

@@ -54,14 +54,14 @@ export async function mountPortal(root) {
   const offerLanguage = document.documentElement.lang;
   const offerContext = () => ({source:offerSource,language:offerLanguage});
   const repeatLabel = ({ ru:"Автопродление", en:"Auto-renewal", es:"Renovación automática", fr:"Renouvellement automatique", de:"Automatische Verlängerung", zh:"自动续订" })[offerLanguage] || "Auto-renewal";
-  const [promoLabel, applyLabel, invalidLabel, nextLabel] = ({
-    ru: ["Промокод", "Применить", "Промокод недоступен", "Далее за месяц"],
-    en: ["Promo code", "Apply", "Code unavailable", "Next month"],
-    de: ["Aktionscode", "Anwenden", "Code nicht verfügbar", "Folgemonat"],
-    es: ["Código promocional", "Aplicar", "Código no disponible", "Mes siguiente"],
-    fr: ["Code promo", "Appliquer", "Code indisponible", "Mois suivant"],
-    zh: ["优惠码", "使用", "优惠码不可用", "下个月"],
-  })[document.documentElement.lang] ?? ["Promo code", "Apply", "Code unavailable", "Next month"];
+  const [promoLabel, applyLabel, invalidLabel, onceLabel] = ({
+    ru: ["Промокод", "Применить", "Промокод недоступен", "Разовый платёж без автопродления"],
+    en: ["Promo code", "Apply", "Code unavailable", "One-time payment without auto-renewal"],
+    de: ["Aktionscode", "Anwenden", "Code nicht verfügbar", "Einmalzahlung ohne automatische Verlängerung"],
+    es: ["Código promocional", "Aplicar", "Código no disponible", "Pago único sin renovación automática"],
+    fr: ["Code promo", "Appliquer", "Code indisponible", "Paiement unique sans renouvellement automatique"],
+    zh: ["优惠码", "使用", "优惠码不可用", "一次性付款，不自动续订"],
+  })[document.documentElement.lang] ?? ["Promo code", "Apply", "Code unavailable", "One-time payment without auto-renewal"];
   let account,
     accountEmail,
     overview,
@@ -220,49 +220,88 @@ export async function mountPortal(root) {
       && !(route.id === "SBP" && currency === "RUB" && item.total % 100 !== 0));
   }
   function packages(card, p) {
-    const format = amount_minor => money({amount_minor, currency:p.currency});
+    let preview = false;
+    const format = (amount, currency=p.currency) => new Intl.NumberFormat(offerLanguage, {
+      style:"currency", currency, currencyDisplay:"narrowSymbol",
+      minimumFractionDigits:currency==="RUB" && amount%100===0 ? 0 : 2, maximumFractionDigits:2,
+    }).format(amount/100);
     const duration = item => new Intl.NumberFormat(offerLanguage, {style:"unit",unit:item.unit??"month",unitDisplay:"long"}).format(item.months);
     const group = el("fieldset", null, "portal-packages");
-    group.append(el("legend", "Premium ⭐"));
+    group.append(el("legend", "Premium"));
     const routePicker = el("select"), terms = el("p", "", "portal-price-note");
     const consent = el("label", null, "portal-consent"), check=el("input");
     check.type="checkbox";
     consent.append(check,document.createTextNode(repeatLabel));
     let current;
     const pay=button(t.pay,()=>{
-      if (!current || !selectedRoute || (current.recurring && !check.checked)) return;
+      if (preview || !current || !selectedRoute || (current.recurring && !check.checked)) return;
       if ((campaign.confirm_payment || current.recurring) && !window.confirm((current.recurring?repeatLabel:t.pay)+" · "+format(current.total)+" / "+duration(current))) return;
       if (current.recurring) selection.recurring_months=current.term;
       return startPurchase();
     },true);
-    const sync=()=>{pay.disabled=!selectedRoute || (current.recurring && !check.checked);};
+    const sync=()=>{pay.disabled=preview || !selectedRoute || (current.recurring && !check.checked);};
     check.addEventListener("change",sync);
     routePicker.addEventListener("change",()=>{selectedRoute=routePicker.value;sync();});
     const choose=item=>{
       current=item;
       selection={campaign:campaign.campaign,package:item.package,months:item.months,total:item.total,code:item.code,...(offerSource?{source:offerSource}:{})};
-      const routes=availableRoutes(item,p.currency);
+      const routes=preview ? [] : availableRoutes(item,p.currency);
       routePicker.replaceChildren(...routes.map(route=>new Option(route.id==="SBP" && offerLanguage==="ru"?"СБП":route.id,route.id)));
       selectedRoute=routePicker.value;
       routePicker.hidden=routes.length<2 || item.total===0;
       check.checked=false;
       consent.hidden=!item.recurring;
       consent.style.display=item.recurring?"":"none";
-      terms.textContent=!routes.length?t.paymentUnavailableTitle:item.recurring?repeatLabel+" · "+format(item.total)+" / "+duration(item):nextLabel+" · "+format(p.amount);
-      pay.textContent=t.pay+" · "+format(item.total);
+      terms.textContent=!routes.length?t.paymentUnavailableTitle:item.recurring?repeatLabel+" · "+format(item.total)+" / "+duration(item):onceLabel;
+      pay.hidden=preview || !routes.length;
+      pay.textContent=pay.hidden?"":t.pay+" · "+format(item.total);
       sync();
     };
-    const preferred=campaign.packages.find(item=>item.package===campaign.chosen) ?? campaign.packages.find(item=>item.recommended) ?? campaign.packages[0];
-    for (const item of campaign.packages) {
-      const row=el("label"), radio=el("input");
-      radio.type="radio";radio.name="package";radio.checked=item===preferred;
-      radio.addEventListener("change",()=>choose(item));
-      row.append(radio,el("strong",[item.label,duration(item),item.recurring?repeatLabel:"",item.recommended?"★":""].filter(Boolean).join(" · ")));
-      if(item.total<item.price)row.append(el("del",format(item.price)));
-      row.append(el("span",format(item.total)));
-      if(item.term)row.append(el("small",format(Math.round(item.total/item.term))+" / "+t.month));
-      group.append(row);
+    const items=[...campaign.packages];
+    if (items.every(item=>item.term && !item.recurring)) items.sort((a,b)=>b.term-a.term);
+    const preferred=items.find(item=>item.package===campaign.chosen) ?? items.find(item=>item.recommended) ?? items[0];
+    const rows = el("div",null,"package-rows");
+    function renderRows() {
+      rows.replaceChildren();
+      for (const item of items) {
+        const row=el("label"), radio=el("input");
+        radio.type="radio";radio.name="package";radio.checked=item===(current??preferred);
+        radio.addEventListener("change",()=>choose(item));
+        const details=el("span");
+        details.append(el("strong",[item.label,duration(item),item.recurring?repeatLabel:""].filter(Boolean).join(" · ")));
+        const price=preview?item.usd_preview:item;
+        const show=value=>format(value,preview?"USD":p.currency);
+        const total=preview?price.amount_minor:item.total;
+        const original=price.original_amount_minor??price.price;
+        if(total<original)details.append(el("del",show(original)));
+        details.append(document.createTextNode(show(total)));
+        row.append(radio,details);
+        if(price.monthly_minor){
+          const rate=el("b",show(price.monthly_minor));
+          rate.append(el("small",offerLanguage==="ru"?"в месяц":t.monthly));
+          row.append(rate);
+        }
+        rows.append(row);
+      }
     }
+    if(p.currency==="RUB" && items.every(item=>item.usd_preview)){
+      const picker=el("div",null,"package-currency");
+      for(const unit of ["RUB","USD"]){
+        const toggle=el("button",unit);
+        toggle.type="button";
+        toggle.setAttribute("aria-pressed",String(unit==="RUB"));
+        toggle.onclick=()=>{
+          preview=unit==="USD";
+          for(const other of picker.children)other.setAttribute("aria-pressed",String(other===toggle));
+          renderRows();
+          choose(current);
+        };
+        picker.append(toggle);
+      }
+      group.append(picker);
+    }
+    renderRows();
+    group.append(rows);
     choose(preferred);
     card.append(group);
     if(campaign.manual){
@@ -298,7 +337,9 @@ export async function mountPortal(root) {
     const card = el("section", null, "portal-offer portal-purchase" + (compact ? " portal-purchase-compact" : ""));
     card.dataset.purchaseOffer = "";
     selection = null;
-    if (signedIn && campaign && !stale && campaignPayable(p)) return packages(card, p);
+    if (signedIn && campaign && !stale && (campaignPayable(p) ||
+      (p.currency==="USD" && !overview.auto_renew && campaign.packages.length &&
+       campaign.packages.every(item=>item.monthly_minor && !item.recurring && !availableRoutes(item,"USD").length)))) return packages(card, p);
     if (p.reference) card.dataset.referencePrices = "";
     if (!compact) card.append(
       el(

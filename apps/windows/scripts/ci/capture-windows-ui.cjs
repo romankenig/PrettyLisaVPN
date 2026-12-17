@@ -1097,7 +1097,15 @@ async function main() {
   const packages = page.locator(".native-package");
   await packages.nth(2).waitFor();
   await packages.nth(2).scrollIntoViewIfNeeded();
+  await page.locator(".package-pay").scrollIntoViewIfNeeded();
   await screenshot("05d-native-packages");
+  await packages.nth(1).click();
+  if (!(await page.locator(".package-pay").innerText()).includes("999"))
+    throw new Error("Wrong package");
+  await page.locator(".package-currencies button").last().click();
+  await screenshot("05e-native-usd");
+  if (await page.locator(".package-pay").count())
+    throw new Error("Preview checkout");
   await billingScenario("error");
   await page
     .getByRole("button", { name: "обновить подписку", exact: true })
