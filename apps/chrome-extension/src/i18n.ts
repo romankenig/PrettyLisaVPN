@@ -665,6 +665,14 @@ export const labels = {
     "próximo pago",
     "下次付款",
   ],
+  paymentUnavailable: [
+    "В этой валюте оплата недоступна",
+    "Payment unavailable in this currency",
+    "Zahlung in dieser Währung nicht verfügbar",
+    "Paiement indisponible dans cette devise",
+    "Pago no disponible en esta moneda",
+    "此货币暂不支持付款",
+  ],
   monthly: ["в месяц", "per month", "pro Monat", "par mois", "al mes", "每月"],
   contractPrice: [
     "ваша стоимость подписки",

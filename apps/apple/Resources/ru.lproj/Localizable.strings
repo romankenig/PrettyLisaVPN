@@ -165,6 +165,7 @@
 "notification_vpn_connected" = "VPN включён";
 "notification_vpn_connecting" = "подключение VPN…";
 "notification_vpn_disconnecting" = "отключение VPN…";
+"package_monthly" = "в месяц";
 "plan_all_countries" = "все доступные страны";
 "plan_all_traffic_only" = "только весь трафик";
 "plan_auto_only" = "только автопилот";

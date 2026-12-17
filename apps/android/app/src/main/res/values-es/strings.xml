@@ -284,6 +284,7 @@
     <string name="billing_resubscribe">no habrá más cobros automáticos. puedes suscribirte de nuevo al precio actual</string>
     <string name="billing_sbp_account">cuenta bancaria SBP vinculada</string>
     <string name="billing_reference_prices">precios orientativos para una nueva suscripción. confirmaremos las condiciones antes del pago. el precio de tu contrato actual no cambia.</string>
+    <string name="package_monthly">al mes</string>
     <string name="subscription_per_month">por mes natural</string>
     <string name="subscription_platinum">este nivel se asignó manualmente. no hay cobros recurrentes.</string>
     <string name="subscription_active_until">acceso hasta</string>

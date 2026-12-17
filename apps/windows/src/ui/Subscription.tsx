@@ -1,3 +1,5 @@
+import { PackagePicker } from "../../../../packages/client-routing/PackagePicker";
+import { visibleCards } from "../../../../packages/client-routing/nativeCards";
 import { GuestSubscription } from "./GuestSubscription";
 import { PlanComparison, referenceOffer, planLabel } from "./PlanComparison";
 import { t, useLanguage, getLanguage } from "../i18n";
@@ -222,7 +224,7 @@ function SubscriptionContent() {
   const pending = operation?.status === "PENDING";
   const disabled = busy || loading;
 
-  const cards = data?.cards?.filter((card) => card.currency === currency) ?? [];
+  const cards = visibleCards(data?.cards, currency);
   async function openPortal(cancel = false, card?: string) {
     if (!active || inFlight.current) return;
     if (!billing?.portal || !paymentBrowser) {
@@ -424,23 +426,17 @@ function SubscriptionContent() {
               )}
           </section>
         )}
-        {!loading &&
-          cards.map((card) => (
-            <button
-              type="button"
-              className="native-package"
-              key={card.id}
-              disabled={disabled || pending}
-              onClick={() => void openPortal(false, card.id)}
-            >
-              <span>
-                {card.recommended ? "★ " : ""}
-                {card.titles[getLanguage()] ?? card.titles.en}
-              </span>
-              <strong>{formatPrice(card.amount_minor, card.currency)}</strong>
-              <span>{t(paid ? "продлить подписку" : "купить")}</span>
-            </button>
-          ))}
+        {!loading && !!cards.length && (
+          <PackagePicker
+            cards={cards}
+            language={getLanguage()}
+            previewOnly={cards[0].currency !== currency}
+            disabled={!!(disabled || pending)}
+            label={t(paid ? "продлить подписку" : "купить")}
+            unavailable={t("в этой валюте оплата недоступна")}
+            onPay={(id) => void openPortal(false, id)}
+          />
+        )}
         {!paid && !loading && !cards.length && (
           <PlanComparison
             plan={data?.plan ?? active.plan}

@@ -245,6 +245,81 @@ struct DevicesView: View {
     }
 }
 
+private struct PackagePicker: View {
+    let cards: [NativeCard]
+    let context: CheckoutContext
+    let renew: Bool
+    let paymentDisabled: Bool
+    let pay: (String) -> Void
+    @State private var choice: String?
+    @State private var dollars = false
+    private let mint = Color(red: 81/255.0, green: 214/255.0, blue: 202/255.0)
+    private var preview: Bool {
+        context.currency == "USD" ? cards.first?.currency == "RUB" : dollars && cards.allSatisfy { $0.usd_preview != nil }
+    }
+    private func amount(_ value: Int64, monthly: Bool = false) -> String {
+        let usd = preview || context.currency == "USD"
+        let digits = usd ? (monthly ? 1 : 2) : (value % 100 == 0 ? 0 : 2)
+        let locale = Locale(identifier: context.language)
+        let formatted = (Decimal(value) / 100).formatted(.number.locale(locale).precision(.fractionLength(digits)))
+        if usd && context.language == "en" { return "$" + formatted }
+        return formatted + (usd ? " $" : " ₽")
+    }
+    var body: some View {
+        let selected = cards.first { $0.id == choice } ?? cards.first { $0.recommended } ?? cards.first
+        VStack(spacing: 10) {
+            if context.currency == "RUB", cards.allSatisfy({ $0.usd_preview != nil }) {
+                Picker("RUB / USD", selection: $dollars) {
+                    Text(verbatim: "RUB").tag(false)
+                    Text(verbatim: "USD").tag(true)
+                }.labelsHidden().pickerStyle(.segmented).frame(maxWidth: 150).frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            ForEach(cards) { card in
+                Button { choice = card.id } label: {
+                    row(card, selected: selected?.id == card.id)
+                }.buttonStyle(.plain)
+                 .accessibilityAddTraits(selected?.id == card.id ? .isSelected : [])
+            }
+            if preview {
+                Text(L("detail_11")).font(.footnote)
+            } else if let selected {
+                Button { pay(selected.id) } label: {
+                    Text(L(renew ? "subscription_renew" : "subscription_buy") + " · " + amount(selected.amount_minor))
+                        .bold().frame(maxWidth: .infinity).padding(.vertical, 14)
+                        .background(mint, in: RoundedRectangle(cornerRadius: 14)).foregroundStyle(.black)
+                }.buttonStyle(.plain).disabled(paymentDisabled).accessibilityIdentifier("package-pay")
+            }
+        }
+    }
+
+    private func row(_ card: NativeCard, selected: Bool) -> some View {
+        let original = preview ? card.usd_preview?.original_amount_minor : card.original_amount_minor
+        let monthly = preview ? card.usd_preview?.monthly_minor : card.monthly_minor
+        let shape = RoundedRectangle(cornerRadius: 16)
+        return HStack(spacing: 10) {
+            Image(systemName: selected ? "largecircle.fill.circle" : "circle")
+                .foregroundStyle(selected ? mint : Color.white.opacity(0.7))
+            VStack(alignment: .leading, spacing: 5) {
+                Text(verbatim: card.titles[context.language] ?? card.titles["en"] ?? "").font(.headline)
+                HStack(spacing: 6) {
+                    if let original { Text(amount(original)).strikethrough().opacity(0.72) }
+                    Text(amount(preview ? (card.usd_preview?.amount_minor ?? 0) : card.amount_minor))
+                }.font(.subheadline).minimumScaleFactor(0.8)
+            }
+            Spacer(minLength: 0)
+            if let monthly {
+                VStack(alignment: .trailing, spacing: 2) {
+                    Text(amount(monthly, monthly: true)).font(.title3.bold()).foregroundStyle(mint)
+                    Text(L("package_monthly")).font(.caption)
+                }
+            }
+        }.padding(12).foregroundStyle(.white)
+         .background(Color(red: 0.19, green: 0.03, blue: selected ? 0.36 : 0.52), in: shape)
+         .overlay(shape.stroke(selected ? mint : .clear, lineWidth: 2))
+         .contentShape(shape)
+    }
+}
+
 struct SubscriptionView: View {
     @Environment(\.openURL) private var openURL
     @ObservedObject var model: AppModel
@@ -252,7 +327,10 @@ struct SubscriptionView: View {
         Form {
             if let billing = model.billing {
                 let context = CheckoutContext.current
-                let cards = (billing.cards ?? []).filter { $0.currency == context.currency }
+                let available = billing.cards ?? []
+                let local = available.filter { $0.currency == context.currency }
+                let cards = (local.isEmpty && context.currency == "USD"
+                    ? available.filter { $0.usd_preview != nil } : local).sorted { ($0.term ?? 0) > ($1.term ?? 0) }
                 Section(L("ui_subscription")) {
                     LabeledContent(L("dash_plan"), value: billing.plan)
                     if let paidUntil = billing.paid_until {
@@ -279,20 +357,11 @@ struct SubscriptionView: View {
                         Button(L(billing.plan == "PREMIUM" && billing.new_contract_required != true ? "subscription_renew" : "subscription_buy")) { model.openBillingPortal { url in openURL(url) } }
                             .disabled(model.busy || model.fixtures || billing.pending_operation_id != nil)
                     }
-                    ForEach(cards) { card in
-                        Button {
-                            model.openBillingPortal(card: card.id) { url in openURL(url) }
-                        } label: {
-                            VStack(alignment: .leading, spacing: 6) {
-                                HStack {
-                                    if card.recommended { Image(systemName: "star.fill") }
-                                    Text(verbatim: card.titles[context.language] ?? card.titles["en"] ?? "")
-                                    Spacer()
-                                    Text(money(card.amount_minor, card.currency)).bold()
-                                }
-                                Text(L(billing.plan == "PREMIUM" ? "subscription_renew" : "subscription_buy")).font(.footnote)
-                            }.padding(.vertical, 6)
-                        }.disabled(model.busy || model.fixtures || billing.pending_operation_id != nil)
+                    if !cards.isEmpty {
+                        PackagePicker(cards: cards, context: context, renew: billing.plan == "PREMIUM", paymentDisabled: model.fixtures) { id in
+                            model.openBillingPortal(card: id) { url in openURL(url) }
+                        }
+                        .disabled(model.busy || billing.pending_operation_id != nil)
                     }
                     if billing.provider_mode == "LIVE", billing.payment_operations_available == true, billing.actions.contains("CANCEL") {
                         Button(L("subscription_cancel"), role: .destructive) { model.openBillingPortal(cancel: true) { url in openURL(url) } }

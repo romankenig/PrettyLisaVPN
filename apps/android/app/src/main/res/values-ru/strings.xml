@@ -284,6 +284,7 @@
     <string name="billing_resubscribe">списаний больше не будет. новую подписку можно оформить по текущей цене</string>
     <string name="billing_sbp_account">привязанный банковский счёт СБП</string>
     <string name="billing_reference_prices">справочные цены для новой подписки. перед оплатой подтвердим актуальные условия. цена действующей подписки не меняется.</string>
+    <string name="package_monthly">в месяц</string>
     <string name="subscription_per_month">за календарный месяц</string>
     <string name="subscription_platinum">этот уровень назначен вручную. регулярных списаний нет.</string>
     <string name="subscription_active_until">доступ до</string>

@@ -84,3 +84,12 @@ test "$(adb shell pidof "$package" | tr -d '\r')" = "$pid"
 adb shell dumpsys activity activities | grep -E "ResumedActivity.*$package|topResumedActivity.*$package"
 mkdir -p tv-review
 cp "$capture" tv-review/login.png
+
+# Same test-only API fixtures and checkout assertions as on phones, in the TV APK.
+adb install -t tv-test/app-debug-androidTest.apk
+adb shell am instrument -w -r -e class 'com.prettylisavpn.android.AccountScreensTest#packageSelectionDoesNotLaunchCheckout' \
+  "$package.test/com.prettylisavpn.android.AcceptanceRunner" | tee /tmp/tv-packages.txt
+grep -F 'OK (1 test)' /tmp/tv-packages.txt
+for currency in rub usd; do
+  adb pull "/sdcard/Android/data/$package/files/acceptance/account-api/packages-$currency.png" tv-review/
+done

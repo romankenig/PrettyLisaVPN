@@ -165,6 +165,7 @@
 "notification_vpn_connected" = "VPN 已开启";
 "notification_vpn_connecting" = "正在连接 VPN…";
 "notification_vpn_disconnecting" = "正在断开 VPN…";
+"package_monthly" = "每月";
 "plan_all_countries" = "所有可用国家";
 "plan_all_traffic_only" = "仅限全部流量";
 "plan_auto_only" = "仅限自动选择";
