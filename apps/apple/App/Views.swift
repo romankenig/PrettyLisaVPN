@@ -234,6 +234,8 @@ struct SubscriptionView: View {
     var body: some View {
         Form {
             if let billing = model.billing {
+                let context = CheckoutContext.current
+                let cards = (billing.cards ?? []).filter { $0.currency == context.currency }
                 Section(L("ui_subscription")) {
                     LabeledContent(L("dash_plan"), value: billing.plan)
                     if let paidUntil = billing.paid_until {
@@ -246,7 +248,7 @@ struct SubscriptionView: View {
                     }
                     if billing.new_contract_required != true, let price = billing.current_price {
                         LabeledContent(L("apple_contract_price"), value: money(price.amount_minor, price.currency ?? ""))
-                    } else {
+                    } else if cards.isEmpty {
                         ForEach(billing.offers) { offer in
                             let currency = CheckoutContext.current.currency
                             if let price = offer.prices[currency] { LabeledContent(currency, value: money(price.amount_minor, currency)) }
@@ -256,8 +258,25 @@ struct SubscriptionView: View {
                         LabeledContent(L("billing_next_payment"), value: formatDate(next) + " · " + money(price.amount_minor, price.currency ?? ""))
                     }
                     if let summary = billing.payment_method?.summary { Label(billing.payment_method?.kind == "SBP" ? L("billing_sbp_account") : summary, systemImage: "creditcard") }
-                    Button(L(billing.plan == "PREMIUM" && billing.new_contract_required != true ? "subscription_renew" : "subscription_buy")) { model.openBillingPortal { url in openURL(url) } }
-                        .disabled(model.busy || model.fixtures || billing.pending_operation_id != nil)
+                    if cards.isEmpty {
+                        Button(L(billing.plan == "PREMIUM" && billing.new_contract_required != true ? "subscription_renew" : "subscription_buy")) { model.openBillingPortal { url in openURL(url) } }
+                            .disabled(model.busy || model.fixtures || billing.pending_operation_id != nil)
+                    }
+                    ForEach(cards) { card in
+                        Button {
+                            model.openBillingPortal(card: card.id) { url in openURL(url) }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    if card.recommended { Image(systemName: "star.fill") }
+                                    Text(verbatim: card.titles[context.language] ?? card.titles["en"] ?? "")
+                                    Spacer()
+                                    Text(money(card.amount_minor, card.currency)).bold()
+                                }
+                                Text(L(billing.plan == "PREMIUM" ? "subscription_renew" : "subscription_buy")).font(.footnote)
+                            }.padding(.vertical, 6)
+                        }.disabled(model.busy || model.fixtures || billing.pending_operation_id != nil)
+                    }
                     if billing.provider_mode == "LIVE", billing.payment_operations_available == true, billing.actions.contains("CANCEL") {
                         Button(L("subscription_cancel"), role: .destructive) { model.openBillingPortal(cancel: true) { url in openURL(url) } }
                             .tint(Color(red: 200/255.0, green: 43/255.0, blue: 40/255.0))

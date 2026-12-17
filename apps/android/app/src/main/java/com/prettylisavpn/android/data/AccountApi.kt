@@ -16,6 +16,7 @@ val routeIds = setOf("MIR", "BANK_CARD", "ALIPAY_WECHAT", "CRYPTO")
 val billingActions = setOf("SUBSCRIBE", "RENEW", "CHANGE_METHOD", "CANCEL")
 data class OfferPrice(val amount: Long, val original: Long? = null)
 data class AccountOffer(val id: String, val prices: Map<String, OfferPrice>)
+data class NativeCard(val id: String, val titles: Map<String, String>, val amount: Long, val currency: String, val recommended: Boolean)
 data class BillingOverview(
     val revision: String, val mode: String, val available: Boolean, val plan: String,
     val status: String, val paidUntil: String?, val autoRenew: Boolean,
@@ -24,6 +25,7 @@ data class BillingOverview(
     val nextChargeAt: String? = null, val nextChargePrice: String? = null,
     val newContractRequired: Boolean = false,
     val methodKind: String? = null,
+    val cards: List<NativeCard> = emptyList(),
 ) {
     fun permits(action: String) = mode == "LIVE" && available && routes.map { it.id }.toSet() == routeIds && action in actions && pendingId == null
 }
@@ -53,7 +55,7 @@ interface AccountApi {
     suspend fun messages(token: String): List<AccountMessage>
     suspend fun targetAction(token: String, id: String, revision: Int, kind: String) {}
     suspend fun acknowledge(token: String, id: String, revision: Int)
-    suspend fun billingPortal(token: String, language: String = "en", initialCountry: String? = null): String = throw AuthFailure("BILLING_UNAVAILABLE")
+    suspend fun billingPortal(token: String, language: String = "en", initialCountry: String? = null, card: String? = null): String = throw AuthFailure("BILLING_UNAVAILABLE")
     suspend fun overview(token: String): BillingOverview
     suspend fun start(token: String, intent: BillingIntent): OperationReceipt
     suspend fun operation(token: String, id: String): OperationReceipt
@@ -173,8 +175,8 @@ class HttpAccountApi(private val http: HttpAuthApi, private val version: String,
         uuid(id); val raw = json("messages/$id/acknowledgements", token, mapOf("revision" to revision))
         parse { val v = raw.asJsonObject; require(v.text("id") == id && v.get("revision").asBigDecimal.intValueExact() == revision && v.flag("acknowledged")) }
     }
-    override suspend fun billingPortal(token: String, language: String, initialCountry: String?): String {
-        val raw = json("billing/portal", token, mapOf("language" to language, "initial_country" to initialCountry))
+    override suspend fun billingPortal(token: String, language: String, initialCountry: String?, card: String?): String {
+        val raw = json("billing/portal", token, mapOf("language" to language, "initial_country" to initialCountry) + if (card == null) emptyMap() else mapOf("card" to card))
         return parse { raw.asJsonObject.text("url").also { require(validBillingPortal(it)) } }
     }
     override suspend fun overview(token: String): BillingOverview {
@@ -221,7 +223,17 @@ class HttpAccountApi(private val http: HttpAuthApi, private val version: String,
                 "$currency ${java.math.BigDecimal.valueOf(price(p).amount, 2).toPlainString()}"
             }
             require((nextAt == null && nextPrice == null) || (nextAt != null && nextPrice != null && renew && method != null && nextPrice == current))
-            BillingOverview(v.text("revision").also { require(it.isNotBlank() && it.length <= 128) }, mode, v.flag("payment_operations_available", false), plan, status, paid, renew, method, current, routes, offers, actions, v.optional("pending_operation_id")?.let(::uuid), nextAt, nextPrice, v.flag("new_contract_required", plan != "PREMIUM"), v.get("payment_method")?.takeUnless { it.isJsonNull }?.asJsonObject?.optional("kind"))
+            val cards = v.getAsJsonArray("cards")?.map { rawCard ->
+                val item = rawCard.asJsonObject
+                val id = item.text("id")
+                val currency = item.text("currency")
+                val amount = price(item).amount
+                require(currency in setOf("RUB", "USD") && id.endsWith(".$amount.$currency"))
+                val titles = item.getAsJsonObject("titles").entrySet().associate { it.key to it.value.asString }
+                require(!titles["en"].isNullOrBlank())
+                NativeCard(id, titles, amount, currency, item.flag("recommended", false))
+            }.orEmpty()
+            BillingOverview(v.text("revision").also { require(it.isNotBlank() && it.length <= 128) }, mode, v.flag("payment_operations_available", false), plan, status, paid, renew, method, current, routes, offers, actions, v.optional("pending_operation_id")?.let(::uuid), nextAt, nextPrice, v.flag("new_contract_required", plan != "PREMIUM"), v.get("payment_method")?.takeUnless { it.isJsonNull }?.asJsonObject?.optional("kind"), cards)
         }
     }
     private fun operation(raw: JsonElement) = parse { val o = raw.asJsonObject

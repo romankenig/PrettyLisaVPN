@@ -90,3 +90,23 @@ it("carries explicit Chrome payment/cancellation intent only to an approved hand
     "PAYMENT_URL_NOT_ALLOWED",
   );
 });
+
+it("keeps the selected package bound to its amount", () => {
+  const id = "a".repeat(32) + ".1.99900.RUB";
+  const card = {
+    id,
+    currency: "RUB",
+    amount_minor: 99900,
+    titles: { en: "3 months", ru: "3 месяца" },
+    recommended: true,
+  };
+  expect(
+    parseBilling({
+      ...active,
+      auto_renew: false,
+      next_charge_at: null,
+      next_charge_price: null,
+      cards: [card, { ...card, amount_minor: 10 }],
+    }).cards,
+  ).toEqual([card]);
+});

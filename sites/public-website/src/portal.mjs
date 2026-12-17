@@ -21,6 +21,12 @@ export function providerURL(raw) {
   return raw;
 }
 
+// Only match a choice returned by the one-time exchange against fresh server prices.
+export function matchNativeCard(campaign, id, currency) {
+  return campaign?.packages.find(item => !item.recurring && item.total > 0 &&
+    id === [campaign.campaign.replaceAll("-", ""), item.package, item.total, currency].join("."));
+}
+
 export async function mountPortal(root) {
   const t = portalCopy[document.documentElement.lang] ?? portalCopy.en;
   const api = "/api/web/billing";
@@ -42,6 +48,7 @@ export async function mountPortal(root) {
     androidReturn ||= autoPay && autoPayClient === "android";
     if (!autoPay) sessionStorage.removeItem(entryKey);
   } catch { /* Without recovery storage, do not automatically create a payment. */ }
+  let nativeChoice;
   let checkoutContext, campaign, selection, selectedRoute, intervalRoutes=[], contractMonths=1, offerSource = "";
   try { offerSource = sessionStorage.getItem("prettylisa.source") || ""; } catch {}
   const offerLanguage = document.documentElement.lang;
@@ -158,7 +165,7 @@ export async function mountPortal(root) {
       cache: "no-store",
       redirect: "error",
       headers: { "Content-Type": "application/json", "X-PrettyLisa-Web": "1",
-        ...(path === "/overview" ? {"X-Offer-Language":offerLanguage, "X-Offer-Source":offerSource,"X-Offer-Currency":checkoutAvailable(checkoutContext)?"RUB":"USD"}:{}) },
+        ...(path === "/overview" ? {"X-Offer-Language":checkoutContext?.language ?? offerLanguage, "X-Offer-Source":offerSource,"X-Offer-Currency":checkoutAvailable(checkoutContext)?"RUB":"USD"}:{}) },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: AbortSignal.timeout(path === "/operations" ? 25000 : 12000),
     });
@@ -453,7 +460,9 @@ export async function mountPortal(root) {
   }
   async function load() {
     let value;
-    checkoutContext = await browserCheckoutContext();
+    const choice = nativeChoice;
+    nativeChoice = null;
+    checkoutContext = choice?.context ?? await browserCheckoutContext();
     try {
       value = await request("/overview");
     } catch (error) {
@@ -478,7 +487,7 @@ export async function mountPortal(root) {
     contractMonths=value.contract_months??1;
     campaign = value.commerce;
     selection = null;
-    if (campaign?.manual) {
+    if (!choice && campaign?.manual) {
       let linked;
       try {
         linked = JSON.parse(sessionStorage.getItem("prettylisa.promo") ?? "null");
@@ -513,6 +522,22 @@ export async function mountPortal(root) {
       return watch(
         await request("/operations/" + encodeURIComponent(returnedOperation)),
       );
+    if (choice) {
+      // Never replace a pending or uncertain payment with a fresh request.
+      if (journal?.command && !journal.operation_id) return send(journal.command);
+      if (overview.pending_operation_id)
+        return watch(await request("/operations/" + encodeURIComponent(overview.pending_operation_id)));
+      const p = purchasePresentation(overview, currency, savedPrices(), false, checkoutContext);
+      const item = matchNativeCard(campaign, choice.id, p.currency);
+      const routes = item ? availableRoutes(item, p.currency) : [];
+      const route = routes.find(r => r.id === "SBP") ?? routes[0];
+      if (!item || !route || !campaignPayable(p)) return checkoutError(t.paymentUnavailableTitle);
+      if (campaign.confirm_payment && !window.confirm(t.pay + " · " +
+          money({amount_minor:item.total, currency:p.currency}))) return summary();
+      selection = { campaign:campaign.campaign, package:item.package, months:item.months,
+        total:item.total, code:item.code };
+      return begin(p.action, p.offer.id, route.id);
+    }
     if (shouldStartPayment && !checkoutAvailable(checkoutContext)) return summary();
     if (shouldStartPayment) {
       const p = purchasePresentation(purchaseOverview(), currency, savedPrices(), false, checkoutContext);
@@ -887,7 +912,13 @@ export async function mountPortal(root) {
         const chosen = ["ru", "en", "de", "fr", "es", "zh"].includes(language)
           ? language
           : "en";
-        if (chosen !== document.documentElement.lang.split("-")[0]) {
+        if (exchanged.checkout_context.card) {
+          autoPay = false;
+          offerSource = "";
+          nativeChoice = {id: exchanged.checkout_context.card, context: {
+            language: chosen, initial_country: exchanged.checkout_context.initial_country ?? null
+          }};
+        } else if (chosen !== document.documentElement.lang.split("-")[0]) {
           location.replace((chosen === "ru" ? "" : "/" + chosen) + "/account/" + (cancelRequested ? "?action=cancel" : "") + (androidEntry && !directEntry ? "#client=android" : ""));
           return;
         }

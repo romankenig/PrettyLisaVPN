@@ -204,6 +204,7 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
     return;
   const data = message as {
     type?: string;
+    card?: string;
     session?: string;
     revision?: number;
     target?: "LINK" | "PRIMARY";
@@ -387,13 +388,19 @@ chrome.runtime.onMessage.addListener((message: unknown, sender, respond) => {
               return controller.revokeDevice(text(data.id, 36));
             case "billingPortal": {
               await chrome.tabs.create({
-                url: portalEntryURL(
-                  await controller.billingPortal(
-                    languageCode(data.language),
-                    null,
-                  ),
-                  data.action === "cancel" ? "cancel" : "pay",
-                ),
+                url: data.card
+                  ? await controller.billingPortal(
+                      languageCode(data.language),
+                      null,
+                      data.card,
+                    )
+                  : portalEntryURL(
+                      await controller.billingPortal(
+                        languageCode(data.language),
+                        null,
+                      ),
+                      data.action === "cancel" ? "cancel" : "pay",
+                    ),
               });
               return { opened: true };
             }

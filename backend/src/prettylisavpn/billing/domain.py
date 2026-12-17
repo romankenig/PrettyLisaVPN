@@ -136,7 +136,16 @@ class PaymentMethod(StrictModel):
         return self
 
 
+class NativeCard(StrictModel):
+    id: str
+    titles: dict[str, str]
+    currency: Currency
+    amount_minor: int
+    recommended: bool
+
+
 class Overview(StrictModel):
+    cards: list[NativeCard] = Field(default_factory=list, exclude_if=lambda cards: not cards)
     provider_mode: Literal["DISABLED", "SANDBOX", "LIVE"] = "DISABLED"
     payment_routes: list[RouteCapability] = Field(
         default_factory=lambda: [RouteCapability(id=route) for route in PAYMENT_ROUTES]

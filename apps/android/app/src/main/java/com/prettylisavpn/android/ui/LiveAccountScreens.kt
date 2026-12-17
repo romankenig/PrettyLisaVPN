@@ -207,8 +207,9 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
     }
     var now by remember { mutableStateOf(java.time.Instant.now()) }
     LaunchedEffect(Unit) { while (true) { now = java.time.Instant.now(); kotlinx.coroutines.delay(60_000) } }
-    fun openPortal(cancel: Boolean = false, purchase: Boolean = !cancel) {
-        model.openBillingPortal(language.code, null, cancel, purchase = purchase) { url ->
+    val cards = billing?.cards.orEmpty().filter { it.currency == currency }
+    fun openPortal(cancel: Boolean = false, purchase: Boolean = !cancel, card: String? = null) {
+        model.openBillingPortal(language.code, null, cancel, purchase = purchase, card = card) { url ->
             context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()).addCategory(Intent.CATEGORY_BROWSABLE))
         }
     }
@@ -233,12 +234,22 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
                 price?.let { (code, amount) ->
                     SubscriptionDetail(tr(R.string.subscription_per_month), subscriptionMoney(amount.amount, code, locale), "billing-summary-price")
                 }
-                BrandActionButton(tr(if (activePremium(currentPlan, billing.paidUntil, now)) R.string.ui_renew else R.string.plan_buy), { openPortal() },
+                if (cards.isEmpty()) BrandActionButton(tr(if (activePremium(currentPlan, billing.paidUntil, now)) R.string.ui_renew else R.string.plan_buy), { openPortal() },
                     Modifier.testTag("plan-buy"), enabled = !state.busy && !model.fixture)
                 if (billing.permits("CANCEL")) SubscriptionManageButton(tr(R.string.subscription_cancel), { openPortal(true) },
                     "billing-cancel", !state.busy && !state.data.paymentPending && !model.fixture, danger = true)
             }
-            if (!hasPaidAccess) SubscriptionPriceCard(planLabel("PREMIUM"), prices, contract?.first ?: currency, locale,
+            cards.forEach { card ->
+                BrandCard(Modifier.testTag("billing-package")) {
+                    Text((if (card.recommended) "★ " else "") + (card.titles[language.code] ?: card.titles.getValue("en")),
+                        style = MaterialTheme.typography.titleMedium)
+                    Text(subscriptionMoney(card.amount, card.currency, locale),
+                        style = MaterialTheme.typography.titleLarge, color = Brand.Christalle)
+                    BrandActionButton(tr(if (hasPaidAccess) R.string.ui_renew else R.string.plan_buy),
+                        { openPortal(card = card.id) }, enabled = !state.busy && !model.fixture)
+                }
+            }
+            if (!hasPaidAccess && cards.isEmpty()) SubscriptionPriceCard(planLabel("PREMIUM"), prices, contract?.first ?: currency, locale,
                 null, !state.busy,
                 Modifier.testTag(if (billing == null && showOffer) "billing-reference-prices" else if (showOffer) "billing-offer" else "billing-contract-price"),
                 note = if (!showOffer) (if (contract != null) tr(R.string.billing_fixed_price) else tr(R.string.subscription_price_unconfirmed))

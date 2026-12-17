@@ -1454,12 +1454,20 @@ export class Controller {
     );
     this.messageSession(expected);
   }
-  async billingPortal(language = "en", initialCountry: string | null = null) {
+  async billingPortal(
+    language = "en",
+    initialCountry: string | null = null,
+    card?: string,
+  ) {
     this.requireActiveDevice();
     return portalURL(
       await this.request(
         "/billing/portal",
-        this.json({ language, initial_country: initialCountry }),
+        this.json({
+          language,
+          initial_country: initialCountry,
+          ...(card ? { card } : {}),
+        }),
       ),
     );
   }
