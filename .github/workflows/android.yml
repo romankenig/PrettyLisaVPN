@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'apps/android/**'
+      - 'apps/android-tv/**'
       - 'engines/**'
       - '.github/workflows/android.yml'
       - '.github/workflows/client-download-publish.yml'
@@ -12,6 +13,7 @@ on:
   pull_request:
     paths:
       - 'apps/android/**'
+      - 'apps/android-tv/**'
       - 'engines/**'
       - '.github/workflows/android.yml'
       - '.github/workflows/client-download-publish.yml'
@@ -199,7 +201,7 @@ jobs:
         working-directory: engines/managed
         run: |
           mkdir -p "$RUNNER_TEMP/android-engine-source/source"
-          git -C ../.. archive HEAD engines/managed apps/android | tar -x -C "$RUNNER_TEMP/android-engine-source/source"
+          git -C ../.. archive HEAD engines/managed apps/android apps/android-tv | tar -x -C "$RUNNER_TEMP/android-engine-source/source"
           cp -R patched "$RUNNER_TEMP/android-engine-source/source/engines/managed/patched"
           go mod vendor -o "$RUNNER_TEMP/android-engine-source/source/engines/managed/vendor"
           GOOS=android GOARCH=arm64 CGO_ENABLED=0 go-licenses save ./mobile --save_path="$RUNNER_TEMP/android-engine-source/licenses"

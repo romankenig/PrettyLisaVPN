@@ -53,6 +53,13 @@ class PrivateArchiveTest(unittest.TestCase):
                 for item in identity['files']:
                     self.assertEqual(hashlib.sha256(archive.read(item['path'])).hexdigest(), item['sha256'])
             self.assertEqual(list(run.glob('private-release-*/release.zip')), [])
+            tv_metadata = tv / 'output-metadata.json'
+            original = tv_metadata.read_text()
+            for field, invalid in [('applicationId', 'com.prettylisavpn.tv.dev'), ('variantName', 'debug')]:
+                tv_metadata.write_text(json.dumps({**json.loads(original), field: invalid}))
+                failed = subprocess.run([sys.executable, str(PACKAGER)], cwd=root, env=env, capture_output=True)
+                self.assertNotEqual(failed.returncode, 0)
+            tv_metadata.write_text(original)
             metadata = optimized / 'output-metadata.json'
             data = json.loads(metadata.read_text())
             data['elements'].pop()
