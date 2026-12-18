@@ -355,6 +355,46 @@ class AccountScreensTest {
         assertEquals(0,connections);assertEquals(0,starts)
     }
 
+    @Test fun remoteSettingsAppearAfterFirstSyncAndSaveOnlyTargetRules() {
+        val services = kotlinx.coroutines.runBlocking { accounts.trafficServices("fake") }
+        var reads = 0
+        val initial = RemoteRules("include", listOf(services.first().id), listOf(services.last().id), true, emptyList())
+        var saved: Pair<Int, RemoteRules>? = null
+        compose.runOnUiThread {
+            compose.activity.setContent {
+                com.prettylisavpn.android.ui.PrettyLisaTheme {
+                    com.prettylisavpn.android.ui.LocalizedApp {
+                        com.prettylisavpn.android.ui.RemoteDeviceScreen("Windows device", {}, {
+                            com.google.gson.JsonObject().apply {
+                                addProperty("revision", if (reads++ == 0) 0 else 7)
+                                addProperty("pending", false)
+                                add("available", com.google.gson.Gson().toJsonTree(listOf("wireguard", "sstp")))
+                                add("rules", com.google.gson.Gson().toJsonTree(initial))
+                            }
+                        }, { services }) { revision, rules -> saved = revision to rules }
+                    }
+                }
+            }
+        }
+        waitFor("remote-refresh")
+        compose.onNodeWithTag("remote-save").assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(10_500)
+        waitFor("traffic-mode-menu")
+        compose.onNodeWithTag("remote-save").assertIsNotEnabled()
+        screenshot("remote-device-settings")
+        click("traffic-services")
+        compose.onNodeWithTag("traffic-add-service").assertDoesNotExist()
+        compose.onNodeWithTag("traffic-search").performScrollTo().performTextInput("insta")
+        compose.onNodeWithTag("traffic-service-youtube").assertDoesNotExist()
+        click("traffic-service-instagram")
+        click("remote-method-sstp")
+        compose.onNodeWithTag("remote-method-wireguard").assertIsNotEnabled()
+        click("remote-save")
+        compose.runOnIdle {
+            assertEquals(7 to initial.copy(include = services.map { it.id }, methods = listOf("wireguard")), saved)
+        }
+    }
+
     @Test fun devicesRevokeUpdatesHomeAndBack() {
         click("tab_SETTINGS");screenshot("settings-windows");click("settings-devices");waitFor("live-revoke-$device")
         val scan = compose.onNodeWithTag("scan-qr").assertIsDisplayed().fetchSemanticsNode().boundsInRoot

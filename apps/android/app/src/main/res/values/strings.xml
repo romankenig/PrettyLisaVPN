@@ -375,7 +375,8 @@
     <string name="remote_wait">changes pending. open the app on this device with VPN off</string>
     <string name="remote_direct">if a connection fails, direct access may reveal your IP</string>
     <string name="remote_applied">applied on the device</string>
-    <string name="remote_none">open the updated app on this device to enable settings</string>
+    <string name="remote_none">waiting for settings. open the latest app on the other device and sign in to this account. this screen updates automatically.</string>
+    <string name="remote_load_failed">could not load settings. tap refresh to retry.</string>
     <string name="remote_info">applies when disconnected. custom domains stay on the device</string>
     <string name="faq_connect_q">how do i start?</string>
     <string name="faq_connect_a">download the app, sign in with the code from your email and choose a country.\n\nthe free plan gives your account one shared hour of VPN each day.</string>
