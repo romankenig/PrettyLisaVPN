@@ -78,7 +78,7 @@ const icons = {
   linux:
     '<path d="M9 11V6a3 3 0 0 1 6 0v5l4 7-3 3H8l-3-3Z"/><path d="m9 9 3 2 3-2M5 21H2m17 0h3"/>',
   "android-tv":
-    '<rect x="2" y="4" width="20" height="14" rx="2"/><path d="M8 22h8m-4-4v4m-2-14-3 3 3 3m4-6 3 3-3 3"/>',
+    '<rect x="2" y="4" width="20" height="14" rx="2"/><path d="M5 21l2-3m12 3-2-3M10 8l5 3-5 3Z"/>',
   chrome:
     '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/><path d="M12 8h9M8.5 14 4 6m10 10-4 6"/>',
 };
@@ -143,6 +143,24 @@ function home(lang) {
   );
 }
 const chromeStoreButton = { ru: "установить из Chrome Web Store", en: "Install from Chrome Web Store", de: "Im Chrome Web Store installieren", fr: "Installer depuis le Chrome Web Store", es: "Instalar desde Chrome Web Store", zh: "从 Chrome 应用商店安装" };
+function tvDownloads(d, file, sources) {
+  function card(abi, title, filename, hint) {
+    return `<div class="download-card"><h2>${title}</h2>
+      ${hint ? `<p>${text(hint)}</p>` : ""}
+      <a class="button" href="/downloads/${filename}" download>APK · ${abi} <span aria-hidden="true">↓</span></a>
+      <div class="release-meta" data-release="android-tv" data-abi="${abi}" hidden>
+        <p>${text(d.latest)} <strong data-version></strong> · <span data-size></span></p>
+        <details><summary>${text(d.checksum)}</summary><code data-checksum></code></details>
+      </div></div>`;
+  }
+  return `${card("arm64-v8a", "ARM64", file, d.tv.arm64)}
+    ${card("armeabi-v7a", "ARM32", "android-tv-arm32.apk", d.tv.arm32)}
+    <div class="tv-more"><details><summary>${text(d.tv.other)}</summary>
+      <div class="download-options">${card("x86", "x86", "android-tv-x86.apk")}
+        ${card("x86_64", "x86_64", "android-tv-x64.apk")}</div>
+    </details>${sources}</div>`;
+}
+
 function download(lang, platform) {
   const t = locales[lang],
     d = t.download,
@@ -152,13 +170,14 @@ function download(lang, platform) {
     platform.file && platform.id !== "chrome"
       ? `<div class="source-links"><a href="/downloads/${platform.id}-sources.tar.gz" download>${text(d.sources)}</a>${platform.id === "windows" ? `<a href="/downloads/windows-licenses.txt">${text(d.licenses)}</a>` : ""}</div>`
       : "";
-  const choices = platform.storeUrl ? `<div class="download-card chrome-store-card"><div class="store-heading"><div class="store-emblem">${icon("chrome")}</div><div class="store-titles"><span class="store-label">Chrome Web Store</span><h2 class="product-name">PrettyLisaVPN</h2></div></div><a class="button" href="${escape(platform.storeUrl)}?hl=${lang}">${text(chromeStoreButton[lang])}</a></div>` : `<div class="download-card"><h2>${text(d.direct)}</h2>${platform.file ? `<p>${text(d.requirements[platform.id])}</p><a class="button" href="/downloads/${platform.file}" download>${text(d.file)} <span aria-hidden="true">↓</span></a><div class="release-meta" data-release="${platform.id}" hidden><p><span>${text(d.latest)}</span> <strong data-version></strong> · <span data-size></span></p><details><summary>${text(d.checksum)}</summary><code data-checksum></code></details></div>${sources}` : `<button class="button" disabled>${text(t.platforms.soon)}</button>`}</div>`;
+  const tv = platform.id === "android-tv";
+  const choices = tv ? tvDownloads(d, platform.file, sources) : platform.storeUrl ? `<div class="download-card chrome-store-card"><div class="store-heading"><div class="store-emblem">${icon("chrome")}</div><div class="store-titles"><span class="store-label">Chrome Web Store</span><h2 class="product-name">PrettyLisaVPN</h2></div></div><a class="button" href="${escape(platform.storeUrl)}?hl=${lang}">${text(chromeStoreButton[lang])}</a></div>` : `<div class="download-card"><h2>${text(d.direct)}</h2>${platform.file ? `<p>${text(d.requirements[platform.id])}</p><a class="button" href="/downloads/${platform.file}" download>${text(d.file)} <span aria-hidden="true">↓</span></a><div class="release-meta" data-release="${platform.id}" hidden><p><span>${text(d.latest)}</span> <strong data-version></strong> · <span data-size></span></p><details><summary>${text(d.checksum)}</summary><code data-checksum></code></details></div>${sources}` : `<button class="button" disabled>${text(t.platforms.soon)}</button>`}</div>`;
   return shell(
     lang,
     route,
-    `<div class="download-page wrap"><a class="back" href="${routeFor(lang)}#download">${text(d.other)}</a><div class="download-heading">${icon(platform.id)}<h1><span class="product-name">PrettyLisaVPN</span><br>${text(d.title)} ${text(name)}</h1><p class="lead">${text(platform.id === "chrome" ? d.chromeText : platform.file ? d.text : t.platforms.descriptions[platform.id])}</p></div><div class="download-options">${choices}</div>${
+    `<div class="download-page wrap"><a class="back" href="${routeFor(lang)}#download">${text(d.other)}</a><div class="download-heading">${icon(platform.id)}<h1><span class="product-name">PrettyLisaVPN</span><br>${text(d.title)} ${text(name)}</h1><p class="lead">${text(tv ? d.tv.intro : platform.id === "chrome" ? d.chromeText : platform.file ? d.text : t.platforms.descriptions[platform.id])}</p></div><div class="download-options">${choices}</div>${
       platform.storeUrl ? "" : platform.file
-        ? `<section class="setup"><h2>${text(d.setup)}</h2><ol>${(platform.id === "chrome" ? d.chromeSteps : d.steps).map((step) => `<li>${text(step)}</li>`).join("")}</ol></section>${platform.id === "chrome" ? "" : `<figure class="download-screen ${platform.id === "android" ? "phone" : ""}">${screenshot(platform.id === "android" ? "android-home" : "windows-home", platform.id === "android" ? t.screens.android : t.screens.windows)}</figure>`}`
+        ? `<section class="setup"><h2>${text(d.setup)}</h2><ol>${(tv ? d.tv.steps : platform.id === "chrome" ? d.chromeSteps : d.steps).map((step) => `<li>${text(step)}</li>`).join("")}</ol></section>${tv || platform.id === "chrome" ? "" : `<figure class="download-screen ${platform.id === "android" ? "phone" : ""}">${screenshot(platform.id === "android" ? "android-home" : "windows-home", platform.id === "android" ? t.screens.android : t.screens.windows)}</figure>`}`
         : `<p class="upcoming-copy">${text(d.upcoming)}</p><div class="alternative-platforms">${platforms
             .filter((p) => p.file || p.storeUrl)
             .map((p) => platformCard(lang, p))

@@ -1,8 +1,15 @@
 // Binary/source URLs are fixed allowlisted paths. Ignore redirect URLs in metadata.
-export function releaseMetadata(index, platform, language = "en") {
-  if (!["android", "windows", "chrome"].includes(platform) || index?.schema !== 1)
+export function releaseMetadata(index, platform, language = "en", abi) {
+  if (!["android", "windows", "chrome", "android-tv"].includes(platform) || index?.schema !== 1)
     return null;
-  const data = index.clients?.[platform];
+  const client = index.clients?.[platform];
+  let data = client;
+  if (platform === "android-tv") {
+    if (!["arm64-v8a", "armeabi-v7a", "x86", "x86_64"].includes(abi)) return null;
+    const variant = client?.variants?.[abi];
+    if (!variant) return null;
+    data = { version: client.version, bytes: variant.bytes, sha256: variant.sha256 };
+  }
   if (
     !data ||
     !/^\d+\.\d+\.\d+$/.test(data.version) ||

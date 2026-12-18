@@ -34,6 +34,11 @@ class PublicWebsiteTests(unittest.TestCase):
         downloads.mkdir(parents=True)
         for name in (
             "android.apk",
+            "android-tv.apk",
+            "android-tv-arm32.apk",
+            "android-tv-x86.apk",
+            "android-tv-x64.apk",
+            "android-tv-sources.tar.gz",
             "windows.exe",
             "chrome-extension.zip",
             "android-sources.tar.gz",
@@ -135,6 +140,11 @@ class PublicWebsiteTests(unittest.TestCase):
     def test_client_files_are_public_but_dashboard_is_not(self):
         for name in (
             "android.apk",
+            "android-tv.apk",
+            "android-tv-arm32.apk",
+            "android-tv-x86.apk",
+            "android-tv-x64.apk",
+            "android-tv-sources.tar.gz",
             "android-sources.tar.gz",
             "chrome-connect-windows.exe",
             "chrome-connect-macos.pkg",
@@ -172,8 +182,8 @@ class PublicWebsiteTests(unittest.TestCase):
         self.assertNotIn("noindex", response.stderr)
         document = ET.fromstring(response.stdout)
         urls = [item.text for item in document.findall("{*}url/{*}loc")]
-        self.assertEqual(len(urls), 42)
-        self.assertEqual(len(set(urls)), 42)
+        self.assertEqual(len(urls), 48)
+        self.assertEqual(len(set(urls)), 48)
         paths = set()
         for url in urls:
             parts = urlsplit(url)

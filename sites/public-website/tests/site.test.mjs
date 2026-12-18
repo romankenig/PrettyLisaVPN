@@ -29,6 +29,7 @@ test("search includes only public localized pages with self-canonical URLs", () 
     [
       "/",
       "/download/android/",
+      "/download/android-tv/",
       "/download/windows/",
       "/legal/terms/",
       "/legal/privacy/",
@@ -54,7 +55,7 @@ test("search includes only public localized pages with self-canonical URLs", () 
   const locations = [...sitemap().matchAll(/<loc>(.*?)<\/loc>/g)].map(
     (match) => match[1],
   );
-  assert.equal(new Set(locations).size, 42);
+  assert.equal(new Set(locations).size, 48);
   assert.deepEqual(
     locations.sort(),
     expected.map((route) => `https://prettylisavpn.com${route}`).sort(),
@@ -181,7 +182,7 @@ test("homepage punctuation and platform brand casing match the requested copy", 
     android: "Android",
     windows: "Windows",
     chrome: "Chrome",
-    "android-tv": "TV",
+    "android-tv": "Android TV",
     ios: "iOS",
     macos: "macOS",
     linux: "Linux",
@@ -335,6 +336,31 @@ test("home has five sections including database-backed prices, no launch notice 
     }
   }
 });
+test("TV uses fixed APK links and per-ABI integrity data in every language", () => {
+  const tv = { version: "1.0.0", variants: {} };
+  const index = { schema: 1, clients: { "android-tv": tv } };
+  const all = pages();
+  for (const [abi, file] of Object.entries({
+    "arm64-v8a": "android-tv.apk", "armeabi-v7a": "android-tv-arm32.apk",
+    x86: "android-tv-x86.apk", x86_64: "android-tv-x64.apk",
+  })) {
+    assert.equal(releaseMetadata(index, "android-tv", "en", abi), null);
+    const sha256 = String(Object.keys(tv.variants).length).repeat(64);
+    tv.variants[abi] = { bytes: 45000000, sha256, url: "https://invalid.example/" };
+    for (const lang of languages) {
+      const html = all.get(routeFor(lang, "/download/android-tv/"));
+      assert.ok(html.includes(`href="/downloads/${file}" download`));
+      assert.ok(html.includes(`data-abi="${abi}"`));
+      assert.doesNotMatch(html, /windows-home|android-home|button" disabled/);
+      const meta = releaseMetadata(index, "android-tv", lang, abi);
+      assert.equal(meta.sha256, sha256);
+      assert.equal(meta.version, tv.version);
+      assert.equal(meta.url, undefined);
+    }
+  }
+  assert.equal(releaseMetadata(index, "android-tv", "en", "unknown"), null);
+});
+
 test("Windows direct installer and matching sources are available in all locales", () => {
   for (const language of languages) {
     const html = pages().get(routeFor(language, "/download/windows/"));
@@ -349,6 +375,11 @@ test("all links and anchors resolve; documents and language links preserve conte
   const all = pages();
   const files = new Set([
     "android.apk",
+    "android-tv.apk",
+    "android-tv-arm32.apk",
+    "android-tv-x86.apk",
+    "android-tv-x64.apk",
+    "android-tv-sources.tar.gz",
     "windows.exe",
     "chrome-extension.zip",
     "android-sources.tar.gz",

@@ -103,8 +103,8 @@ document.addEventListener("keydown", (event) => {
 document.addEventListener("click", (event) => {
   if (language?.open && !language.contains(event.target)) language.open = false;
 });
-const release = document.querySelector("[data-release]");
-if (release) {
+const releases = document.querySelectorAll("[data-release]");
+if (releases.length) {
   fetch("/downloads/index.json", {
     cache: "no-store",
     credentials: "omit",
@@ -112,16 +112,19 @@ if (release) {
   })
     .then((response) => (response.ok ? response.json() : null))
     .then((index) => {
-      const metadata = releaseMetadata(
-        index,
-        release.dataset.release,
-        document.documentElement.lang,
-      );
-      if (!metadata) return;
-      release.querySelector("[data-version]").textContent = metadata.version;
-      release.querySelector("[data-size]").textContent = metadata.size;
-      release.querySelector("[data-checksum]").textContent = metadata.sha256;
-      release.hidden = false;
+      for (const release of releases) {
+        const metadata = releaseMetadata(
+          index,
+          release.dataset.release,
+          document.documentElement.lang,
+          release.dataset.abi,
+        );
+        if (!metadata) continue;
+        release.querySelector("[data-version]").textContent = metadata.version;
+        release.querySelector("[data-size]").textContent = metadata.size;
+        release.querySelector("[data-checksum]").textContent = metadata.sha256;
+        release.hidden = false;
+      }
     })
     .catch(() => {
       /* The direct download stays usable without optional metadata. */
