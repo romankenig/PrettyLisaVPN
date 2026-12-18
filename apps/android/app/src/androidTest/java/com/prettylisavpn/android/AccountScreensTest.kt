@@ -616,6 +616,35 @@ class AccountScreensTest {
         for(kind in billingActions)compose.onNodeWithTag("live-pay-$kind").assertDoesNotExist()
         assertEquals(0,starts);screenshot("sandbox-read-only")
     }
+    private fun tvNavigationWithRemote() {
+        val remote = InstrumentationRegistry.getInstrumentation()
+        fun press(key: Int) {
+            remote.sendKeyDownUpSync(key)
+            compose.waitForIdle()
+        }
+        compose.onNodeWithTag("tv-tab-SUBSCRIPTION").assertDoesNotExist()
+        compose.onNodeWithTag("tv-tab-DEVICES").assertDoesNotExist()
+        compose.onNodeWithTag("tv-tab-HOME").assertIsSelected()
+            .performSemanticsAction(SemanticsActions.RequestFocus)
+        press(android.view.KeyEvent.KEYCODE_DPAD_DOWN)
+        val settings = compose.onNodeWithTag("tv-tab-SETTINGS")
+        settings.assertIsFocused().assertIsNotSelected()
+        press(android.view.KeyEvent.KEYCODE_DPAD_CENTER)
+        waitFor("live-settings")
+        settings.assertIsSelected()
+        screenshot("tv-settings")
+        click("settings-devices")
+        waitFor("live-devices-screen")
+        settings.assertIsSelected()
+        press(android.view.KeyEvent.KEYCODE_BACK)
+        waitFor("live-settings")
+        click("tv-tab-ABOUT")
+        waitFor("live-about")
+        compose.onNodeWithTag("tv-tab-ABOUT").assertIsSelected()
+        click("tv-tab-HOME")
+        waitFor("live-account")
+    }
+
     @Test fun packageSelectionDoesNotLaunchCheckout() {
         mode = "LIVE"
         plan = "Free"
@@ -630,9 +659,11 @@ class AccountScreensTest {
             com.prettylisavpn.android.ui.PresentationStore.get(compose.activity).preference
                 .choose(com.prettylisavpn.android.ui.AppLanguage.RUSSIAN)
         }
-        if (BuildConfig.TELEVISION) click("tv-tab-SUBSCRIPTION")
-        else { click("tab_SETTINGS");click("settings-subscription") }
+        if (BuildConfig.TELEVISION) tvNavigationWithRemote()
+        click(if (BuildConfig.TELEVISION) "tv-tab-SETTINGS" else "tab_SETTINGS")
+        click("settings-subscription")
         waitFor("billing-package-pay")
+        if (BuildConfig.TELEVISION) compose.onNodeWithTag("tv-tab-SETTINGS").assertIsSelected()
         compose.onNodeWithTag("billing-package-pay").performScrollTo()
         screenshot("packages-rub")
         compose.onAllNodesWithTag("billing-package")[1].performScrollTo().performClick()

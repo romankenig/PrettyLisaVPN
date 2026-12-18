@@ -90,6 +90,7 @@ adb install -t tv-test/app-debug-androidTest.apk
 adb shell am instrument -w -r -e class 'com.prettylisavpn.android.AccountScreensTest#packageSelectionDoesNotLaunchCheckout' \
   "$package.test/com.prettylisavpn.android.AcceptanceRunner" | tee /tmp/tv-packages.txt
 grep -F 'OK (1 test)' /tmp/tv-packages.txt
+adb pull "/sdcard/Android/data/$package/files/acceptance/account-api/tv-settings.png" tv-review/
 for currency in rub usd; do
   adb pull "/sdcard/Android/data/$package/files/acceptance/account-api/packages-$currency.png" tv-review/
 done
