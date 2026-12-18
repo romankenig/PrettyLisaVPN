@@ -59,8 +59,8 @@ android {
         applicationId = if (television) "com.prettylisavpn.tv" else "com.prettylisavpn.android"
         minSdk = 26
         targetSdk = 36
-        versionCode = if (television) 5 else 88
-        versionName = if (television) "0.2.3" else "1.3.4"
+        versionCode = if (television) 7 else 88
+        versionName = if (television) "1.0.0" else "1.3.4"
         testInstrumentationRunner = "com.prettylisavpn.android.AcceptanceRunner"
         buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
         buildConfigField("String", "WEBSITE_BASE_URL", "\"$websiteBaseUrl\"")
