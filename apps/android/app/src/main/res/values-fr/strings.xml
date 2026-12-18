@@ -368,7 +368,8 @@
     <string name="remote_wait">modifications en attente. ouvrez cette application sur cet appareil avec le VPN désactivé</string>
     <string name="remote_direct">en cas d’échec, une connexion directe peut révéler votre adresse IP</string>
     <string name="remote_applied">appliqué sur l’appareil</string>
-    <string name="remote_none">ouvrez l’application à jour sur cet appareil</string>
+    <string name="remote_none">en attente des réglages. ouvrez la dernière version sur l’autre appareil avec ce compte. cet écran se met à jour automatiquement.</string>
+    <string name="remote_load_failed">chargement impossible. appuyez sur Actualiser pour réessayer.</string>
     <string name="remote_info">application après déconnexion. les domaines personnalisés restent sur l’appareil</string>
     <string name="faq_connect_q">comment commencer ?</string>
     <string name="faq_connect_a">téléchargez l’application, connectez-vous avec le code reçu par e-mail et choisissez un pays.\n\nle forfait gratuit offre une heure de VPN par jour, partagée sur le compte.</string>

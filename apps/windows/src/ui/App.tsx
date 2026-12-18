@@ -13,6 +13,7 @@ import {
 } from "react-router-dom";
 import { About } from "./About";
 import { AccountMessages } from "./AccountMessages";
+import { DevicePreferenceSync } from "./TrafficRouting";
 import { Home } from "./Home";
 import { HomeCountryObserver } from "./HomeCountryObserver";
 import { Login } from "./Login";
@@ -40,6 +41,9 @@ export function App() {
   ] as const;
   return (
     <div className="shell">
+      {!limited && activeSession && activeSession.plan !== "DEMO" && (
+        <DevicePreferenceSync key={activeSession.sessionId} />
+      )}
       {!limited && <HomeCountryObserver />}
       {!limited && <AccountMessages version={versions.frontend} />}
       <aside className="sidebar">
