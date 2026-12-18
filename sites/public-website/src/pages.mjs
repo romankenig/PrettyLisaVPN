@@ -143,24 +143,6 @@ function home(lang) {
   );
 }
 const chromeStoreButton = { ru: "установить из Chrome Web Store", en: "Install from Chrome Web Store", de: "Im Chrome Web Store installieren", fr: "Installer depuis le Chrome Web Store", es: "Instalar desde Chrome Web Store", zh: "从 Chrome 应用商店安装" };
-function tvDownloads(d, file, sources) {
-  function card(abi, title, filename, hint) {
-    return `<div class="download-card"><h2>${title}</h2>
-      ${hint ? `<p>${text(hint)}</p>` : ""}
-      <a class="button" href="/downloads/${filename}" download>APK · ${abi} <span aria-hidden="true">↓</span></a>
-      <div class="release-meta" data-release="android-tv" data-abi="${abi}" hidden>
-        <p>${text(d.latest)} <strong data-version></strong> · <span data-size></span></p>
-        <details><summary>${text(d.checksum)}</summary><code data-checksum></code></details>
-      </div></div>`;
-  }
-  return `${card("arm64-v8a", "ARM64", file, d.tv.arm64)}
-    ${card("armeabi-v7a", "ARM32", "android-tv-arm32.apk", d.tv.arm32)}
-    <div class="tv-more"><details><summary>${text(d.tv.other)}</summary>
-      <div class="download-options">${card("x86", "x86", "android-tv-x86.apk")}
-        ${card("x86_64", "x86_64", "android-tv-x64.apk")}</div>
-    </details>${sources}</div>`;
-}
-
 function download(lang, platform) {
   const t = locales[lang],
     d = t.download,
@@ -171,11 +153,11 @@ function download(lang, platform) {
       ? `<div class="source-links"><a href="/downloads/${platform.id}-sources.tar.gz" download>${text(d.sources)}</a>${platform.id === "windows" ? `<a href="/downloads/windows-licenses.txt">${text(d.licenses)}</a>` : ""}</div>`
       : "";
   const tv = platform.id === "android-tv";
-  const choices = tv ? tvDownloads(d, platform.file, sources) : platform.storeUrl ? `<div class="download-card chrome-store-card"><div class="store-heading"><div class="store-emblem">${icon("chrome")}</div><div class="store-titles"><span class="store-label">Chrome Web Store</span><h2 class="product-name">PrettyLisaVPN</h2></div></div><a class="button" href="${escape(platform.storeUrl)}?hl=${lang}">${text(chromeStoreButton[lang])}</a></div>` : `<div class="download-card"><h2>${text(d.direct)}</h2>${platform.file ? `<p>${text(d.requirements[platform.id])}</p><a class="button" href="/downloads/${platform.file}" download>${text(d.file)} <span aria-hidden="true">↓</span></a><div class="release-meta" data-release="${platform.id}" hidden><p><span>${text(d.latest)}</span> <strong data-version></strong> · <span data-size></span></p><details><summary>${text(d.checksum)}</summary><code data-checksum></code></details></div>${sources}` : `<button class="button" disabled>${text(t.platforms.soon)}</button>`}</div>`;
+  const choices = platform.storeUrl ? `<div class="download-card chrome-store-card"><div class="store-heading"><div class="store-emblem">${icon("chrome")}</div><div class="store-titles"><span class="store-label">Chrome Web Store</span><h2 class="product-name">PrettyLisaVPN</h2></div></div><a class="button" href="${escape(platform.storeUrl)}?hl=${lang}">${text(chromeStoreButton[lang])}</a></div>` : `<div class="download-card"><h2>${text(d.direct)}</h2>${platform.file ? `<p>${tv ? "APK · ARM64, ARM32, x86, x86_64" : text(d.requirements[platform.id])}</p><a class="button" href="/downloads/${platform.file}" download>${text(d.file)} <span aria-hidden="true">↓</span></a><div class="release-meta" data-release="${platform.id}" hidden><p><span>${text(d.latest)}</span> <strong data-version></strong> · <span data-size></span></p><details><summary>${text(d.checksum)}</summary><code data-checksum></code></details></div>${sources}` : `<button class="button" disabled>${text(t.platforms.soon)}</button>`}</div>`;
   return shell(
     lang,
     route,
-    `<div class="download-page wrap"><a class="back" href="${routeFor(lang)}#download">${text(d.other)}</a><div class="download-heading">${icon(platform.id)}<h1><span class="product-name">PrettyLisaVPN</span><br>${text(d.title)} ${text(name)}</h1><p class="lead">${text(tv ? d.tv.intro : platform.id === "chrome" ? d.chromeText : platform.file ? d.text : t.platforms.descriptions[platform.id])}</p></div><div class="download-options">${choices}</div>${
+    `<div class="download-page wrap"><a class="back" href="${routeFor(lang)}#download">${text(d.other)}</a><div class="download-heading">${icon(platform.id)}<h1><span class="product-name">PrettyLisaVPN</span><br>${text(d.title)} ${text(name)}</h1><p class="lead">${text(tv ? d.tv.intro : platform.id === "chrome" ? d.chromeText : platform.file ? d.text : t.platforms.descriptions[platform.id])}</p></div><div class="download-options${tv ? " tv-download" : ""}">${choices}</div>${
       platform.storeUrl ? "" : platform.file
         ? `<section class="setup"><h2>${text(d.setup)}</h2><ol>${(tv ? d.tv.steps : platform.id === "chrome" ? d.chromeSteps : d.steps).map((step) => `<li>${text(step)}</li>`).join("")}</ol></section>${tv || platform.id === "chrome" ? "" : `<figure class="download-screen ${platform.id === "android" ? "phone" : ""}">${screenshot(platform.id === "android" ? "android-home" : "windows-home", platform.id === "android" ? t.screens.android : t.screens.windows)}</figure>`}`
         : `<p class="upcoming-copy">${text(d.upcoming)}</p><div class="alternative-platforms">${platforms

@@ -34,10 +34,7 @@ class PublicWebsiteTests(unittest.TestCase):
         downloads.mkdir(parents=True)
         for name in (
             "android.apk",
-            "android-tv.apk",
-            "android-tv-arm32.apk",
-            "android-tv-x86.apk",
-            "android-tv-x64.apk",
+            "android-tv-universal.apk",
             "android-tv-sources.tar.gz",
             "windows.exe",
             "chrome-extension.zip",
@@ -140,10 +137,7 @@ class PublicWebsiteTests(unittest.TestCase):
     def test_client_files_are_public_but_dashboard_is_not(self):
         for name in (
             "android.apk",
-            "android-tv.apk",
-            "android-tv-arm32.apk",
-            "android-tv-x86.apk",
-            "android-tv-x64.apk",
+            "android-tv-universal.apk",
             "android-tv-sources.tar.gz",
             "android-sources.tar.gz",
             "chrome-connect-windows.exe",
@@ -171,7 +165,7 @@ class PublicWebsiteTests(unittest.TestCase):
             )
 
     def test_chrome_download_is_unavailable(self):
-        for name in ("chrome-extension.zip",):
+        for name in ("chrome-extension.zip", "android-tv.apk", "android-tv-x86.apk"):
             self.assertIn("404 Not Found", self.request("/downloads/" + name).stderr)
 
     def test_production_sitemap_and_indexing_boundaries(self):

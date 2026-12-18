@@ -336,29 +336,21 @@ test("home has five sections including database-backed prices, no launch notice 
     }
   }
 });
-test("TV uses fixed APK links and per-ABI integrity data in every language", () => {
-  const tv = { version: "1.0.0", variants: {} };
+test("TV offers one universal APK and never reuses ARM64 metadata", () => {
+  const tv = { version: "1.0.0", bytes: 42, sha256: "a".repeat(64) };
   const index = { schema: 1, clients: { "android-tv": tv } };
+  assert.equal(releaseMetadata(index, "android-tv"), null);
+  tv.universal = { bytes: 123000000, sha256: "b".repeat(64), url: "https://invalid.example/" };
   const all = pages();
-  for (const [abi, file] of Object.entries({
-    "arm64-v8a": "android-tv.apk", "armeabi-v7a": "android-tv-arm32.apk",
-    x86: "android-tv-x86.apk", x86_64: "android-tv-x64.apk",
-  })) {
-    assert.equal(releaseMetadata(index, "android-tv", "en", abi), null);
-    const sha256 = String(Object.keys(tv.variants).length).repeat(64);
-    tv.variants[abi] = { bytes: 45000000, sha256, url: "https://invalid.example/" };
-    for (const lang of languages) {
-      const html = all.get(routeFor(lang, "/download/android-tv/"));
-      assert.ok(html.includes(`href="/downloads/${file}" download`));
-      assert.ok(html.includes(`data-abi="${abi}"`));
-      assert.doesNotMatch(html, /windows-home|android-home|button" disabled/);
-      const meta = releaseMetadata(index, "android-tv", lang, abi);
-      assert.equal(meta.sha256, sha256);
-      assert.equal(meta.version, tv.version);
-      assert.equal(meta.url, undefined);
-    }
+  for (const lang of languages) {
+    const html = all.get(routeFor(lang, "/download/android-tv/"));
+    assert.deepEqual(html.match(/href="[^"]+\.apk"/g), ['href="/downloads/android-tv-universal.apk"']);
+    assert.doesNotMatch(html, /windows-home|android-home|button" disabled/);
+    const meta = releaseMetadata(index, "android-tv", lang);
+    assert.equal(meta.sha256, tv.universal.sha256);
+    assert.equal(meta.version, tv.version);
+    assert.equal(meta.url, undefined);
   }
-  assert.equal(releaseMetadata(index, "android-tv", "en", "unknown"), null);
 });
 
 test("Windows direct installer and matching sources are available in all locales", () => {
@@ -375,10 +367,7 @@ test("all links and anchors resolve; documents and language links preserve conte
   const all = pages();
   const files = new Set([
     "android.apk",
-    "android-tv.apk",
-    "android-tv-arm32.apk",
-    "android-tv-x86.apk",
-    "android-tv-x64.apk",
+    "android-tv-universal.apk",
     "android-tv-sources.tar.gz",
     "windows.exe",
     "chrome-extension.zip",

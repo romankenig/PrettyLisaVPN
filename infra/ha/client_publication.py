@@ -36,6 +36,7 @@ PLATFORMS = {
     "ios": "ios-unsigned.zip",
     "macos": "macos-unsigned.zip",
 }
+TV_UNIVERSAL = "android-tv-universal.apk"
 TV_FILES = {
     "arm64-v8a": "android-tv.apk",
     "armeabi-v7a": "android-tv-arm32.apk",
@@ -85,6 +86,17 @@ def files_for(platform: str, entry: dict[str, Any]) -> dict[str, str]:
             ):
                 raise ValueError("invalid_tv_companion")
             files[name] = item["sha256"]
+        if "universal" in entry:
+            universal = entry["universal"]
+            if (
+                not isinstance(universal, dict)
+                or universal.get("url") != "/downloads/" + TV_UNIVERSAL
+                or type(universal.get("bytes")) is not int
+                or universal["bytes"] <= 0
+                or not HEX.fullmatch(str(universal.get("sha256")))
+            ):
+                raise ValueError("invalid_universal_tv_apk")
+            files[TV_UNIVERSAL] = universal["sha256"]
     allowed = {
         "windows": "chrome-connect-windows.exe",
         "macos": "chrome-connect-macos.pkg",
@@ -138,6 +150,11 @@ def load_bundle(directory: Path) -> dict[str, Any]:
         for abi, name in TV_FILES.items()
     ):
         raise ValueError("tv_size_mismatch")
+    if (
+        TV_UNIVERSAL in expected
+        and (directory / TV_UNIVERSAL).stat().st_size != entry["universal"]["bytes"]
+    ):
+        raise ValueError("universal_tv_size_mismatch")
     if (directory / PLATFORMS[platform]).stat().st_size != entry.get("bytes"):
         raise ValueError("artifact_size_mismatch")
     return bundle
@@ -158,6 +175,12 @@ def preflight(root: Path, bundle: dict[str, Any]) -> dict[str, Any]:
     catalog: dict[str, Any] = json.loads((current / "index.json").read_text())
     previous = catalog["clients"].get(bundle["platform"])
     if previous:
+        if (
+            bundle["platform"] == "android-tv"
+            and "universal" in previous
+            and "universal" not in bundle["entry"]
+        ):
+            raise ValueError("universal_tv_apk_required")
         if order(previous) > order(bundle["entry"]):
             raise ValueError("publication_superseded")
         if order(previous) == order(bundle["entry"]) and identity(previous) != identity(
@@ -306,7 +329,11 @@ def verify_apk(apk: Path, info: dict[str, Any], abi: str) -> None:
     ):
         if text not in badging:
             raise ValueError("apk_manifest_mismatch")
-    if "native-code: '" + abi + "'" not in badging.splitlines():
+    if abi == "universal":
+        lines = [line for line in badging.splitlines() if line.startswith("native-code:")]
+        if len(lines) != 1 or sorted(re.findall(r"'([^']+)'", lines[0])) != sorted(TV_FILES):
+            raise ValueError("incomplete_universal_tv_apk")
+    elif "native-code: '" + abi + "'" not in badging.splitlines():
         raise ValueError("standalone_arm64_required" if abi == "arm64-v8a" else "tv_abi_mismatch")
     if "application-debuggable" in badging:
         raise ValueError("debug_android_cannot_replace_signed_release")
@@ -404,6 +431,15 @@ def export_signed(
                 "bytes": path.stat().st_size,
             }
         entry.update(package_kind=platform, variants=variants)
+        universal_path = directory / TV_UNIVERSAL
+        if universal_path.is_file():
+            verify_apk(universal_path, info, "universal")
+            apks[TV_UNIVERSAL] = universal_path
+            entry["universal"] = {
+                "url": "/downloads/" + TV_UNIVERSAL,
+                "bytes": universal_path.stat().st_size,
+                "sha256": digest(universal_path),
+            }
     output.mkdir(parents=True, exist_ok=False)
     for name, path in apks.items():
         shutil.copyfile(path, output / name)

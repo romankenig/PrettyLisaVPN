@@ -981,17 +981,9 @@ a:hover {
   padding: 28px;
   min-width: 0;
 }
-.tv-more {
-  grid-column: 1 / -1;
-  min-width: 0;
-}
-.tv-more > details > summary {
-  cursor: pointer;
-  color: var(--purple);
-  padding-block: 12px;
-}
-.tv-more .download-options {
-  margin-top: 12px;
+.download-options.tv-download {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 460px;
 }
 .download-card h2 {
   font-size: 20px;

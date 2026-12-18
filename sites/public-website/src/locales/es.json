@@ -68,10 +68,7 @@
   },
   "download": {
     "tv": {
-      "intro": "Android TV 8.0 o posterior. Elige la arquitectura compatible con tu televisor o decodificador.",
-      "arm64": "para sistemas ARM de 64 bits",
-      "arm32": "para sistemas ARM de 32 bits",
-      "other": "para emuladores y dispositivos x86",
+      "intro": "un único APK para televisores y decodificadores con Android TV 8.0 o posterior. Android elige la arquitectura automáticamente.",
       "steps": [
         "transfiere el APK al televisor por USB o descárgalo directamente. abre el archivo y confirma la instalación.",
         "en PrettyLisaVPN del móvil, abre ajustes → dispositivos y escanea el código QR del televisor. también puedes iniciar sesión por correo.",
