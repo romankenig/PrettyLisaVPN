@@ -66,6 +66,7 @@ describe("native messaging boundary", () => {
     "1.5.0",
     "1.5.1",
     "1.5.2",
+    "1.5.3",
   ])("accepts compatible host %s", async (version) => {
     const { bridge, port, reply } = fixture();
     port.postMessage.mockImplementation((message) =>

@@ -290,6 +290,31 @@ function SubscriptionContent() {
             </p>
           )}
         {loading ? <p role="status">{t("загружаем подписку…")}</p> : null}
+        {!loading && !!cards.length && (
+          <PackagePicker
+            cards={cards}
+            language={getLanguage()}
+            previewOnly={cards[0].currency !== currency}
+            disabled={disabled || (pending && !data?.pending_operation_id)}
+            label={t(paid ? "продлить подписку" : "купить")}
+            unavailable={t("в этой валюте оплата недоступна")}
+            onPay={(id) => void openPortal(false, id)}
+          />
+        )}
+        {!paid && !loading && !cards.length && (
+          <PlanComparison
+            plan={data?.plan ?? active.plan}
+            offer={offer ?? referenceOffer}
+            currency={currency}
+            busy={disabled}
+            buyLabel={
+              (data?.plan ?? active.plan) !== "PREMIUM" || newContract
+                ? "купить"
+                : "продлить подписку"
+            }
+            onBuy={() => void openPortal()}
+          />
+        )}
         {!paid && (
           <div className="current-plan-summary">
             <span>{t("ваш тариф")}</span>
@@ -306,6 +331,20 @@ function SubscriptionContent() {
             className="billing-card subscription-details"
             aria-label={t("тариф и стоимость")}
           >
+            {!cards.length && (
+              <button
+                type="button"
+                className="billing-primary"
+                disabled={disabled || pending}
+                onClick={() => void openPortal()}
+              >
+                {t(
+                  newContract || data.plan !== "PREMIUM"
+                    ? "купить"
+                    : "продлить подписку",
+                )}
+              </button>
+            )}
             <header className="subscription-plan-heading">
               <span>{t("ваш тариф")}</span>
               <h2 className="plan-name">{planLabel(data.plan)}</h2>
@@ -398,20 +437,6 @@ function SubscriptionContent() {
                 )}
               </p>
             )}
-            {!cards.length && (
-              <button
-                type="button"
-                className="billing-primary"
-                disabled={disabled || pending}
-                onClick={() => void openPortal()}
-              >
-                {t(
-                  newContract || data.plan !== "PREMIUM"
-                    ? "купить"
-                    : "продлить подписку",
-                )}
-              </button>
-            )}
             {data.provider_mode === "LIVE" &&
               data.payment_operations_available &&
               data.actions.includes("CANCEL") && (
@@ -425,31 +450,6 @@ function SubscriptionContent() {
                 </button>
               )}
           </section>
-        )}
-        {!loading && !!cards.length && (
-          <PackagePicker
-            cards={cards}
-            language={getLanguage()}
-            previewOnly={cards[0].currency !== currency}
-            disabled={!!(disabled || pending)}
-            label={t(paid ? "продлить подписку" : "купить")}
-            unavailable={t("в этой валюте оплата недоступна")}
-            onPay={(id) => void openPortal(false, id)}
-          />
-        )}
-        {!paid && !loading && !cards.length && (
-          <PlanComparison
-            plan={data?.plan ?? active.plan}
-            offer={offer ?? referenceOffer}
-            currency={currency}
-            busy={disabled}
-            buyLabel={
-              (data?.plan ?? active.plan) !== "PREMIUM" || newContract
-                ? "купить"
-                : "продлить подписку"
-            }
-            onBuy={() => void openPortal()}
-          />
         )}
         {pending ? (
           <div className="billing-pending" role="status">

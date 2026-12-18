@@ -8,7 +8,7 @@ export async function reviewFreshCheckout(browser, origin) {
   const page = await context.newPage();
   const t = portalCopy.ru, account = randomUUID(), offer = randomUUID();
   const records = new Map(), requests = new Map(), commands = [], visits = [];
-  let commerce = null;
+  let commerce = null, nativeCard = null;
   let current = null, lost = false, renewal = false, rejectRequest = null;
   const create = () => {
     const id = randomUUID();
@@ -38,7 +38,8 @@ export async function reviewFreshCheckout(browser, origin) {
     }
     if (path === "/overview") return reply({ commerce, account_id: account, email: "fixture@example.test",
       checkout_context: { language: "ru", initial_country: "RU" }, billing: billing() });
-    if (path === "/exchange") return reply({ status: "authenticated" });
+    if (path === "/exchange") return reply({ status: "authenticated", checkout_context:
+      nativeCard ? { language: "ru", initial_country: "RU", card: nativeCard } : null });
     if (path.startsWith("/operations/")) return reply(records.get(path.split("/").at(-1)));
     if (path === "/renewals/resolve") return reply({
       amount_minor: 39900, currency: "RUB", paid_until: "2030-12-06T10:35:00Z",
@@ -142,10 +143,24 @@ export async function reviewFreshCheckout(browser, origin) {
       original_amount_minor:49900*term,monthly_minor:[39900,33300,29200][i],
       usd_preview:{amount_minor:[499,1199,4399][i],original_amount_minor:700*term,monthly_minor:[500,400,370][i]},
     }))};
+    renewal = false;
+    nativeCard = commerce.campaign.replaceAll("-", "") + ".1.99900.RUB";
+    for (const client of ["android", "chrome"]) {
+      const previous = current.id, count = commands.length;
+      await page.goto(origin + "/account/#handoff=" + client[0].repeat(43) + "&client=" + client);
+      await page.waitForURL("https://checkout.provider.example/**");
+      assert.equal(commands.length, count + 1);
+      assert.equal(commands.at(-1).replace_operation_id, previous);
+      assert.equal(commands.at(-1).selection.package, 1);
+      assert.notEqual(current.id, previous);
+      assert.equal(page.url(), current.redirect_url);
+    }
+    nativeCard = null;
     const packageCount = commands.length;
     await page.goto(origin+"/account/");
     const rows = page.locator(".package-rows label");
     await rows.first().waitFor();
+    assert.equal(await page.locator(".portal-plan > :first-child").getAttribute("data-purchase-offer"), "");
     assert.match(await rows.first().innerText(),/292/);
     assert.match(await rows.first().innerText(),/в месяц/);
     assert.equal(await page.locator(".portal-purchase .portal-price-note:visible").count(),0);

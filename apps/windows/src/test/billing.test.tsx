@@ -513,40 +513,44 @@ describe("website-owned payment flow", () => {
   });
 });
 
-it("hands the selected package to the portal", async () => {
-  const id = "a".repeat(32) + ".1.99900.RUB";
-  const card = {
-    id,
-    currency: "RUB",
-    amount_minor: 99900,
-    titles: { en: "3 months", ru: "3 месяца" },
-    term: 3,
-    monthly_minor: 33300,
-    original_amount_minor: 149700,
-    usd_preview: {
-      amount_minor: 1199,
-      original_amount_minor: 2100,
-      monthly_minor: 400,
-    },
-    recommended: true,
-  };
-  const { billing, open } = setup("free", undefined, {
-    ...fixtures.free,
-    cards: [card],
-  });
-  fireEvent.click(await screen.findByText(/3 месяца/));
-  expect(billing.portal).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByText("USD"));
-  expect(screen.queryByRole("button", { name: /999/ })).toBeNull();
-  expect(screen.getByText(/4,0\s*\$/)).toBeInTheDocument();
-  expect(screen.getByText(/11,99\s*\$/)).toBeInTheDocument();
-  fireEvent.click(screen.getByText("RUB"));
-  fireEvent.click(screen.getByRole("button", { name: /999/ }));
-  await waitFor(() => expect(open).toHaveBeenCalledWith(portalUrl));
-  expect(billing.portal).toHaveBeenCalledWith(
-    "token",
-    expect.any(AbortSignal),
-    id,
-  );
-  expect(billing.start).not.toHaveBeenCalled();
-});
+it.each([null, pending.id])(
+  "hands the selected package to the portal with pending %s",
+  async (pendingId) => {
+    const id = "a".repeat(32) + ".1.99900.RUB";
+    const card = {
+      id,
+      currency: "RUB",
+      amount_minor: 99900,
+      titles: { en: "3 months", ru: "3 месяца" },
+      term: 3,
+      monthly_minor: 33300,
+      original_amount_minor: 149700,
+      usd_preview: {
+        amount_minor: 1199,
+        original_amount_minor: 2100,
+        monthly_minor: 400,
+      },
+      recommended: true,
+    };
+    const { billing, open } = setup("free", undefined, {
+      ...fixtures.free,
+      cards: [card],
+      pending_operation_id: pendingId,
+    });
+    fireEvent.click(await screen.findByText(/3 месяца/));
+    expect(billing.portal).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText("USD"));
+    expect(screen.queryByRole("button", { name: /999/ })).toBeNull();
+    expect(screen.getByText(/4,0\s*\$/)).toBeInTheDocument();
+    expect(screen.getByText(/11,99\s*\$/)).toBeInTheDocument();
+    fireEvent.click(screen.getByText("RUB"));
+    fireEvent.click(screen.getByRole("button", { name: /999/ }));
+    await waitFor(() => expect(open).toHaveBeenCalledWith(portalUrl));
+    expect(billing.portal).toHaveBeenCalledWith(
+      "token",
+      expect.any(AbortSignal),
+      id,
+    );
+    expect(billing.start).not.toHaveBeenCalled();
+  },
+);

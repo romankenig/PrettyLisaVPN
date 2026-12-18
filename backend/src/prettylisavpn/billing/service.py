@@ -276,9 +276,12 @@ async def native_cards(commerce: Commerce, user_id: UUID, overview: Overview) ->
         overview.provider_mode != "LIVE"
         or not overview.payment_operations_available
         or overview.auto_renew
-        or overview.pending_operation_id
         or not overview.offers
-        or not {"SUBSCRIBE", "RENEW"}.intersection(overview.actions)
+        or not (
+            overview.replacement_action
+            if overview.pending_operation_id
+            else {"SUBSCRIBE", "RENEW"}.intersection(overview.actions)
+        )
     ):
         return []
     cards = []

@@ -259,6 +259,12 @@ async def test_native_cards_are_account_scoped_and_do_not_replace_contract():
     assert [c.amount_minor for c in cards] == [39900, 99900, 349900]
     assert CheckoutContext(card=cards[1].id).card == f"{campaign.hex}.1.99900.RUB"
     assert "card" not in CheckoutContext().model_dump()
+    for action in ("SUBSCRIBE", "RENEW"):
+        retry = value.model_copy(
+            update={"pending_operation_id": uuid4(), "actions": [], "replacement_action": action}
+        )
+        assert await native_cards(commerce, user, retry) == cards
+        assert not await native_cards(commerce, user, retry.model_copy(update={"auto_renew": True}))
     for patch in (
         {"auto_renew": True},
         {"pending_operation_id": uuid4()},

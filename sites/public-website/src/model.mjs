@@ -1,5 +1,5 @@
 export const website = Object.freeze({
-  version: "1.2.1",
+  version: "1.2.2",
   reviewedOn: "2026-11-15",
   mode: "prelaunch",
   seller: Object.freeze({ email: "help@prettylisavpn.com" }),

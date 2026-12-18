@@ -687,7 +687,8 @@ class AccountScreensTest {
 
     @Test fun packageSelectionDoesNotLaunchCheckout() {
         mode = "LIVE"
-        plan = "Free"
+        plan = "Premium"
+        pendingPayment = "50000000-0000-0000-0000-000000000005"
         packageCards = listOf(1,3,12).mapIndexed { i, months ->
             val total = listOf(39900L,99900L,349900L)[i]
             NativeCard("a".repeat(32)+".$i.$total.RUB", mapOf("en" to "$months months",
@@ -705,6 +706,9 @@ class AccountScreensTest {
         waitFor("billing-package-pay")
         if (BuildConfig.TELEVISION) compose.onNodeWithTag("tv-tab-SETTINGS").assertIsSelected()
         compose.onNodeWithTag("billing-package-pay").performScrollTo()
+        val pay = compose.onNodeWithTag("billing-package-pay").fetchSemanticsNode()
+        val account = compose.onNodeWithTag("billing-access").fetchSemanticsNode()
+        assertTrue(pay.positionInRoot.y < account.positionInRoot.y)
         screenshot("packages-rub")
         compose.onAllNodesWithTag("billing-package")[1].performScrollTo().performClick()
         compose.onNodeWithTag("billing-package-pay").assertTextContains("999", substring = true)
