@@ -110,6 +110,33 @@ function renderDevices(
 }
 
 describe("Devices screen", () => {
+  it("reports preferences from Settings without visiting Home", async () => {
+    const reports: unknown[] = [];
+    vi.spyOn(http, "createHttpTransport").mockReturnValue(
+      async (input, init) => {
+        if (new URL(String(input)).pathname === "/devices/preferences/sync") {
+          reports.push(JSON.parse(String(init?.body)));
+        }
+        return Response.json({ pending: false });
+      },
+    );
+    vi.useFakeTimers();
+    const view = renderDevices();
+    try {
+      await vi.advanceTimersByTimeAsync(3000);
+      expect(reports).toHaveLength(1);
+      expect(reports[0]).toMatchObject({
+        available: expect.arrayContaining(["wireguard"]),
+        rules: { mode: expect.any(String) },
+      });
+      view.unmount();
+      await vi.advanceTimersByTimeAsync(21000);
+      expect(reports).toHaveLength(1);
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+  });
   it("edits only the selected device, retaining both service lists and the revision", async () => {
     const service = {
       id: currentDevice.id,

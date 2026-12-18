@@ -94,7 +94,6 @@ internal fun TrafficRouting(model: ScreenModel, refreshKey: Int = 0) {
         }
     }
     var opened by remember { mutableStateOf(false) }
-    var modeMenu by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
@@ -112,46 +111,13 @@ internal fun TrafficRouting(model: ScreenModel, refreshKey: Int = 0) {
         }
     }
     BrandCard {
-        FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(tr(R.string.ui_what_to_protect), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.titleMedium)
-            Box(Modifier.widthIn(max = 240.dp).align(Alignment.CenterVertically)) {
-                val options = listOf("all" to R.string.traffic_all_short, "include" to R.string.traffic_include_short, "exclude" to R.string.traffic_exclude_short)
-                TextButton({ modeMenu = true }, enabled = !busy, contentPadding = PaddingValues(horizontal = 10.dp), modifier = Modifier.testTag("traffic-mode-menu")) {
-                    Text(tr(options.first { it.first == selected.mode }.second), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium)
-                    Text("⌄", Modifier.padding(start = 6.dp))
-                }
-                DropdownMenu(modeMenu, { modeMenu = false }) {
-                    options.forEach { (mode, label) ->
-                        DropdownMenuItem(text = { Text(tr(label)) }, enabled = !busy,
-                            onClick = { modeMenu = false; if (selected.mode != mode) save(selected.copy(mode = mode)) },
-                            modifier = Modifier.testTag("traffic-mode-$mode"))
-                    }
-                }
-            }
-        }
+        TrafficModeMenu(selected.mode, busy) { save(selected.copy(mode = it)) }
         if (selected.mode == "all") Text(tr(R.string.traffic_description_all),
             modifier = Modifier.testTag("traffic-mode-description"), style = MaterialTheme.typography.bodySmall, color = Brand.Scorpion.copy(alpha = 0.65f))
         if (selected.mode != "all") {
             Text(tr(R.string.traffic_selected_label), style = MaterialTheme.typography.bodyMedium)
             val list = if (selected.mode == "include") selected.include else selected.exclude
-            val selectionLabel = tr(R.string.traffic_selected)
-            val items = list.services.map { it.name to it.icon } + list.masks.map { it to "website" }
-            BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = selectionLabel }.testTag("traffic-selected-strip")) {
-                val slots = ((maxWidth.value + 4) / 24).toInt().coerceAtLeast(1)
-                val ordered = items.indices.filter { serviceDrawable(items[it].second) != null } +
-                    items.indices.filter { serviceDrawable(items[it].second) == null }
-                val needsMore = ordered.size > slots
-                val visible = ordered.take((slots - if (needsMore) 1 else 0).coerceAtLeast(0))
-                val hidden = ordered.filter { it !in visible }.joinToString(", ") { items[it].first }
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    visible.forEach { index -> val (name, icon) = items[index]; Box(Modifier.semantics { contentDescription = name }) { ServiceIcon(icon, brand = true, iconSize = 20.dp) } }
-                    if (hidden.isNotEmpty()) {
-                        Canvas(Modifier.size(20.dp).semantics { contentDescription = hidden }.testTag("traffic-selected-more")) {
-                            for (fraction in listOf(0.25f, 0.5f, 0.75f)) drawCircle(Brand.Scorpion, size.width / 16, Offset(size.width * fraction, size.height / 2))
-                        }
-                    }
-                }
-            }
+            SelectedServices(list)
             Button({ opened = true; model.load(Area.TRAFFIC) }, Modifier.fillMaxWidth().testTag("traffic-services"), enabled = !busy,
                 colors = ButtonDefaults.buttonColors(containerColor = Brand.Viking, contentColor = Brand.Black), shape = MaterialTheme.shapes.medium) { Text(tr(R.string.traffic_services)) }
         }
@@ -187,7 +153,6 @@ internal fun SecondaryLocation(mode: String, connected: Boolean, display: Locati
 @Composable
 private fun TrafficDialog(model: ScreenModel, initial: TrafficSelection, busy: Boolean, failed: Boolean, close: () -> Unit, save: (TrafficSelection) -> Unit) {
     val tr = strings()
-    val language by LocalPresentation.current.preference.language.collectAsState()
     val state by model.state.collectAsState()
     var draft by remember { mutableStateOf(initial) }
     val tab by remember { mutableStateOf(if (initial.mode == "exclude") "exclude" else "include") }
@@ -231,19 +196,7 @@ private fun TrafficDialog(model: ScreenModel, initial: TrafficSelection, busy: B
                 Text(mask, Modifier.weight(1f))
                 TextButton({ update(list.copy(masks = list.masks - mask)) }, enabled = !busy) { Text(tr(R.string.traffic_remove)) }
             } }
-            serviceGroups(services, tab, java.util.Locale.forLanguageTag(language.code), list.services.map { it.id }.toSet()).forEach { (group, entries) ->
-                val visible = entries.filter { it.name.contains(query.trim(), ignoreCase = true) }
-                if (visible.isNotEmpty()) Text(tr(when (group) { "selected" -> R.string.traffic_selected_group; "top" -> R.string.traffic_popular_group; else -> R.string.traffic_remaining_group }), style = MaterialTheme.typography.titleSmall, color = Brand.Scorpion)
-                visible.forEach { service ->
-                    val checked = list.services.any { it.id == service.id }
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ServiceIcon(service.icon, brand = true)
-                        Text(service.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                        Switch(checked, { update(list.copy(services = if (checked) list.services.filter { it.id != service.id } else list.services + service)) }, enabled = !busy,
-                            modifier = Modifier.testTag("traffic-service-${service.slug}").semantics { contentDescription = service.name })
-                    }
-                }
-            }
+            ServiceChoices(services, tab, list, query, busy, Int.MAX_VALUE, ::update)
             if (failed) Text(tr(R.string.traffic_save_failed), color = Brand.PersianRed)
         } },
         confirmButton = { TextButton({ save(draft.refreshServices(catalog).copy(preset_defaults = false)) }, enabled = !busy && input.isBlank(), modifier = Modifier.testTag("traffic-save")) { Text(tr(R.string.traffic_save)) } },
@@ -359,3 +312,72 @@ private fun serviceColor(icon: String): Color = Color(when(icon) {
     "gosuslugi" -> 0xFF0D4CD3; "rutube" -> 0xFF100943; "dzen" -> 0xFF2C3036
     else -> 0xFF5B5B5B
 })
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun TrafficModeMenu(current: String, busy: Boolean, change: (String) -> Unit) {
+    val tr = strings()
+    var modeMenu by remember { mutableStateOf(false) }
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(tr(R.string.ui_what_to_protect), Modifier.align(Alignment.CenterVertically), style = MaterialTheme.typography.titleMedium)
+        Box(Modifier.widthIn(max = 240.dp).align(Alignment.CenterVertically)) {
+            val options = listOf("all" to R.string.traffic_all_short, "include" to R.string.traffic_include_short, "exclude" to R.string.traffic_exclude_short)
+            TextButton({ modeMenu = true }, enabled = !busy, contentPadding = PaddingValues(horizontal = 10.dp), modifier = Modifier.testTag("traffic-mode-menu")) {
+                Text(tr(options.first { it.first == current }.second), Modifier.weight(1f, fill = false), style = MaterialTheme.typography.titleMedium)
+                Text("⌄", Modifier.padding(start = 6.dp))
+            }
+            DropdownMenu(modeMenu, { modeMenu = false }) {
+                options.forEach { (mode, label) ->
+                    DropdownMenuItem(text = { Text(tr(label)) }, enabled = !busy,
+                        onClick = { modeMenu = false; if (current != mode) change(mode) },
+                        modifier = Modifier.testTag("traffic-mode-$mode"))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SelectedServices(list: TrafficList) {
+    val tr = strings()
+    val selectionLabel = tr(R.string.traffic_selected)
+    val items = list.services.map { it.name to it.icon } + list.masks.map { it to "website" }
+    BoxWithConstraints(Modifier.fillMaxWidth().semantics { contentDescription = selectionLabel }.testTag("traffic-selected-strip")) {
+        val slots = ((maxWidth.value + 4) / 24).toInt().coerceAtLeast(1)
+        val ordered = items.indices.filter { serviceDrawable(items[it].second) != null } +
+            items.indices.filter { serviceDrawable(items[it].second) == null }
+        val needsMore = ordered.size > slots
+        val visible = ordered.take((slots - if (needsMore) 1 else 0).coerceAtLeast(0))
+        val hidden = ordered.filter { it !in visible }.joinToString(", ") { items[it].first }
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            visible.forEach { index -> val (name, icon) = items[index]; Box(Modifier.semantics { contentDescription = name }) { ServiceIcon(icon, brand = true, iconSize = 20.dp) } }
+            if (hidden.isNotEmpty()) {
+                Canvas(Modifier.size(20.dp).semantics { contentDescription = hidden }.testTag("traffic-selected-more")) {
+                    for (fraction in listOf(0.25f, 0.5f, 0.75f)) drawCircle(Brand.Scorpion, size.width / 16, Offset(size.width * fraction, size.height / 2))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun ServiceChoices(
+    services: List<TrafficService>, tab: String, list: TrafficList, query: String,
+    busy: Boolean, limit: Int, update: (TrafficList) -> Unit,
+) {
+    val tr = strings()
+    val language by LocalPresentation.current.preference.language.collectAsState()
+    serviceGroups(services, tab, java.util.Locale.forLanguageTag(language.code), list.services.map { it.id }.toSet()).forEach { (group, entries) ->
+        val visible = entries.filter { it.name.contains(query.trim(), ignoreCase = true) }
+        if (visible.isNotEmpty()) Text(tr(when (group) { "selected" -> R.string.traffic_selected_group; "top" -> R.string.traffic_popular_group; else -> R.string.traffic_remaining_group }), style = MaterialTheme.typography.titleSmall, color = Brand.Scorpion)
+        visible.forEach { service ->
+            val checked = list.services.any { it.id == service.id }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                ServiceIcon(service.icon, brand = true)
+                Text(service.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+                Switch(checked, { update(list.copy(services = if (checked) list.services.filter { it.id != service.id } else list.services + service)) }, enabled = !busy && (checked || list.services.size < limit),
+                    modifier = Modifier.testTag("traffic-service-${service.slug}").semantics { contentDescription = service.name })
+            }
+        }
+    }
+}

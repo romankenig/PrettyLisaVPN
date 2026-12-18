@@ -76,7 +76,7 @@ internal fun AdvancedSettings(selection: MethodSelection, routing: @Composable (
 }
 
 @Composable
-private fun MethodCheckbox(label: String, checked: Boolean, enabled: Boolean, tag: String, change: () -> Unit, modifier: Modifier = Modifier) {
+internal fun MethodCheckbox(label: String, checked: Boolean, enabled: Boolean, tag: String, change: () -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.heightIn(min = 48.dp).testTag(tag).toggleable(value = checked, enabled = enabled, role = Role.Checkbox, onValueChange = { change() }),
         verticalAlignment = Alignment.CenterVertically) {
         Checkbox(checked = checked, onCheckedChange = null, enabled = enabled,
