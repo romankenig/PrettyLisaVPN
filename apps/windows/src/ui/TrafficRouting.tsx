@@ -133,24 +133,9 @@ function DemoTraffic() {
     </section>
   );
 }
-function RegisteredTrafficRouting({
-  refreshKey = 0,
-}: {
-  readonly refreshKey?: number;
-}) {
-  useLanguage();
+export function DevicePreferenceSync() {
   const { vpnConnection, session, api, config } = useApplication();
-  const connection = useSyncExternalStore(
-    vpnConnection.subscribe,
-    vpnConnection.current,
-    vpnConnection.current,
-  );
   const store = getDeviceTrafficSelection();
-  const selected = useSyncExternalStore(
-    store.subscribe,
-    store.current,
-    store.current,
-  );
   useEffect(() => {
     const abort = new AbortController();
     const methods = getDeviceMethodSelection();
@@ -161,6 +146,11 @@ function RegisteredTrafficRouting({
         const owner = session.current();
         if (!owner || owner.plan === "DEMO") return;
         const token = await session.bearer(api);
+        if (
+          abort.signal.aborted ||
+          session.current()?.sessionId !== owner.sessionId
+        )
+          return;
         const local = store.current(),
           order = methods.current();
         const read = async (path: string, body?: unknown) => {
@@ -198,7 +188,7 @@ function RegisteredTrafficRouting({
         const next = resolveRemote(value, local, catalog, available);
         if (
           !abort.signal.aborted &&
-          session.current() === owner &&
+          session.current()?.sessionId === owner.sessionId &&
           store.current() === local &&
           methods.current() === order &&
           vpnConnection.current().phase === "DISCONNECTED"
@@ -212,12 +202,34 @@ function RegisteredTrafficRouting({
         if (!abort.signal.aborted) timer = setTimeout(() => void sync(), 20000);
       }
     }
+    // Let session restoration and initial catalog seeding settle. Navigation does not reset this timer.
     timer = setTimeout(() => void sync(), 3000);
     return () => {
       abort.abort();
       clearTimeout(timer);
     };
   }, [session, api, config.backendBaseUrl, store, vpnConnection]);
+  return null;
+}
+
+function RegisteredTrafficRouting({
+  refreshKey = 0,
+}: {
+  readonly refreshKey?: number;
+}) {
+  useLanguage();
+  const { vpnConnection, session, api, config } = useApplication();
+  const connection = useSyncExternalStore(
+    vpnConnection.subscribe,
+    vpnConnection.current,
+    vpnConnection.current,
+  );
+  const store = getDeviceTrafficSelection();
+  const selected = useSyncExternalStore(
+    store.subscribe,
+    store.current,
+    store.current,
+  );
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(false);
