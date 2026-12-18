@@ -52,7 +52,7 @@
       "ios": "iOS",
       "macos": "macOS",
       "linux": "Linux",
-      "android-tv": "TV",
+      "android-tv": "Android TV",
       "chrome": "Chrome"
     },
     "descriptions": {
@@ -67,6 +67,14 @@
     "account": "一个账户"
   },
   "download": {
+    "tv": {
+      "intro": "一个 APK 适用于 Android TV 8.0 及以上版本的电视和机顶盒。系统会自动选择适合的架构。",
+      "steps": [
+        "通过 USB 将 APK 传到电视，或在电视上直接下载。打开文件并确认安装。",
+        "在手机上的 PrettyLisaVPN 中打开「设置」→「设备」，扫描电视上的二维码。也可以通过电子邮件登录。",
+        "在电视应用首页选择「连接」，并允许建立 VPN 连接。"
+      ]
+    },
     "title": "适用于",
     "text": "直接从网站下载安装文件，然后通过邮件验证码登录。",
     "file": "下载安装文件",

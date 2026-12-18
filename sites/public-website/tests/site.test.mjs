@@ -29,6 +29,7 @@ test("search includes only public localized pages with self-canonical URLs", () 
     [
       "/",
       "/download/android/",
+      "/download/android-tv/",
       "/download/windows/",
       "/legal/terms/",
       "/legal/privacy/",
@@ -54,7 +55,7 @@ test("search includes only public localized pages with self-canonical URLs", () 
   const locations = [...sitemap().matchAll(/<loc>(.*?)<\/loc>/g)].map(
     (match) => match[1],
   );
-  assert.equal(new Set(locations).size, 42);
+  assert.equal(new Set(locations).size, 48);
   assert.deepEqual(
     locations.sort(),
     expected.map((route) => `https://prettylisavpn.com${route}`).sort(),
@@ -181,7 +182,7 @@ test("homepage punctuation and platform brand casing match the requested copy", 
     android: "Android",
     windows: "Windows",
     chrome: "Chrome",
-    "android-tv": "TV",
+    "android-tv": "Android TV",
     ios: "iOS",
     macos: "macOS",
     linux: "Linux",
@@ -335,6 +336,23 @@ test("home has five sections including database-backed prices, no launch notice 
     }
   }
 });
+test("TV offers one universal APK and never reuses ARM64 metadata", () => {
+  const tv = { version: "1.0.0", bytes: 42, sha256: "a".repeat(64) };
+  const index = { schema: 1, clients: { "android-tv": tv } };
+  assert.equal(releaseMetadata(index, "android-tv"), null);
+  tv.universal = { bytes: 123000000, sha256: "b".repeat(64), url: "https://invalid.example/" };
+  const all = pages();
+  for (const lang of languages) {
+    const html = all.get(routeFor(lang, "/download/android-tv/"));
+    assert.deepEqual(html.match(/href="[^"]+\.apk"/g), ['href="/downloads/android-tv-universal.apk"']);
+    assert.doesNotMatch(html, /windows-home|android-home|button" disabled/);
+    const meta = releaseMetadata(index, "android-tv", lang);
+    assert.equal(meta.sha256, tv.universal.sha256);
+    assert.equal(meta.version, tv.version);
+    assert.equal(meta.url, undefined);
+  }
+});
+
 test("Windows direct installer and matching sources are available in all locales", () => {
   for (const language of languages) {
     const html = pages().get(routeFor(language, "/download/windows/"));
@@ -349,6 +367,8 @@ test("all links and anchors resolve; documents and language links preserve conte
   const all = pages();
   const files = new Set([
     "android.apk",
+    "android-tv-universal.apk",
+    "android-tv-sources.tar.gz",
     "windows.exe",
     "chrome-extension.zip",
     "android-sources.tar.gz",

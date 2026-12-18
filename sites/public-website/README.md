@@ -1,4 +1,12 @@
-# PrettyLisaVPN website · 1.0.15
+# PrettyLisaVPN website · 1.2.2
+
+Production website 1.2.1 → 1.2.2 enables the Android TV card in six languages.
+The universal APK route /downloads/android-tv-universal.apk and matching sources follow the signed TV
+publisher. Only version, byte count and SHA-256 are read from the production
+catalog. Download links work without JavaScript. No API or schema changes.
+Publish the signed Android TV 1.0.0 (7) set first, then verify the exact two
+public paths on both entries before deploying the site. Keep dashboard access
+private. The release PR records the source commit, CI runs and deployed identity.
 
 A compact Telegram invitation with visible `@prettylisavpn` appears before FAQ
 in all six languages.
