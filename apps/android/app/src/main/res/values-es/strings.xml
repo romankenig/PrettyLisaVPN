@@ -368,8 +368,8 @@
     <string name="remote_wait">cambios pendientes. abre la aplicación en el dispositivo con la VPN desconectada</string>
     <string name="remote_direct">si falla la conexión, el acceso directo puede revelar tu IP</string>
     <string name="remote_applied">aplicado en el dispositivo</string>
-    <string name="remote_none">Esperando ajustes. Abre la versión más reciente en el otro dispositivo con esta cuenta. Esta pantalla se actualizará automáticamente.</string>
-    <string name="remote_load_failed">No se pudieron cargar los ajustes. Pulsa Actualizar para reintentar.</string>
+    <string name="remote_none">esperando ajustes. abre la versión más reciente en el otro dispositivo con esta cuenta. esta pantalla se actualizará automáticamente.</string>
+    <string name="remote_load_failed">no se pudieron cargar los ajustes. pulsa Actualizar para reintentar.</string>
     <string name="remote_info">se aplica sin conexión. los dominios propios se conservan en el dispositivo</string>
     <string name="faq_connect_q">¿cómo empiezo?</string>
     <string name="faq_connect_a">descarga la aplicación, inicia sesión con el código del correo y elige un país.\n\nel plan gratuito ofrece una hora de VPN al día compartida por toda la cuenta.</string>

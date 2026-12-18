@@ -368,8 +368,8 @@
     <string name="remote_wait">änderungen ausstehend. öffne die App auf dem Gerät bei getrenntem VPN</string>
     <string name="remote_direct">bei einem Fehler kann eine direkte Verbindung deine IP offenlegen</string>
     <string name="remote_applied">auf dem Gerät übernommen</string>
-    <string name="remote_none">Warte auf Einstellungen. Öffne die aktuelle App auf dem anderen Gerät mit diesem Konto. Diese Ansicht aktualisiert sich automatisch.</string>
-    <string name="remote_load_failed">Einstellungen nicht geladen. Zum Wiederholen auf Aktualisieren tippen.</string>
+    <string name="remote_none">warte auf Einstellungen. öffne die aktuelle App auf dem anderen Gerät mit diesem Konto. diese Ansicht aktualisiert sich automatisch.</string>
+    <string name="remote_load_failed">einstellungen nicht geladen. zum Wiederholen auf Aktualisieren tippen.</string>
     <string name="remote_info">wird nach dem Trennen übernommen. eigene Domains bleiben lokal</string>
     <string name="faq_connect_q">wie fange ich an?</string>
     <string name="faq_connect_a">lade die App herunter, melde dich mit dem Code aus der E-Mail an und wähle ein Land.\n\nim kostenlosen Tarif erhält dein Konto täglich eine gemeinsame Stunde VPN.</string>
