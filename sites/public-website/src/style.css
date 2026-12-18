@@ -981,6 +981,10 @@ a:hover {
   padding: 28px;
   min-width: 0;
 }
+.download-options.tv-download {
+  grid-template-columns: minmax(0, 1fr);
+  max-width: 460px;
+}
 .download-card h2 {
   font-size: 20px;
   margin-bottom: 18px;

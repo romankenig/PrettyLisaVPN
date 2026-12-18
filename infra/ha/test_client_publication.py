@@ -375,12 +375,42 @@ class SignedReleaseTests(unittest.TestCase):
             module.return_value.sources.return_value = {"android-tv-sources.tar.gz": b"sources"}
             bundle = publication.export_signed(self.root, output, "a" * 40, 200, 1, television=True)
         self.assertEqual(len(bundle["files"]), 5)
+        entry = bundle["entry"]
+        entry["universal"] = {
+            "sha256": "c" * 64,
+            "bytes": 42,
+            "url": "/downloads/android-tv-universal.apk",
+        }
+        self.assertEqual(
+            publication.files_for("android-tv", entry)[publication.TV_UNIVERSAL], "c" * 64
+        )
+        entry["universal"]["url"] = "/private"
+        with self.assertRaisesRegex(ValueError, "invalid_universal"):
+            publication.files_for("android-tv", entry)
         with self.assertRaisesRegex(ValueError, "artifact_digest_mismatch"):
             (output / "android-tv-x86.apk").write_bytes(b"bad")
             publication.load_bundle(output)
         del bundle["entry"]["variants"]["x86"]
         with self.assertRaisesRegex(ValueError, "invalid_tv_set"):
             publication.files_for("android-tv", bundle["entry"])
+
+    def test_universal_requires_all_native_architectures(self):
+        for native, valid in [("'x86'", False), ("'arm64-v8a' 'armeabi-v7a' 'x86_64' 'x86'", True)]:
+            self.info["application_id"] = "com.prettylisavpn.tv"
+            with patch.object(
+                publication.subprocess,
+                "check_output",
+                side_effect=[
+                    "Signer #1 certificate SHA-256 digest: " + publication.SIGNER,
+                    "package: name='com.prettylisavpn.tv' versionCode='80' versionName='1.1.0'\n"
+                    "native-code: " + native,
+                ],
+            ):
+                if valid:
+                    publication.verify_apk(self.root / "universal.apk", self.info, "universal")
+                else:
+                    with self.assertRaisesRegex(ValueError, "incomplete_universal"):
+                        publication.verify_apk(self.root / "universal.apk", self.info, "universal")
 
     def test_signed_apk_hash_must_match_original_identity(self):
         (self.root / "app-release.apk").write_bytes(b"wrong")

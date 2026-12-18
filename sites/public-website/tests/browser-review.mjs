@@ -155,7 +155,7 @@ try {
       assert.equal(await signIn.isVisible(), true);
       assert.equal(await signIn.getAttribute("href"), (language ? `/${language}` : "") + "/account/");
       assert.equal(await page.locator(".launch").count(), 0);
-      assert.deepEqual(await page.locator(".platform-card strong").allTextContents(), ["Android", "Windows", "Chrome", "TV", "iOS", "macOS", "Linux"]);
+      assert.deepEqual(await page.locator(".platform-card strong").allTextContents(), ["Android", "Windows", "Chrome", "Android TV", "iOS", "macOS", "Linux"]);
       if (!language) assert.equal(await page.locator(".hero h1").innerText(), "ваш интернет,\nваши правила.");
       assert.match(await page.locator(".hero h1").innerText(), /[,，]\n/);
       if (!language && [390, 1280].includes(width)) {

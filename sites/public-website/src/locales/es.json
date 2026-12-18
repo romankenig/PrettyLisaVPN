@@ -52,7 +52,7 @@
       "ios": "iOS",
       "macos": "macOS",
       "linux": "Linux",
-      "android-tv": "TV",
+      "android-tv": "Android TV",
       "chrome": "Chrome"
     },
     "descriptions": {
@@ -67,6 +67,14 @@
     "account": "una cuenta"
   },
   "download": {
+    "tv": {
+      "intro": "un único APK para televisores y decodificadores con Android TV 8.0 o posterior. Android elige la arquitectura automáticamente.",
+      "steps": [
+        "transfiere el APK al televisor por USB o descárgalo directamente. abre el archivo y confirma la instalación.",
+        "en PrettyLisaVPN del móvil, abre ajustes → dispositivos y escanea el código QR del televisor. también puedes iniciar sesión por correo.",
+        "en la pantalla de inicio del televisor, selecciona conectar y permite la conexión VPN."
+      ]
+    },
     "title": "para",
     "text": "descarga el instalador directamente desde el sitio e inicia sesión con el código que recibas por correo.",
     "file": "descargar archivo",
