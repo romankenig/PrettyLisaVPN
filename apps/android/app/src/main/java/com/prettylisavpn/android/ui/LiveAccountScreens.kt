@@ -255,13 +255,19 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
         refreshing = state.loads[Area.BILLING]?.phase == LoadPhase.LOADING, refreshAtEnd = false) {
         ScreenHeading(tr(R.string.ui_subscription), back)
         LiveLoad(model, Area.BILLING) {
-            Text(tr(R.string.ui_your_plan) + " · " + planLabel(currentPlan),
-                Modifier.testTag("billing-current-plan"), style = MaterialTheme.typography.labelLarge)
+            if (cards.isNotEmpty()) PackagePicker(
+                cards, currency, language.code, locale,
+                tr(if (hasPaidAccess) R.string.ui_renew else R.string.plan_buy),
+                !state.busy && !model.fixture && (!state.data.paymentPending || billing?.pendingId != null),
+            ) { openPortal(card = it) }
+            if (cards.isEmpty() && hasPaidAccess && billing?.paidUntil != null)
+                BrandActionButton(tr(if (activePremium(currentPlan, billing.paidUntil, now)) R.string.ui_renew else R.string.plan_buy), { openPortal() },
+                    Modifier.testTag("plan-buy"), enabled = !state.busy && !model.fixture)
             val offer = billing?.offers?.firstOrNull()
             val showOffer = currentPlan != "PREMIUM" || billing?.newContractRequired == true
             val prices = contract?.let { mapOf(it) } ?: offer?.prices ?: referenceOffers().first().prices
             if (hasPaidAccess && billing != null && billing.paidUntil != null) BrandCard(Modifier.testTag("billing-access")) {
-                Text(planLabel(billing.plan), style = MaterialTheme.typography.titleLarge)
+                Text(planLabel(billing.plan), style = MaterialTheme.typography.titleMedium)
                 if (billing.plan == "PLATINUM") Text(tr(R.string.subscription_platinum), style = MaterialTheme.typography.bodyMedium, color = Brand.Scorpion)
                 val paid = billing.paidUntil
                 SubscriptionDetail(tr(R.string.subscription_active_until), readableDate(paid, locale, java.time.ZoneId.systemDefault()) ?: paid, "live-paid-until")
@@ -272,16 +278,9 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
                 price?.let { (code, amount) ->
                     SubscriptionDetail(tr(R.string.subscription_per_month), subscriptionMoney(amount.amount, code, locale), "billing-summary-price")
                 }
-                if (cards.isEmpty()) BrandActionButton(tr(if (activePremium(currentPlan, billing.paidUntil, now)) R.string.ui_renew else R.string.plan_buy), { openPortal() },
-                    Modifier.testTag("plan-buy"), enabled = !state.busy && !model.fixture)
                 if (billing.permits("CANCEL")) SubscriptionManageButton(tr(R.string.subscription_cancel), { openPortal(true) },
                     "billing-cancel", !state.busy && !state.data.paymentPending && !model.fixture, danger = true)
             }
-            if (cards.isNotEmpty()) PackagePicker(
-                cards, currency, language.code, locale,
-                tr(if (hasPaidAccess) R.string.ui_renew else R.string.plan_buy),
-                !state.busy && !model.fixture && !state.data.paymentPending,
-            ) { openPortal(card = it) }
             if (!hasPaidAccess && cards.isEmpty()) SubscriptionPriceCard(planLabel("PREMIUM"), prices, contract?.first ?: currency, locale,
                 null, !state.busy,
                 Modifier.testTag(if (billing == null && showOffer) "billing-reference-prices" else if (showOffer) "billing-offer" else "billing-contract-price"),
@@ -291,6 +290,8 @@ private fun LiveSubscription(model: ScreenModel, register: () -> Unit, back: () 
                     BrandActionButton(tr(if (activePremium(currentPlan, billing?.paidUntil, now)) R.string.ui_renew else R.string.plan_buy), { openPortal() },
                         Modifier.testTag("plan-buy"), enabled = !state.busy && !model.fixture)
                 }
+            if (!hasPaidAccess) Text(tr(R.string.ui_your_plan) + " · " + planLabel(currentPlan),
+                Modifier.testTag("billing-current-plan"), style = MaterialTheme.typography.labelLarge)
             if (currentPlan != "PREMIUM") {
                 PlanTierCard("FREE", currentPlan == "FREE", if (demo) register else null, !state.busy)
                 PlanTierCard("DEMO", demo)

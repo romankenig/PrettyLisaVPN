@@ -1782,10 +1782,13 @@ input,
   color: var(--color-persian-red);
 }
 .subscription-details > .billing-primary {
-  margin-top: 12px;
+  margin-bottom: 12px;
 }
 .subscription-details > .billing-danger {
   margin-top: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  border-color: transparent;
 }
 .billing-footnote {
   margin: 8px 0 0;
@@ -2823,7 +2826,7 @@ input,
 }
 .subscription-plan-heading h2 {
   margin: 0;
-  font-size: 24px;
+  font-size: 18px;
 }
 .subscription-access {
   margin: 12px 0;

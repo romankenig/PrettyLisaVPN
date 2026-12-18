@@ -133,9 +133,9 @@ internal fun SubscriptionManageButton(label: String, onClick: () -> Unit, tag: S
     val color = if (danger) Brand.PersianRed else Brand.Christalle
     OutlinedButton(onClick, modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag(tag), enabled = enabled,
         shape = MaterialTheme.shapes.medium, contentPadding = PaddingValues(14.dp),
-        border = BorderStroke(1.dp, if (enabled) color else Brand.DustyGray),
+        border = if (danger) null else BorderStroke(1.dp, if (enabled) color else Brand.DustyGray),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = color, disabledContentColor = Brand.Scorpion)) {
-        Text(label, style = if (danger) MaterialTheme.typography.titleMedium.copy(fontSize = 20.sp, fontWeight = FontWeight.Bold) else MaterialTheme.typography.labelLarge)
+        Text(label, style = MaterialTheme.typography.labelLarge)
     }
 }
 

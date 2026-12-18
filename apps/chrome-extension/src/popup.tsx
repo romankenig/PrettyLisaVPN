@@ -891,6 +891,65 @@ function App() {
               <>
                 <h1 className="white">{t("subscription")}</h1>
                 <section className="card">
+                  {!!cards.length && (
+                    <PackagePicker
+                      cards={cards}
+                      language={language}
+                      previewOnly={
+                        cards[0].currency !== offerCurrency(language)
+                      }
+                      disabled={busy}
+                      label={t(
+                        billing?.plan === "PREMIUM"
+                          ? "renewSubscription"
+                          : "buySubscription",
+                      )}
+                      unavailable={t("paymentUnavailable")}
+                      onPay={(card) =>
+                        void action(async () => {
+                          await send("billingPortal", { language, card });
+                        })
+                      }
+                    />
+                  )}
+                  {!cards.length &&
+                    (!billing?.current_price ||
+                      billing.new_contract_required) &&
+                    billing?.offers.map((offer) => (
+                      <div key={offer.id}>
+                        {!["PREMIUM", "PLATINUM"].includes(billing.plan) && (
+                          <h2>
+                            <PlanName plan="PREMIUM" />
+                          </h2>
+                        )}
+                        <p>
+                          {priceLabel(
+                            offer.prices[offerCurrency(language)],
+                            language,
+                          )}{" "}
+                          / {t("monthly")}
+                        </p>
+                      </div>
+                    ))}
+
+                  {!cards.length && (
+                    <button
+                      className="primary"
+                      disabled={busy}
+                      onClick={() =>
+                        void action(async () => {
+                          await send("billingPortal", { language });
+                        })
+                      }
+                    >
+                      {t(
+                        billing?.plan === "PREMIUM" &&
+                          !billing.new_contract_required
+                          ? "renewSubscription"
+                          : "buySubscription",
+                      )}
+                    </button>
+                  )}
                   {billing && (
                     <>
                       <label>{t("plan")}</label>
@@ -969,65 +1028,6 @@ function App() {
                       </p>
                       <p>{t("referencePrices")}</p>
                     </div>
-                  )}
-                  {!!cards.length && (
-                    <PackagePicker
-                      cards={cards}
-                      language={language}
-                      previewOnly={
-                        cards[0].currency !== offerCurrency(language)
-                      }
-                      disabled={busy}
-                      label={t(
-                        billing?.plan === "PREMIUM"
-                          ? "renewSubscription"
-                          : "buySubscription",
-                      )}
-                      unavailable={t("paymentUnavailable")}
-                      onPay={(card) =>
-                        void action(async () => {
-                          await send("billingPortal", { language, card });
-                        })
-                      }
-                    />
-                  )}
-                  {!cards.length &&
-                    (!billing?.current_price ||
-                      billing.new_contract_required) &&
-                    billing?.offers.map((offer) => (
-                      <div key={offer.id}>
-                        {!["PREMIUM", "PLATINUM"].includes(billing.plan) && (
-                          <h2>
-                            <PlanName plan="PREMIUM" />
-                          </h2>
-                        )}
-                        <p>
-                          {priceLabel(
-                            offer.prices[offerCurrency(language)],
-                            language,
-                          )}{" "}
-                          / {t("monthly")}
-                        </p>
-                      </div>
-                    ))}
-
-                  {!cards.length && (
-                    <button
-                      className="primary"
-                      disabled={busy}
-                      onClick={() =>
-                        void action(async () => {
-                          await send("billingPortal", { language });
-                        })
-                      }
-                    >
-                      {t(
-                        billing?.plan === "PREMIUM" &&
-                          !billing.new_contract_required
-                          ? "renewSubscription"
-                          : "buySubscription",
-                      )}
-                    </button>
                   )}
                   {billing?.canCancel && (
                     <button

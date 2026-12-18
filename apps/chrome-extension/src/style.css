@@ -643,7 +643,11 @@ code,
   text-decoration: underline;
   cursor: pointer;
 }
-.subscription-cancel {
+.card .subscription-cancel {
+  font-size: 14px;
+  font-weight: 500;
+  background: transparent;
+  color: #ad2421;
   display: block;
   width: 100%;
   margin-top: 10px;

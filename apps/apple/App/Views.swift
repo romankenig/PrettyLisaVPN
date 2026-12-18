@@ -332,7 +332,17 @@ struct SubscriptionView: View {
                 let cards = (local.isEmpty && context.currency == "USD"
                     ? available.filter { $0.usd_preview != nil } : local).sorted { ($0.term ?? 0) > ($1.term ?? 0) }
                 Section(L("ui_subscription")) {
-                    LabeledContent(L("dash_plan"), value: billing.plan)
+                    if !cards.isEmpty {
+                        PackagePicker(cards: cards, context: context, renew: billing.plan == "PREMIUM", paymentDisabled: model.fixtures) { id in
+                            model.openBillingPortal(card: id) { url in openURL(url) }
+                        }
+                        .disabled(model.busy)
+                    }
+                    if cards.isEmpty {
+                        Button(L(billing.plan == "PREMIUM" && billing.new_contract_required != true ? "subscription_renew" : "subscription_buy")) { model.openBillingPortal { url in openURL(url) } }
+                            .disabled(model.busy || model.fixtures || billing.pending_operation_id != nil)
+                    }
+                    LabeledContent(L("dash_plan"), value: billing.plan).font(.subheadline)
                     if let paidUntil = billing.paid_until {
                         LabeledContent(L("apple_paid_until"), value: formatDate(paidUntil))
                         if let date = WireJSON.date(paidUntil) {
@@ -353,19 +363,10 @@ struct SubscriptionView: View {
                         LabeledContent(L("billing_next_payment"), value: formatDate(next) + " · " + money(price.amount_minor, price.currency ?? ""))
                     }
                     if let summary = billing.payment_method?.summary { Label(billing.payment_method?.kind == "SBP" ? L("billing_sbp_account") : summary, systemImage: "creditcard") }
-                    if cards.isEmpty {
-                        Button(L(billing.plan == "PREMIUM" && billing.new_contract_required != true ? "subscription_renew" : "subscription_buy")) { model.openBillingPortal { url in openURL(url) } }
-                            .disabled(model.busy || model.fixtures || billing.pending_operation_id != nil)
-                    }
-                    if !cards.isEmpty {
-                        PackagePicker(cards: cards, context: context, renew: billing.plan == "PREMIUM", paymentDisabled: model.fixtures) { id in
-                            model.openBillingPortal(card: id) { url in openURL(url) }
-                        }
-                        .disabled(model.busy || billing.pending_operation_id != nil)
-                    }
                     if billing.provider_mode == "LIVE", billing.payment_operations_available == true, billing.actions.contains("CANCEL") {
                         Button(L("subscription_cancel"), role: .destructive) { model.openBillingPortal(cancel: true) { url in openURL(url) } }
-                            .tint(Color(red: 200/255.0, green: 43/255.0, blue: 40/255.0))
+                            .font(.subheadline)
+                            .tint(Color(red: 170/255.0, green: 43/255.0, blue: 40/255.0))
                             .disabled(model.busy || model.fixtures || billing.pending_operation_id != nil)
                     }
                     if billing.pending_operation_id != nil {

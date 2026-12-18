@@ -566,11 +566,11 @@ export async function mountPortal(root) {
         await request("/operations/" + encodeURIComponent(returnedOperation)),
       );
     if (choice) {
-      // Never replace a pending or uncertain payment with a fresh request.
+      // Only a fresh handoff can replace a verified unpaid one-time checkout.
       if (journal?.command && !journal.operation_id) return send(journal.command);
-      if (overview.pending_operation_id)
+      if (overview.pending_operation_id && !overview.replacement_action)
         return watch(await request("/operations/" + encodeURIComponent(overview.pending_operation_id)));
-      const p = purchasePresentation(overview, currency, savedPrices(), false, checkoutContext);
+      const p = purchasePresentation(purchaseOverview(), currency, savedPrices(), false, checkoutContext);
       const item = matchNativeCard(campaign, choice.id, p.currency);
       const routes = item ? availableRoutes(item, p.currency) : [];
       const route = routes.find(r => r.id === "SBP") ?? routes[0];
@@ -579,7 +579,7 @@ export async function mountPortal(root) {
           money({amount_minor:item.total, currency:p.currency}))) return summary();
       selection = { campaign:campaign.campaign, package:item.package, months:item.months,
         total:item.total, code:item.code };
-      return begin(p.action, p.offer.id, route.id);
+      return begin(p.action, p.offer.id, route.id, overview.pending_operation_id);
     }
     if (shouldStartPayment && !checkoutAvailable(checkoutContext)) return summary();
     if (shouldStartPayment) {
@@ -665,9 +665,9 @@ export async function mountPortal(root) {
     )
       card.append(el("p", t.noRenewal));
     const paid = ["PREMIUM", "PLATINUM"].includes(overview.plan) && overview.paid_until;
-    if (showPurchase && paid) card.append(purchaseCard({ signedIn: true, compact: true }));
-    root.append(card);
+    if (showPurchase && paid) card.prepend(purchaseCard({ signedIn: true, compact: true }));
     if (showPurchase && !paid) root.append(purchaseCard({ signedIn: true }));
+    root.append(card);
     const live = overview.provider_mode === "LIVE" && overview.payment_operations_available;
     if (live && overview.actions.includes("CANCEL")) {
       const stop = button(t.cancelSubscription, cancel);
