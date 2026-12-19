@@ -156,36 +156,41 @@ export class NativeBridge implements NativePort {
         // Earlier hosts reject unknown actions without closing the port.
         if (result.status === "INVALID_REQUEST")
           result = await this.request("hello", {}, signal);
+        // Pre-protocol hosts report the build number in version. Only use
+        // their historical allowlist when no explicit protocol was sent.
         if (
           result.status === "OK" &&
-          [
-            "0.10.0",
-            "0.10.1",
-            "0.10.2",
-            "0.11.0",
-            "0.11.1",
-            "0.12.0",
-            "0.13.0",
-            "0.13.1",
-            "0.13.2",
-            "0.14.0",
-            "0.14.1",
-            "1.0.0",
-            "1.0.1",
-            "1.1.0",
-            "1.1.1",
-            "1.1.2",
-            "1.2.0",
-            "1.3.0",
-            "1.3.1",
-            "1.3.2",
-            "1.3.3",
-            "1.4.0",
-            "1.5.0",
-            "1.5.1",
-            "1.5.2",
-            "1.5.3",
-          ].includes(String(result.version))
+          (result.protocol_version !== undefined
+            ? result.protocol_version === 2
+            : typeof result.version === "string" &&
+              [
+                "0.10.0",
+                "0.10.1",
+                "0.10.2",
+                "0.11.0",
+                "0.11.1",
+                "0.12.0",
+                "0.13.0",
+                "0.13.1",
+                "0.13.2",
+                "0.14.0",
+                "0.14.1",
+                "1.0.0",
+                "1.0.1",
+                "1.1.0",
+                "1.1.1",
+                "1.1.2",
+                "1.2.0",
+                "1.3.0",
+                "1.3.1",
+                "1.3.2",
+                "1.3.3",
+                "1.4.0",
+                "1.5.0",
+                "1.5.1",
+                "1.5.2",
+                "1.5.3",
+              ].includes(result.version))
         )
           return true;
       } catch {

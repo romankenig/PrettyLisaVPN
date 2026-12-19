@@ -25,7 +25,7 @@ import (
 	_ "github.com/xtls/xray-core/proxy/http"
 )
 
-var version = "1.5.3"
+var version = "1.5.4"
 
 const frameLimit = 128 * 1024
 
@@ -49,6 +49,7 @@ type response struct {
 	ID               int    `json:"id"`
 	Status           string `json:"status"`
 	Version          string `json:"version,omitempty"`
+	ProtocolVersion  int    `json:"protocol_version,omitempty"`
 	ComponentVersion string `json:"component_version,omitempty"`
 	Installation     string `json:"installation,omitempty"`
 	PublicKey        string `json:"public_key,omitempty"`
@@ -219,12 +220,13 @@ func (e *engine) handle(c command, root string) response {
 	switch c.Action {
 	case "hello", "hello_v2":
 		r.Status = "OK"
-		r.Version = version
 		r.ComponentVersion = version
-		// Store 1.1.2 has a fixed version allowlist. Preserve its handshake while
-		// reporting the actual component build explicitly and through hello_v2.
-		if c.Action == "hello" {
-			r.Version = "1.1.2"
+		// Published extensions check a fixed list of builds. Keep each wire
+		// baseline stable while reporting the actual build separately.
+		r.Version = "1.1.2"
+		if c.Action == "hello_v2" {
+			r.Version = "1.2.0"
+			r.ProtocolVersion = 2
 		}
 	case "identity":
 		if id, err := identity(root, c.Seed); err == nil {

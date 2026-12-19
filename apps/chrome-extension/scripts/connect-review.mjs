@@ -134,7 +134,7 @@ try {
           }, 10000);
           port.onMessage.addListener((message) => {
             globalThis.clearTimeout(timer);
-            resolve(message.version);
+            resolve(message);
             port.disconnect();
           });
           port.onDisconnect.addListener(() => {
@@ -145,7 +145,11 @@ try {
           port.postMessage({ id: 1, action: "hello_v2" });
         }),
     );
-    assert.equal(installedVersion, version);
+    assert.equal(installedVersion.status, "OK");
+    // Store 1.3.2 only accepts known version strings, including 1.2.0.
+    assert.equal(installedVersion.version, "1.2.0");
+    assert.equal(installedVersion.protocol_version, 2);
+    assert.equal(installedVersion.component_version, version);
     canonical ??= state.installation;
     assert.equal(state.installation, canonical);
     await page.screenshot({ path: `review/connect-ready-${channel}.png` });
