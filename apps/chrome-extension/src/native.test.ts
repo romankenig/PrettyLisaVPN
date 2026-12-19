@@ -66,12 +66,28 @@ describe("native messaging boundary", () => {
     "1.5.0",
     "1.5.1",
     "1.5.2",
+    "1.5.3",
   ])("accepts compatible host %s", async (version) => {
     const { bridge, port, reply } = fixture();
     port.postMessage.mockImplementation((message) =>
       reply({ id: message.id, status: "OK", version }),
     );
     expect(await bridge.available()).toBe(true);
+  });
+  it.each([
+    [
+      { protocol_version: 2, version: "1.2.0", component_version: "1.9.9" },
+      true,
+    ],
+    [{ protocol_version: 3, version: "1.2.0" }, false],
+    [{ protocol_version: "2", version: "1.2.0" }, false],
+    [{ version: "9.0.0" }, false],
+  ] as const)("checks the handshake %j", async (handshake, expected) => {
+    const { bridge, port, reply } = fixture();
+    port.postMessage.mockImplementation((message) =>
+      reply({ id: message.id, status: "OK", ...handshake }),
+    );
+    expect(await bridge.available()).toBe(expected);
   });
   it("closes timed out hosts and rejects every outstanding command", async () => {
     vi.useFakeTimers();
