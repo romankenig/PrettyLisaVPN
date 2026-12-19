@@ -120,7 +120,7 @@ func TestFramingRejectsUnboundedUnknownAndTrailingData(t *testing.T) {
 		t.Fatal("hello failed")
 	}
 	modern := (&engine{}).handle(command{ID: 2, Action: "hello_v2"}, t.TempDir())
-	if modern.Version != version || modern.ComponentVersion != version || modern.Status != "OK" {
+	if modern.Version != "1.2.0" || modern.ProtocolVersion != 2 || modern.ComponentVersion != version || modern.Status != "OK" {
 		t.Fatal("modern component version handshake failed")
 	}
 }

@@ -201,7 +201,7 @@ try {
   const version = JSON.parse(await readFile("package.json", "utf8")).version;
   assert.equal(
     (await pages[0].evaluate(() => globalThis.nativeRequest("hello_v2")))
-      .version,
+      .component_version,
     version,
   );
   const first = await pages[0].evaluate(() =>

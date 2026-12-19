@@ -28,7 +28,12 @@ identity is required. Existing account/settings are preserved.
 `com.prettylisavpn.chrome` remains compatible. App alias `com.prettylisavpn.connect`
 allows discovery when an obsolete user registration shadows the system host.
 Both manifests restrict origins to the existing test, production and Store keys.
-The modern `hello_v2` handshake reports the actual component version. Legacy
+Chrome / Connect 1.5.2 → 1.5.3 fixes Store 1.3.2 rejecting newer installers.
+For `hello_v2`, `version` stays at the compatible 1.2.0 baseline,
+`protocol_version` is 2 and `component_version` reports the real build.
+Older hosts without a protocol field use the historical build list.
+Existing Store users with a rejected host need the new installer or the updated extension.
+No backend change. See the release PR for verified source SHA, CI run/attempt and artifacts. Legacy
 `hello` retains the 1.1.2 allowlist compatibility value plus an explicit
 `component_version`; updating the desktop app must not break Store 1.1.2 while
 Google reviews its extension update. New Chrome also accepts the older handshake.
